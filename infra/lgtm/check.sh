@@ -15,7 +15,7 @@ cleanup() {
   if (( status != 0 )); then
     compose logs > "$PLOW_LGTM_WORKDIR/compose.log" 2>&1 || true
     tail -80 "$PLOW_LGTM_WORKDIR/compose.log" >&2
-    printf 'Verification failed. Evidence: %s\n' "$PLOW_LGTM_WORKDIR" >&2
+    printf 'LGTM check failed: %s\n' "$PLOW_LGTM_WORKDIR" >&2
   fi
   compose down --volumes > "$PLOW_LGTM_WORKDIR/cleanup.log" 2>&1
 }
@@ -81,7 +81,7 @@ read_history() {
       [[ $observed == "$expected" ]]; then return; fi
     sleep 1
   done
-  printf 'Loki returned unexpected historical records\n' >&2
+  printf 'Loki history fixture mismatch\n' >&2
   return 1
 }
 read_history
@@ -142,7 +142,7 @@ await_query() {
       jq -e "$predicate" "$output" > /dev/null; then return; fi
     sleep 1
   done
-  printf 'Backend query did not produce the expected fixture result: %s\n' "$url" >&2
+  printf 'Backend fixture query failed: %s\n' "$url" >&2
   return 1
 }
 await_query "http://$tempo/api/traces/$trace_id" 'any(.. | objects; .name? == "codex.sampling")' \
@@ -180,7 +180,7 @@ mkdir -m 0700 "$(dirname "$PLOW_MCP_TOKEN_FILE")"
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
 verify_mcp() {
   local dir=$PLOW_LGTM_WORKDIR
-  node verify/grafana-mcp.ts "$dir/$1.json" "$dir/$2.json" "$dir/$3.json" --exact -p "plow-lgtm-${job,,}"
+  node platform/verification/grafana-mcp.ts "$dir/$1.json" "$dir/$2.json" "$dir/$3.json" --exact -p "plow-lgtm-${job,,}"
 }
 verify_mcp query analysis mcp
 
