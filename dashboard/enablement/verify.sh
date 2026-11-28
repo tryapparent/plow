@@ -1,6 +1,10 @@
 set -euo pipefail
 
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+if [[ ${1:-} == --mcp-probe ]]; then
+  shift
+  exec node dashboard/enablement/grafana-mcp.ts "$@"
+fi
 root=$PWD
 job=$(mktemp -d /tmp/apparent-dev-plow-runtime-XXXXXX)
 suffix=${job##*-}
