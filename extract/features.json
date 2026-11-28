@@ -1,0 +1,19 @@
+{
+  "stream": "Extract",
+  "features": [
+    {
+      "id": "source-collection",
+      "name": "Codex, T3 and GitHub evidence",
+      "entryPoint": "Configure the documented source readers and run the Alloy stack.",
+      "expectedResult": "Existing source records appear in Loki with their identities, available clocks and source metadata.",
+      "verification": "extract/enablement/verification.json"
+    },
+    {
+      "id": "evidence-replay",
+      "name": "Evidence replay and handoff",
+      "entryPoint": "Submit a bounded recent or historical window with extract/handoff.ts.",
+      "expectedResult": "An acknowledged Loki record can be read by reference and submitted again with the same admission key.",
+      "verification": "extract/enablement/verification.json"
+    }
+  ]
+}
