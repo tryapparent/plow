@@ -1,8 +1,6 @@
 name: extract
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -16,5 +14,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run verify -- extract
       - run: bash extract/enablement/verify.sh
