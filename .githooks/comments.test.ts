@@ -131,11 +131,12 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
     write(".githooks/bend-exceptions.json", '{"Unstaged exception":["policy.ts"]}\n');
     reject(/Bend2 path check: "policy.ts"/);
     pass("restore", "--", ".githooks/bend-exceptions.json");
+    pass("restore", "--staged", "policy.ts");
     write(".githooks/bend-exceptions.json", '{"Fixture": [], "Fixture": ["policy.ts"]}\n');
     pass("add", ".githooks/bend-exceptions.json");
     reject(/Expected an exception registry with unique groups of path strings/);
     pass("restore", "--staged", "--worktree", "--", ".githooks/bend-exceptions.json");
-    pass("rm", "-f", "policy.ts");
+    rmSync(join(cwd, "policy.ts"));
     write("grün.ts", "const value = 1;\n");
     pass("add", "grün.ts");
     pass("commit", "-qm", "Unicode exception path");
