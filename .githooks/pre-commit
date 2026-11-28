@@ -6,6 +6,6 @@ if ! command -v node >/dev/null || [ ! -d "$root/node_modules/web-tree-sitter" ]
   exit 1
 fi
 cd "$root"
-node "$root/tooling/check-directory-width.ts"
-node "$root/.githooks/check-comments.ts"
-exec node "$root/.githooks/check-bend-paths.ts"
+node "$root/tooling/check-directory-width.ts" "$@"
+node "$root/.githooks/check-comments.ts" "$@"
+exec node "$root/.githooks/check-bend-paths.ts" "$@"

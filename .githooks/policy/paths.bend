@@ -3,6 +3,26 @@ import ./rules.bend as Rules
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as Json
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
+def first_component(parts: List<&2, String>) -> String:
+  match parts:
+    case directory <> rest: directory
+    case []: "."
+
+def top_level_scope(+path: String) -> String:
+  Bool.pick(String, String.contains(path, "/"), first_component(String.split(path, '/')), ".")
+
+def add_scope(+scopes: List<&2, String>, path: String) -> List<&2, String>:
+  +scope = top_level_scope(path)
+  Bool.pick(List<&2, String>, List.contains(~String, ~String.eq, scopes, scope), scopes, scope <> scopes)
+
+def collect_commit_scopes(paths: List<&2, String>, scopes: List<&2, String>) -> List<&2, String>:
+  match paths:
+    case []: scopes
+    case path <> rest: collect_commit_scopes(rest, add_scope(scopes, path))
+
+def commit_scopes(paths: List<&2, String>) -> List<&2, String>:
+  collect_commit_scopes(paths, [])
+
 def valid_tree_pair(from: String, to: String) -> Bool:
   Rules.valid_tree_pair(from, to)
 
@@ -76,11 +96,12 @@ def source_extension(parts: List<&2, String>) -> Bool:
     case ext <> _ <> _:
       List.contains(~String, ~String.eq, ["js", "jsx", "cjs", "cjsx", "mjs", "mjsx", "ts", "tsx", "cts",
         "ctsx", "mts", "mtsx", "bend", "rs", "py", "swift", "sh", "bash", "zsh", "css", "htm", "html",
-        "c", "h", "cc", "cpp", "cxx", "hpp", "hh", "m", "mm", "metal", "lock", "lockb"], String.to_lower(ext))
+        "c", "h", "cc", "cpp", "cxx", "hpp", "hh", "m", "mm", "metal", "go", "sql", "dockerfile", "lock", "lockb"], String.to_lower(ext))
     case _: False{}
 
-def source_budget_covered(path: String, prefix: String) -> Bool:
-  Bool.or(String.eq(prefix, "#!"), source_extension(List.reverse(&2, String, String.split(path, '.'))))
+def source_budget_covered(+path: String, prefix: String) -> Bool:
+  Bool.or(Bool.or(String.eq(prefix, "#!"), String.eq(path, "Dockerfile")),
+    Bool.or(String.ends_with(path, "/Dockerfile"), source_extension(List.reverse(&2, String, String.split(path, '.')))))
 
 def source_budget_inherits(+status: String, +old_mode: String, mode: String, old_oid: String, oid: String) -> Bool:
   Bool.or(Bool.and(String.eq(status, "M"), String.starts_with(old_mode, "100")),

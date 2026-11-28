@@ -15,6 +15,7 @@ export type HookRules = {
 };
 
 type PathPolicy = Pick<HookRules, "valid_tree_pair"> & {
+  commit_scopes(paths: BendList): BendList;
   check_paths(registry: string, added: BendList): { $: "InvalidRegistry" } | { $: "Checked"; rejected: BendList };
   source_budget_candidate(mode: string, path: string): boolean;
   source_budget_covered(path: string, prefix: string): boolean;
@@ -90,6 +91,13 @@ async function checkSourceBudgets(policy: PathPolicy, base: string, candidate: s
 
 async function check(policy: PathPolicy) {
   const { base, staged, fromIndex } = candidateTrees(policy, process.argv.slice(2));
+  if (fromIndex) {
+    const changed = gitFields("diff", "--name-only", "--no-renames", "-z", base, staged, "--");
+    const scopes = values(policy.commit_scopes(list(changed))).sort();
+    if (scopes.length > 1) {
+      throw Error(`Commit changes must stay in one top-level directory. Found ${scopes.map((scope) => JSON.stringify(scope)).join(", ")}. Split the staged changes into separate commits.`);
+    }
+  }
   const registry = new TextDecoder("utf-8", { fatal: true }).decode(git("show", `${staged}:.githooks/bend-exceptions.json`));
   const added = gitFields("diff", "--name-only", "--no-renames", "--diff-filter=AT", "-z", base, staged, "--");
   const result = policy.check_paths(registry, list(added));
