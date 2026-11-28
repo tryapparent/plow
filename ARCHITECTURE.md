@@ -11,7 +11,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | PostgreSQL publication is part of the ETL migration |
 | `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [runtime ranking candidate](dashboard/README.md), [legacy Grafana views](dashboard/legacy/README.md), [Grafana SDK datasource](dashboard/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
 | `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
-| `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Root Compose](compose.yaml), [`infra/lgtm/`](infra/lgtm/README.md), and [`verify/`](verify/) provide the current assembly and checks |
+| `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Root Compose](compose.yaml), [`infra/lgtm/`](infra/lgtm/README.md), and [`platform/verification/`](platform/verification/) provide the current assembly and checks |
 
 Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. Move legacy paths with their callers, tests, mounts, and path checks. Retire root `infra/` once its consumers have moved. Keep existing entry points usable during the migration.
 
