@@ -26,8 +26,23 @@ Both password files must be readable by the candidate container. Grafana loads t
 
 The existing [Activity, historical runs and trace provision](legacy/README.md), [backend datasource](datasource/README.md), and [access gateway](../infra/access/README.md) remain on their existing rollout during the staged migration.
 
+## Grafana MCP
+
+Use the optional `grafana-etl-mcp` Compose service in the same project as the ETL candidate. It uses the managed Grafana MCP bridge over stdio. The bridge can find dashboards, read provisioned dashboard definitions, and query the same frames as a Grafana Viewer.
+
+Create a dedicated Viewer service account in the candidate Grafana organization. Set `PLOW_MCP_TOKEN_FILE` to the absolute path of a short-lived token file. Keep the parent directory private and give the file mode 0444 so the bridge can read the bind mount under rootless Docker.
+
+```sh
+docker compose -f "$assembly" -p "$project" build grafana-etl-mcp
+docker compose -f "$assembly" -p "$project" run --rm --no-deps -T grafana-etl-mcp
+```
+
+Use the same Compose files, project, and runtime inputs that started `grafana-etl`. Register the second command as a stdio MCP server in the client. The service exposes only its process streams. Its internal HTTP proxy only permits dashboard search, dashboard reads, and data queries. The PostgreSQL login has read access to the published views. Revoke the token when the registration is retired.
+
+Read the ranking dashboard, then use its provisioned panel query with the chosen snapshot and category. Use the same snapshot in the invocation and source queries. This keeps the results tied to the publication you selected even when a newer ranking has arrived.
+
 ## Verification
 
-Run `bash dashboard/enablement/verify.sh`. It creates an isolated PostgreSQL and Grafana candidate, seeds synthetic rows in the published read-interface shape, and queries the provisioned panels over Grafana's Viewer API. It exercises rank order, the active-thread denominator, stale and partial evidence, unknown clocks, an empty newer publication, exact source identity from the earlier snapshot, and Compose reapply. Set `PLOW_ETL_GRAFANA_IMAGE` to reuse a locally built Plow image. The script removes candidate services and locally generated credentials on exit.
+Run `bash dashboard/enablement/verify.sh`. It creates an isolated PostgreSQL and Grafana candidate, seeds synthetic rows in the published read-interface shape, and queries the provisioned panels over Grafana's Viewer API. It exercises rank order, the active-thread denominator, stale and partial evidence, unknown clocks, an empty newer publication, exact source identity from the earlier snapshot, and Compose reapply. The managed MCP bridge must return the same frames for the ranking, invocations, an empty publication, and the earlier pinned source. Set `PLOW_ETL_GRAFANA_IMAGE` to reuse a locally built Plow image. The script removes candidate services and locally generated credentials on exit.
 
 For renderer acceptance, open the candidate in Chromium at 1440×900 and 1024×768 in Plow and stock Light. Use the keyboard to open a category and an invocation, copy the source receipt, and return to the selected invocations. Use the synthetic data to check partial, stale, empty and unknown readings, and recover a failed query by restoring PostgreSQL and reloading the page.
