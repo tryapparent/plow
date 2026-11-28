@@ -203,12 +203,12 @@ async function activitySummary(request: Record<string, unknown>, module: string)
   process.stdout.write(JSON.stringify({ index: Number(index), status, partial }) + "\n");
 }
 
-async function compile(directory: string) {
+async function compile(directory: string, transform = false) {
   const { buildPolicies } = await import("../../tooling/bend.ts");
-  return buildPolicies(directory, [
-    [new URL("./run.bend", import.meta.url), "run.mjs"],
-    [new URL("./activity.bend", import.meta.url), "activity.mjs"],
-  ]);
+  return buildPolicies(directory, transform
+    ? [[new URL("../../transform/runtime/transform-v1.bend", import.meta.url), "transform-v1.mjs"]]
+    : [[new URL("../../transform/run.bend", import.meta.url), "run.mjs"],
+       [new URL("../../transform/activity.bend", import.meta.url), "activity.mjs"]]);
 }
 
 function traceMatch(value: unknown) {
@@ -259,19 +259,52 @@ function fileReads(request: Record<string, unknown>, policy: FileReadPolicy) {
   }) + "\n");
 }
 
+function bendList<T>(values: T[]): List<T> {
+  return values.reduceRight<List<T>>((tail, head) => ({ $: "Con", head, tail }), { $: "Nil" });
+}
+
+function wire(value: unknown, depth = 0): object {
+  if (value === null || depth > 32) return { $: "NullValue" };
+  if (typeof value === "string") return { $: "StringValue", text: value };
+  if (typeof value === "number") return { $: "NumericValue", number: String(value) };
+  if (typeof value === "boolean") return { $: "BoolValue", value };
+  if (Array.isArray(value)) return { $: "ArrayValue", items: bendList(value.map(item => wire(item, depth + 1))) };
+  return { $: "ObjectValue", fields: bendList(Object.entries(value as object).map(([key, item]) =>
+    ({ $: "Field", key, value: wire(item, depth + 1) }))) };
+}
+
+async function transformV1(request: Record<string, unknown>, module: string) {
+  if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
+  const { default: policy } = await import(pathToFileURL(module).href);
+  const rows = bendList(request.evidence.map(row => ({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) })));
+  const report = policy.transform_v1(String(nat(request.cutoffMs)), request.partial === true, rows);
+  if (report.$ === "Rejected") throw Error("Invalid Transform cutoff");
+  process.stdout.write(JSON.stringify(report, (key, value) => {
+    if (key === "$") return undefined;
+    if (typeof value === "bigint") return JSON.rawJSON(String(value));
+    if (value?.$ === "None") return null;
+    if (value?.$ === "Some") return value.value;
+    if (value?.$ === "Con" || value?.$ === "Nil") return array(value, row => row);
+    return value;
+  }) + "\n");
+}
+
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
-  if (mode === "--compile" && directory && !extra.length) {
-    await compile(directory);
+  if ((mode === "--compile" || mode === "--compile-transform") && directory && !extra.length) {
+    await compile(directory, mode === "--compile-transform");
     return;
   }
   if (mode !== undefined) throw Error("Expected --compile DIRECTORY or a JSON request on stdin");
   const request = object(JSON.parse(readFileSync(0, "utf8")), "request");
   const range = typeof request.range === "string" || request.view === "summaries";
-  const configured = range ? process.env.PLOW_ACTIVITY_MODULE : process.env.PLOW_POLICY_MODULE;
+  const transform = request.mode === "transform-v1";
+  const configured = transform ? process.env.PLOW_TRANSFORM_MODULE :
+    range ? process.env.PLOW_ACTIVITY_MODULE : process.env.PLOW_POLICY_MODULE;
   const scratch = configured ? undefined : mkdtempSync("/tmp/apparent-dev-plow-policy-");
   try {
-    const module = scratch ? (await compile(scratch))[range ? 1 : 0] : configured!;
+    const module = scratch ? (await compile(scratch, transform))[!transform && range ? 1 : 0] : configured!;
+    if (transform) return await transformV1(request, module);
     if (request.view === "activity_summary") return await activitySummary(request, module);
     if (range) return await activity(request, module);
     const { default: policy } = await import(pathToFileURL(module).href) as {

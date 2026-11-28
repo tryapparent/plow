@@ -1,4 +1,8 @@
-# One-run analysis policy
+# Analysis policy CLI
+
+Bend2 sources now live under [Transform](../../transform/README.md). This CLI path continues to serve the existing Grafana queries and builds the versioned Transform module.
+
+## One-run analysis
 
 Run the policy with Node 22.18 or later from the repository checkout. The CLI reads one JSON request from stdin and writes one JSON result to stdout.
 
@@ -54,7 +58,7 @@ Build the module into an existing private build directory with `node analyze/pol
 
 The CLI compiles the Bend2 source into an ephemeral JavaScript module using the repository's `tooling/bend.ts`. That helper needs the pinned compiler and Base library. Use a provisioned bundle selected by `PLOW_BEND_BUNDLE` or the checkout's Git compiler cache. With neither, the helper downloads the integrity-pinned bundle. A standalone greenfield package must retain or replace the compiler helper and pinned bundle, and supply a supported Node runtime for this CLI. The policy has no imports from the existing collector, SQLite evidence pipeline, or React dashboard.
 
-The two exact host exception paths are `analyze/policy/main.ts` for stdin/stdout, the JSON codec and compiler wiring, and `analyze/policy/main.test.ts` for the Node synthetic CLI integration test.
+The exact host exceptions cover the CLI JSON codec and compiler wiring plus the synthetic integration suites. Run `node --test analyze/policy/transform.test.ts` to build the v1 module and check the packaged CLI with overlapping, replayed, incomplete and disputed synthetic evidence.
 
 ## Activity range
 
