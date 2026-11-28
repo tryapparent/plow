@@ -12,6 +12,8 @@ Run `npm ci --ignore-scripts` followed by `npm run verify` from a fresh checkout
 
 Run `bash infra/lgtm/check.sh` for the isolated Alloy, Loki, Tempo, Mimir, Grafana and Grafana MCP proof. Collection and analysis can use the independent `tooling/bend.ts` compiler bootstrap. The owner boundary checks static imports, re-exports and module loads.
 
+GitHub Actions runs shared repository policy in `verify.yml`. Extract, Transform, Load, Dashboard, and Platform each own a workflow in `.github/workflows/`. Their checks can run and be retried independently. Extract and Transform use the existing `collect` and `analyze` suites during the migration. Dashboard and Platform invoke their new owner entry points when those scripts are present.
+
 ## Commit hook
 
 Run these commands from each checkout or worktree:
