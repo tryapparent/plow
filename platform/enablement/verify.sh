@@ -92,10 +92,10 @@ compose stop postgres
 invoke PlowEtl/roll/send "$roll" retry-fixture > "$job/retry-admission.json"
 for ((attempt=0; attempt<30; attempt++)); do
   compose logs plow-etl > "$job/retry.log"
-  if rg -q 'Stage process failed' "$job/retry.log"; then break; fi
+  if rg --threads 1 -q 'Stage process failed' "$job/retry.log"; then break; fi
   sleep 1
 done
-rg -q 'Stage process failed' "$job/retry.log"
+rg --threads 1 -q 'Stage process failed' "$job/retry.log"
 compose up -d --wait --wait-timeout 120 postgres
 invoke PlowEtl/roll "$roll" retry-fixture > "$job/first-publication.json"
 invoke PlowEtl/roll "$roll" replay-fixture > "$job/replay-publication.json"
@@ -125,4 +125,11 @@ bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 compose run --rm --no-deps plow-etl-register
 compose run --rm --no-deps plow-etl-register
 curl -fsS --max-time 10 "http://$admin/deployments" | jq -e '.deployments | length == 1' > "$job/registered-deployments.json"
+for ((attempt=0; attempt<30; attempt++)); do
+  postgres "SELECT cutoff_ms FROM plow_load.snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
+    > "$job/scheduled-cutoff.txt"
+  if [[ -s $job/scheduled-cutoff.txt ]]; then break; fi
+  sleep 1
+done
+[[ -s $job/scheduled-cutoff.txt ]]
 printf 'ETL candidate evidence: %s\n' "$job"
