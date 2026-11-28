@@ -63,6 +63,9 @@ def file_format(name: String, extension: String) -> String:
   +normalized = String.to_lower(extension)
   Bool.pick(String, media(normalized), "media", named_format(name, normalized))
 
+def postgres_source(+path: String) -> Bool:
+  Bool.or(String.starts_with(path, "load/postgres/"), String.starts_with(path, "dashboard/fixtures/"))
+
 def valid_text(text: String) -> Bool:
   Bool.not(String.contains(text, "\u{0}"))
 

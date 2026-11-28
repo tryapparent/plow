@@ -13,6 +13,7 @@ type LexResult = { $: "Lexed"; spans: BendList<Span> } | { $: "MalformedLiteral"
 
 type SyntaxPolicy = {
   file_format(name: string, extension: string): string;
+  postgres_source(path: string): boolean;
   valid_text(text: string): boolean;
   has_text(text: string): boolean;
   interpreter(firstLine: string): string;
@@ -97,6 +98,27 @@ async function parsedComments(policy: SyntaxPolicy, language: string, text: stri
   } finally { parser.delete(); }
 }
 
+async function postgresComments(text: string): Promise<string[]> {
+  const { parse, scan } = await import("libpg-query");
+  async function lexicalComments(sql: string) {
+    const { tokens } = await scan(sql);
+    return tokens.filter(({ tokenName }) => tokenName === "SQL_COMMENT" || tokenName === "C_COMMENT")
+      .map(({ text }) => text);
+  }
+  const result = await lexicalComments(text);
+  for (const { stmt } of (await parse(text)).stmts) {
+    const args = stmt?.DoStmt?.args ?? stmt?.CreateFunctionStmt?.options ?? [];
+    const options = args.map(({ DefElem }) => DefElem);
+    const language = options.find((option) => option?.defname === "language")?.arg?.String?.sval ?? "plpgsql";
+    const body = options.find((option) => option?.defname === "as")?.arg;
+    if (!body) continue;
+    if (!["plpgsql", "sql"].includes(language.toLowerCase())) throw Error("Unsupported PostgreSQL routine language");
+    const source = body.String?.sval ?? body.List?.items?.[0]?.String?.sval;
+    if (source) result.push(...await lexicalComments(source));
+  }
+  return result;
+}
+
 function yamlComments(text: string) {
   if (parseAllDocuments(text).some((document) => document.errors.length)) throw Error("Invalid YAML syntax");
   const result: string[] = [];
@@ -150,6 +172,9 @@ async function parseComments(policy: SyntaxPolicy, file: string, bytes: Buffer):
   if (!policy.valid_text(text)) throw Error("Unexpected NUL in text source");
   switch (format) {
     case "plain": return [];
+    case "sqlite":
+      if (!policy.postgres_source(file)) return parsedComments(policy, format, text);
+      return policy.has_text(text) ? postgresComments(text) : [];
     case "dockerfile": return text.split(/\r?\n/).filter((line) => line.trimStart().startsWith("#"));
     case "go-mod": return text.split(/\r?\n/).flatMap((line) => {
       const comment = line.indexOf("//");
