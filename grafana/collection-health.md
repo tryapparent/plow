@@ -35,7 +35,7 @@ The Alloy module projects the status envelope fields, guards their wire types an
 
 ## Compose integration
 
-The [Compose service](../infra/lgtm/compose.yaml) mounts the [health module](../collect/alloy/collection-health.txt). The [Alloy entry point](../collect/alloy/config.txt) instantiates its receiver and self-scrape. The existing read-only spool mount covers the health subdirectory. Keep the Alloy storage volume for file positions and the export queue.
+The [Compose service](../infra/lgtm/compose.yaml) mounts the [health module](../extract/alloy/collection-health.txt). The [Alloy entry point](../extract/alloy/config.txt) instantiates its receiver and self-scrape. The existing read-only spool mount covers the health subdirectory. Keep the Alloy storage volume for file positions and the export queue.
 
 The provisioned native Loki datasource is pinned to `plow-collection-health`. Keep Loki tenant authentication enabled. Use the existing Grafana provisioning mounts and keep the raw-evidence tenant off this native datasource. The self-metrics fragment uses the existing Mimir writer. It adds no listener or host port.
 
