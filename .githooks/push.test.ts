@@ -38,13 +38,17 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     symlinkSync(fileURLToPath(new URL("../node_modules/js-tiktoken", import.meta.url)), join(cwd, "node_modules/js-tiktoken"));
     mkdirSync(join(cwd, "extract/readers/source"), { recursive: true });
     mkdirSync(join(cwd, "analyze"));
+    mkdirSync(join(cwd, "extract/enablement"), { recursive: true });
+    mkdirSync(join(cwd, "load/postgres/migrations"), { recursive: true });
     mkdirSync(join(cwd, "verify"));
     write("verify/README.md", "Synthetic verification owner\n");
     mkdirSync(join(cwd, "tooling"));
     for (const file of ["verify.ts", "check-directory-width.ts", "check-boundaries.ts", "bend.ts", "verification.bend"]) {
       copyFileSync(new URL("../tooling/" + file, import.meta.url), join(cwd, "tooling", file));
     }
-    write("analyze/run.test.ts", "process.exit(0)\n");
+    write("analyze/run.test.ts", 'console.log("synthetic transform suite")\n');
+    write("extract/enablement/verify.sh", "npm run verify -- extract\n");
+    write("load/postgres/migrations/001.sql", "SELECT 1;\n");
     for (const file of ["pre-push", "snapshot.ts", "check-bend-paths.ts"]) {
       copyFileSync(new URL("./" + file, import.meta.url), join(cwd, ".githooks", file));
     }
@@ -62,25 +66,39 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     write("package.json", JSON.stringify(packageJson));
     write("extract/readers/source/attempt.test.ts", 'console.log("committed collector test")\n');
     write("extract/readers/fixture.test.ts", "process.exit(0)\n");
-    pass("add", "README.md", "package.json", "package-lock.json", "extract", "analyze", "verify", "tooling", ".githooks", ".gitattributes");
+    pass("add", "README.md", "package.json", "package-lock.json", "extract", "analyze", "load", "verify", "tooling", ".githooks", ".gitattributes");
     pass("commit", "--quiet", "-m", "baseline");
     pass("push", "--quiet", "origin", "main");
     const install = spawnSync(process.execPath, ["tooling/bend.ts", "--install-hooks"], { cwd, encoding: "utf8" });
     assert.equal(install.status, 0, install.stderr);
     pass("switch", "--quiet", "-c", "feature");
+    const plan = (base: string, head: string) => {
+      const result = spawnSync(process.execPath, [".githooks/snapshot.ts", "--plan", base, head], { cwd, env, encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      return JSON.parse(result.stdout);
+    };
 
     write("README.md", "Documentation change\n");
     commit("README.md");
-    assert.doesNotMatch(pass("push", "origin", "feature").stderr, /checking .* tests/);
+    const docs = pass("rev-parse", "HEAD").stdout.trim();
+    const main = pass("rev-parse", "origin/main").stdout.trim();
+    assert.deepEqual(plan(main, docs), []);
+    assert.doesNotMatch(pass("push", "origin", "feature").stderr, /pre-push: verifying/);
+
+    pass("rm", "load/postgres/migrations/001.sql");
+    const deletion = pass("write-tree").stdout.trim();
+    assert.deepEqual(plan(docs, deletion), ["load", "platform"]);
+    pass("restore", "--staged", "--worktree", "load/postgres/migrations/001.sql");
 
     write("extract/readers/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
     commit("extract/readers/source/attempt.test.ts");
     write("extract/readers/source/attempt.test.ts", 'import "../../../analyze/run.test.ts";\nprocess.exit(1)\n');
     const success = pass("push", "origin", "feature");
     assert.match(success.stderr, /Bend2 warning: "extract\/readers\/source\/attempt.test.ts"/);
-    assert.match(success.stderr, /checking extract analyze tests/);
+    assert.match(success.stderr, /pre-push: verifying extract at /);
     assert.match(success.stdout, /pushed snapshot test/);
-    assert.doesNotMatch(success.stderr, /checking hook tests/);
+    assert.doesNotMatch(success.stdout, /synthetic transform suite/);
+    assert.doesNotMatch(success.stderr, /pre-push: verifying (hooks|transform|platform) at /);
 
     commit("extract/readers/source/attempt.test.ts");
     const boundary = git("push", "origin", "feature");
@@ -91,7 +109,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     commit("extract/readers/source/attempt.test.ts");
     const failure = git("push", "origin", "feature");
     assert.equal(failure.status, 1);
-    assert.match(failure.stderr, /checking extract analyze tests/);
+    assert.match(failure.stderr, /pre-push: verifying extract at /);
     assert.match(failure.stdout, /not ok/);
     write("oversized.bend", `def example() -> String:\n  "${" a".repeat(4100)}"\n`);
     commit("oversized.bend");
@@ -99,7 +117,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     const budget = git("push", "origin", "feature");
     assert.equal(budget.status, 1);
     assert.match(budget.stderr, /source token check: "oversized\.bend" has 4109 source tokens \(allowance 4000\)/);
-    assert.doesNotMatch(budget.stderr, /checking .* tests/);
+    assert.doesNotMatch(budget.stderr, /pre-push: verifying/);
     pass("rm", "-f", "oversized.bend");
     pass("commit", "-qm", "remove oversized source");
     mkdirSync(join(cwd, "overwide"));
@@ -108,7 +126,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     const width = git("push", "origin", "feature");
     assert.equal(width.status, 1);
     assert.match(width.stderr, /directory-width check: "overwide" has 11 files/);
-    assert.doesNotMatch(width.stderr, /checking .* tests/);
+    assert.doesNotMatch(width.stderr, /pre-push: verifying/);
     pass("push", "origin", "--delete", "feature");
   } finally {
     rmSync(root, { recursive: true, force: true });

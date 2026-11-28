@@ -26,6 +26,12 @@ function optionalGit(...args: string[]) {
   }
 }
 
+function verificationPlan(rules: HookRules, base: string, head: string): string[] {
+  if (!rules.valid_tree_pair(base, head) || !base || !head) throw Error("Expected two Git object IDs");
+  const changed = gitFields("diff", "--name-only", "--no-renames", "-z", base, head, "--");
+  return values(rules.push_scopes(list(changed)));
+}
+
 function verifySnapshot(rules: HookRules, head: string, scopes: string[], bundle: string) {
   const scratch = mkdtempSync("/tmp/apparent-dev-plow-push-");
   try {
@@ -36,9 +42,23 @@ function verifySnapshot(rules: HookRules, head: string, scopes: string[], bundle
     for (const name of gitText("rev-parse", "--local-env-vars").split("\n")) delete env[name];
     delete env.NODE_TEST_CONTEXT;
     const options = { cwd: source, env, stdio: "inherit" as const };
-    execFileSync("npm", ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund"], options);
-    console.error(`pre-push: checking ${scopes.join(" ")} tests at ${head}`);
-    execFileSync("npm", ["run", "verify", "--", ...scopes], options);
+    if (scopes.some(scope => ["hooks", "extract", "transform", "platform"].includes(scope))) {
+      execFileSync("npm", ["ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund"], options);
+    }
+    for (const scope of scopes) {
+      console.error(`pre-push: verifying ${scope} at ${head}`);
+      if (scope === "hooks") {
+        execFileSync("npm", ["run", "test:hooks"], options);
+      } else {
+        const entry = `${scope}/enablement/verify.sh`;
+        if (scope === "public") {
+          const gitDir = gitText("rev-parse", "--absolute-git-dir");
+          execFileSync("bash", [entry, head], { ...options, env: { ...env, GIT_DIR: gitDir } });
+        } else {
+          execFileSync("bash", [entry], options);
+        }
+      }
+    }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
@@ -59,15 +79,15 @@ function push(rules: HookRules, remote: string) {
     for (const check of ["tooling/check-directory-width.ts", ".githooks/check-comments.ts", ".githooks/check-bend-paths.ts"]) {
       execFileSync(process.execPath, [check, base, head], { stdio: "inherit" });
     }
-    const changed = gitFields("diff", "--name-only", "--no-renames", "-z", base, head, "--");
-    const scopes = values(rules.push_scopes(list(changed)));
+    const scopes = verificationPlan(rules, base, head);
     if (scopes.length) verifySnapshot(rules, head, scopes, bundle);
   }
 }
 
-const [mode, argument] = process.argv.slice(2);
+const [mode, argument, head] = process.argv.slice(2);
 await withHookPolicy<HookRules>(rulesFile, (rules) => {
   if (mode === "--push" && argument) push(rules, argument);
+  else if (mode === "--plan" && argument && head) console.log(JSON.stringify(verificationPlan(rules, argument, head)));
   else if (mode && argument) snapshot(rules, mode, argument);
   else throw Error("Expected a Git commit ID and snapshot destination");
 }).catch((error: Error & { status?: number }) => {
