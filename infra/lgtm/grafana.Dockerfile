@@ -15,7 +15,8 @@ COPY public/assets/youngserif.woff2 public/assets/source-serif-4.woff2 public/as
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS policy
 WORKDIR /src
 COPY tooling/bend.ts tooling/bend.ts
-COPY analyze/policy/main.ts analyze/policy/*.bend analyze/policy/
+COPY analyze/policy/main.ts analyze/policy/main.ts
+COPY transform/*.bend transform/
 RUN mkdir -p /out /dashboards && node analyze/policy/main.ts --compile /out
 COPY grafana/dashboards/run-breakdown.json /src/dashboards.json
 RUN node -e 'const fs = require("node:fs"); for (const d of require("/src/dashboards.json")) fs.writeFileSync("/dashboards/" + d.uid + ".json", JSON.stringify(d))'
