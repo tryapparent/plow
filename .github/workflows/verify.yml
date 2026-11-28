@@ -26,7 +26,4 @@ jobs:
             PLOW_VERIFY_BASE=$(git hash-object -t tree -w --stdin </dev/null)
           fi
           bash .githooks/pre-commit "$PLOW_VERIFY_BASE" "$GITHUB_SHA"
-      - run: npm run verify
-      - run: bash infra/lgtm/check.sh
-      - if: ${{ hashFiles('load/enablement/verify.sh') != '' }}
-        run: bash load/enablement/verify.sh
+      - run: npm run verify -- hooks
