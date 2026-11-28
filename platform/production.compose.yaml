@@ -1,0 +1,35 @@
+services:
+  plow-etl:
+    extends:
+      file: runtime/worker.compose.yaml
+      service: plow-etl
+    restart: unless-stopped
+    user: "0:0"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks:
+      - evidence
+      - storage
+      - restate
+    secrets:
+      - plow_pg_writer
+  plow-etl-register:
+    profiles: [register]
+    image: ${PLOW_ETL_IMAGE:?Set the landed Platform worker image}
+    command: ["platform/runtime/register.ts", "--schedule"]
+    networks:
+      - restate
+networks:
+  evidence:
+    external: true
+    name: ${PLOW_ETL_EVIDENCE_NETWORK:-plow-grafana_default}
+  storage:
+    external: true
+    name: ${PLOW_ETL_STORAGE_NETWORK:-plow-load_default}
+  restate:
+    external: true
+    name: ${PLOW_ETL_RESTATE_NETWORK:-plow-restate_default}
+secrets:
+  plow_pg_writer:
+    file: ${PLOW_ETL_WRITER_FILE:?Set the existing Load writer credential file}

@@ -14,7 +14,7 @@ COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
 COPY --from=build /opt/plow/policy ./policy
 COPY --from=build /opt/plow/analyze/policy/main.ts ./analyze/policy/main.ts
-COPY extract/loki.ts extract/syntax.ts ./extract/
+COPY extract/handoff.ts extract/loki.ts extract/syntax.ts ./extract/
 COPY load/postgres/publish.ts ./load/postgres/publish.ts
 COPY platform/runtime/ ./platform/runtime/
 ENV PLOW_TRANSFORM_MODULE=/opt/plow/policy/transform-v1.mjs

@@ -38,3 +38,9 @@ Start the standalone production Restate service and apply its private dashboard 
 The standalone project retains its journal in the `plow-restate_restate-data` volume. The owner-only Unix socket trusts the Tailscale Serve login header and proxies the dashboard, its assets, and the read-only SQL query endpoint. Restate ingress and admin listeners bind to loopback. The Tailscale listener exposes the dashboard at `/ui/`.
 
 This deployment starts Restate and its viewer. Production ETL worker deployment, scheduling, and stage connections have their own lifecycle. Confirm cluster services through the dashboard after applying those connections.
+
+## Production producer
+
+Use `platform/production.compose.yaml` from the landed Platform checkout. This Compose project attaches the worker to the existing evidence, storage, and Restate Docker networks. `PLOW_ETL_IMAGE` identifies the worker build from the landed revision. `PLOW_ETL_WRITER_FILE` names the existing Load worker-password file. The Restate service retains its separate lifecycle and journal volume.
+
+Build and start the worker with `docker compose -p plow-etl-production -f platform/production.compose.yaml up -d --build --wait plow-etl`. Register the service and start rolling publication with `docker compose -p plow-etl-production -f platform/production.compose.yaml run --rm --no-deps plow-etl-register`. Read back service registration and the latest snapshot through the approved admin and published read interfaces.

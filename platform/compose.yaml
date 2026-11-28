@@ -5,23 +5,13 @@ include:
   - ../dashboard/deploy/etl.compose.yaml
 services:
   plow-etl:
-    image: ${PLOW_ETL_IMAGE:-plow-etl:local}
-    build:
-      context: ..
-      dockerfile: platform/runtime/Dockerfile
-    init: true
+    extends:
+      file: runtime/worker.compose.yaml
+      service: plow-etl
     depends_on:
       - loki
       - restate
       - postgres
-    environment:
-      PGHOST: postgres
-      PGPORT: "5432"
-      PGDATABASE: plow
-      PGUSER: plow_ingest
-      PLOW_ETL_WRITER_PASSWORD_FILE: /run/secrets/plow_pg_writer
-      PLOW_ETL_LOKI_ORIGIN: http://loki:3100
-      PLOW_ETL_LOKI_TENANT: ${PLOW_ETL_LOKI_TENANT:-plow-fixture}
     secrets:
       - plow_pg_writer
   plow-etl-register:
