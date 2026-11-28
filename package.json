@@ -22,5 +22,8 @@
     "web-tree-sitter": "0.25.10",
     "yaml": "2.9.0"
   },
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@restatedev/restate-sdk": "1.10.0"
+  }
 }
