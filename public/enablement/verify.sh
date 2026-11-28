@@ -1,6 +1,8 @@
 set -euo pipefail
 
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+mode=${1:-}
+if [[ $mode == --push ]]; then shift; fi
 revision=$(git rev-parse --verify --end-of-options "${1:-HEAD}^{commit}")
 work=$(mktemp -d /tmp/apparent-dev-plow-public-XXXXXX)
 printf 'Public verification for %s\nEvidence directory %s\n' "$revision" "$work"
@@ -9,6 +11,7 @@ bash public/enablement/build.sh "$revision" > "$work/site.tar.gz"
 bash public/enablement/build.sh "$revision" > "$work/repeated.tar.gz"
 cmp "$work/site.tar.gz" "$work/repeated.tar.gz"
 sha256sum "$work/site.tar.gz"
+if [[ $mode == --push ]]; then exit 0; fi
 tar -xzf "$work/site.tar.gz" -C "$work"
 
 site="$work/public"
