@@ -1,0 +1,189 @@
+import Base
+import ./json.bend as W
+import ./evidence.bend as E
+import ./classify.bend as C
+
+type Claim is Data:
+  Missing{}
+  Known{value: Nat}
+  Disputed{}
+
+type TextClaim is Data:
+  Absent{}
+  AssertedText{value: String}
+  Clash{}
+
+type Plan is Data:
+  NoPlan{}
+  Plan{facts: C.Syntax, signature: String}
+  PlanClash{}
+
+type Identity is Data:
+  Identity{source: String, sessionId: String, invocationId: String}
+
+type Call is Data:
+  Call{id: Identity, thread: TextClaim, clockKind: TextClaim, category: TextClaim, plan: Plan,
+    start: Claim, end: Claim, reported: Claim, eventConflict: Bool, visible: Bool, receipts: Map<&2, E.Receipt>}
+
+def claim(+previous: Claim, +next: Maybe<&2, Nat>) -> Claim:
+  match previous next:
+    case Disputed{} _: Disputed{}
+    case _ None{}: previous
+    case Missing{} Some{value}: Known{value}
+    case Known{x} Some{+y}: Bool.pick(Claim, Nat.is_eq(x, y), Known{y}, Disputed{})
+
+def endpoint(previous: Claim, +next: Maybe<&2, Nat>, +conflict: Bool) -> Claim:
+  match next:
+    case Some{_}: Bool.pick(Claim, conflict, Disputed{}, claim(previous, next))
+    case None{}: previous
+
+def text_claim(+previous: TextClaim, +next: String) -> TextClaim:
+  match previous next:
+    case Clash{} _: Clash{}
+    case _ "": previous
+    case Absent{} _: AssertedText{next}
+    case AssertedText{x} _: Bool.pick(TextClaim, String.eq(x, next), AssertedText{next}, Clash{})
+
+def text_value(claim: TextClaim) -> String:
+  match claim:
+    case AssertedText{value}: value
+    case _: ""
+
+def binding(+explicit: TextClaim, +other: TextClaim) -> TextClaim:
+  match explicit:
+    case Absent{}: other
+    case _: explicit
+
+def plan_parts(commands: List<&2, C.Command>, +parts: List<&2, String>) -> String:
+  match commands:
+    case []: String.concat(List.reverse(&2, String, parts))
+    case C.Command{label, executed} <> rest:
+      +key = W.key(label, Bool.pick(String, executed, "1", "0"))
+      plan_parts(rest, key <> parts)
+
+def syntax_key(syntax: C.Syntax) -> String:
+  match syntax:
+    case C.Syntax{group, commands}: plan_parts(commands, [W.key_part(group)])
+
+def plan(+previous: Plan, +next: C.Syntax) -> Plan:
+  match previous next:
+    case PlanClash{} _: PlanClash{}
+    case _ C.Syntax{"", []}: previous
+    case NoPlan{} _: Plan{next, syntax_key(next)}
+    case Plan{_, seen} _:
+      +key = syntax_key(next)
+      Bool.pick(Plan, String.eq(key, seen), Plan{next, key}, PlanClash{})
+
+def observation_window(first: Maybe<&2, Nat>, last: Maybe<&2, Nat>, +from: Nat, +to: Nat) -> Bool:
+  match first last:
+    case Some{+a} Some{+b}: Bool.and(Nat.is_lt(from, b), Bool.and(Nat.is_le(a, to), Nat.is_le(a, b)))
+    case _ _: False{}
+
+def in_window(+at: Maybe<&2, Nat>, +from: Nat, +to: Nat) -> Bool:
+  observation_window(at, at, from, to)
+
+def as_of(at: Maybe<&2, Nat>, to: Nat) -> Bool:
+  match at:
+    case Some{x}: Nat.is_le(x, to)
+    case None{}: True{}
+
+def source_clock(+at: Maybe<&2, Nat>, to: Nat) -> Maybe<&2, Nat>:
+  Bool.pick(Maybe<&2, Nat>, as_of(at, to), at, None{})
+
+def clock_key(at: Maybe<&2, Nat>) -> String:
+  match at:
+    case Some{x}: W.key_part(Nat.show(x))
+    case None{}: "0:"
+
+def signature(event: E.InvocationEvent) -> String:
+  match event:
+    case E.InvocationEvent{_, session, invocation, _, E.Receipt{_, kind, _}, _, start, end, reported, _, _, _}:
+      String.concat([W.key_part(session), W.key_part(invocation), W.key_part(kind),
+        clock_key(start), clock_key(end), clock_key(reported)])
+
+def event_key(event: E.InvocationEvent) -> String:
+  match event:
+    case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _}: W.key(source, id)
+
+def receipt_key(receipt: E.Receipt) -> String:
+  match receipt:
+    case E.Receipt{id, kind, Some{E.Reference{_, source, hour, timestamp, digest}}}:
+      String.concat([W.key_part(id), W.key_part(kind), W.key_part(source), W.key_part(hour), W.key_part(timestamp), digest])
+    case E.Receipt{id, kind, None{}}: W.key(id, kind)
+
+def update_index(found: Map<&2, TextClaim> & TextClaim, key: String, value: String) -> Map<&2, TextClaim>:
+  match found:
+    case (index, previous): Map.set(&2, TextClaim, index, key, text_claim(previous, value))
+
+def index_event(+event: E.InvocationEvent, table: Map<&2, TextClaim>) -> Map<&2, TextClaim>:
+  +key = event_key(event)
+  update_index(Map.get(TextClaim, Absent{}, table, key), key, signature(event))
+
+def text_conflict(found: Map<&2, TextClaim> & TextClaim) -> Bool:
+  match found:
+    case (_, AssertedText{_}): False{}
+    case _: True{}
+
+def conflict(table: Map<&2, TextClaim>, event: E.InvocationEvent) -> Bool:
+  text_conflict(Map.get(TextClaim, Absent{}, table, event_key(event)))
+
+def invocation_key(+id: Identity) -> String:
+  match id:
+    case Identity{source, session, invocation}: String.concat([W.key_part(source), W.key_part(session), invocation])
+
+def empty(id: Identity) -> Call:
+  Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
+    False{}, False{}, Map.new(&2, E.Receipt)}
+
+def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
+  match prior event:
+    case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts}
+         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax}:
+      Call{key, text_claim(thread, owner), text_claim(clock, kind), text_claim(category, label), plan(facts, syntax),
+        endpoint(began, source_clock(start, to), conflict), endpoint(ended, source_clock(end, to), conflict),
+        endpoint(duration, reported, conflict), Bool.or(collided, conflict), Bool.or(visible, in_window(at, from, to)),
+        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref)}
+
+def update_calls(found: Map<&2, Call> & Call, key: String, event: E.InvocationEvent, conflict: Bool, from: Nat, to: Nat) -> Map<&2, Call>:
+  match found:
+    case (table, previous): Map.set(&2, Call, table, key, observe(previous, event, conflict, from, to))
+
+def pair(calls: Map<&2, Call>, +event: E.InvocationEvent, +conflict: Bool, from: Nat, to: Nat) -> Map<&2, Call>:
+  match event:
+    case E.InvocationEvent{source, session, invocation, _, _, _, _, _, _, _, _, _}:
+      +id : Identity = Identity{source, session, invocation}
+      +key = invocation_key(id)
+      update_calls(Map.get(Call, empty(id), calls, key), key, event, conflict, from, to)
+
+def clock_value(claim: Claim) -> Maybe<&2, Nat>:
+  match claim:
+    case Known{value}: Some{value}
+    case _: None{}
+
+def timing(start: Claim, end: Claim, reported: Claim, conflict: Bool) -> String:
+  match start end reported conflict:
+    case _ _ _ True{}: "conflicting_event_id"
+    case Disputed{} _ _ _: "conflicting_start"
+    case _ Disputed{} _ _: "conflicting_end"
+    case _ _ Disputed{} _: "conflicting_duration"
+    case Known{+a} Known{+b} Known{value} _:
+      +consistent = Nat.is_eq(Nat.sub(b, a), value)
+      Bool.pick(String, Nat.is_lt(b, a), "reversed_clock",
+        Bool.pick(String, consistent, "measured", "conflicting_duration"))
+    case Known{a} Known{b} _ _: Bool.pick(String, Nat.is_le(a, b), "measured", "reversed_clock")
+    case _ _ Known{_} _: "measured"
+    case Missing{} _ _ _: "missing_start"
+    case _ Missing{} _ _: "missing_end"
+    case _ _ _ _: "missing_clock"
+
+def duration(+start: Claim, +end: Claim, reported: Claim, status: String) -> Maybe<&2, Nat>:
+  match start end status:
+    case Known{a} Known{b} "measured": Some{Nat.sub(b, a)}
+    case _ _ "measured": clock_value(reported)
+    case _ _ _: None{}
+
+def runtime(start: Claim, end: Claim, full: Maybe<&2, Nat>, +from: Nat, +to: Nat) -> Maybe<&2, Nat>:
+  match start end full:
+    case Known{a} Known{b} Some{_}: Some{Nat.sub(Nat.min(b, to), Nat.max(a, from))}
+    case _ Known{b} Some{measured}: Some{Nat.min(measured, Nat.sub(Nat.min(b, to), from))}
+    case _ _ _: None{}
