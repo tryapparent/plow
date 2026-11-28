@@ -43,6 +43,7 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
   const pass = (...args: string[]) => {
     const result = git(...args);
     assert.equal(result.status, 0, result.stderr);
+    return result;
   };
   const reject = (message: RegExp) => {
     const result = git("commit", "-qm", "should reject");
@@ -67,8 +68,6 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
     for (const file of ["pre-commit", "check-comments.ts", "check-bend-paths.ts"]) {
       symlinkSync(fileURLToPath(new URL(file, import.meta.url)), join(cwd, ".githooks", file));
     }
-    write(".githooks/bend-exceptions.json", '{"Host fixture":[".githooks/bend-exceptions.json","renamed.ts","grün.ts"]}\n');
-    pass("add", ".githooks/bend-exceptions.json");
     pass("config", "core.hooksPath", ".githooks");
     write("a.ts", "// rejected on an unborn branch\nconst value = 1;\n");
     pass("add", "a.ts");
@@ -104,7 +103,7 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
     write("a.ts", "// legacy\nconst value = 2;\n");
     pass("add", "a.ts");
     write("a.ts", "// legacy\nconst value = 2;\n// unstaged only\n");
-    pass("commit", "-qm", "unchanged staged comment");
+    assert.match(pass("commit", "-qm", "unchanged staged comment").stderr, /Bend2 warning: "a.ts"/);
     pass("add", "a.ts");
     write("a.ts", "// legacy\nconst value = 2;\n");
     reject(/Added or modified comment/);
@@ -128,18 +127,10 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
     pass("commit", "-qm", "remove existing comment");
     write("policy.ts", "const value = 1;\n");
     pass("add", "policy.ts");
-    write(".githooks/bend-exceptions.json", '{"Unstaged exception":["policy.ts"]}\n');
-    reject(/Bend2 path check: "policy.ts"/);
-    pass("restore", "--", ".githooks/bend-exceptions.json");
-    pass("restore", "--staged", "policy.ts");
-    write(".githooks/bend-exceptions.json", '{"Fixture": [], "Fixture": ["policy.ts"]}\n');
-    pass("add", ".githooks/bend-exceptions.json");
-    reject(/Expected an exception registry with unique groups of path strings/);
-    pass("restore", "--staged", "--worktree", "--", ".githooks/bend-exceptions.json");
-    rmSync(join(cwd, "policy.ts"));
+    assert.match(pass("commit", "-qm", "Host file warns and commits").stderr, /Bend2 warning: "policy.ts"/);
     write("grün.ts", "const value = 1;\n");
     pass("add", "grün.ts");
-    pass("commit", "-qm", "Unicode exception path");
+    assert.match(pass("commit", "-qm", "Unicode path warns and commits").stderr, /Bend2 warning: "grün.ts"/);
     write("policy.bend", "def value() -> U32: 1\n");
     pass("add", "policy.bend");
     pass("commit", "-qm", "Bend2 feature");

@@ -50,7 +50,6 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     }
     write(".gitattributes", "collect/source/attempt.test.ts export-ignore\n");
     write(".githooks/check-comments.ts", "process.exit(0)\n");
-    write(".githooks/bend-exceptions.json", "{}\n");
     mkdirSync(join(cwd, ".githooks/policy"));
     for (const file of ["paths.bend", "rules.bend", "width.bend"]) {
       copyFileSync(new URL("./policy/" + file, import.meta.url), join(cwd, ".githooks/policy", file));
@@ -78,6 +77,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     commit("collect/source/attempt.test.ts");
     write("collect/source/attempt.test.ts", 'import "../../analyze/run.test.ts";\nprocess.exit(1)\n');
     const success = pass("push", "origin", "feature");
+    assert.match(success.stderr, /Bend2 warning: "collect\/source\/attempt.test.ts"/);
     assert.match(success.stderr, /checking collect analyze tests/);
     assert.match(success.stdout, /pushed snapshot test/);
     assert.doesNotMatch(success.stderr, /checking hook tests/);
