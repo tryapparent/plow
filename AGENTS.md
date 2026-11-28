@@ -38,10 +38,9 @@ The existing [collection](collect/README.md), [analysis](analyze/policy/README.m
 
 ## Bend2 is the implementation language
 
-- Use Bend2 by default for authored code. Implement all Plow product behavior in Bend2. This includes pairing, correlation, filtering, classification, validation of evidence, state updates, selection and ranking, attribution, and metric calculations. Apply this rule to new code and migrate the complete decision when changing existing behavior.
+- Implement in Bend2 wherever possible. This includes pairing, correlation, filtering, classification, validation of evidence, state updates, selection and ranking, attribution, and metric calculations. Apply this rule to new code and migrate the complete decision when changing existing behavior.
 - Keep host code to external I/O, foreign-format decoding and encoding, compiler wiring, and the Grafana SDK. Make domain decisions in Bend2.
-- If the pinned compiler or runtime blocks a required Bend2 implementation, record the exact limitation and affected behavior. Get an explicit scope decision before adding a host-language implementation of that product behavior.
-- Keep non-Bend host and tooling exceptions in the [exact-path registry](.githooks/bend-exceptions.json). New exceptions require an explicit decision and a concrete reason. The commit and push hooks check new paths.
+- Use another language only when Bend2 cannot implement the requirement. Record the specific limitation beside the owning code. Git hooks warn when changed implementation files use another language.
 - Review every changed host branch for misplaced product decisions. Exercise the compiled Bend2 code through the real entry point before claiming completion. Keep generated modules out of Git.
 
 ## Evidence and privacy
