@@ -4,13 +4,24 @@ Plow is a public MIT-licensed project for observing how coding-agent work reache
 
 ## Ownership
 
-Plow is the agent observability value stream. See [the architecture](ARCHITECTURE.md) for the repository boundaries.
+Plow delivers agent observability through five value streams. The following roots are the target for new work and the staged migration of existing capabilities.
 
-- [Collection](collect/README.md) uses Grafana Alloy as the primary collector. Use native Alloy receivers where they support the source. Keep source adapters focused on protocols and formats Alloy cannot read directly, and feed their output through Alloy.
-- [Analysis](analyze/policy/README.md) owns evidence identity, pairing, coverage, and timing decisions. The [Grafana data source](analyze/datasource/README.md) handles bounded source reads and frames the result.
-- [Grafana](grafana/README.md) owns the dashboards and provisioning. [Infrastructure](infra/lgtm/README.md) owns the reproducible Compose candidate.
+| Root | Owns |
+| --- | --- |
+| `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and foreign-format syntax decoding. Prefer native Alloy receivers. Keep custom readers focused on unsupported protocols and formats. |
+| `transform/` | Bend2 modules for evidence identity, pairing, classification, coverage, and runtime rankings. Keep the modules and their input and output shapes together. |
+| `load/` | PostgreSQL execution records and ranking snapshots, migrations, transactional publication, and replay-safe writes. |
+| `dashboard/` | Grafana panels, datasources, provisioning, access, and run drill-down. Use native Grafana controls and read prepared results for ETL views. |
+| `public/` | The public site, its assets, and its delivery. |
+| `platform/` | Shared Restate runtime, handoffs between stage entry points, assembled Compose stack, and end-to-end integration checks. |
 
-Use native Grafana dashboards and controls. Keep evidence decisions in Bend2.
+Keep stage interfaces beside the code that provides them. Use published stage interfaces for cross-stream access. Platform coordinates stage calls and retries. The streams own their domain decisions and data.
+
+Alloy writes source evidence to Loki. Restate triggers processing from a source reference after the write is acknowledged. The handler reads the evidence, invokes Bend2, and passes prepared facts to Load. PostgreSQL publishes executions and ranking snapshots for read-only Grafana queries. Preserve source identities, clocks, and coverage through the handoffs. Tempo and Mimir continue to provide traces and host metrics.
+
+Each stream owns tests next to its code and its build, CI, deploy, and `verify.sh` entry points under `enablement/`. Record user-facing verification recipes in `enablement/verification.json`. Keep root CI workflows thin and route them to owner entry points. Keep the Restate SDK, database driver, and syntax decoder outside `transform/`. All authored transformation code is Bend2.
+
+The existing [collection](collect/README.md), [analysis](analyze/policy/README.md), [dashboard](grafana/README.md), and [Compose](infra/lgtm/README.md) paths serve current entry points during migration. Move each capability with its callers, tests, deployment inputs, and path checks. Update the [architecture](ARCHITECTURE.md) as the layout lands. Use owner-local deployment files and `platform/` for shared runtime wiring. Retire root `infra/` after its consumers have moved.
 
 ## Infrastructure as code
 
