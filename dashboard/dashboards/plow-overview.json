@@ -184,7 +184,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "One row per thread active at the overview cutoff. Each band shows an observed phase. Blank spans have no observed phase. The panel link shows individual observation times.",
+      "description": "Threads active at the displayed cutoff and last-seen threads whose status is unknown. Bands show only phases with observed start and end times. The panel link shows individual observation times.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -199,20 +199,35 @@
           "mappings": [
             {
               "options": {
-                "Admission wait": {
+                "admission": {
                   "color": "#98775c",
                   "index": 0,
                   "text": "Admission wait"
                 },
-                "Agent work": {
+                "provider": {
                   "color": "#8da46d",
                   "index": 1,
                   "text": "Agent work"
                 },
-                "CI": {
+                "waiting_for_approval": {
                   "color": "#d6ae68",
                   "index": 2,
-                  "text": "CI"
+                  "text": "Waiting for approval"
+                },
+                "waiting_for_input": {
+                  "color": "#a58eb1",
+                  "index": 3,
+                  "text": "Waiting for input"
+                },
+                "background_working": {
+                  "color": "#69959a",
+                  "index": 4,
+                  "text": "Background work"
+                },
+                "background_monitoring": {
+                  "color": "#8391a0",
+                  "index": 5,
+                  "text": "Background monitoring"
                 }
               },
               "type": "value"
@@ -253,7 +268,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT coalesce(p.phase_start, t.observed_at) AS time, coalesce(p.phase_end, t.observed_at) AS timeend,\n       t.thread_key AS \"Thread key\", coalesce(nullif(t.title, ''), t.thread_key) AS \"Thread\", p.phase AS \"Phase\"\nFROM plow_read.overview_active_threads t\nLEFT JOIN plow_read.overview_thread_phases p\n  ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n AND p.phase_end >= $__timeFrom() AND p.phase_start <= $__timeTo()\nWHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  AND (p.phase_start IS NOT NULL OR t.observed_at BETWEEN $__timeFrom() AND $__timeTo())\nORDER BY time, t.thread_key",
+          "rawSql": "SELECT coalesce(p.phase_start, t.observed_at) AS time, coalesce(p.phase_end, t.observed_at) AS timeend,\n       t.thread_key AS \"Thread key\", coalesce(nullif(t.title, ''), t.thread_key)\n       || CASE WHEN t.status = 'unknown' THEN ' · Status unknown' ELSE '' END AS \"Thread\", p.phase AS \"Phase\"\nFROM plow_read.overview_active_threads t\nLEFT JOIN plow_read.overview_thread_phases p\n  ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n AND p.phase_end >= $__timeFrom() AND p.phase_start <= $__timeTo()\nWHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  AND (p.phase_start IS NOT NULL OR t.observed_at BETWEEN $__timeFrom() AND $__timeTo())\nORDER BY time, t.thread_key, p.phase_index",
           "refId": "A"
         }
       ],

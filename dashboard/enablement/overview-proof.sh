@@ -21,8 +21,9 @@ overview_query plow-overview 12 overview-runtime | jq -e '
   and .Runtime == [48,12,36] and ._category == ["4167656e7420776f726b","4167656e7420776f726b","4349"]
 ' > /dev/null
 overview_query plow-overview 13 overview-threads | jq -e '
-  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown"] and .Thread == ["Fixture thread","Fixture thread","Fixture thread","Fixture thread without a phase"]
-  and .Phase == ["Admission wait","Agent work","Agent work",null] and (.time[1] > .timeend[0])
+  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown"]
+  and .Thread == ["Fixture thread","Fixture thread","Fixture thread","Fixture thread without a phase · Status unknown"]
+  and .Phase == ["admission","provider","provider",null] and (.time[1] > .timeend[0])
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
   .Operation == ["Shell work","Hosted execution","Editing","Unmeasured operation"]
@@ -30,7 +31,7 @@ overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
 ' > /dev/null
 overview_query plow-overview 10 overview-cutoff | jq -e '.cutoff | length == 1 and all(endswith(" UTC"))' > /dev/null
 overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
-  .["Status at cutoff"] == ["running","running","running"]
+  .["Status at cutoff"] == ["running","waiting_for_approval","unknown"]
   and (.["Observed at"] | length == 3) and (.["Overview cutoff"] | unique | length == 1)
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-pinned 61 | jq -e '.Operation == ["Old operation"] and .Runtime == [1200000]' > /dev/null

@@ -211,7 +211,54 @@
       },
       "fieldConfig": {
         "defaults": {},
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status at cutoff"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "starting": {
+                        "index": 0,
+                        "text": "Starting"
+                      },
+                      "running": {
+                        "index": 1,
+                        "text": "Running"
+                      },
+                      "waiting_for_approval": {
+                        "index": 2,
+                        "text": "Waiting for approval"
+                      },
+                      "waiting_for_input": {
+                        "index": 3,
+                        "text": "Waiting for input"
+                      },
+                      "background_working": {
+                        "index": 4,
+                        "text": "Background work"
+                      },
+                      "background_monitoring": {
+                        "index": 5,
+                        "text": "Background monitoring"
+                      },
+                      "unknown": {
+                        "index": 6,
+                        "text": "Unknown"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "links": []
     }

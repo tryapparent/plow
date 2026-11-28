@@ -36,7 +36,8 @@ CREATE TABLE plow_read.overview_thread_phases (
   thread_key text NOT NULL,
   phase text,
   phase_start timestamptz,
-  phase_end timestamptz
+  phase_end timestamptz,
+  phase_index bigint NOT NULL
 );
 
 INSERT INTO plow_read.overview_snapshots
@@ -58,15 +59,15 @@ INSERT INTO plow_read.overview_operations VALUES
 INSERT INTO plow_read.overview_active_threads VALUES
   (61, 'fixture-old', 'Old thread', 'running', now() - interval '3 hours'),
   (63, 'fixture-a', 'Fixture thread', 'running', now() - interval '1 second'),
-  (63, 'fixture-b', 'Fixture thread', 'running', now() - interval '1 second'),
-  (63, 'fixture-unknown', 'Fixture thread without a phase', 'running', now() - interval '1 second');
+  (63, 'fixture-b', 'Fixture thread', 'waiting_for_approval', now() - interval '1 second'),
+  (63, 'fixture-unknown', 'Fixture thread without a phase', 'unknown', now() - interval '70 seconds');
 
 INSERT INTO plow_read.overview_thread_phases VALUES
-  (61, 'fixture-old', 'Agent work', now() - interval '20 minutes', now() - interval '10 minutes'),
-  (63, 'fixture-a', 'Admission wait', now() - interval '20 minutes', now() - interval '15 minutes'),
-  (63, 'fixture-a', 'Agent work', now() - interval '12 minutes', now() - interval '1 minute'),
-  (63, 'fixture-b', 'Agent work', now() - interval '9 minutes', now() - interval '2 minutes'),
-  (63, 'fixture-b', 'CI', now() - interval '1 minute', NULL);
+  (61, 'fixture-old', 'provider', now() - interval '20 minutes', now() - interval '10 minutes', 1),
+  (63, 'fixture-a', 'admission', now() - interval '20 minutes', now() - interval '15 minutes', 1),
+  (63, 'fixture-a', 'provider', now() - interval '12 minutes', now() - interval '1 minute', 2),
+  (63, 'fixture-b', 'provider', now() - interval '9 minutes', now() - interval '2 minutes', 1),
+  (63, 'fixture-b', 'waiting_for_approval', now() - interval '1 minute', NULL, 2);
 
 GRANT SELECT ON plow_read.overview_snapshots, plow_read.latest_overview, plow_read.overview_operations,
   plow_read.overview_active_threads, plow_read.overview_thread_phases TO plow_reader;
