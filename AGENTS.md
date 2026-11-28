@@ -43,6 +43,12 @@ Do not write new unit tests. Verify changes through the real entry points using 
 
 Put new capabilities in their owning directories and enable them by default. Fixes can stay in the [legacy paths](ARCHITECTURE.md#target-ownership) without requiring a move in the same PR. When moving a capability, carry its callers, tests, deployment inputs, and path checks. Update [Architecture](ARCHITECTURE.md) as the layout lands. Use owner-local deployment files and `platform/` for shared wiring. Retire root `infra/` after its consumers have moved.
 
+## Feature maps
+
+Read the owning stream’s `features.json` before changing or verifying a feature. Use its names to identify the affected behavior, follow the entry point, and check the expected result with the linked verification. Describe features from a user’s or operator’s perspective. Update the map in the same PR when a feature is added, changed, renamed, or removed.
+
+[Extract](extract/features.json) · [Transform](analyze/features.json) · [Load](load/features.json) · [Dashboard](grafana/features.json) · [Public](public/features.json) · [Platform](infra/features.json). Transform, Dashboard, and Platform keep their maps beside their current entry points during migration and move them with those entry points.
+
 ## Infrastructure as code
 
 - Define all Plow infrastructure in version-controlled code and configuration. Cover services and containers, systemd units and timers, deployment workflows, runtime configuration schemas, persistent storage, networking, DNS, TLS, access policies, and monitoring. Use the tooling appropriate to each component, including tracked systemd units for host services and Compose for services deployed through Compose.
@@ -81,7 +87,8 @@ Put explanations in visible Markdown documentation. Staged code and configuratio
 
 - Verify the changed entry point. Record the commands, evidence, and any gaps. When user-facing behavior changes, update the owning stream’s `enablement/verification.json` in the same PR with reproduction steps and the expected result.
 - For dashboard changes, inspect the actual build at representative desktop widths, in affected themes, and with relevant keyboard paths and data states. Use the approved design reference when available. Include a screenshot in the handoff. Phone and mobile-width checks apply only when requested.
-- Merge the eligible PR and confirm CI passed on the exact commit landed on `main`. Use CI/CD results for applicable Clanker rollout verification. Link the passing CI run and the relevant verification recipe in the handoff.
+- Merge the eligible PR and confirm CI passed on the exact commit landed on `main`.
+- Ship the change to the intended user surface through its normal delivery path. Confirm delivery from CI/CD when the change requires a rollout. Link the passing CI run, delivery evidence when applicable, and the relevant verification recipe in the handoff.
 
 Assigned implementation work authorizes merging eligible PRs and the existing automatic Clanker rollout. Follow checks and review, and resolve in-scope blockers. Issue links and PR keywords such as `Closes` and `Refs` are optional.
 
