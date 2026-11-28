@@ -4,13 +4,31 @@
       "name": "Runtime ranking and source evidence on loopback",
       "command": "bash dashboard/enablement/verify.sh",
       "evidence": "Provisioned Grafana routes and Viewer and Grafana MCP frame parity against synthetic PostgreSQL rows, including rank order, coverage, cutoff, an empty publication, pinned source identity and Compose reapply.",
-      "requires": ["Docker Compose v2.20 or newer", "Node.js 22", "curl", "jq", "openssl"]
+      "requires": [
+        "Docker Compose v2.20 or newer",
+        "Node.js 22",
+        "curl",
+        "jq",
+        "openssl"
+      ]
     },
     {
       "name": "Linked GitHub CI steps on loopback",
       "command": "bash infra/lgtm/check.sh",
       "evidence": "Run the synthetic exact-attempt fixture and inspect the provisioned Linked CI timeline for the measured step and its runner-log link.",
       "fixture": "dashboard/legacy/README.md#github-actions-step-drill-down"
+    },
+    {
+      "name": "Protected Viewer and MCP socket on loopback",
+      "command": "npm ci --prefix dashboard/access --ignore-scripts && bash dashboard/access/check.sh",
+      "evidence": "Isolated Grafana Access and Tailscale authentication, denied claims, successful Viewer queries, and a read-only MCP socket query after Compose reapply.",
+      "requires": [
+        "Docker Compose v2.20 or newer",
+        "Node.js 22",
+        "curl",
+        "jq",
+        "openssl"
+      ]
     }
   ]
 }
