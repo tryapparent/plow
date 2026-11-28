@@ -5,18 +5,19 @@ type Suites is Data:
   Selected{directories: List<&2, String>}
 
 def default_suites() -> List<&2, String>:
-  ["hooks", "collect", "analyze"]
+  ["hooks", "extract", "analyze"]
 
 def owner_directories() -> List<&2, String>:
-  ["collect", "analyze", "tooling"]
+  ["extract", "analyze", "tooling"]
 
 def select_scope(+scope: String, +rest: Suites) -> Suites:
   match rest:
     case Invalid{}: Invalid{}
     case Selected{+directories}:
       Bool.pick(Suites, String.eq(scope, "hooks"), Selected{".githooks" <> "tooling/tests" <> directories},
-        Bool.pick(Suites, Bool.or(String.eq(scope, "collect"), String.eq(scope, "analyze")),
-          Selected{scope <> directories}, Invalid{}))
+        Bool.pick(Suites, Bool.or(String.eq(scope, "extract"), String.eq(scope, "collect")),
+          Selected{"extract/readers" <> directories},
+          Bool.pick(Suites, String.eq(scope, "analyze"), Selected{scope <> directories}, Invalid{})))
 
 def collect_suites(scopes: List<&2, String>) -> Suites:
   match scopes:
@@ -39,7 +40,7 @@ def owner_grammar(+extension: String) -> String:
 
 def local_import(+owner: String, target: String, target_owner: String) -> Bool:
   Bool.or(String.eq(owner, target_owner),
-    Bool.and(String.eq(target, "tooling/bend.ts"), Bool.or(String.eq(owner, "collect"), String.eq(owner, "analyze"))))
+    Bool.and(String.eq(target, "tooling/bend.ts"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "analyze"))))
 
 def disallowed_specifier(+value: String) -> Bool:
   Bool.or(String.is_empty(value), Bool.or(String.contains(value, "\\"),

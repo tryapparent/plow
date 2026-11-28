@@ -3,7 +3,7 @@ import { closeSync, constants, fstatSync, lstatSync, mkdtempSync, openSync, read
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseArgs } from "node:util";
-import { buildPolicy, loadPolicy } from "../../tooling/bend.ts";
+import { buildPolicy, loadPolicy } from "../../../tooling/bend.ts";
 
 type List<T> = { $: "Nil" } | { $: "Con"; head: T; tail: List<T> };
 type ReplayEvent = { $: "ReplayEvent"; name: string; at: string; conversation: string; turn: string;

@@ -20,7 +20,7 @@
       "name": "Most-read files",
       "entryPoint": "Enable local T3 file actions and open Most-read files in Activity.",
       "expectedResult": "The ranking reports files observed in supported read operations.",
-      "verification": "collect/README.md#local-t3-file-actions"
+      "verification": "extract/readers/README.md#local-t3-file-actions"
     },
     {
       "id": "invocation-runtime-ranking",

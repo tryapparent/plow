@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isAbsolute, join } from "node:path";
-import { publish, scopeArg } from "../../collect/fixture.ts";
+import { publish, scopeArg } from "../readers/fixture.ts";
 import { decodeAntigravity } from "./antigravity.ts";
 import { decodeClaude } from "./claude.ts";
 import { object } from "./wire.ts";

@@ -1,21 +1,21 @@
 # Historical fixture collection
 
-The [Extract interface](../extract/README.md) documents the Alloy-owned routing and the Loki-to-Restate handoff. The commands below are the established source readers.
+The [Extract interface](../README.md) documents the Alloy-owned routing and the Loki-to-Restate handoff. The commands below are the established source readers.
 
 The fixture projector reads the two files in [fixtures](fixtures/) and writes normalized, newline-delimited JSON to a private candidate spool. The TypeScript host decodes JSON and ISO timestamps, calls the compiled policy, and writes files. [Bend2](project.bend) checks identifiers and clocks, binds Codex events to the observed session, and constructs a fresh allowlisted JSON body. Filename, working directory, prompt, tool name, arguments, and output stay out of the spool.
 
 Codex event IDs are the session plus the original one-based line number. Replaying the same retained input preserves each ID. The fixture assumes one append-only rollout per session and makes no identity claim for rewritten or forked files. It omits malformed or unbound events and rejects conflicting session metadata before writing the spool. The T3 fixture declares the native session binding directly.
 
-Alloy reads the spool with file positions and an OTLP sending queue on its named data volume. Its [River configuration](../extract/alloy/config.txt) maps normalized clocks onto OTLP timestamps and adds observation time and identifiers as metadata. The T3 record is indexed at run completion. The low-cardinality resource attribute `plow_source` becomes a Loki stream label. High-cardinality identifiers stay in the JSON and in structured metadata. The tracked file uses a text extension for repository syntax checking and is mounted as `config.alloy`.
+Alloy reads the spool with file positions and an OTLP sending queue on its named data volume. Its [River configuration](../alloy/config.txt) maps normalized clocks onto OTLP timestamps and adds observation time and identifiers as metadata. The T3 record is indexed at run completion. The low-cardinality resource attribute `plow_source` becomes a Loki stream label. High-cardinality identifiers stay in the JSON and in structured metadata. The tracked file uses a text extension for repository syntax checking and is mounted as `config.alloy`.
 
 Run the focused projector test and the Compose fixture proof from the repository root.
 
 ```sh
-node --experimental-transform-types --test collect/fixture.test.ts
+node --experimental-transform-types --test extract/readers/fixture.test.ts
 bash infra/lgtm/check.sh
 ```
 
-The projector uses Node 22 and [the pinned compiler bootstrap](../tooling/bend.ts), including its Bend Base, JSON and Bytes package pins. Keep or move that bootstrap and bundle when retiring the prototype tooling. The fixture path requires no SQLite, legacy collector, React dashboard, or custom MCP server. The fixture exercises the shape consumed by Alloy and Loki.
+The projector uses Node 22 and [the pinned compiler bootstrap](../../tooling/bend.ts), including its Bend Base, JSON and Bytes package pins. Keep or move that bootstrap and bundle when retiring the prototype tooling. The fixture path requires no SQLite, legacy collector, React dashboard, or custom MCP server. The fixture exercises the shape consumed by Alloy and Loki.
 
 
 ## One T3 run
@@ -24,10 +24,10 @@ Use an existing read-scoped bearer file. The adapter reads the latest bounded pr
 
 ```sh
 PLOW_T3_ORIGIN=https://t3.example.invalid PLOW_T3_READ_TOKEN_FILE=/private/t3-read-token \
-  node collect/t3/read.ts THREAD_ID RUN_ID
+  node extract/readers/t3/read.ts THREAD_ID RUN_ID
 ```
 
-`node --test collect/t3/read.test.ts` exercises the CLI and authentication against a synthetic HTTP origin.
+`node --test extract/readers/t3/read.test.ts` exercises the CLI and authentication against a synthetic HTTP origin.
 
 ## Continuous capture and retained history
 
@@ -79,7 +79,7 @@ proves that a terminal run has one active attempt and one strong Codex root
 turn. The attempt’s original native session must agree with the strong
 provider-thread binding. The collector emits an empty value when this chain
 is missing, disagrees or exceeds its bounds. Existing run clocks and session
-bindings remain available for tool history. See [the trace lookup](../dashboard/legacy/traces.md#activity-and-run-links).
+bindings remain available for tool history. See [the trace lookup](../../dashboard/legacy/traces.md#activity-and-run-links).
 
 ### Replay previously staged history
 
@@ -96,7 +96,7 @@ PLOW_CAPTURE_SPOOL=/private/plow/runtime/spool node --input-type=module <<'JS'
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { publish } from "./collect/fixture.ts";
+import { publish } from "./extract/readers/fixture.ts";
 
 const root = process.env.PLOW_CAPTURE_SPOOL ?? "";
 if (!isAbsolute(root)) throw Error("Set an absolute private capture spool");
@@ -187,7 +187,7 @@ separately to `/spool/health/*.jsonl` with the common collector schema. Health
 heartbeats report staged records and authorized file or thread inventory, as
 available. They carry no raw errors, source URLs, file paths or credentials.
 
-Run `node --test collect/fixture.test.ts collect/t3/read.test.ts` for source
+Run `node --test extract/readers/fixture.test.ts extract/readers/t3/read.test.ts` for source
 restart, active arrivals, cursor exhaustion, failure and archive replay.
 Run `bash infra/lgtm/check.sh` for a recent-first insert followed by an event
 from three days earlier, then verify that both exact event times are readable.
@@ -195,7 +195,7 @@ from three days earlier, then verify that both exact event times are readable.
 ## Local T3 file actions
 
 Set `PLOW_T3_PROVIDER_LOGS` to an absolute path to the T3 provider log directory
-on the Docker host. Use a separate [loopback Compose project](../infra/lgtm/README.md)
+on the Docker host. Use a separate [loopback Compose project](../../infra/lgtm/README.md)
 with its own volumes. Leave the variable unset on shared deployments. The
 directory mounts read-only and Alloy uses its persistent file positions to
 read `events.*.log` and numbered rotations. The default mount exposes no logs.

@@ -3,7 +3,7 @@ import { basename, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { createGunzip, createZstdDecompress } from "node:zlib";
 import { setTimeout as wait } from "node:timers/promises";
-import { buildPolicy, loadPolicy } from "../tooling/bend.ts";
+import { buildPolicy, loadPolicy } from "../../tooling/bend.ts";
 
 type Step = { $: "Step"; session: string; line: string } | { $: "Rejected" };
 type Projection = {

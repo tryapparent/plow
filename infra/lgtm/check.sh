@@ -21,7 +21,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-node --experimental-transform-types collect/fixture.ts "$PLOW_LGTM_WORKDIR"
+node extract/readers/fixture.ts "$PLOW_LGTM_WORKDIR"
 openssl rand -hex 24 > "$PLOW_LGTM_WORKDIR/grafana-password"
 chmod 444 "$PLOW_LGTM_WORKDIR/grafana-password"
 

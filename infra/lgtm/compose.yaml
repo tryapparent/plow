@@ -2,7 +2,7 @@ x-capture: &capture
   image: ${PLOW_CAPTURE_IMAGE:-plow-capture:local}
   build:
     context: ../..
-    dockerfile: dashboard/deploy/grafana.Dockerfile
+    dockerfile: extract/readers/Dockerfile
     target: capture
   restart: ${PLOW_LGTM_RESTART:-no}
 
@@ -203,10 +203,10 @@ services:
       - alloy-data:/var/lib/alloy
   codex-live:
     <<: *codex-capture
-    command: ["node", "collect/fixture.ts", "--capture", "live"]
+    command: ["node", "extract/readers/fixture.ts", "--capture", "live"]
   codex-backfill:
     <<: *codex-capture
-    command: ["node", "collect/fixture.ts", "--capture", "backfill"]
+    command: ["node", "extract/readers/fixture.ts", "--capture", "backfill"]
   codex-trace-fanout:
     profiles: [codex-trace-fanout]
     image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
@@ -222,10 +222,10 @@ services:
     command: ["--config=/etc/plow.yaml", "--config=/etc/plow-fanout.yaml"]
   t3-live:
     <<: *t3-capture
-    command: ["node", "collect/t3/read.ts", "--capture", "live"]
+    command: ["node", "extract/readers/t3/read.ts", "--capture", "live"]
   t3-backfill:
     <<: *t3-capture
-    command: ["node", "collect/t3/read.ts", "--capture", "backfill"]
+    command: ["node", "extract/readers/t3/read.ts", "--capture", "backfill"]
 
 secrets:
   grafana_password:

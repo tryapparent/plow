@@ -19,7 +19,7 @@ Keep the manifest, source and checkpoint files private. Use a read-only snapshot
 ```
 
 ```sh
-node collect/trace-replay/main.ts --source "$archive" --manifest "$manifest"
+node extract/readers/trace-replay/main.ts --source "$archive" --manifest "$manifest"
 ```
 
 The window is half-open, at most 24 hours, and ends at or before the cutover. Each run admits up to 32 distinct native trace IDs. The SQLite reader uses the composite keys and takes one read transaction. Each candidate has a limit of 512 spans and 2,048 events. A trace with a retained span or event outside the window is skipped in full. The CLI reports the ordinal and counts for each candidate. A source-absent result means that exact ID was unavailable for the specified instance.
@@ -29,7 +29,7 @@ The window is half-open, at most 24 hours, and ends at or before the cutover. Ea
 Use one checkpoint directory per Tempo destination. Create it with mode 0700 and retain it for the replay and any recovery. Use direct Tempo OTLP and exact-query endpoints owned by the same Tempo instance and bound to IPv4 loopback in the CLI's network namespace. The existing Tempo config enables both listeners in its own container. Alloy's asynchronous relay is for live traffic. Replay needs the direct recipient so an HTTP response and a follow-up exact lookup describe the same write, and the historical provenance stays attached.
 
 ```sh
-node collect/trace-replay/main.ts --source "$archive" --manifest "$manifest" \
+node extract/readers/trace-replay/main.ts --source "$archive" --manifest "$manifest" \
   --apply --quiescent --query "$tempo_query" --ingest "$tempo_otlp" --checkpoint "$checkpoint"
 ```
 
@@ -50,7 +50,7 @@ The [Bend2 policy](policy.bend) owns evidence bounds, validation, redaction, cov
 ## Verification
 
 ```sh
-node --test collect/trace-replay/main.test.ts
+node --test extract/readers/trace-replay/main.test.ts
 ```
 
-For standalone verification, use the Tempo image digest in [the tracked Compose spec](../../infra/lgtm/compose.yaml) with [the tracked Tempo config](../../infra/lgtm/tempo.yaml). Bind ports 3200 and 4318 to disposable IPv4 loopback host ports and use fresh container storage. Run the same test with `PLOW_REPLAY_TEST_QUERY` and `PLOW_REPLAY_TEST_INGEST` set to those two isolated origins. The test writes synthetic data to the destination.
+For standalone verification, use the Tempo image digest in [the tracked Compose spec](../../../infra/lgtm/compose.yaml) with [the tracked Tempo config](../../../infra/lgtm/tempo.yaml). Bind ports 3200 and 4318 to disposable IPv4 loopback host ports and use fresh container storage. Run the same test with `PLOW_REPLAY_TEST_QUERY` and `PLOW_REPLAY_TEST_INGEST` set to those two isolated origins. The test writes synthetic data to the destination.

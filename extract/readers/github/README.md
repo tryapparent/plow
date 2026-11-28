@@ -21,7 +21,7 @@ Run the Node 22.18+ producer with a separate fine-grained token or externally ro
 Keep one writer per state root and use distinct aliases across instances. Pre-create state, spool and credential directories with private permissions. Use the tracked entry point from a read-only checkout. Mount state and spool writable by the runtime user. Mount the compiler and credential directory read-only. Each credential must be a regular file owned by the worker's effective UID with mode 0400 or 0600 and a maximum size of 4 KiB. Symlinks are rejected. The worker reopens each file at the start of every cycle, so the credential provider can rotate it with an atomic rename in the mounted directory.
 
 ```sh
-flock -n -F "$PLOW_GITHUB_STATE/writer.lock" node collect/github/main.ts
+flock -n -F "$PLOW_GITHUB_STATE/writer.lock" node extract/readers/github/main.ts
 ```
 
 Run with `--once` for one bounded cycle. It returns an error after writing health if every configured credential is unreadable. The continuous process yields 15 seconds between cycles. Requests have an 8 MiB body cap, a 10-second timeout and a shared two-minute cycle deadline. Each alias uses only its configured credential. An unreadable credential or denied API request affects the failing repository while other aliases continue to run. Rate limits suspend requests only for the affected repository, including across restarts. A rotated credential resumes when the relevant retry time arrives.
@@ -50,7 +50,7 @@ Health uses `/spool/health/github-<alias>-<unique>.jsonl` with `kind=collector_h
 
 ## Compose deployment
 
-The [Compose overlay](../../infra/lgtm/github.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.
+The [Compose overlay](../../../infra/lgtm/github.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.
 
 ```sh
 export PLOW_LGTM_WORKDIR=/private/plow/runtime
@@ -81,14 +81,14 @@ docker compose -p plow-grafana -f compose.yaml -f infra/lgtm/github.compose.yaml
 
 Retain `github-state`, the shared spool and Alloy storage for resume. Use the same overlay and `docker compose run --rm --no-deps github-collector --once` for a bounded run against an isolated state and spool.
 
-The [common Alloy configuration](../alloy/config.txt) reads the GitHub spool and indexes records by source time when present, partitioned by UTC hour for late-arriving history. Records without a source anchor use Alloy’s observation time. Both producer clocks remain in each record. A separate receiver sends health reports to the [Collection Health dashboard](../../dashboard/legacy/collection-health.md). [Alloy filelog settings](https://grafana.com/docs/alloy/latest/reference/components/otelcol/otelcol.receiver.filelog/) · [Loki ordering limits](https://grafana.com/docs/loki/latest/configure/)
+The [common Alloy configuration](../../alloy/config.txt) reads the GitHub spool and indexes records by source time when present, partitioned by UTC hour for late-arriving history. Records without a source anchor use Alloy’s observation time. Both producer clocks remain in each record. A separate receiver sends health reports to the [Collection Health dashboard](../../../dashboard/legacy/collection-health.md). [Alloy filelog settings](https://grafana.com/docs/alloy/latest/reference/components/otelcol/otelcol.receiver.filelog/) · [Loki ordering limits](https://grafana.com/docs/loki/latest/configure/)
 
 ## Verification
 
 ```sh
 npm ci --ignore-scripts
 npm run hooks:install
-node --test collect/github/history.test.ts
+node --test extract/readers/github/history.test.ts
 npm run verify -- collect
 ```
 
