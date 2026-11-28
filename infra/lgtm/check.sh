@@ -180,7 +180,7 @@ mkdir -m 0700 "$(dirname "$PLOW_MCP_TOKEN_FILE")"
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
 verify_mcp() {
   local dir=$PLOW_LGTM_WORKDIR
-  node platform/verification/grafana-mcp.ts "$dir/$1.json" "$dir/$2.json" "$dir/$3.json" --exact -p "plow-lgtm-${job,,}"
+  bash dashboard/enablement/verify.sh --mcp-probe "$dir/$1.json" "$dir/$2.json" "$dir/$3.json" --exact -p "plow-lgtm-${job,,}"
 }
 verify_mcp query analysis mcp
 
