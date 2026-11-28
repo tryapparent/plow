@@ -5,6 +5,7 @@ import { array, capturePolicy, checkpoint, health, ordered, publish, resume, sco
 import { buildPolicy, loadPolicy } from "../../../tooling/bend.ts";
 import { archived, bindings, list, missing, ms, object, read, repair, source, sourceURL, SourceError, text, timestamp,
   type Binding, type HistoryPolicy } from "./history.ts";
+import { stageThreadObservations, type ThreadObservationPolicy } from "./observations.ts";
 
 type Run = { $: "T3Run"; owner: string; id: string; started: string; completed: string; provider: string };
 type Policy = { t3_run(thread: string, requested: string, refs: List<Binding>, runs: List<Run>): string };
@@ -25,7 +26,7 @@ export async function projectT3Run(scratch: string, thread: string, requested: s
   return result;
 }
 
-type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & {
+type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & ThreadObservationPolicy & {
   operation(...fields: string[]): string;
   pr_link(...fields: string[]): string;
   page(previous: string, next: string, more: boolean): boolean;
@@ -114,8 +115,9 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
     try {
       const token = readFileSync(tokenFile, "utf8").trim();
       const inventory = await Promise.allSettled([
-        source(sourceURL("/api/orchestration/shell", origin), token, 64 << 20, "GET", 15_000),
-        archived(origin, token),
+        source(sourceURL("/api/orchestration/shell", origin), token, 64 << 20, "GET", 15_000)
+          .then(value => ({ value, observed: Date.now() })),
+        archived(origin, token).then(value => ({ value, observed: null })),
       ]);
       const targets = new Map<string, number>();
       for (const result of inventory) {
@@ -123,7 +125,9 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           reason = result.reason instanceof SourceError && [401, 403].includes(result.reason.status) ? "access" : "source_unavailable";
           continue;
         }
-        for (const entry of array(result.value.threads, 50_000)) {
+        const threads = array(result.value.value.threads, 50_000);
+        if (!backfill && result.value.observed !== null) stageThreadObservations(policy, spool, scope, threads, result.value.observed);
+        for (const entry of threads) {
           const id = text(entry.id);
           if (id.length > 512 || !/^[A-Za-z0-9](?:[A-Za-z0-9:_-]|%[A-Fa-f0-9]{2})*$/.test(id)) continue;
           const stamp = timestamp(entry.updatedAt) || timestamp(entry.createdAt) || 0;

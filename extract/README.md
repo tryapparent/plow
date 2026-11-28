@@ -22,6 +22,20 @@ Collector health remains on its separate tenant, and Codex live spans and retain
 
 `read` returns `{evidence, partial, referenceFound?}`. Each evidence row contains `reference`, the decoded JSON object as `record`, `metadata`, and optional `syntax`. The reader checks an exact reference independently when it falls outside the context window or the context scan did not return it. `referenceFound` reports wire-level presence, including presence of a line with invalid JSON. A non-object or unparseable line is omitted and makes the read partial. A well-formed but incomplete object passes through for Bend2 to interpret. If a query exhausts its page or byte budget, or more entries share an indexed nanosecond than the bounded exact query can verify, the adapter returns available evidence with `partial: true`. HTTP and envelope errors fail the operation so callers can retry. These interfaces perform transport and syntax work. Bend2 owns evidence identity, interpretation, attribution and coverage.
 
+## T3 thread observations
+
+The existing live T3 shell inventory poll writes version 1 `t3_thread_observation` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads and discovery keep their existing source selection.
+
+| Fields | Source and meaning |
+| --- | --- |
+| `schemaVersion`, `eventId`, `threadKey`, `threadId` | Version 1. The scoped thread key combines the configured source alias and native thread ID. An observation ID also includes its shell receipt time. |
+| `title`, `status`, `sessionUpdatedMs` | Shell title and native session status and revision clock. Native status is one of `idle`, `starting`, `running`, `ready`, `interrupted`, `stopped`, or `error`. A session must identify the same thread to supply its fields. Titles over 256 characters or matching credential markers are omitted. |
+| `turnId`, `turnState`, `turnRequestedMs`, `turnStartedMs`, `turnCompletedMs` | The shell's latest native turn and available phase endpoints. Native turn state is `running`, `interrupted`, `completed`, or `error`. |
+| `hasPendingApprovals`, `hasPendingUserInput`, `backgroundLiveness`, `archivedAtMs`, `settledAtMs`, `settledOverride` | The shell's contemporaneous liveness and lifecycle facts, when supplied. |
+| `observedMs`, `timestampMs`, `sourceRevisionMs` | Successful shell response receipt time, Loki indexing time (the same value), and the source thread revision from `updatedAt`. |
+
+Optional clocks and unsupported fields are null. False pending flags are preserved. The receipt does not replace native source clocks with guessed phase endpoints. Transform owns status precedence and freshness thresholds. Missing or stale receipts are unknown. Absence from a shell poll does not establish closure. Snapshot receipts are produced on the existing successful live shell poll, even when a thread's source revision is unchanged. The reader retains the existing 15-second delay between cycles, plus source and processing time. There is no historical reconstruction of thread state.
+
 ## Submission and replay
 
 After a positive Loki readback, [the handoff](handoff.ts) sends the reference to `POST /PlowEtl/source/send` with its stable `Idempotency-Key`. The HTTP success is Restate admission. The handler owns processing completion. File positions and the Alloy sending queue establish earlier transport checkpoints.

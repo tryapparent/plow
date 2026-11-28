@@ -9,6 +9,13 @@
       "verification": "extract/enablement/verification.json"
     },
     {
+      "id": "t3-thread-observations",
+      "name": "Current T3 thread observations",
+      "entryPoint": "Run the existing T3 live reader and include thread observations in Extract readback.",
+      "expectedResult": "Successful shell polls publish fresh versioned thread receipts with native status and phase facts. Missing fields remain unknown and ordinary reads keep their existing sources.",
+      "verification": "extract/enablement/verification.json"
+    },
+    {
       "id": "harness-evidence",
       "name": "Claude Code and Antigravity tool and usage evidence",
       "entryPoint": "Pipe retained or live provider JSONL to extract/harness/import.ts with a private Alloy spool.",

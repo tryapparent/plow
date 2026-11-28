@@ -9,6 +9,7 @@
   ],
   "evidence": [
     "Alloy/Loki startup and reapply",
+    "Opt-in T3 thread observation readback separated from ordinary discovery",
     "Packaged Codex backfill entry point in the Extract capture image",
     "original clocks and source labels",
     "Claude Code retained tool and cache usage receipts and Antigravity live headless receipts",
@@ -17,6 +18,10 @@
     "malformed and saturated readback",
     "Restate ingress contract and duplicate admission keys"
   ],
+  "threadObservations": {
+    "command": "node --test extract/readers/t3/observations.test.ts",
+    "expected": "Two existing live shell polls yield two receipts for a stable thread without additional history reads. Native values and unknown coverage are preserved."
+  },
   "workflowSteps": {
     "command": "node --test extract/readers/github/logs/workflow.test.ts",
     "expectedResult": "One exact attempt archive supplies a four-second cargo build step, a skipped step with unknown timing, and no raw runner output. Replay makes no second archive request."

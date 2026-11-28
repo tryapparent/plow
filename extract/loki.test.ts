@@ -137,6 +137,22 @@ test("loopback Alloy capture, Loki readback, and resumable Restate admission", {
     .filter(row => row.reference.labels.plow_source === "github_history"), rows => rows.length === 1);
   assert.equal(github[0].record.timestampMs, null);
 
+  const observationTime = Date.now();
+  await stage("t3-observations", [JSON.stringify({
+    kind: "t3_thread_observation", schemaVersion: 1, eventId: "fixture-shell-observation", threadKey: "fixture:thread-live",
+    status: "running", timestampMs: observationTime, observedMs: observationTime,
+  }).padEnd(140)]);
+  const options = { ...githubWindow, includeThreadObservations: true };
+  const overview = await eventually(() => read(options, loki),
+    result => result.evidence.some(row => row.reference.labels.plow_source === "t3_thread_observation"));
+  const snapshot = overview.evidence.find(row => row.record.eventId === "fixture-shell-observation")!;
+  assert.equal(snapshot.reference.timestampNs, String(BigInt(observationTime) * 1_000_000n));
+  const ordinary = await read(githubWindow, loki);
+  assert(!ordinary.evidence.some(row => row.reference.labels.plow_source === "t3_thread_observation"));
+  assert(!(await discover(githubWindow, loki)).references.some(reference => reference.labels.plow_source === "t3_thread_observation"));
+  const exactObservation = await read({ ...options, reference: snapshot.reference }, loki);
+  assert(exactObservation.referenceFound);
+
   const rows = retained.evidence.filter(row => row.record.kind === "function_call")
     .map(row => JSON.stringify(row.record));
   const prefix = '{"chunkId":"' + "a".repeat(64) + '",';
