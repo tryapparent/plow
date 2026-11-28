@@ -42,6 +42,10 @@ COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
 COPY --from=policy /out/ /opt/plow/policy/
 COPY --from=policy /dashboards/ /opt/plow/dashboards/
 COPY dashboard/legacy/dashboards/codex-trace*.json dashboard/legacy/dashboards/collection-health.json /opt/plow/dashboards/
+COPY dashboard/dashboards/ /opt/plow/etl-dashboards/
+COPY dashboard/legacy/provisioning/ /opt/plow/overview-provisioning/
+COPY dashboard/deploy/dashboards.yaml /opt/plow/overview-provisioning/dashboards/plow-etl.yaml
+COPY dashboard/deploy/postgres.yaml /opt/plow/overview-provisioning/datasources/plow-etl.yaml
 COPY transform/cli/main.ts /opt/plow/policy/main.ts
 COPY --chmod=0755 transform/enablement/policy.sh /opt/plow/policy/analyze
 ENV GF_PATHS_PLUGINS=/opt/plow/plugins \

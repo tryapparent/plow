@@ -1,6 +1,7 @@
 services:
   grafana:
     environment:
+      GF_PATHS_PROVISIONING: /opt/plow/overview-provisioning
       GF_USERS_HOME_PAGE: ${PLOW_OVERVIEW_HOME_PAGE:-/d/plow-activity/activity}
       PLOW_ETL_PG_HOST: ${PLOW_ETL_PG_HOST:-postgres:5432}
       PLOW_ETL_PG_DATABASE: ${PLOW_ETL_PG_DATABASE:-plow}
@@ -13,10 +14,6 @@ services:
     networks:
       - default
       - plow_overview_storage
-    volumes:
-      - ${PLOW_OVERVIEW_RELEASE_ROOT:?Set the landed Plow release directory}/dashboard/dashboards:/opt/plow/etl-dashboards:ro
-      - ${PLOW_OVERVIEW_RELEASE_ROOT:?Set the landed Plow release directory}/dashboard/deploy/dashboards.yaml:/etc/grafana/provisioning/dashboards/plow-etl.yaml:ro
-      - ${PLOW_OVERVIEW_RELEASE_ROOT:?Set the landed Plow release directory}/dashboard/deploy/postgres.yaml:/etc/grafana/provisioning/datasources/plow-etl.yaml:ro
     entrypoint:
       - /bin/sh
       - -ec
