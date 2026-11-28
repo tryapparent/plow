@@ -1,5 +1,6 @@
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+npm run verify -- extract
 export PLOW_LGTM_WORKDIR
 PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-extract-proof-XXXXXX)
 export PLOW_T3_PROVIDER_LOGS="$PLOW_LGTM_WORKDIR/provider"

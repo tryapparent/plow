@@ -2,5 +2,5 @@
   "name": "Extract loopback evidence and acknowledged handoff",
   "command": "bash extract/enablement/verify.sh",
   "requires": ["Node 22.18 or later", "npm ci --ignore-scripts", "Docker Compose", "pinned Bend2 compiler bundle or its download endpoints"],
-  "evidence": ["Alloy/Loki startup and reapply", "Packaged Codex backfill entry point in the Extract capture image", "original clocks and source labels", "Claude Code retained tool and cache usage receipts and Antigravity live headless receipts", "retained-history replay", "late arrivals and unknown clocks", "malformed and saturated readback", "Restate ingress contract and duplicate admission keys"]
+  "evidence": ["Codex, T3 and GitHub reader integration suites", "Alloy/Loki startup and reapply", "Packaged Codex backfill entry point in the Extract capture image", "original clocks and source labels", "Claude Code retained tool and cache usage receipts and Antigravity live headless receipts", "retained-history replay", "late arrivals and unknown clocks", "malformed and saturated readback", "Restate ingress contract and duplicate admission keys"]
 }
