@@ -1,69 +1,59 @@
-# Greenfield Plow on Grafana Architecture Plan
+# Plow architecture
 
-## Value stream
+Plow helps developers understand what coding agents did, where their time went, and which runs or tool executions merit investigation. [AGENTS.md](AGENTS.md#ownership) defines the ownership model for the ETL migration.
 
-Plow has one value stream, **agent observability**. It turns evidence from a coding-agent run into an explanation a developer or agent can use to decide what to investigate next. The first useful outcome is an evidence-backed answer to “What slowed down this run?” delivered in Grafana and through Grafana MCP.
+## Target ownership
 
-Collection, analysis, dashboards, and deployment are responsibilities within that stream. A typical feature such as identifying long tool waits should have one owner from source evidence through the finding a user sees. Adding another telemetry source does not create another stream.
+| Root | Responsibility | Current implementation paths on main |
+| --- | --- | --- |
+| `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`collect/`](collect/README.md) and the telemetry services in [`infra/lgtm/`](infra/lgtm/README.md) |
+| `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`analyze/policy/`](analyze/policy/README.md) |
+| `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | PostgreSQL publication is part of the ETL migration |
+| `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [`grafana/`](grafana/README.md), [`analyze/datasource/`](analyze/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
+| `public/` | The public site, its assets, and delivery | [`public/`](public/) |
+| `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Root Compose](compose.yaml), [`infra/lgtm/`](infra/lgtm/README.md), and [`verify/`](verify/) provide the current assembly and checks |
 
-## Proposed greenfield repository
+Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. Move legacy paths with their callers, tests, mounts, and path checks. Retire root `infra/` once its consumers have moved. Keep existing entry points usable during the migration.
 
-```text
-ARCHITECTURE.md
-compose.yaml
-collect/
-  alloy/
-  t3/
-analyze/
-  policy/
-  datasource/
-grafana/
-  dashboards/
-  provisioning/
-verify/
-infra/
-  lgtm/
-```
-
-| Location | Owns |
-| --- | --- |
-| `collect/alloy/` | Host collection config, disclosure controls, source identities, and OTLP routing. Use Alloy for retained Codex JSONL, live spans, and host metrics. |
-| `collect/t3/` | A small T3 protocol adapter for historical cursors, checkpoints, run clocks, and native session bindings. Emit normalized evidence to Alloy. Native OTLP can use Alloy directly wherever T3 exports the required facts. |
-| `analyze/policy/` | The Plow algorithm written in Bend2. Own call/result pairing, run attribution, replay identity, coverage, overlap policy, and bottleneck ranking. |
-| `analyze/datasource/` | A Grafana backend data source plugin. Its thin host code reads bounded Loki, Tempo, and Mimir queries, invokes the compiled policy, and returns Grafana data frames. Ship this as the Grafana integration for Plow’s analysis. |
-| `grafana/` | Plow dashboards, data source provisioning, and named panel queries that Grafana MCP can run. Provision dashboard and MCP access through Grafana. |
-| `verify/` | Synthetic evidence and end-to-end tests for the stream, including the rendered panel and the matching MCP result. |
-| `compose.yaml` and `infra/lgtm/` | Compose is the deployment entry point. Infra owns runtime topology, pinned images, configuration, storage, network policy, and secret references. It contains no evidence or ranking rules. |
-
-Grafana-native means Grafana owns query execution, dashboards, and agent access. Loki, Tempo, and Mimir are the durable telemetry stores. The Plow-specific logic runs behind Grafana’s backend plugin interface. The target starts with **self-managed Grafana** so we can install the Plow plugin directly. Grafana Cloud would require publishing the plugin through its catalog or using a different integration. The plugin SDK’s Go host code requires an explicit exact-path exception under the current repository rules. Keep the product decisions in Bend2. [Grafana plugin backend](https://grafana.com/developers/plugin-tools/key-concepts/backend-plugins) · [Grafana Cloud plugin constraints](https://grafana.com/docs/grafana-cloud/observe-and-act/connect-externally-hosted/data-sources-in-cloud/)
-
-## Data flow
+## Current data flow
 
 ```text
-Saved Codex rollout events ──→ Alloy ──→ Loki
-T3 API → T3 history adapter ─→ Alloy ──→ Loki
-Live Codex OTLP spans ───────→ Alloy ──→ Tempo
-Host CPU / RAM ──────────────→ Alloy ──→ Mimir
+Codex rollouts, T3 evidence, GitHub CI → Alloy → Loki
+Live Codex OTLP spans                 → Alloy → Tempo
+Host and collector metrics            → Alloy → Mimir
 
-Grafana dashboard ──┐
-Grafana MCP ────────┴─→ Grafana query → Plow data source plugin
-                                             ↓
-                                  Read Loki / Tempo / Mimir
-                                             ↓
-                                     Bend2 finds delays
-                                             ↓
-                             Findings, coverage, source links
+Grafana / Grafana MCP → Plow datasource → bounded evidence reads → Bend2 → results
 ```
 
-Preserve workspace, source, session, run, and event identities where supported. In Loki, keep per-run, per-session, and per-call identifiers in structured metadata. Preserve original source timestamps separately from ingestion time. Validate the historical backfill against the configured Loki age and stream ordering limits. Local-only analysis may store and query the original fields it needs under the [repository evidence policy](AGENTS.md#evidence-and-privacy). The current collectors emit allowlisted records and leave raw rollouts on the source host. Use scoped credentials and tenant-aware queries. Attribute host metrics only to the verified host and measurement window. [Alloy routing](https://grafana.com/docs/alloy/latest/collect/opentelemetry-to-lgtm-stack/) · [Loki structured metadata](https://grafana.com/docs/loki/latest/get-started/labels/structured-metadata/) · [Loki ingestion limits](https://grafana.com/docs/loki/latest/configure/loki-limits/)
+The [Activity dashboard](grafana/README.md#activity) shows run, tool, and CI timing. The [historical run policy](analyze/policy/README.md) pairs Codex tool requests and results and preserves missing or ambiguous endpoints. The optional Activity refresh publishes prepared summaries to Loki. The [Most-read files panel](grafana/README.md#activity) uses structured T3 provider-log evidence when the local receiver is configured. The [Codex trace view](grafana/traces.md) reads native OTLP spans from Tempo.
 
-## Build order
+## Target ETL data flow
 
-1. **Prove the evidence input.** Start a fresh self-managed Grafana candidate through Compose. Replay one synthetic Codex rollout through Alloy into Loki alongside a synthetic T3 run and session binding. Prove private fields are dropped, original clocks survive, and replay preserves identity. The earlier Alloy v1.22.0 proof sent four filtered historical events to a local OTLP receiver and picked up one new event after restart. Loki ingestion and secure delivery still need verification. Add the smallest T3 reader needed to verify the route with one authorized historical run.
-2. **Prove the analysis in Grafana.** Add one Plow data source query and one run breakdown panel. Verify a known two-second tool interval, a missing result shown as unknown, and the same output after duplicate replay at a fixed source cutoff. Reject ambiguous run assignments. Exercise the actual panel and compare it with the same data source query through Grafana MCP. The pinned MCP release handles the Plow plugin through its read-only Grafana API tool. [Grafana MCP panel queries](https://grafana.com/docs/grafana/latest/ai-tools/mcp/guides/run-a-dashboard-panel-query/)
-3. **Extend the same user journey.** Add Tempo overlap reconciliation, Mimir host context, and then a seven-day bottlenecks view. Distinguish elapsed gaps, admission waits, provider execution, and observed CI activity. Unclassified elapsed time describes coverage. Treat overlap with high host utilization as context.
-4. **Keep the greenfield tree small.** The target tree consists of the new Grafana path. The former React dashboard, SQLite evidence path, custom MCP server, and deployment wiring are available in Git history. Carry forward proven decisions and synthetic fixtures selectively. There are no users, compatibility requirements, or data to migrate.
+```text
+Sources → Extract / Alloy → Loki evidence
+                               │
+               acknowledged write and source reference
+                               ↓
+                  Platform / Restate invocation
+                               │ reads the referenced Loki evidence
+                               ↓
+                     Transform / Bend2
+                               │ execution facts, ranking, coverage
+                               ↓
+                  Load / PostgreSQL publication
+                               │ read-only queries
+                               ↓
+                           Dashboard
+```
 
-Pin dependency images and plugin builds. Track dashboards, data source configuration, volumes, access policies, and secret references. The first implementation should supply one reproducible command that starts the loopback candidate and exercises the fixture through the real data source. Verify that reapplying Compose preserves the candidate’s data and creates no duplicate resources.
+The Restate handler uses a bounded Loki reference and retries if the acknowledged evidence is temporarily unavailable. A replayable scan reconciles missed triggers. Tree-sitter supplies syntax facts when needed. Bend2 decides which actions and clocks the evidence supports. Tempo supplies native trace detail, and Mimir can supply context when the execution host is verified.
 
-The implemented loopback stack is documented in [the verification guide](infra/lgtm/README.md). Tempo and Mimir ingestion are exercised separately from the historical run calculation. Live/history reconciliation, host attribution in the analysis, and weekly ranking remain future stages.
+Load publishes a snapshot with its source cutoff, coverage, and policy revision in one transaction. Stable execution identities make repeated publication safe. Refresh rolling snapshots when new evidence arrives and as records age out. Grafana reads the prepared ranking and opens execution evidence through source references.
+
+The first ranking shows the top three categories by **cumulative observed tool runtime in the last 24 hours**, with execution count and share of all observed active threads. Distinct concurrent invocations contribute their own runtime. Select one supported timing level per execution to avoid counting an outer wrapper and its children for the same work. Unknown clocks, conflicting evidence, and unavailable source coverage remain visible. Individual commands in a compound shell keep their own durations unknown until separate timing evidence exists.
+
+## Evidence and verification
+
+Preserve source IDs and clocks through each stage. Keep high-cardinality IDs in Loki structured metadata or record bodies. Follow the [evidence and privacy rules](AGENTS.md#evidence-and-privacy) for local analysis, private runtime data, and any shared output.
+
+The [current loopback verification guide](infra/lgtm/README.md) covers the existing Compose stack. The ETL integration proof should exercise one synthetic event through Loki, Restate, Bend2, PostgreSQL, and Grafana. Verify duplicate replay, a missed trigger, retry after an ambiguous publication, and Compose reapplication. Treat implementation in a candidate, merge, rollout, and verified access as separate milestones.
