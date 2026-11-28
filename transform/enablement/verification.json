@@ -2,13 +2,22 @@
   "recipes": [
     {
       "name": "GitHub Actions step timing",
-      "command": "node --test analyze/policy/transform.test.ts",
+      "command": "node --test transform/cli/transform.test.ts",
       "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category. Activity links the exact attempt and ignores a conflicting SHA."
     },
     {
       "name": "Agent work share and active thread phases",
-      "command": "node --test --test-name-pattern='compiled overview' analyze/policy/transform.test.ts",
+      "command": "node --test --test-name-pattern='compiled overview' transform/cli/transform.test.ts",
       "expectedResult": "The packaged overview CLI publishes the per-measured-thread mean, clipped runtime totals, and authoritative thread phases. Replayed evidence is byte-identical. Stale and conflicting observations stay unknown, and an unmeasured share stays null."
+    },
+    {
+      "name": "Packaged Transform policy and legacy Grafana queries",
+      "command": "bash transform/enablement/verify.sh",
+      "checks": [
+        "The versioned CLI compiles and accepts synthetic evidence, including replay and incomplete clocks.",
+        "The legacy Grafana CLI serves historical runs, file reads, Activity, summary, and exact trace queries.",
+        "The Activity CLI preserves the documented snapshot behavior with 50,000 synthetic records."
+      ]
     }
   ]
 }
