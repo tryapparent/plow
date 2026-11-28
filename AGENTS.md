@@ -21,6 +21,8 @@ Alloy writes source evidence to Loki. Restate triggers processing from a source 
 
 Each stream owns tests next to its code and its build, CI, deploy, and `verify.sh` entry points under `enablement/`. Record user-facing verification recipes in `enablement/verification.json`. Keep root CI workflows thin and route them to owner entry points. Keep the Restate SDK, database driver, and syntax decoder outside `transform/`. All authored transformation code is Bend2.
 
+Do not write new unit tests. Verify changes through the real entry points using integration checks and synthetic evidence where needed.
+
 The existing [collection](collect/README.md), [analysis](analyze/policy/README.md), [dashboard](grafana/README.md), and [Compose](infra/lgtm/README.md) paths serve current entry points during migration. Move each capability with its callers, tests, deployment inputs, and path checks. Update the [architecture](ARCHITECTURE.md) as the layout lands. Use owner-local deployment files and `platform/` for shared runtime wiring. Retire root `infra/` after its consumers have moved.
 
 ## Infrastructure as code
