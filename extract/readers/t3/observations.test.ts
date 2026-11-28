@@ -14,7 +14,7 @@ test("the live T3 shell poll publishes a fresh thread observation without refres
   writeFileSync(tokenFile, "synthetic-read\n", { mode: 0o600 });
   const updatedAt = "2025-06-03T12:00:00.000Z";
   const thread = {
-    id: "thread-active", updatedAt, title: "Synthetic work",
+    id: "thread-active", updatedAt, title: "Synthetic task-123",
     session: { threadId: "thread-active", status: "running", updatedAt },
     latestTurn: { turnId: "turn-one", state: "running", requestedAt: updatedAt, startedAt: updatedAt, completedAt: null },
     hasPendingApprovals: false, hasPendingUserInput: true, backgroundLiveness: "monitoring",

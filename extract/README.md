@@ -24,7 +24,7 @@ Collector health remains on its separate tenant, and Codex live spans and retain
 
 ## T3 thread observations
 
-The existing live T3 shell inventory poll writes version 1 `t3_thread_observation` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads and discovery keep their existing source selection.
+The existing live T3 shell inventory poll writes version 1 `t3_thread_observation` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads, discovery, and default reference validation keep their existing source selection.
 
 | Fields | Source and meaning |
 | --- | --- |

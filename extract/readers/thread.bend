@@ -34,8 +34,8 @@ def has_marker(+lower: String,markers: List<&2,String>) -> Bool:
 
 def title(+value: String) -> String:
   +lower = String.to_lower(value)
-  +blocked = has_marker(lower,
-    ["bearer ","authorization:","password","secret=","token=","api_key","api-key","sk-","ghp_","gho_","github_pat_","-----begin "])
+  +blocked = Bool.or(String.starts_with(lower,"sk-"),has_marker(lower,
+    ["bearer ","authorization:","password","secret=","token=","api_key","api-key"," sk-","sk-ant-","sk-proj-","ghp_","gho_","github_pat_","-----begin "]))
   Bool.pick(String,Bool.and(Nat.is_le(String.length(value),256n),Bool.not(blocked)),value,"")
 
 def project(+scope: String,+id: String, name: String, status: String, +seen: String,

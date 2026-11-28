@@ -50,8 +50,9 @@ function interval(input: Window): [bigint, bigint] {
   return [start, end];
 }
 
-export function validReference(reference: unknown): reference is Reference {
+export function validReference(reference: unknown, includeThreadObservations = false): reference is Reference {
   return object(reference) && Object.keys(reference).length === 4 && reference.version === 1 && labels(reference.labels) &&
+    (includeThreadObservations || reference.labels.plow_source !== threadObservations) &&
     timestamp(reference.timestampNs) && typeof reference.lineSha256 === "string" && /^[a-f0-9]{64}$/.test(reference.lineSha256);
 }
 
@@ -161,8 +162,7 @@ export async function discover(input: Window, endpoint: LokiEndpoint) {
 export async function read(input: Window & { reference?: Reference; includeThreadObservations?: boolean }, endpoint: LokiEndpoint) {
   const [start, end] = interval(input);
   const reference = input.reference;
-  if (reference !== undefined && (!validReference(reference) ||
-      (reference.labels.plow_source === threadObservations && !input.includeThreadObservations))) {
+  if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
     throw Error("Invalid Loki source reference");
   }
   const result = await scan(endpoint, start, end, input.includeThreadObservations ? overviewSelection : selection);

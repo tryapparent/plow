@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { discover, read, referenceKey, type Reference } from "./loki.ts";
+import { discover, read, referenceKey, validReference, type Reference } from "./loki.ts";
 import { handoff } from "./handoff.ts";
 
 const origin = process.env.PLOW_LOKI_ORIGIN;
@@ -150,6 +150,8 @@ test("loopback Alloy capture, Loki readback, and resumable Restate admission", {
   const ordinary = await read(githubWindow, loki);
   assert(!ordinary.evidence.some(row => row.reference.labels.plow_source === "t3_thread_observation"));
   assert(!(await discover(githubWindow, loki)).references.some(reference => reference.labels.plow_source === "t3_thread_observation"));
+  assert(!validReference(snapshot.reference));
+  assert(validReference(snapshot.reference, true));
   const exactObservation = await read({ ...options, reference: snapshot.reference }, loki);
   assert(exactObservation.referenceFound);
 
