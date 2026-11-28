@@ -1,0 +1,53 @@
+# Load
+
+Load persists prepared execution facts and ranking snapshots in PostgreSQL. Transform owns execution identity, clocks, coverage, classification and rank. Load preserves those values and uses the database to enforce write ordering, replay and transactional publication.
+
+## Write interface
+
+Use Node 22.18 or newer and the PostgreSQL 17 or newer `psql` client. The CLI reads one UTF-8 JSON object from stdin and writes a receipt after PostgreSQL completes the transaction. Configure standard libpq connection inputs `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSFILE` or an injected `PGPASSWORD`. Set a connection timeout through `PGCONNECT_TIMEOUT` when the caller needs one.
+
+| Command | Prepared input | Receipt |
+| --- | --- | --- |
+| `node load/postgres/publish.ts upsert` | `{version, cutoffMs, executions}` | `{version, cutoffMs}` |
+| `node load/postgres/publish.ts publish` | `{version, windowStartMs, cutoffMs, executions, rankings, coverage}` | `{snapshotId, publishedAt}` |
+
+Version is a positive integer. Source clocks are integer Unix milliseconds. An execution has stable string `source`, `sessionId` and `invocationId`. It can carry nullable `threadId`, `startMs`, `endMs`, `durationMs` and `category`. The full execution object is persisted as evidence. Send each execution identity once per batch. Ranking rows supply `rank`, `category`, `runtimeMs`, `executionCount` and `affectedThreadCount`. Coverage includes `activeThreadCount`. Empty ranking and invocation arrays are valid.
+
+Canonical rows advance by `(cutoffMs, version)`. An older observation leaves a newer row intact. Reusing the same observation key for a different execution is a conflict. A publication atomically upserts the canonical batch, records the cutoff, version, coverage and database publication clock, and publishes immutable rankings and drill-down rows. Snapshot IDs in receipts are decimal strings so clients can round-trip the PostgreSQL bigint.
+
+Retry the frozen request after a lost connection or missing receipt. The snapshot key is `(cutoffMs, version)`. A matching prepared payload returns the original ID and clock. JSON object key order is immaterial. Keep array order and numeric representations stable. Reusing a publication key for a different payload returns SQLSTATE `23505`. Platform incorporates newly arrived evidence in the next cutoff. A failed transaction publishes nothing. Application errors report a SQLSTATE when available and omit raw payloads.
+
+## Read interface
+
+Connect to database `plow` as `plow_dashboard`. The login inherits `plow_reader`, which grants SELECT on four views.
+
+| View | Columns |
+| --- | --- |
+| `plow_read.snapshots` | `snapshot_id`, `version`, `window_start_ms`, `cutoff_ms`, `published_at`, `coverage`, `active_thread_count` |
+| `plow_read.latest_snapshot` | Same columns. Selects one snapshot by greatest cutoff, breaking ties with greatest version. |
+| `plow_read.rankings` | `snapshot_id`, `rank`, `category`, `runtime_ms`, `execution_count`, `affected_thread_count` |
+| `plow_read.invocations` | `snapshot_id`, `source`, `session_id`, `invocation_id`, `thread_id`, `start_ms`, `end_ms`, `duration_ms`, `category`, `evidence` |
+
+Use `snapshot_id` to join metadata, ranking and invocation facts. Pin the ID for drill-down queries that run later. Rank order is explicit in `rank`. A `LEFT JOIN` keeps the metadata for a publication with no ranking rows.
+
+```sql
+SELECT s.*, r.rank, r.category, r.runtime_ms, r.execution_count, r.affected_thread_count
+FROM plow_read.latest_snapshot AS s
+LEFT JOIN plow_read.rankings AS r USING (snapshot_id)
+ORDER BY r.rank;
+```
+
+`published_at` is a database `timestamptz`. `cutoff_ms` is the source watermark, independently of publication time. Preserve both clocks when displaying freshness and use the published coverage for gaps. Unknown execution clocks remain SQL NULL. Historical drill-down reads use the published invocation rows, so later canonical updates do not change their evidence.
+
+## Candidate and migrations
+
+The Compose fragment is [enablement/deploy/compose.yaml](enablement/deploy/compose.yaml). Include it by path when assembling another Compose project so its relative migration mount resolves beside the fragment. It provisions a project-local volume and `postgres` on the Compose network. PostgreSQL has no published host port. Supply three distinct private password files through `PLOW_PG_ADMIN_FILE`, `PLOW_PG_WRITER_FILE` and `PLOW_PG_READER_FILE`.
+
+```bash
+docker compose -f load/enablement/deploy/compose.yaml -p plow-load-candidate up -d --wait postgres
+bash load/enablement/deploy/migrate.sh -f load/enablement/deploy/compose.yaml -p plow-load-candidate
+```
+
+Start consumers after the migration command succeeds. The bootstrap administrator `postgres` owns migrations. The writer login `plow_ingest` receives execute access to the two write functions. Reapply migrations to reconcile application login passwords and preserve the existing volume. The administrator password initializes a new volume through the PostgreSQL image. Rotate that account in the database before replacing its file on an existing volume. Add future schema changes as new numbered SQL migrations, leaving applied migrations intact. Reapplying a previous application revision does not roll back schema changes.
+
+Run `bash load/enablement/verify.sh` for a clean candidate with synthetic fixtures. It discards a completed write's client receipt, verifies a retry by independent database read, holds a write open while reading the previous publication, checks rollback and permissions, and reapplies migrations. It removes the isolated project and its volume after verification. The fragment is opt-in and the legacy Plow deployment remains the live entry point.
