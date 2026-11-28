@@ -53,11 +53,11 @@ The existing [collection](collect/README.md), [analysis](analyze/policy/README.m
 
 ## Directory width
 
-Keep at most ten immediate files and ten immediate subdirectories in each affected first-party directory. The [hook documentation](CONTRIBUTING.md#commit-hook) defines the limited exclusions and root allowances.
+Keep at most ten immediate files and ten immediate subdirectories in each affected first-party directory. The [hook documentation](tooling/README.md#commit-hook) defines the limited exclusions and root allowances.
 
 ## Comments
 
-Put explanations in visible Markdown documentation. Staged code and configuration may retain or remove existing lexical comments. Adding, editing, or duplicating a comment is rejected by the [commit hook](CONTRIBUTING.md#commit-hook).
+Put explanations in visible Markdown documentation. Staged code and configuration may retain or remove existing lexical comments. Adding, editing, or duplicating a comment is rejected by the [commit hook](tooling/README.md#commit-hook).
 
 ## Verification and delivery
 
@@ -66,4 +66,3 @@ Put explanations in visible Markdown documentation. Staged code and configuratio
 - Assigned Plow implementation work includes standing authorization to merge its eligible PRs and let the existing automatic Clanker rollout proceed. Treat a draft PR as a checkpoint, follow checks and review, resolve in-scope blockers, and finish after verifying the merge and applicable rollout. Proceed without asking for separate merge or routine rollout confirmation.
 - New production services, manual deployments outside the existing release process, source-side instrumentation, and spend require separate authorization.
 - Honor explicit draft-only requests, merge holds, and required approvals. When T3 requires a PR watch, register it and yield. Resume the merge work when the watch reports an update.
-- Follow [CONTRIBUTING.md](CONTRIBUTING.md) for review and publication.
