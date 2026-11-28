@@ -40,6 +40,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     mkdirSync(join(cwd, "analyze"));
     mkdirSync(join(cwd, "extract/enablement"), { recursive: true });
     mkdirSync(join(cwd, "load/postgres/migrations"), { recursive: true });
+    mkdirSync(join(cwd, "platform/enablement"), { recursive: true });
     mkdirSync(join(cwd, "verify"));
     write("verify/README.md", "Synthetic verification owner\n");
     mkdirSync(join(cwd, "tooling"));
@@ -47,8 +48,9 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
       copyFileSync(new URL("../tooling/" + file, import.meta.url), join(cwd, "tooling", file));
     }
     write("analyze/run.test.ts", 'console.log("synthetic transform suite")\n');
-    write("extract/enablement/verify.sh", "npm run verify -- extract\n");
+    write("extract/enablement/verify.sh", 'set -e\n[ "$1" = --push ]\nnpm run verify -- extract\n');
     write("load/postgres/migrations/001.sql", "SELECT 1;\n");
+    write("platform/enablement/verify.sh", "exit 0\n");
     for (const file of ["pre-push", "snapshot.ts", "check-bend-paths.ts"]) {
       copyFileSync(new URL("./" + file, import.meta.url), join(cwd, ".githooks", file));
     }
@@ -66,7 +68,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     write("package.json", JSON.stringify(packageJson));
     write("extract/readers/source/attempt.test.ts", 'console.log("committed collector test")\n');
     write("extract/readers/fixture.test.ts", "process.exit(0)\n");
-    pass("add", "README.md", "package.json", "package-lock.json", "extract", "analyze", "load", "verify", "tooling", ".githooks", ".gitattributes");
+    pass("add", "README.md", "package.json", "package-lock.json", "extract", "analyze", "load", "platform", "verify", "tooling", ".githooks", ".gitattributes");
     pass("commit", "--quiet", "-m", "baseline");
     pass("push", "--quiet", "origin", "main");
     const install = spawnSync(process.execPath, ["tooling/bend.ts", "--install-hooks"], { cwd, encoding: "utf8" });

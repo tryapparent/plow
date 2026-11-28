@@ -53,9 +53,9 @@ function verifySnapshot(rules: HookRules, head: string, scopes: string[], bundle
         const entry = `${scope}/enablement/verify.sh`;
         if (scope === "public") {
           const gitDir = gitText("rev-parse", "--absolute-git-dir");
-          execFileSync("bash", [entry, head], { ...options, env: { ...env, GIT_DIR: gitDir } });
+          execFileSync("bash", [entry, "--push", head], { ...options, env: { ...env, GIT_DIR: gitDir } });
         } else {
-          execFileSync("bash", [entry], options);
+          execFileSync("bash", [entry, "--push"], options);
         }
       }
     }
