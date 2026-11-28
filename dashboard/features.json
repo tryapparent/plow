@@ -6,28 +6,35 @@
       "name": "Activity",
       "entryPoint": "Open Activity and select Last 24h or Last 7 days.",
       "expectedResult": "See where agent time went, source coverage and links to run and trace detail.",
-      "verification": "grafana/README.md#activity"
+      "verification": "dashboard/legacy/README.md#activity"
     },
     {
       "id": "historical-runs",
       "name": "Historical Runs",
       "entryPoint": "Open Historical Runs and enter a run ID within its time range.",
       "expectedResult": "Switch between intervals, findings and coverage for the selected run.",
-      "verification": "grafana/README.md"
+      "verification": "dashboard/legacy/README.md"
     },
     {
       "id": "collection-health",
       "name": "Collection Health",
       "entryPoint": "Open Collection Health from Activity.",
       "expectedResult": "See whether collection is active and where source coverage has gaps.",
-      "verification": "grafana/collection-health.md"
+      "verification": "dashboard/legacy/collection-health.md"
     },
     {
       "id": "codex-traces",
       "name": "Plow Codex traces",
       "entryPoint": "Open Plow Codex traces from Activity or Starred.",
       "expectedResult": "Find a trace in the selected time range and open its span details.",
-      "verification": "grafana/traces.md"
+      "verification": "dashboard/legacy/traces.md"
+    },
+    {
+      "id": "runtime-ranking",
+      "name": "Runtime Ranking",
+      "entryPoint": "Open Runtime Ranking in the ETL candidate and select a category, then an invocation.",
+      "expectedResult": "See the top three categories by observed tool runtime, their coverage and cutoff, and the source receipts for an invocation in the selected snapshot.",
+      "verification": "dashboard/README.md#verification"
     }
   ]
 }

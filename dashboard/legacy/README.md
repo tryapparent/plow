@@ -6,7 +6,7 @@ Open `/d/plow-run-breakdown/plow-historical-runs`. The Run ID textbox defaults t
 
 Use the native table's selector to switch between intervals, findings, and coverage. The fixture includes a two-second tool call and a call with a missing result. Unobserved timestamps and durations are shown as **Unknown**. The findings table explains the missing result. Coverage describes the bounded source read.
 
-The [datasource plugin](../analyze/datasource/) interpolates the textbox variable, reads bounded Loki evidence, invokes the compiled Bend2 policy, and encodes its output as Grafana data frames. Follow the [loopback candidate instructions](../infra/lgtm/README.md) to run the integrated stack.
+The [datasource plugin](../datasource/) interpolates the textbox variable, reads bounded Loki evidence, invokes the compiled Bend2 policy, and encodes its output as Grafana data frames. Follow the [loopback candidate instructions](../../infra/lgtm/README.md) to run the integrated stack.
 
 ## Dashboard palette
 
@@ -28,7 +28,7 @@ The dashboards use a common Ink and Cream header with a Meadow outline. Meadow h
 
 The signed Business Text panel renders the Plow headings in Young Serif and the Collection Health coverage guidance in Source Serif 4. The heading component preserves each dashboard’s panel ID and uses semantic text and an image with alternate text. It renders independently of the evidence queries. The templates use scoped styles with Grafana’s default HTML sanitization.
 
-Collection Health panel 2 uses **The Long Field**, the original image from the Plow landing page. The horizon stays visible behind the cream wordmark and heading in both the dashboard and the focused panel. The tracked Dockerfile verifies the plugin archive by SHA-256 and copies the original artwork, fonts and font licenses from the [Plow brand site assets](../public/assets/). Grafana serves the assets from its own origin in both the root and subpath deployments. The tracked cream PNG is the original from the [Plow brand guide](../public/brand.md).
+Collection Health panel 2 uses **The Long Field**, the original image from the Plow landing page. The horizon stays visible behind the cream wordmark and heading in both the dashboard and the focused panel. The tracked Dockerfile verifies the plugin archive by SHA-256 and copies the original artwork, fonts and font licenses from the [Plow brand site assets](../../public/assets/). Grafana serves the assets from its own origin in both the root and subpath deployments. The tracked cream PNG is the original from the [Plow brand guide](../../public/brand.md).
 
 ## Activity
 

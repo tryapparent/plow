@@ -9,7 +9,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`collect/`](collect/README.md), and the telemetry services in [`infra/lgtm/`](infra/lgtm/README.md) |
 | `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](analyze/policy/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | PostgreSQL publication is part of the ETL migration |
-| `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [`grafana/`](grafana/README.md), [`analyze/datasource/`](analyze/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
+| `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [runtime ranking candidate](dashboard/README.md), [legacy Grafana views](dashboard/legacy/README.md), [Grafana SDK datasource](dashboard/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
 | `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
 | `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Root Compose](compose.yaml), [`infra/lgtm/`](infra/lgtm/README.md), and [`verify/`](verify/) provide the current assembly and checks |
 
@@ -25,7 +25,7 @@ Host and collector metrics            → Alloy → Mimir
 Grafana / Grafana MCP → Plow datasource → bounded evidence reads → Bend2 → results
 ```
 
-The [Activity dashboard](grafana/README.md#activity) shows run, tool, and CI timing. The [historical run policy](analyze/policy/README.md) pairs Codex tool requests and results and preserves missing or ambiguous endpoints. The optional Activity refresh publishes prepared summaries to Loki. The [Most-read files panel](grafana/README.md#activity) uses structured T3 provider-log evidence when the local receiver is configured. The [Codex trace view](grafana/traces.md) reads native OTLP spans from Tempo.
+The [Activity dashboard](dashboard/legacy/README.md#activity) shows run, tool, and CI timing. The [historical run policy](analyze/policy/README.md) pairs Codex tool requests and results and preserves missing or ambiguous endpoints. The optional Activity refresh publishes prepared summaries to Loki. The [Most-read files panel](dashboard/legacy/README.md#activity) uses structured T3 provider-log evidence when the local receiver is configured. The [Codex trace view](dashboard/legacy/traces.md) reads native OTLP spans from Tempo.
 
 ## Target ETL data flow
 

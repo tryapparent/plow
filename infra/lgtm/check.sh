@@ -42,7 +42,7 @@ grafana_api() {
   curl -fsS --max-time 5 --user "admin:$(cat "$PLOW_LGTM_WORKDIR/grafana-password")" "http://$grafana/api/$1"
 }
 curl -fsS --max-time 5 "http://$grafana/public/build/plow-cream.png" > "$PLOW_LGTM_WORKDIR/wordmark.png"
-cmp grafana/assets/plow-cream.png "$PLOW_LGTM_WORKDIR/wordmark.png"
+cmp dashboard/legacy/assets/plow-cream.png "$PLOW_LGTM_WORKDIR/wordmark.png"
 grafana_api dashboards/uid/plow-run-breakdown > "$PLOW_LGTM_WORKDIR/dashboard.json"
 jq -e '.meta.provisioned and (.dashboard.templating.list[0].current.value == "fixture-run") and
   any(.dashboard.panels[]; .id == 1 and .type == "table" and .targets[0].runId == "$runId")' "$PLOW_LGTM_WORKDIR/dashboard.json"
@@ -67,7 +67,7 @@ await_lines() {
     if [[ $count == "$1" ]]; then return; fi
     sleep 1
   done
-  printf 'Expected %s OTLP records, saw %s\n' "$1" "${count:-none}" >&2
+  printf 'Expected %s OTLP records, got %s\n' "$1" "${count:-none}" >&2
   return 1
 }
 
@@ -81,7 +81,7 @@ read_history() {
       [[ $observed == "$expected" ]]; then return; fi
     sleep 1
   done
-  printf 'Loki did not return the expected historical records after ingestion\n' >&2
+  printf 'Loki returned unexpected historical records\n' >&2
   return 1
 }
 read_history

@@ -1,8 +1,8 @@
 FROM golang:1.26.5-bookworm@sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd AS plugin
 WORKDIR /src
-COPY analyze/datasource/go.mod analyze/datasource/go.sum ./
+COPY dashboard/datasource/go.mod dashboard/datasource/go.sum ./
 RUN go mod download
-COPY analyze/datasource/ ./
+COPY dashboard/datasource/ ./
 ARG GOMAXPROCS=2
 RUN CGO_ENABLED=0 go test -mod=readonly ./...
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o "/out/gpx_plow_linux_$(go env GOARCH)" .
@@ -18,7 +18,7 @@ COPY tooling/bend.ts tooling/bend.ts
 COPY analyze/policy/main.ts analyze/policy/main.ts
 COPY transform/*.bend transform/
 RUN mkdir -p /out /dashboards && node analyze/policy/main.ts --compile /out
-COPY grafana/dashboards/run-breakdown.json /src/dashboards.json
+COPY dashboard/legacy/dashboards/run-breakdown.json /src/dashboards.json
 RUN node -e 'const fs = require("node:fs"); for (const d of require("/src/dashboards.json")) fs.writeFileSync("/dashboards/" + d.uid + ".json", JSON.stringify(d))'
 
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS capture
@@ -41,15 +41,15 @@ FROM grafana/grafana:12.3.0-ubuntu@sha256:cee936306135e1925ab21dffa16f8a411535d1
 COPY --from=policy /usr/local/bin/node /usr/local/bin/node
 COPY --from=plugin /out/ /opt/plow/plugins/plow-agent-observability-datasource/
 COPY --from=plugin /plow-activity-refresh /usr/local/bin/plow-activity-refresh
-COPY analyze/datasource/plugin.json analyze/datasource/module.js /opt/plow/plugins/plow-agent-observability-datasource/
-COPY grafana/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
+COPY dashboard/datasource/plugin.json dashboard/datasource/module.js /opt/plow/plugins/plow-agent-observability-datasource/
+COPY dashboard/legacy/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
 COPY --from=brand /plugins/ /opt/plow/plugins/
 COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
 COPY --from=policy /out/ /opt/plow/policy/
 COPY --from=policy /dashboards/ /opt/plow/dashboards/
-COPY grafana/dashboards/codex-trace*.json grafana/dashboards/collection-health.json /opt/plow/dashboards/
+COPY dashboard/legacy/dashboards/codex-trace*.json dashboard/legacy/dashboards/collection-health.json /opt/plow/dashboards/
 COPY analyze/policy/main.ts /opt/plow/policy/main.ts
-COPY --chmod=0755 infra/lgtm/policy.sh /opt/plow/policy/analyze
+COPY --chmod=0755 dashboard/deploy/policy.sh /opt/plow/policy/analyze
 ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
     PLOW_POLICY_COMMAND=/opt/plow/policy/analyze \
     PLOW_POLICY_MODULE=/opt/plow/policy/run.mjs \

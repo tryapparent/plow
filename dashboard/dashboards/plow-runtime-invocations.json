@@ -1,0 +1,211 @@
+{
+  "uid": "plow-runtime-invocations",
+  "title": "Runtime invocations",
+  "tags": [
+    "plow",
+    "runtime"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 42,
+  "editable": false,
+  "refresh": "",
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "selection",
+        "hide": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "query": "",
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "invocation",
+        "label": "Invocation",
+        "hide": 0,
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "query": "SELECT i.invocation_id || ' · ' || i.session_id || ' · ' || i.source AS \"__text\",\n       encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') AS \"__value\"\nFROM plow_read.invocations i\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\nORDER BY i.duration_ms DESC NULLS LAST, i.source, i.session_id, i.invocation_id\nLIMIT 1000",
+        "definition": "SELECT i.invocation_id || ' · ' || i.session_id || ' · ' || i.source AS \"__text\",\n       encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') AS \"__value\"\nFROM plow_read.invocations i\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\nORDER BY i.duration_ms DESC NULLS LAST, i.source, i.session_id, i.invocation_id\nLIMIT 1000",
+        "refresh": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Open source",
+      "url": "d/plow-runtime-source/runtime-source?var-selection=${selection:percentencode}&var-invocation=${invocation:percentencode}",
+      "keepTime": false,
+      "includeVars": false
+    },
+    {
+      "type": "link",
+      "title": "Runtime ranking",
+      "url": "d/plow-runtime-ranking/runtime-ranking",
+      "keepTime": false,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 10,
+      "type": "marcusolsson-dynamictext-panel",
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Runtime invocations</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }"
+      },
+      "transparent": true
+    },
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Invocations by measured runtime",
+      "description": "Up to 1,000 invocations from the selected snapshot, longest measured runtime first. Select an invocation or use Open source.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT i.invocation_id AS \"Invocation\", i.source AS \"Source\", i.session_id AS \"Session\", i.thread_id AS \"Thread\",\n       i.duration_ms AS \"Runtime\",\n       to_char(to_timestamp(i.start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS \"Started (UTC)\",\n       encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') AS \"_invocation\",\n       ${selection:sqlstring} AS \"_selection\"\nFROM plow_read.invocations i\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\nORDER BY i.duration_ms DESC NULLS LAST, i.source, i.session_id, i.invocation_id\nLIMIT 1000"
+        }
+      ],
+      "gridPos": {
+        "h": 13,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "custom": {
+            "minWidth": 90
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Invocation"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "View source evidence",
+                    "url": "d/plow-runtime-source/runtime-source?var-selection=${__data.fields[\"_selection\"]:percentencode}&var-invocation=${__data.fields[\"_invocation\"]:percentencode}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Runtime"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Started (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_selection"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_invocation"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md",
+        "enablePagination": true
+      },
+      "transformations": []
+    }
+  ]
+}

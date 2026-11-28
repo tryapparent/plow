@@ -1,0 +1,10 @@
+{
+  "recipes": [
+    {
+      "name": "Runtime ranking and source evidence on loopback",
+      "command": "bash dashboard/enablement/verify.sh",
+      "evidence": "Provisioned Grafana routes and Viewer queries against synthetic PostgreSQL rows, including rank order, coverage, cutoff, pinned source identity and Compose reapply.",
+      "requires": ["Docker Compose v2.20 or newer", "curl", "jq", "openssl"]
+    }
+  ]
+}

@@ -48,7 +48,7 @@ Install a Node runtime compatible with the Grafana image and use its absolute ex
 
 To exercise the real policy through the Go query entry point, run `PLOW_TEST_POLICY_COMMAND=/absolute/path/to/wrapper go test -v ./...` from this directory. Without that environment variable the test suite uses a synthetic policy executable to verify the wire contract.
 
-Input and output follow the [policy directory](../policy/). The backend preserves JSON null for unknown interval clocks and durations.
+Input and output follow the [policy directory](../../analyze/policy/). The backend preserves JSON null for unknown interval clocks and durations.
 
 ## Loki requests and coverage
 
@@ -124,11 +124,11 @@ export PLOW_PRODUCER_OUT=$(mktemp -d /tmp/apparent-dev-plow-refresh-XXXXXX)
 mkdir "$PLOW_PRODUCER_OUT/policy"
 node analyze/policy/main.ts --compile "$PLOW_PRODUCER_OUT/policy"
 (
-  cd analyze/datasource
+  cd dashboard/datasource
   CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags=-X=main.buildMode=activity-refresh \
     -o "$PLOW_PRODUCER_OUT/plow-activity-refresh" .
 )
-export PLOW_POLICY_COMMAND="$PWD/infra/lgtm/policy.sh"
+export PLOW_POLICY_COMMAND="$PWD/dashboard/deploy/policy.sh"
 export PLOW_POLICY_CLI="$PWD/analyze/policy/main.ts"
 export PLOW_ACTIVITY_MODULE="$PLOW_PRODUCER_OUT/policy/activity.mjs"
 ```

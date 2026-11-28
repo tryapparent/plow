@@ -1,0 +1,367 @@
+{
+  "uid": "plow-runtime-ranking",
+  "title": "Runtime ranking",
+  "tags": [
+    "plow",
+    "runtime"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 42,
+  "editable": false,
+  "refresh": "5m",
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "selection",
+        "label": "Category",
+        "hide": 0,
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "query": "SELECT r.category AS \"__text\", s.snapshot_id::text || ':' || r.category AS \"__value\"\nFROM plow_read.latest_snapshot s JOIN plow_read.rankings r USING (snapshot_id)\nWHERE r.rank <= 3 ORDER BY r.rank",
+        "definition": "SELECT r.category AS \"__text\", s.snapshot_id::text || ':' || r.category AS \"__value\"\nFROM plow_read.latest_snapshot s JOIN plow_read.rankings r USING (snapshot_id)\nWHERE r.rank <= 3 ORDER BY r.rank",
+        "refresh": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Open invocations",
+      "url": "d/plow-runtime-invocations/runtime-invocations?var-selection=${selection:percentencode}",
+      "keepTime": false,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 10,
+      "type": "marcusolsson-dynamictext-panel",
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Runtime ranking</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }"
+      },
+      "transparent": true
+    },
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Top 3 by measured runtime",
+      "description": "Select a category or use Open invocations. Affected threads are distinct threads with measured executions in the category. The denominator is all active threads in the published window.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT r.rank AS \"Rank\", r.category AS \"Category\", r.runtime_ms AS \"Runtime\",\n       r.execution_count AS \"Executions\",\n       r.affected_thread_count::text || ' / ' || s.active_thread_count::text AS \"Affected / active threads\",\n       s.snapshot_id::text || ':' || r.category AS \"_selection\",\n       to_char(to_timestamp(s.window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Window start\",\n       to_char(to_timestamp(s.cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Cutoff\",\n       to_char(s.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Published\",\n       CASE WHEN s.snapshot_id IS NULL THEN 'No snapshot published'\n            WHEN s.cutoff_ms IS NULL THEN 'Unknown'\n            WHEN to_timestamp(s.cutoff_ms / 1000.0) <\n                now() - make_interval(mins => coalesce(nullif(current_setting('plow.stale_after_minutes', true), ''), '15')::int)\n                THEN 'Stale cutoff'\n            ELSE 'Current cutoff'\n       END AS \"Freshness\",\n       CASE s.coverage->>'partial' WHEN 'true' THEN 'Partial' WHEN 'false' THEN 'Complete' ELSE 'Unknown' END AS \"Coverage\",\n       s.active_thread_count AS \"Active threads\",\n       (s.coverage->>'measuredExecutionCount')::bigint AS \"Measured\",\n       (s.coverage->>'unknownTimingCount')::bigint AS \"Unknown runtime\",\n       (s.coverage->>'unclassifiedExecutionCount')::bigint AS \"Unclassified\",\n       (s.coverage->>'unattributedExecutionCount')::bigint AS \"No thread\"\nFROM (VALUES (1)) AS dashboard(seed)\nLEFT JOIN plow_read.latest_snapshot s ON true\nLEFT JOIN plow_read.rankings r ON r.snapshot_id = s.snapshot_id AND r.rank <= 3\nORDER BY r.rank"
+        }
+      ],
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "custom": {
+            "minWidth": 90
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rank"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 62
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Category"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "View invocations",
+                    "url": "d/plow-runtime-invocations/runtime-invocations?var-selection=${__data.fields[\"_selection\"]:percentencode}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Runtime"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6A934F"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Executions"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_selection"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Rank",
+                "Category",
+                "Runtime",
+                "Executions",
+                "Affected / active threads",
+                "_selection"
+              ]
+            }
+          }
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Rank",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Published window · UTC",
+      "description": "The cutoff is the end of the analyzed window. Reload this page to check for a newer publication.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "custom": {
+            "minWidth": 90
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Freshness",
+                "Window start",
+                "Cutoff",
+                "Published"
+              ]
+            }
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Source coverage",
+      "description": "Counts are for all executions in the published window. Missing timing, category, or thread identity can overlap on the same execution.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "custom": {
+            "minWidth": 90
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Coverage",
+                "Active threads",
+                "Measured",
+                "Unknown runtime",
+                "Unclassified",
+                "No thread"
+              ]
+            }
+          }
+        },
+        {
+          "id": "limit",
+          "options": {
+            "limitField": 1
+          }
+        }
+      ]
+    }
+  ]
+}
