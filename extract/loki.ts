@@ -1,0 +1,204 @@
+import { createHash } from "node:crypto";
+import { bashSyntax, type BashSyntax } from "./syntax.ts";
+
+export type LokiEndpoint = { origin: string; tenant: string };
+export type Window = { startNs: string; endNs: string };
+export type Reference = { version: 1; labels: Record<string, string>; timestampNs: string; lineSha256: string };
+export type Evidence = { reference: Reference; record: Record<string, unknown>; metadata: Record<string, unknown>; syntax?: BashSyntax };
+type Entry = { reference: Reference; line: string; metadata: Record<string, unknown> };
+
+const sources = new Set(["codex_history", "t3", "t3_history", "t3_file_actions", "github_history"]);
+const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
+const pageLimit = 128;
+const exactLimit = 1024;
+const scanBudget = 64;
+const maxResponseBytes = 16 * 1024 * 1024;
+const maxScanBytes = 32 * 1024 * 1024;
+const maxWindowNs = 8n * 24n * 60n * 60n * 1_000_000_000n;
+const maxTimestampNs = 9_223_372_036_854_775_807n;
+
+function object(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function timestamp(value: unknown): value is string {
+  return typeof value === "string" && /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= maxTimestampNs;
+}
+
+function labels(value: unknown): value is Record<string, string> {
+  return object(value) && typeof value.plow_source === "string" && sources.has(value.plow_source) &&
+    Object.keys(value).length <= 20 && Object.entries(value).every(([key, item]) =>
+      /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key) && typeof item === "string" && item.length <= 2048);
+}
+
+function sha256(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+export function referenceKey(reference: Reference) {
+  return sha256(JSON.stringify([reference.version, Object.keys(reference.labels).sort().map(key => [key, reference.labels[key]]),
+    reference.timestampNs, reference.lineSha256]));
+}
+
+function interval(input: Window): [bigint, bigint] {
+  if (!timestamp(input.startNs) || !timestamp(input.endNs)) throw Error("Expected decimal Loki nanosecond bounds");
+  const start = BigInt(input.startNs);
+  const end = BigInt(input.endNs);
+  if (end <= start || end - start > maxWindowNs) throw Error("Expected a nonempty Loki window of at most eight days");
+  return [start, end];
+}
+
+function validReference(reference: unknown): reference is Reference {
+  return object(reference) && reference.version === 1 && labels(reference.labels) &&
+    timestamp(reference.timestampNs) && typeof reference.lineSha256 === "string" && /^[a-f0-9]{64}$/.test(reference.lineSha256);
+}
+
+async function fetchPage(endpoint: LokiEndpoint, selector: string, start: bigint, end: bigint, limit: number,
+    deadline: AbortSignal) {
+  const url = new URL("/loki/api/v1/query_range", endpoint.origin);
+  if (!/^https?:$/.test(url.protocol) || !/^[A-Za-z0-9._-]{1,150}$/.test(endpoint.tenant)) {
+    throw Error("Expected an HTTP Loki origin and a single tenant");
+  }
+  url.search = new URLSearchParams({ query: selector, start: start.toString(), end: end.toString(),
+    limit: String(limit), direction: "forward" }).toString();
+  const response = await fetch(url, {
+    headers: { "X-Scope-OrgID": endpoint.tenant, "X-Loki-Response-Encoding-Flags": "categorize-labels" },
+    redirect: "error", signal: AbortSignal.any([deadline, AbortSignal.timeout(10_000)]),
+  });
+  if (!response.ok || !response.body) {
+    await response.body?.cancel();
+    throw Error("Loki query failed with HTTP " + response.status);
+  }
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of response.body) {
+    bytes += chunk.length;
+    if (bytes > maxResponseBytes) throw Error("Loki response exceeded byte limit");
+    chunks.push(Buffer.from(chunk));
+  }
+  let wire;
+  try {
+    wire = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw Error("Invalid JSON from Loki");
+  }
+  if (wire?.status !== "success" || wire.data?.resultType !== "streams" || !Array.isArray(wire.data.result)) {
+    throw Error("Invalid Loki query response");
+  }
+  const entries: Entry[] = [];
+  let count = 0;
+  let partial = Array.isArray(wire.warnings) && wire.warnings.length > 0;
+  for (const stream of wire.data.result) {
+    if (!Array.isArray(stream?.values)) {
+      partial = true;
+      continue;
+    }
+    for (const tuple of stream.values) {
+      count++;
+      if (!labels(stream.stream) || !Array.isArray(tuple) || !timestamp(tuple[0]) || typeof tuple[1] !== "string") {
+        partial = true;
+        continue;
+      }
+      const [at, line, categories] = tuple;
+      const instant = BigInt(at);
+      if (instant < start || instant >= end) continue;
+      const metadata = object(categories?.structuredMetadata) ? categories.structuredMetadata : {};
+      entries.push({ reference: { version: 1, labels: stream.stream, timestampNs: at, lineSha256: sha256(line) }, line, metadata });
+    }
+  }
+  return { entries, count, bytes, partial };
+}
+
+async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector = selection) {
+  const entries = new Map<string, Entry>();
+  let from = start;
+  let bytes = 0;
+  let partial = false;
+  const deadline = AbortSignal.timeout(30_000);
+  for (let queries = 0; from < end && queries < scanBudget && bytes < maxScanBytes; queries++) {
+    const limit = end - from === 1n ? exactLimit : pageLimit;
+    let page = await fetchPage(endpoint, selector, from, end, limit, deadline);
+    bytes += page.bytes;
+    partial ||= page.partial;
+    let next = end;
+    if (page.count >= limit) {
+      const latest = page.entries.reduce((max, entry) => {
+        const at = BigInt(entry.reference.timestampNs);
+        return at > max ? at : max;
+      }, from);
+      if (latest > from) {
+        next = latest;
+      } else {
+        next = from + 1n;
+        if (limit !== exactLimit && queries + 1 < scanBudget && bytes < maxScanBytes) {
+          page = await fetchPage(endpoint, selector, from, next, exactLimit, deadline);
+          queries++;
+          bytes += page.bytes;
+          partial ||= page.partial || page.count >= exactLimit;
+        } else {
+          partial = true;
+        }
+      }
+    }
+    for (const entry of page.entries) {
+      if (BigInt(entry.reference.timestampNs) >= next) continue;
+      const key = referenceKey(entry.reference);
+      if (!entries.has(key)) entries.set(key, entry);
+    }
+    from = next;
+  }
+  return { entries, partial: partial || from < end };
+}
+
+export async function discover(input: Window, endpoint: LokiEndpoint) {
+  const [start, end] = interval(input);
+  const result = await scan(endpoint, start, end);
+  return { references: [...result.entries.values()].map(entry => entry.reference), partial: result.partial };
+}
+
+export async function read(input: Window & { reference?: Reference }, endpoint: LokiEndpoint) {
+  const [start, end] = interval(input);
+  const reference = input.reference;
+  if (reference !== undefined && !validReference(reference)) throw Error("Invalid Loki source reference");
+  const result = await scan(endpoint, start, end);
+  let referenceFound: boolean | undefined;
+  if (reference) {
+    const key = referenceKey(reference);
+    const at = BigInt(reference.timestampNs);
+    referenceFound = result.entries.has(key);
+    if (!referenceFound) {
+      const query = "{" + Object.entries(reference.labels).map(([name, value]) => name + "=" + JSON.stringify(value)).join(",") + "}";
+      const exact = await scan(endpoint, at, at + 1n, query);
+      const matching = exact.entries.get(key);
+      referenceFound = matching !== undefined;
+      if (matching) result.entries.set(key, matching);
+      result.partial ||= exact.partial || !referenceFound;
+    }
+  }
+  const evidence: Evidence[] = [];
+  let syntaxNodes = 0;
+  for (const { reference, line, metadata } of result.entries.values()) {
+    let record: unknown;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      result.partial = true;
+      continue;
+    }
+    if (!object(record)) {
+      result.partial = true;
+      continue;
+    }
+    const row: Evidence = { reference, record, metadata };
+    if (reference.labels.plow_source === "t3_file_actions" && object(record.item) && typeof record.item.command === "string") {
+      if (syntaxNodes < 100_000) {
+        row.syntax = await bashSyntax(record.item.command);
+        syntaxNodes += row.syntax?.nodes.length ?? 0;
+      } else {
+        result.partial = true;
+      }
+    }
+    evidence.push(row);
+  }
+  return { evidence, partial: result.partial, referenceFound };
+}
