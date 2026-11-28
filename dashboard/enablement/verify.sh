@@ -1,6 +1,10 @@
 set -euo pipefail
 
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+if [[ ${1:-} == --mcp-probe ]]; then
+  shift
+  exec node dashboard/enablement/grafana-mcp.ts "$@"
+fi
 root=$PWD
 job=$(mktemp -d /tmp/apparent-dev-plow-runtime-XXXXXX)
 suffix=${job##*-}
@@ -105,7 +109,7 @@ verify_mcp() {
   local view=$1
   local name=$2
   PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="plow-runtime-$view" \
-    node platform/verification/grafana-mcp.ts "$job/$name-request.json" "$job/$name-response.json" \
+    node dashboard/enablement/grafana-mcp.ts "$job/$name-request.json" "$job/$name-response.json" \
     "$job/$name-mcp.json" --ignore-query-stats -p "$project" -f "$job/compose.yaml"
 }
 

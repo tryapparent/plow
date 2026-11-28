@@ -5,6 +5,12 @@
       "command": "bash dashboard/enablement/verify.sh",
       "evidence": "Provisioned Grafana routes and Viewer and Grafana MCP frame parity against synthetic PostgreSQL rows, including rank order, coverage, cutoff, an empty publication, pinned source identity and Compose reapply.",
       "requires": ["Docker Compose v2.20 or newer", "Node.js 22", "curl", "jq", "openssl"]
+    },
+    {
+      "name": "Grafana MCP query parity",
+      "command": "bash dashboard/enablement/verify.sh --mcp-probe QUERY DIRECT_RESULT MCP_RESULT COMPARISON [COMPOSE_ARGS...]",
+      "evidence": "The provisioned Viewer query returns the same data frames through Grafana MCP and the direct API. Writes and privileged reads are denied.",
+      "requires": ["Node 22.18 or newer", "Stack candidate with the Grafana MCP Compose service"]
     }
   ]
 }
