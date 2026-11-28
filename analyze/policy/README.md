@@ -79,6 +79,15 @@ overview from the shared evidence index and projects out the timeline, run
 links, and CI lanes before serialization. The projection keeps the existing
 breakdown, work-share, findings, coverage fields, and nullable values.
 
+Activity resolves CI linkage once per selected attempt and indexes the result by
+repository, run, attempt and SHA. The CI join, CI lane assembly, span clipping
+and large span and CI sorts use tail-recursive passes. The sorts retain the
+pinned Base pair and merge rules, including their order for equal keys. At the
+50,000-row snapshot bound, the CLI regression checks both raw ranges and both
+refresh overviews with repeated revisions and overlapping operations. Run it
+with the deployed Node stack defaults using
+`node --test --test-name-pattern='50,000 rows' analyze/policy/main.test.ts`.
+
 A read-only comparison against the legacy Activity projection at
 `2026-11-28T11:00:28.783Z` checked the provider and admission totals per
 thread. Of 327 threads present in both snapshots, 324 matched exactly.

@@ -232,8 +232,8 @@ def report(mark: Watermark, +rows: List<&2, S.Evidence>, conflicts: Nat, +range:
       +attempts = classifiers(rows,"github_actions_attempt")
       +ci = CI.join(List.concat(&2,S.Evidence,[attempts,classifiers(rows,"github_actions_job")]),
         List.concat(&2,S.Evidence,[classifiers(rows,"t3_ci_link"),classifiers(rows,"t3_pr_link")]),attempts)
-      +lanes = List.sort(~S.Thread,~thread_before,CI.timeline(ci,start,end))
-      +ci_status = Bool.pick(String,Nat.is_eq(List.length(&2,S.Thread,lanes),0n),
+      +lanes = S.sort(~S.Thread,~thread_before,CI.timeline(ci,start,end))
+      +ci_status = Bool.pick(String,List.is_empty(&2,S.Thread,lanes),
         "No linked CI clocks in range","Exact linkage only. Other CI coverage is unknown")
       +confirmed = classifiers(rows,"confirmed_delay")
       +codex = coverage_status(watermark(rows,"codex_coverage",Watermark{0n,0n,0n,"No Codex collection checkpoint"}))

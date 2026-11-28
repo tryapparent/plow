@@ -11,6 +11,37 @@ type Span is Data:
 type Thread is Data:
   Thread{id: String, spans: List<&2, Span>}
 
+def count(~A: Data, rows: List<&2,A>, size: Nat) -> Nat:
+  match rows:
+    case []: size
+    case _ <> rest: count(~A,rest,Nat.add(size,1n))
+
+def pairs(~A: Data, ~less: A -> A -> Bool, rows: List<&2,A>, result: List<&2,List<&2,A>>) -> List<&2,List<&2,A>>:
+  match rows:
+    case []: List.reverse(&2,List<&2,A>,result)
+    case [one]: List.reverse(&2,List<&2,A>,[one] <> result)
+    case +a <> +b <> rest: pairs(~A,~less,rest,List.sort.pair(A,a,b,less(a,b)) <> result)
+
+def merge_pass(~A: Data, ~less: A -> A -> Bool, +size: Nat, rows: List<&2,List<&2,A>>,
+    result: List<&2,List<&2,A>>) -> List<&2,List<&2,A>>:
+  match rows:
+    case []: List.reverse(&2,List<&2,A>,result)
+    case [one]: List.reverse(&2,List<&2,A>,one <> result)
+    case a <> b <> rest: merge_pass(~A,~less,size,rest,List.merge.go(~A,~less,size,([],a,b)) <> result)
+
+def merge_all(~A: Data, ~less: A -> A -> Bool, fuel: Nat, +size: Nat, rows: List<&2,List<&2,A>>) -> List<&2,A>:
+  match fuel:
+    case 0n: List.concat(&2,A,rows)
+    case 1n+rest:
+      match rows:
+        case []: []
+        case [one]: one
+        case a <> b <> tail: merge_all(~A,~less,rest,size,merge_pass(~A,~less,size,a <> b <> tail,[]))
+
+def sort(~A: Data, ~less: A -> A -> Bool, +rows: List<&2,A>) -> List<&2,A>:
+  +size = count(~A,rows,0n)
+  merge_all(~A,~less,size,size,pairs(~A,~less,rows,[]))
+
 def valid(+a: Nat, b: Nat) -> Bool:
   Bool.and(Nat.is_lt(0n,a), Nat.is_lt(a,b))
 
@@ -21,10 +52,13 @@ def between(+span: Span, +from: Nat, +to: Nat, +tail: List<&2, Span>) -> List<&2
       +hi = Nat.min(b,to)
       Bool.pick(List<&2, Span>, valid(lo,hi), Span{lo,hi,category,operation,run} <> tail, tail)
 
-def clip(items: List<&2, Span>, +from: Nat, +to: Nat) -> List<&2, Span>:
+def clipped(items: List<&2, Span>, +from: Nat, +to: Nat, result: List<&2, Span>) -> List<&2, Span>:
   match items:
-    case []: []
-    case head <> rest: between(head,from,to,clip(rest,from,to))
+    case []: List.reverse(&2,Span,result)
+    case head <> rest: clipped(rest,from,to,between(head,from,to,result))
+
+def clip(items: List<&2, Span>, from: Nat, to: Nat) -> List<&2, Span>:
+  clipped(items,from,to,[])
 
 def span(+a: Nat, +b: Nat, category: String, operation: String, run: String, +tail: List<&2, Span>) -> List<&2, Span>:
   between(Span{a,b,category,operation,run},a,b,tail)
@@ -111,7 +145,7 @@ def starts_before(a: Span,b: Span) -> Bool:
     case Span{x,_,_,_,_} Span{y,_,_,_,_}: Nat.is_lt(x,y)
 
 def disjoint(+spans: List<&2, Span>) -> List<&2, Span>:
-  divide(List.sort(~Nat,~earlier,points(spans,[])),List.sort(~Span,~starts_before,spans),[],[])
+  divide(sort(~Nat,~earlier,points(spans,[])),sort(~Span,~starts_before,spans),[],[])
 
 def first_clock(+a: Nat, +b: Nat, c: Nat) -> Nat:
   Bool.pick(Nat,Nat.is_gt(a,0n),a,Bool.pick(Nat,Nat.is_gt(b,0n),b,c))

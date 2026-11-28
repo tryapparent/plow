@@ -21,11 +21,15 @@ function execute(input: unknown) {
   });
 }
 
-function analyze(events: ReturnType<typeof event>[], window = run) {
-  const result = execute({ run: window, events });
+function policyOutput(input: unknown) {
+  const result = execute(input);
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
+}
+
+function analyze(events: ReturnType<typeof event>[], window = run) {
+  return policyOutput({ run: window, events });
 }
 
 function interval(callId: string, start: number | null, end: number | null, durationMs: number | null) {
@@ -123,10 +127,8 @@ test("exact history selects a terminal revision and distinguishes missing eviden
   const running = { ...terminal, revisionMs: run.startedMs,
     run: { ...terminal.run, status: "running", completedMs: null } };
   function lookup(rows: unknown[], view = "lookup") {
-    const result = execute({ view, range: "24h", to: epoch + 20_000, runId: run.id,
-      records: { t3_history: rows.map(row => JSON.stringify(row)) } });
-    assert.equal(result.status, 0, result.stderr);
-    return JSON.parse(result.stdout);
+    return JSON.parse(policyOutput({ view, range: "24h", to: epoch + 20_000, runId: run.id,
+      records: { t3_history: rows.map(row => JSON.stringify(row)) } }));
   }
   assert.deepEqual(lookup([terminal, running, terminal]), { thread: run.threadId, run: run.id,
     session: run.sessionId, start: run.startedMs, end: run.completedMs, gap: "" });
@@ -139,9 +141,8 @@ test("exact history selects a terminal revision and distinguishes missing eviden
   assert.equal(lookup([bound, running, bound], "traceBinding").turn, "exact-turn");
   assert.equal(lookup([bound, terminal], "traceBinding").gap, "conflicting_run");
   assert.equal(lookup([terminal], "traceBinding").turn, "");
-  const result = execute({ run, history: true, events: [event("outside", "tool", -1)] });
-  assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout).coverage, { events: 0, paired: 0, unknown: 0, gap: "missing_events" });
+  const output = policyOutput({ run, history: true, events: [event("outside", "tool", -1)] });
+  assert.deepEqual(JSON.parse(output).coverage, { events: 0, paired: 0, unknown: 0, gap: "missing_events" });
 });
 
 test("Activity clips and disjoins threads, preserves cross-thread time, and leaves empty buckets null", () => {
@@ -175,13 +176,11 @@ test("Activity clips and disjoins threads, preserves cross-thread time, and leav
   newer.revisionMs++;
   newer.observedMs = to + 1;
   function activity(input: unknown[], range: string, operation = "all", partial = false) {
-    const result = execute({ to, range, operation, partial, records: {
+    return policyOutput({ to, range, operation, partial, records: {
       t3_history: input.map(item => JSON.stringify(item)),
       github_history: [workflow, job, { ...job, eventId: "prior-job-a", observedMs: to - 1,
         executionStartedMs: at(13) }, { ...job, eventId: "job-b", jobId: 12, headSha: "b".repeat(40) }].map(item => JSON.stringify(item)),
     } });
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout;
   }
   const input = [...rows, link, newer];
   const output = activity(input, "24h");
@@ -203,40 +202,50 @@ test("Activity clips and disjoins threads, preserves cross-thread time, and leav
   assert.equal(days[1].time - days[0].time, 24 * hour);
   assert.equal(activity([...input, ...input].reverse(), "24h"), output);
   assert.deepEqual(JSON.parse(activity(input, "24h", "all", true)), { ...result, partial: true });
-  const malformed = execute({ to, view: "activity", range: "24h", operation: "all",
-    records: { t3_history: [JSON.stringify(rows.at(-1)), "!"] } });
-  assert.equal(malformed.status, 0, malformed.stderr);
-  const coverage = JSON.parse(malformed.stdout);
+  const coverage = JSON.parse(policyOutput({ to, view: "activity", range: "24h", operation: "all",
+    records: { t3_history: [JSON.stringify(rows.at(-1)), "!"] } }));
   assert.equal(coverage.t3Coverage, "idle");
   assert.equal(coverage.partial, true);
   assert.equal(coverage.decodeGap, true);
 });
 
-test("Activity classifies operation history at backfill scale", () => {
+test("Activity serves both raw and summary ranges at 50,000 rows", () => {
   const day = 86_400_000;
   const to = epoch + 7 * day;
-  const lines = [];
+  const t3 = [];
+  const github = [];
   for (let lane = 0; lane < 120; lane++) {
-    const id = `run-${lane}`;
-    const threadId = `thread-${lane}`;
-    const from = epoch + lane * 4_000_000;
-    lines.push(JSON.stringify({ kind: "t3_activity_run", eventId: id, timestampMs: from + 20_000,
-      run: { id, threadId, sessionId: id, requestedMs: from - 1_000, startedMs: from, completedMs: from + 20_000 } }));
-    for (let operation = 0; operation < 200; operation++) {
-      const time = from + operation * 100;
-      lines.push(JSON.stringify({ kind: "operation", eventId: `${id}-${operation}`, threadId, t3RunId: id,
-        operation: "command_execution", timestampMs: time + 100, startedMs: time, completedMs: time + 100 }));
+    const id = "run-" + lane;
+    const start = to - (lane === 1 ? 2 * day : 60_000);
+    const count = lane === 0 ? 9000 : lane === 1 ? 412 : 96;
+    t3.push({ kind: "t3_activity_run", timestampMs: start + count + 1,
+      run: { id, threadId: id, sessionId: id, startedMs: start, completedMs: start + count + 1 } });
+    for (let i = 0; i < count; i++) {
+      const op = { kind: "operation", eventId: id + "-" + i, t3RunId: id, threadId: id,
+        operation: "command_execution", timestampMs: start + i + 2, startedMs: start + i, completedMs: start + i + 1 };
+      t3.push(op, { ...op, revisionMs: 1, completedMs: op.timestampMs });
     }
   }
-  const result = execute({ to, view: "activity", range: "7d", operation: "all", records: { t3_history: lines } });
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stderr);
-  const report = JSON.parse(result.stdout);
-  assert.equal(report.links.length, 120);
-  assert.equal(report.threads.length, 120);
-  assert.deepEqual(report.threads[0].spans, [{ a: epoch, b: epoch + 20_000, n: "Command execution" }]);
-  assert.deepEqual(report.totals[0], { category: "Provider", operation: "Command execution", ms: 2_400_000 });
-  assert.equal(report.partial, false);
+  for (let i = 0; i < 1200; i++) {
+    const ci = { repository: "fixture/repo", runId: i + 1, attempt: 1, headSha: "fixture", timestampMs: to - 1 };
+    github.push({ ...ci, kind: "github_actions_attempt", eventId: "attempt-" + i });
+    for (let jobId = 1; jobId <= 6; jobId++) {
+      github.push({ ...ci, kind: "github_actions_job", eventId: "job-" + i + "-" + jobId, jobId });
+    }
+  }
+  assert.equal(t3.length + github.length, 50_000);
+  const records = { t3_history: t3.map(row => JSON.stringify(row)), github_history: github.map(row => JSON.stringify(row)) };
+  function report(view: string, range: string) {
+    return JSON.parse(policyOutput({ to, view, range, operation: "all", observedMs: to, partial: true, records }));
+  }
+  const summaries = report("summaries", "7d");
+  for (const range of ["24h", "7d"]) {
+    const { threads, links, ci, ...overview } = report("activity", range);
+    assert.equal(links.length, range === "7d" ? 120 : 119);
+    assert.deepEqual(overview.totals, [{ category: "Provider", operation: "Command execution",
+      ms: 9001 + 118 * 97 + (range === "7d" ? 413 : 0) }]);
+    assert.deepEqual(overview, range === "7d" ? summaries.week : summaries.day);
+  }
 });
 
 test("exact trace policy requires a complete read of one native trace with matching conversation and turn", () => {
@@ -251,9 +260,8 @@ test("exact trace policy requires a complete read of one native trace with match
     { matches: [candidate, { ...candidate, id: "22222222222222222222222222222222" }], complete: true, turn: candidate.turn, gap: "ambiguous", id: "" },
   ];
   for (const { matches, complete, turn, gap, id } of scenarios) {
-    const result = execute({ view: "exactTrace", session: run.sessionId, turn, complete, matches });
-    assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(JSON.parse(result.stdout), {
+    const output = policyOutput({ view: "exactTrace", session: run.sessionId, turn, complete, matches });
+    assert.deepEqual(JSON.parse(output), {
       id, gap, start: id ? candidate.start : 0, end: id ? candidate.end : 0,
     });
   }

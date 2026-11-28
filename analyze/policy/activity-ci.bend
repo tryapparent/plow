@@ -36,22 +36,33 @@ def exact(links: List<&2,S.Evidence>, +repo: String, +run: String, +attempt: Str
 def identity(+repo: String,+run: String,+attempt: String,+sha: String) -> Bool:
   Bool.and(nonempty(repo),Bool.and(nonempty(run),Bool.and(nonempty(attempt),nonempty(sha))))
 
-def attempt_row(rows: List<&2,S.Evidence>, +repo: String,+run: String,+attempt: String,+sha: String) -> Maybe<&2,S.Evidence>:
+def component(+value: String) -> String:
+  String.concat([Nat.show(String.length(value)),":",value])
+
+def key(repo: String,run: String,attempt: String,sha: String) -> String:
+  String.concat([component(repo),component(run),component(attempt),sha])
+
+def resolve_attempt(valid: Bool, links: List<&2,S.Evidence>, repo: String, run: String, attempt: String,
+    sha: String, pr: String) -> Link:
+  match valid:
+    case True{}: exact(links,repo,run,attempt,sha,pr,Unlinked{})
+    case False{}: Unlinked{}
+
+def attempt_links(rows: List<&2,S.Evidence>, +links: List<&2,S.Evidence>, table: Map<&2,Link>) -> Map<&2,Link>:
   match rows:
-    case []: None{}
-    case +row <> rest:
-      Bool.pick(Maybe<&2,S.Evidence>,same(repo,run,attempt,sha,row),Some{row},attempt_row(rest,repo,run,attempt,sha))
+    case []: table
+    case S.Evidence{_,_,_,_,+run,_,pr,_,_,_,_,_,_,_,+repo,+attempt,+sha,_} <> rest:
+      +binding = resolve_attempt(identity(repo,run,attempt,sha),links,repo,run,attempt,sha,pr)
+      attempt_links(rest,links,Map.set(&2,Link,table,key(repo,run,attempt,sha),binding))
 
-def resolve_attempt(row: Maybe<&2,S.Evidence>, links: List<&2,S.Evidence>) -> Link:
-  match row:
-    case None{}: Unlinked{}
-    case Some{S.Evidence{_,_,_,_,+run,_,pr,_,_,_,_,_,_,_,+repo,+attempt,+sha,_}}:
-      Bool.pick(Link,identity(repo,run,attempt,sha),exact(links,repo,run,attempt,sha,pr,Unlinked{}),Unlinked{})
+def binding(entry: Map<&2,Link> & Link) -> Link:
+  match entry:
+    case (_, value): value
 
-def evidence(row: S.Evidence, links: List<&2,S.Evidence>, attempts: List<&2,S.Evidence>) -> Link:
+def evidence(row: S.Evidence, table: Map<&2,Link>) -> Link:
   match row:
     case S.Evidence{_,_,_,_,run,_,_,_,_,_,_,_,_,_,repo,attempt,sha,_}:
-      resolve_attempt(attempt_row(attempts,repo,run,attempt,sha),links)
+      binding(Map.get(Link,Unlinked{},table,key(repo,run,attempt,sha)))
 
 def linked(row: S.Evidence, match_link: Link, tail: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match row match_link:
@@ -59,10 +70,13 @@ def linked(row: S.Evidence, match_link: Link, tail: List<&2,S.Evidence>) -> List
       S.Evidence{src,kind,id,thread,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job} <> tail
     case _ _: tail
 
-def join(rows: List<&2,S.Evidence>, +links: List<&2,S.Evidence>, +attempts: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+def joined(rows: List<&2,S.Evidence>, +table: Map<&2,Link>, result: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
-    case []: []
-    case +item <> rest: linked(item,evidence(item,links,attempts),join(rest,links,attempts))
+    case []: List.reverse(&2,S.Evidence,result)
+    case +item <> rest: joined(rest,table,linked(item,evidence(item,table),result))
+
+def join(rows: List<&2,S.Evidence>, links: List<&2,S.Evidence>, attempts: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  joined(rows,attempt_links(attempts,links,Map.new(&2,Link)),[])
 
 def lane(record: S.Evidence, +lo: Nat, +hi: Nat, +tail: List<&2,S.Thread>) -> List<&2,S.Thread>:
   match record:
@@ -76,7 +90,10 @@ def lane(record: S.Evidence, +lo: Nat, +hi: Nat, +tail: List<&2,S.Thread>) -> Li
       +spans = S.clip(S.span(created,start,"CI",queue,"",S.span(start,end,"CI",execute,"",[])),lo,hi)
       Bool.pick(List<&2,S.Thread>,Nat.is_gt(List.length(&2,S.Span,spans),0n),S.Thread{id,spans} <> tail,tail)
 
-def timeline(rows: List<&2,S.Evidence>, +from: Nat,+to: Nat) -> List<&2,S.Thread>:
+def lanes(rows: List<&2,S.Evidence>, +from: Nat,+to: Nat, result: List<&2,S.Thread>) -> List<&2,S.Thread>:
   match rows:
-    case []: []
-    case head <> rest: lane(head,from,to,timeline(rest,from,to))
+    case []: List.reverse(&2,S.Thread,result)
+    case head <> rest: lanes(rest,from,to,lane(head,from,to,result))
+
+def timeline(rows: List<&2,S.Evidence>, from: Nat,to: Nat) -> List<&2,S.Thread>:
+  lanes(rows,from,to,[])
