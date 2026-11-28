@@ -27,7 +27,7 @@ function stage<T>(args: string[], payload: unknown, env = process.env): Promise<
 }
 
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean }) {
-  return stage<Prepared>(["analyze/policy/main.ts"], {
+  return stage<Prepared>(["transform/cli/main.ts"], {
     mode: "transform-v1",
     cutoffMs,
     evidence: result.evidence,
