@@ -1,14 +1,6 @@
 name: public
 on:
-  pull_request:
-    paths:
-      - 'public/**'
-      - '.github/workflows/public.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'public/**'
-      - '.github/workflows/public.yml'
+  workflow_call:
 permissions:
   contents: read
 jobs:
