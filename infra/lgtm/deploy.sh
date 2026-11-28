@@ -5,7 +5,7 @@ verify_t3_v2() {
   node --no-warnings --input-type=module - "$1" <<'JS'
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { chunkWire } from "./collect/fixture.ts";
+import { chunkWire } from "./extract/readers/fixture.ts";
 
 function verify(directory) {
   const info = lstatSync(directory, { throwIfNoEntry: false });
