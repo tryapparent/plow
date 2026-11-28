@@ -6,6 +6,32 @@ The hooks verify the SHA-256 digests of their compiler and package sources on ea
 
 The installer and verification can also read a complete local bundle through the absolute path in `PLOW_BEND_BUNDLE`. The same pinned digests apply. In a fresh CI checkout, `npm run verify` provisions those inputs once and shares them across its integration tests. Generated modules and the installed bundle stay outside the tracked tree.
 
+## Commit hook
+
+Each commit may touch only one top-level directory. Root-level files form their own scope. Both sides of a move count, so a cross-directory migration needs separate commits. The pull request can contain commits from several scopes. Hosted verification checks the pull request or push diff for comments, source token limits, and directory width.
+
+The directory-width guard allows at most ten immediate files and ten immediate subdirectories per affected first-party directory. It checks the staged or outgoing Git tree, including affected parent directories whose immediate entries changed. Docs and extensionless files count. Symlinks count as files and submodules count as directories. Dependency and cache trees are excluded. The root has separate slots for actual `.github` and `.githooks` directories, and GitHub's immediate `.github/workflows` directory is exempt. The push hook repeats the check against the outgoing commit.
+
+The guard adapts [Apparent's staged directory-width policy](https://github.com/tryapparent/apparent/blob/204f0dadccc55253290e1100a1ee271bfef5a361/enablement/directory-width/check.py). The [donor MIT notice](../LICENSE) covers the adaptation.
+
+Commit, push, and hosted checks warn about new or modified non-Bend2 files. Markdown and `LICENSE` files are exempt from the warning. Implement in Bend2 wherever possible. When another language is required, record the concrete limitation beside the owning code.
+
+The check covers Bend2, JS and TS, shell, SQL, YAML, JSON and JSONC, CSS, HTML and its supported embedded code, Markdown HTML comments, Git patterns, and several other common source formats. SQL uses the PostgreSQL parser for Load's PostgreSQL files and Dashboard fixtures. Other SQL uses SQLite syntax. The check treats recognized shebangs as executable syntax and ignores comment-like text in strings, regexes, and documentation examples. Plain text, license text, and recognized media files carry no code comment syntax. Unsupported changed formats and parse errors require a supported parser.
+
+The source token check adapts [Apparent's source budget](https://github.com/tryapparent/apparent/blob/a5aed58a3277df859066251c11ddc827a6aa2cf1/shared/enablement/dependency-policy/guards/budgets.ts). It counts the entire staged file with `o200k_base` from pinned `js-tiktoken` 1.0.21. The limit is 4,000 tokens per file. An existing oversized file can stay the same size or shrink. An exact rename with identical content and Git mode carries that allowance. Copies and renames with edits use the 4,000-token limit. Pre-push applies the same rule from the integration base to the outgoing commit.
+
+The cap covers Bend2, JS and TS variants, Rust, Python, Swift, shell, SQL, Dockerfiles, CSS, HTML, C-family and Metal source, files beginning with a shebang, and unrecognized `.lock` and `.lockb` files. The directory exclusions are shared with the directory-width check. Recognized dependency lockfiles are exempt by exact basename. Source in tests and fixtures counts.
+
+Run the focused tests with `npm run test:hooks`. The hook adapts Apparent's staged snapshot and comment comparison approach. The [donor MIT notice](../LICENSE) covers adapted code.
+
+## Push hook
+
+The same installation enables the pre-push hook. Fetch the target remote's `main` branch before feature pushes. The hook compares each outgoing ref tip with its integration base and repeats the comment check on that committed tree. It runs tests from a private snapshot of the outgoing commit, so local edits cannot affect the result.
+
+Documentation-only changes still run the directory-width, comment, and Bend2 path checks. Collection changes run the collection and analysis suites. Analysis changes run the analysis suite. Hook changes run the hook suite. Shared changes run the full verification command. Deleting a ref sends no source to verify.
+
+The push hook reads the installed compiler bundle and sources locked Node dependencies from the npm cache populated by setup. The tests run from the outgoing commit using the same command as local and hosted verification.
+
 ## Policy and host interfaces
 
 - [Rules](../.githooks/policy/rules.bend) handles Git object IDs, allowable comment counts, push scope selection, and snapshot entry admission. [Paths](../.githooks/policy/paths.bend) computes the staged commit's top-level scopes, identifies non-Bend paths for warnings, and applies source token coverage and allowances. The [path host](../.githooks/check-bend-paths.ts) reads the Git diff and blobs and passes tokenizer counts to Bend2.
