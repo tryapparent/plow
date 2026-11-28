@@ -1,12 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const operation = process.argv[2];
-const writer = operation === "upsert" ? "upsert_executions"
-  : operation === "publish" ? "publish_snapshot"
-  : undefined;
+const writer = new Map([
+  ["upsert", "upsert_executions"],
+  ["publish", "publish_snapshot"],
+  ["publish-overview", "publish_overview"],
+]).get(process.argv[2]);
 if (!writer) {
-  console.error("Usage: node load/postgres/publish.ts upsert|publish < prepared.json");
+  console.error("Usage: node load/postgres/publish.ts upsert|publish|publish-overview < prepared.json");
   process.exit(2);
 }
 

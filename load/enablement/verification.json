@@ -19,6 +19,23 @@
         "PostgreSQL exits in the isolated candidate and Docker automatically restarts the same container. Published rows and their original receipts survive recovery."
       ],
       "limits": ["This candidate uses synthetic prepared facts and exercises Load independently of Restate, Transform, Grafana and production hosting."]
+    },
+    {
+      "id": "load-overview-publication",
+      "description": "Upgrade an existing ranking database and read prepared overview snapshots.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Run bash load/enablement/verify.sh from the checkout.",
+      "prerequisites": ["Docker Engine with Compose v2 and Node 22.18 or later."],
+      "runner": {
+        "path": "load/enablement/verify.sh",
+        "instructions": "The runner verifies the original ranking schema first, applies the additive migration twice to the same database, and publishes prepared overview facts through the CLI."
+      },
+      "expectedEvidence": [
+        "The original ranking receipt remains readable across the migration and overview writes. The PostgreSQL startup time is unchanged during migration.",
+        "A Dashboard reader joins exact ratios, gaps, operations and repeated thread phases at one snapshot ID. Unknown values remain null.",
+        "Retry after losing a committed overview receipt returns the same ID and clock. An invalid publication rolls back all rows."
+      ],
+      "limits": ["The runner uses synthetic data and an isolated database. It does not exercise the live producer or Grafana panels."]
     }
   ]
 }

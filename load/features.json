@@ -14,6 +14,13 @@
       "entryPoint": "Start or reapply the Load Compose service from the pinned release. Run the Load verification recipe in an isolated candidate.",
       "expectedResult": "PostgreSQL returns to healthy after an unexpected exit, and published snapshots and receipts survive recovery.",
       "verification": "load/enablement/verification.json"
+    },
+    {
+      "id": "overview-publication",
+      "name": "Prepared overview snapshots",
+      "entryPoint": "Publish a prepared overview with the Load CLI and read it through plow_read.",
+      "expectedResult": "Grafana can read work-share history, operation time, and active thread phases at a coherent cutoff while ranking reads stay available.",
+      "verification": "load/enablement/verification.json"
     }
   ]
 }

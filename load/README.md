@@ -39,6 +39,25 @@ ORDER BY r.rank;
 
 `published_at` is a database `timestamptz`. `cutoff_ms` is the source watermark, independently of publication time. Preserve both clocks when displaying freshness and use the published coverage for gaps. Unknown execution clocks remain SQL NULL. Historical drill-down reads use the published invocation rows, so later canonical updates do not change their evidence.
 
+## Overview publication
+
+Run `node load/postgres/publish.ts publish-overview` with Transform's prepared v1 overview on stdin. It supplies `version`, `windowStartMs`, `cutoffMs`, `coverage`, `workShare`, `operations`, and `activeThreads`. Load assigns its own overview snapshot ID and publication clock, then writes all rows in one PostgreSQL transaction. PostgreSQL owns transaction isolation, durable identity and grants. Transform owns work-share calculation, category totals, coverage and phase attribution.
+
+`workShare` supplies `ratio`, `measuredThreadCount`, `denominatorMs`, `measuredMs`, `gapMs`, and `buckets`. The ratio is the prepared mean of provider run time divided by provider run time plus admission wait across measured threads, expressed as a fraction from 0 to 1. Use the source cutoff as the point timestamp. Unmeasured ratios and unknown time totals are null. Bucket rows supply `bucket` and `runtimeMs`. Operation rows supply `category`, `operation`, `runtimeMs`, and `executionCount`. Active threads supply `threadKey`, nullable `title`, `status`, `observedAtMs`, and `phases` with `phase`, nullable `startMs`, and nullable `endMs`.
+
+The overview receipt uses `snapshotId` and `publishedAt`. A matching replay at `(cutoffMs, version)` returns the original receipt. A conflicting payload at that key fails with SQLSTATE `23505`. Overview and ranking snapshots have independent IDs and preserve their existing read paths. The Dashboard reader can query these views.
+
+| View | Columns |
+| --- | --- |
+| `plow_read.overview_snapshots` | `snapshot_id`, `version`, `window_start_ms`, `cutoff_ms`, `published_at`, `coverage`, `denominator_ms`, `measured_ms`, `gap_ms`, `work_share_ratio`, `measured_thread_count` |
+| `plow_read.latest_overview` | Same columns, newest cutoff then version |
+| `plow_read.overview_work_share` | `snapshot_id`, `bucket`, `runtime_ms` |
+| `plow_read.overview_operations` | `snapshot_id`, `category`, `operation`, `runtime_ms`, `execution_count` |
+| `plow_read.overview_active_threads` | `snapshot_id`, `thread_key`, `title`, `status`, `observed_at` |
+| `plow_read.overview_thread_phases` | `snapshot_id`, `thread_key`, `phase_index` (one-based), `phase`, `phase_start`, `phase_end` |
+
+Join detail views by `snapshot_id`, and use `thread_key` to join thread and phase rows. The observation and phase times are `timestamptz`. Keep the selected overview ID stable across panels or later drill-down reads. Plot `work_share_ratio` from `overview_snapshots` by `cutoff_ms` for historical points.
+
 ## Candidate and migrations
 
 The Compose fragment is [enablement/deploy/compose.yaml](enablement/deploy/compose.yaml). Include it by path when assembling another Compose project so its relative migration mount resolves beside the fragment. It provisions a project-local volume and `postgres` on the Compose network. PostgreSQL has no published host port. Supply three distinct private password files through `PLOW_PG_ADMIN_FILE`, `PLOW_PG_WRITER_FILE` and `PLOW_PG_READER_FILE`.
@@ -48,7 +67,9 @@ docker compose -f load/enablement/deploy/compose.yaml -p plow-load-candidate up 
 bash load/enablement/deploy/migrate.sh -f load/enablement/deploy/compose.yaml -p plow-load-candidate
 ```
 
-Start consumers after the migration command succeeds. The bootstrap administrator `postgres` owns migrations. The writer login `plow_ingest` receives execute access to the two write functions. Reapply migrations to reconcile application login passwords and preserve the existing volume. The administrator password initializes a new volume through the PostgreSQL image. Rotate that account in the database before replacing its file on an existing volume. Add future schema changes as new numbered SQL migrations, leaving applied migrations intact. Reapplying a previous application revision does not roll back schema changes.
+Start consumers after the migration command succeeds. The bootstrap administrator `postgres` owns migrations. The writer login `plow_ingest` receives execute access to the Load write functions. Reapply migrations to reconcile application login passwords and preserve the existing volume. The administrator password initializes a new volume through the PostgreSQL image. Rotate that account in the database before replacing its file on an existing volume. Add future schema changes as new numbered SQL migrations, leaving applied migrations intact. Reapplying a previous application revision does not roll back schema changes.
+
+For the overview upgrade, run the new release's `migrate.sh --schema-only` with the live project's existing Compose arguments. The runner streams its release's migrations into the existing container and leaves application passwords in place. Apply the migration first, then deploy the Platform writer. Switch Dashboard after verifying a real, nonempty overview through the reader role. A writer rollback can use the existing ranking path with the additive schema present.
 
 Run `bash load/enablement/verify.sh` for a clean candidate with synthetic fixtures. It discards a completed write's client receipt, verifies a retry by independent database read, holds a write open while reading the previous publication, checks rollback and permissions, and reapplies migrations. It removes the isolated project and its volume after verification. The fragment is opt-in and the legacy Plow deployment remains the live entry point.
 
