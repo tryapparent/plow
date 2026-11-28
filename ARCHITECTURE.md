@@ -15,6 +15,8 @@ Plow helps developers understand what coding agents did, where their time went, 
 
 Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. Move legacy paths with their callers, tests, mounts, and path checks. Retire root `infra/` once its consumers have moved. Keep existing entry points usable during the migration.
 
+Git hooks and CI use the same changed-path policy to select the owner verification entry points. Changes to published stage interfaces, shared deployment inputs, or assembly wiring also select the affected consumers or Platform's end-to-end check. [Verification routing](tooling/README.md#push-hook)
+
 ## Current data flow
 
 ```text
