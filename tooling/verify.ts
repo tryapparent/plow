@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prepareCompiler } from "./bend.ts";
@@ -19,13 +19,14 @@ try {
   if (!await checkBoundaries(policy)) {
     process.exitCode = 1;
   } else {
-    const tests = directories.flatMap((owner) => {
-      const directory = resolve(cwd, owner);
+    const tests = directories.map(owner => resolve(cwd, owner)).filter(existsSync).flatMap((directory) => {
       return readdirSync(directory, { recursive: true }).filter((file) => policy.is_test(file))
         .map((file) => join(directory, file)).sort();
     });
     if (!tests.length) throw Error("No tests found for the selected scopes");
-    execFileSync(process.execPath, ["--test", ...tests], { cwd, env, stdio: "inherit" });
+    const slots = process.env.T3_BUILD_JOBS;
+    const concurrency = slots ? [`--test-concurrency=${slots}`] : [];
+    execFileSync(process.execPath, ["--test", ...concurrency, ...tests], { cwd, env, stdio: "inherit" });
   }
 } catch (error) {
   const status = (error as { status?: number }).status;
