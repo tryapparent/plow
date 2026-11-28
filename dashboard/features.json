@@ -35,6 +35,13 @@
       "entryPoint": "Open Runtime Ranking in the ETL candidate and select a category, then an invocation.",
       "expectedResult": "See the top three categories by observed tool runtime, their coverage and cutoff, and the source receipts for an invocation in the selected snapshot.",
       "verification": "dashboard/README.md#verification"
+    },
+    {
+      "id": "runtime-ranking-mcp",
+      "name": "Runtime ranking through Grafana MCP",
+      "entryPoint": "Connect the managed Grafana MCP client to the ETL candidate and read the Runtime Ranking dashboard.",
+      "expectedResult": "The Viewer can query the same ranking and coverage, follow the snapshot-pinned invocation and source evidence, and identify an empty publication.",
+      "verification": "dashboard/README.md#grafana-mcp"
     }
   ]
 }

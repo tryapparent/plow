@@ -7,6 +7,7 @@ suffix=${job##*-}
 project=plow-runtime-${suffix,,}
 export PLOW_PG_READER_FILE="$job/reader-password"
 export PLOW_ETL_GRAFANA_PASSWORD_FILE="$job/grafana-password"
+export PLOW_MCP_TOKEN_FILE="$job/mcp-token"
 export GOMAXPROCS=${GOMAXPROCS:-2}
 image_option=(--no-build)
 if [[ -z ${PLOW_ETL_GRAFANA_IMAGE:-} ]]; then
@@ -48,7 +49,7 @@ cleanup() {
   local status=$?
   if (( status != 0 )); then compose logs > "$job/compose.log" 2>&1 || true; fi
   compose down --volumes > "$job/cleanup.log" 2>&1 || true
-  rm -f "$job/reader-password" "$job/grafana-password" "$job/postgres-password"
+  rm -f "$job/reader-password" "$job/grafana-password" "$job/postgres-password" "$PLOW_MCP_TOKEN_FILE"
   printf 'Dashboard verification evidence: %s\n' "$job"
 }
 trap cleanup EXIT
@@ -72,6 +73,9 @@ account=$(jq -er .id "$job/account.json")
 token=$(curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/json' \
   --data '{"name":"loopback-proof","secondsToLive":600}' "$origin/api/serviceaccounts/$account/tokens" | jq -er .key)
 api() { curl -fsS --max-time 10 -H "Authorization: Bearer $token" "$@"; }
+printf '%s\n' "$token" > "$PLOW_MCP_TOKEN_FILE"
+chmod 444 "$PLOW_MCP_TOKEN_FILE"
+compose build grafana-etl-mcp
 
 for view in ranking invocations source; do
   api "$origin/api/dashboards/uid/plow-runtime-$view" > "$job/$view.json"
@@ -91,25 +95,37 @@ query() {
       {from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==1)|.targets[0]|
       .rawSql |= (gsub("\\$\\{selection:sqlstring\\}"; $selection)
       | gsub("\\$\\{invocation:sqlstring\\}"; "\u0027" + $invocation + "\u0027"))]}
-    ' "$job/$view.json" > "$job/request.json"
-  api -H 'Content-Type: application/json' --data-binary @"$job/request.json" \
+    ' "$job/$view.json" > "$job/$name-request.json"
+  api -H 'Content-Type: application/json' --data-binary @"$job/$name-request.json" \
     "$origin/api/ds/query" > "$job/$name-response.json"
   jq -ce '.results.A.frames[0] | [.schema.fields[].name] as $names | .data.values as $values |
     [range(0; $names | length) | {key:$names[.], value:$values[.]}] | from_entries' "$job/$name-response.json"
 }
+verify_mcp() {
+  local view=$1
+  local name=$2
+  PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="plow-runtime-$view" \
+    node verify/grafana-mcp.ts "$job/$name-request.json" "$job/$name-response.json" \
+    "$job/$name-mcp.json" --ignore-query-stats -p "$project" -f "$job/compose.yaml"
+}
+
 query ranking ranked | jq -e '
   .Rank == [1,2,3] and .Runtime == [54000,26000,8000] and .Executions == [2,1,1]
   and .["Affected / active threads"] == ["2 / 10","1 / 10","1 / 10"]
   and .Freshness == ["Stale cutoff","Stale cutoff","Stale cutoff"]
   and .Coverage == ["Partial","Partial","Partial"] and .["Unknown runtime"] == [1,1,1]' > /dev/null
+verify_mcp ranking ranked
 query invocations selected | jq -e '.Session == ["fixture-session-A","fixture-session-B","fixture-session-A"]
   and .Runtime == [48000,6000,null]' > /dev/null
+verify_mcp invocations selected
 
 sql -c "INSERT INTO plow_read.snapshots VALUES
  (42,1,0,(extract(epoch FROM now()) * 1000)::bigint,now(),'{\"partial\":false}',0)" > /dev/null
 query ranking empty | jq -e '._selection == [null] and .Rank == [null] and .Freshness == ["Current cutoff"]' > /dev/null
+verify_mcp ranking empty
 query source pinned | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
+verify_mcp source pinned
 
 compose up -d --no-build --wait --wait-timeout 90
 [[ $(compose port grafana-etl 3000) == "$endpoint" ]]
