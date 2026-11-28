@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { test } from "node:test";
+import { promisify } from "node:util";
+import { deflateRawSync } from "node:zlib";
+
+function archive(files: [string, string][]) {
+  const bodies: Buffer[] = [];
+  const entries: Buffer[] = [];
+  let offset = 0;
+  for (const [path, content] of files) {
+    const name = Buffer.from(path);
+    const text = Buffer.from(content);
+    const compressed = deflateRawSync(text);
+    const local = Buffer.alloc(30);
+    const central = Buffer.alloc(46);
+    local.writeUInt32LE(0x04034b50);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(text.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    central.writeUInt32LE(0x02014b50);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(text.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    bodies.push(local, name, compressed);
+    entries.push(central, name);
+    offset += local.length + name.length + compressed.length;
+  }
+  const directory = Buffer.concat(entries);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...bodies, directory, end]);
+}
+
+test("collector joins one archive download to step clocks without spooling raw output", { timeout: 90_000 }, async t => {
+  const root = mkdtempSync(join(process.env.PLOW_TEST_DIRECTORY ?? "/tmp", "apparent-dev-plow-workflow-logs-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const token = join(root, "token");
+  writeFileSync(token, "fixture-token", { mode: 0o600 });
+  const cutoff = Date.parse("2026-07-10T18:00:00Z");
+  const created = cutoff - 120_000;
+  const at = (offset: number) => new Date(created + offset).toISOString();
+  const sha = "a".repeat(40);
+  const secret = "private-fixture-output";
+  const payload = archive([["build/2_Run cargo build.txt", [
+    at(4000) + " ##[group]Run cargo build",
+    at(4000) + " \x1b[36;1mcargo build\x1b[0m",
+    at(4000) + " shell: /bin/bash -e {0}",
+    at(4000) + " env:",
+    at(4000) + "  TOKEN: " + secret,
+    at(4000) + " ##[endgroup]",
+  ].join("\n")]]);
+  const run = { id: 7, run_attempt: 1, head_sha: sha, created_at: at(0), run_started_at: at(1000),
+    updated_at: at(12_000), workflow_id: 4, status: "completed", conclusion: "success" };
+  const job = { id: 733, run_id: 7, run_attempt: 1, head_sha: sha, runner_id: 2, name: "build",
+    status: "completed", conclusion: "success", created_at: at(1000), started_at: at(2000), completed_at: at(10_000),
+    steps: [
+      { number: 2, name: "Run cargo build", status: "completed", conclusion: "success",
+        started_at: at(4000), completed_at: at(8000) },
+      { number: 3, name: secret, status: "completed", conclusion: "skipped", started_at: at(8000), completed_at: at(8000) },
+    ],
+  };
+  const paths = new Set<string>();
+  let requests = 0;
+  let downloads = 0;
+  const server = createServer((req, res) => {
+    const url = new URL(req.url!, "http://" + req.headers.host);
+    if (url.pathname === "/fixture.zip") {
+      assert.equal(req.headers.authorization, undefined);
+      downloads++;
+      res.end(payload);
+      return;
+    }
+    assert.equal(req.headers.authorization, "Bearer fixture-token");
+    const path = url.pathname.replace("/repos/example/demo/", "");
+    paths.add(path);
+    if (path === "actions/runs/7/attempts/1/logs") {
+      requests++;
+      res.writeHead(302, { location: "/fixture.zip" }).end();
+      return;
+    }
+    const from = url.searchParams.get("created")?.split("..").map(Date.parse);
+    const available = from && from[0] <= created && created <= from[1];
+    const response = path === "pulls" ? [] : path === "actions/runs" ?
+      { total_count: available ? 1 : 0, workflow_runs: available ? [run] : [] } :
+      path.endsWith("/jobs") ? { total_count: 1, jobs: [job] } : run;
+    res.end(JSON.stringify(response));
+  }).listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const address = server.address();
+  assert(address && typeof address === "object");
+  const cli = join(import.meta.dirname, "../main.ts");
+  const execute = promisify(execFile);
+  const env = { ...process.env, PLOW_GITHUB_ORIGIN: "http://127.0.0.1:" + address.port,
+    PLOW_GITHUB_STATE: join(root,"state"), PLOW_SPOOL: join(root,"spool"), PLOW_GITHUB_REPOSITORIES: 'fixture=example/demo',
+    PLOW_GITHUB_CREDENTIAL_LAYOUT: "legacy", PLOW_GITHUB_READ_TOKEN_FILE: token,
+    PLOW_GITHUB_WORKFLOW_LOGS: "1", PLOW_GITHUB_ACTIONS_SINCE: at(-3600_000) };
+  const spool = join(root,"spool","github");
+  for (const clock of [cutoff, cutoff + 300_000]) {
+    await execute(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent("Date.now = () => " + clock),
+      cli, "--once"], { env });
+  }
+  const lines = readdirSync(spool).filter(file => file.endsWith(".jsonl")).map(file => readFileSync(join(spool,file),"utf8")).join("");
+  const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
+  assert.equal(requests, 1, JSON.stringify({ paths: [...paths], checkpoint: JSON.parse(readFileSync(join(root,"state","checkpoint.json"),"utf8")) }));
+  assert.equal(downloads, 1);
+  assert.equal(steps.length, 2);
+  assert.deepEqual(steps.find(row => row.stepNumber === 2) && steps.filter(row => row.stepNumber === 2)
+    .map(({ program, action, startedMs, completedMs, logCoverage }) => [program, action, startedMs, completedMs, logCoverage]),
+    [["cargo","build",created + 4000,created + 8000,"available"]]);
+  const skipped = steps.find(row => row.stepNumber === 3);
+  assert.equal(skipped.startedMs, null);
+  assert.equal(skipped.completedMs, null);
+  assert.equal(skipped.logCoverage, "unmatched");
+  assert(!lines.includes(secret));
+});
