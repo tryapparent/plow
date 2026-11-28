@@ -43,7 +43,7 @@ Replay requires a bounded retained native OTLP export with its original IDs and 
 Run the loopback proof with Docker Compose, Node 22, curl, jq, ripgrep and OpenSSL. Use the verified existing legacy release source directory with its pinned Bend compiler and Node dependencies available, as required by its receiver. The proof uses generated credentials, a temporary SQLite evidence store and the repository’s existing LGTM stack. The test Collector listens on IPv4 loopback and neither path uses the active services.
 
 ```sh
-bash verify/codex-traces.sh /path/to/verified/legacy/release/source
+bash platform/verification/codex-traces.sh /path/to/verified/legacy/release/source
 ```
 
 The proof builds the checked-out Grafana image and starts the tracked Collector profile with generated credentials. It checks convergence on reapply, Collector authentication, the original evidence write plus the Tempo copy, Alloy receipts, all four search filters, Viewer exact lookup, empty search, an absent trace and a Tempo outage. It replays an older synthetic native trace twice and checks the original clocks and parent link in Tempo, then verifies that the original write still succeeds while Alloy is stopped. Grafana MCP 2.3.0 uses a short-lived Viewer token against the isolated Grafana API. Proof files stay in the printed private job directory.

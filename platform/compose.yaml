@@ -1,0 +1,22 @@
+include:
+  - runtime/restate.compose.yaml
+  - ../compose.yaml
+  - ../load/enablement/deploy/compose.yaml
+  - ../dashboard/deploy/etl.compose.yaml
+services:
+  plow-etl:
+    extends:
+      file: runtime/worker.compose.yaml
+      service: plow-etl
+    depends_on:
+      - loki
+      - restate
+      - postgres
+    secrets:
+      - plow_pg_writer
+  plow-etl-register:
+    profiles: [register]
+    image: ${PLOW_ETL_IMAGE:-plow-etl:local}
+    command: ["platform/runtime/register.ts", "--schedule"]
+    depends_on:
+      - plow-etl

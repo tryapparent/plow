@@ -1,7 +1,7 @@
 set -euo pipefail
 umask 077
 
-cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 legacy=$(realpath -- "${1:?Pass the verified legacy Collector release source directory}")
 [[ -r "$legacy/collector/codex/otelcol.yaml" && -r "$legacy/collector/codex/otel.ts" ]]
 
@@ -192,7 +192,7 @@ exact_request "$trace_id" > "$proof/exact-query.json"
 exact_request ffffffffffffffffffffffffffffffff > "$proof/missing-query.json"
 for label in search ok unset empty exact missing; do query "$label"; done
 
-node verify/tempo-mcp.ts "http://$grafana" "$proof"
+node platform/verification/tempo-mcp.ts "http://$grafana" "$proof"
 
 historical_id=66666666666666666666666666666666
 hour_ns=3600000000000

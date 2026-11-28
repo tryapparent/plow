@@ -1,6 +1,6 @@
 set -euo pipefail
 
-cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 export PLOW_LGTM_WORKDIR
 PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-collection-health-XXXXXX)
 printf 'Collection health evidence: %s\n' "$PLOW_LGTM_WORKDIR"
@@ -155,7 +155,7 @@ chmod 0444 "$PLOW_MCP_TOKEN_FILE"
 query > "$PLOW_LGTM_WORKDIR/replay.json"
 jq -S '[.results.A.frames[]] | map(del(.schema.meta.stats)) | sort_by(.data.values[1][0])' "$PLOW_LGTM_WORKDIR/health.json" > "$PLOW_LGTM_WORKDIR/snapshot.json"
 jq -S '[.results.A.frames[]] | map(del(.schema.meta.stats)) | sort_by(.data.values[1][0])' "$PLOW_LGTM_WORKDIR/replay.json" | diff -u "$PLOW_LGTM_WORKDIR/snapshot.json" -
-node verify/grafana-mcp.ts "$PLOW_LGTM_WORKDIR/query.json" "$PLOW_LGTM_WORKDIR/replay.json" \
+node platform/verification/grafana-mcp.ts "$PLOW_LGTM_WORKDIR/query.json" "$PLOW_LGTM_WORKDIR/replay.json" \
   "$PLOW_LGTM_WORKDIR/mcp.json" --ignore-query-stats -p "plow-collection-health-${job,,}" \
   -f infra/lgtm/compose.yaml -f "$PLOW_LGTM_WORKDIR/compose.yaml"
 rm "$PLOW_MCP_TOKEN_FILE"

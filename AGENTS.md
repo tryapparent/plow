@@ -47,7 +47,7 @@ Put new capabilities in their owning directories and enable them by default. Fix
 
 Read the owning stream’s `features.json` before changing or verifying a feature. Use its names to identify the affected behavior, follow the entry point, and check the expected result with the linked verification. Describe features from a user’s or operator’s perspective. Update the map in the same PR when a feature is added, changed, renamed, or removed.
 
-[Extract](extract/features.json) · [Transform](transform/features.json) · [Load](load/features.json) · [Dashboard](dashboard/features.json) · [Public](public/features.json) · [Platform](infra/features.json). Platform keeps its map beside its current entry points during migration.
+[Extract](extract/features.json) · [Transform](transform/features.json) · [Load](load/features.json) · [Dashboard](dashboard/features.json) · [Public](public/features.json) · [Platform](platform/features.json).
 
 ## Infrastructure as code
 

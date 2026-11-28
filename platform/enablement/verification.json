@@ -1,0 +1,19 @@
+{
+  "recipes": [
+    {
+      "name": "Loopback ETL candidate",
+      "command": "bash platform/enablement/verify.sh",
+      "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate publication", "Grafana datasource query", "scheduled rolling publication"]
+    },
+    {
+      "name": "Private Restate dashboard",
+      "command": "bash platform/enablement/deploy/restate.sh",
+      "checks": ["reapply preserves the journal volume", "approved Tailscale login can load the dashboard and read a query result", "missing and unexpected login are denied", "administrative writes are denied"]
+    },
+    {
+      "name": "Production publication",
+      "command": "docker compose -p plow-etl-production -f platform/production.compose.yaml run --rm --no-deps plow-etl-register",
+      "checks": ["Restate reports PlowEtl and PlowEtlSchedule registered", "an acknowledged source reference receives an admission receipt", "the plow_dashboard reader sees the latest snapshot and its ranking and invocation counts"]
+    }
+  ]
+}
