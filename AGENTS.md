@@ -2,6 +2,26 @@
 
 Plow is a public MIT-licensed project for observing how coding-agent work reaches users.
 
+## Architecture
+
+- Alloy collects existing Codex, T3, and GitHub evidence into Loki. Tempo holds traces, and Mimir holds host and collector metrics.
+- Today, Grafana and Grafana MCP use the Plow datasource to read bounded evidence and run Bend2 analysis.
+- The ETL target is **Loki → Restate → Bend2 → PostgreSQL → Grafana**. Restate starts from an acknowledged Loki write, coordinates retries, and passes Bend2’s results to Load for replay-safe publication. Grafana reads prepared results.
+
+See [Architecture](ARCHITECTURE.md) for the current paths and the migration.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Codex rollout | The event log of a Codex session. |
+| Source evidence | An observed record from an input such as a Codex rollout, T3 log, or GitHub workflow. |
+| Source reference | A locator for reading a specific source record again. |
+| Tool envelope | The interval between an observed tool request and its result when both clocks are known. |
+| Coverage | Which sources and time windows the analysis could observe, including gaps. |
+| Ranking snapshot | A published ranking tied to a source cutoff, coverage, and policy revision. |
+| Activity | The Grafana overview for run, tool, and CI timing. |
+
 ## Ownership
 
 Plow delivers agent observability through five value streams. The following roots are the target for new work and the staged migration of existing capabilities.
@@ -17,13 +37,17 @@ Plow delivers agent observability through five value streams. The following root
 
 Keep stage interfaces beside the code that provides them. Use published stage interfaces for cross-stream access. Platform coordinates stage calls and retries. The streams own their domain decisions and data.
 
-Alloy writes source evidence to Loki. Restate triggers processing from a source reference after the write is acknowledged. The handler reads the evidence, invokes Bend2, and passes prepared facts to Load. PostgreSQL publishes executions and ranking snapshots for read-only Grafana queries. Preserve source identities, clocks, and coverage through the handoffs. Tempo and Mimir continue to provide traces and host metrics.
-
-Each stream owns tests next to its code and its build, CI, deploy, and `verify.sh` entry points under `enablement/`. Record user-facing verification recipes in `enablement/verification.json`. Keep root CI workflows thin and route them to owner entry points. Keep the Restate SDK, database driver, and syntax decoder outside `transform/`. All authored transformation code is Bend2.
+Each stream owns tests next to its code and its build, CI, deploy, and `verify.sh` entry points under `enablement/`. Keep root CI workflows thin and route them to owner entry points. Keep the Restate SDK, database driver, and syntax decoder outside `transform/`. All authored transformation code is Bend2.
 
 Do not write new unit tests. Verify changes through the real entry points using integration checks and synthetic evidence where needed.
 
-The existing [collection](collect/README.md), [analysis](analyze/policy/README.md), [dashboard](grafana/README.md), and [Compose](infra/lgtm/README.md) paths serve current entry points during migration. Move each capability with its callers, tests, deployment inputs, and path checks. Update the [architecture](ARCHITECTURE.md) as the layout lands. Use owner-local deployment files and `platform/` for shared runtime wiring. Retire root `infra/` after its consumers have moved.
+Put new capabilities in their owning directories and enable them by default. Fixes can stay in the [legacy paths](ARCHITECTURE.md#target-ownership) without requiring a move in the same PR. When moving a capability, carry its callers, tests, deployment inputs, and path checks. Update [Architecture](ARCHITECTURE.md) as the layout lands. Use owner-local deployment files and `platform/` for shared wiring. Retire root `infra/` after its consumers have moved.
+
+## Feature maps
+
+Read the owning stream’s `features.json` before changing or verifying a feature. Use its names to identify the affected behavior, follow the entry point, and check the expected result with the linked verification. Describe features from a user’s or operator’s perspective. Update the map in the same PR when a feature is added, changed, renamed, or removed.
+
+[Extract](extract/features.json) · [Transform](transform/features.json) · [Load](load/features.json) · [Dashboard](grafana/features.json) · [Public](public/features.json) · [Platform](infra/features.json). Dashboard and Platform keep their maps beside their current entry points during migration and move them with those entry points.
 
 ## Infrastructure as code
 
@@ -47,23 +71,26 @@ The existing [collection](collect/README.md), [analysis](analyze/policy/README.m
 
 - Treat thread start, merge, landed CI success, publication, and verified access as distinct facts. Shipping requires evidence for the intended surface and an explicit delivery mapping. Preserve partial coverage and unknown clocks.
 - Keep elapsed delivery time, hosted queue, hosted execution, tool envelopes, and observed processes distinct. Preserve overlaps and parent/child spans.
-- Local-only Plow collection, storage, and analysis may retain and display the source fields a feature needs, including actual file paths, tool names, and arguments. Treat existing collector allowlists and redaction as implementation choices that may be revised for local use. Apply disclosure controls at the boundary where data is shared or exported.
-- Use bounded, read-only source requests. Commit synthetic fixtures only. Keep real imports, raw prompts, outputs, private identifiers and links, local paths, and credentials out of Git and public artifacts.
+- Plow aggregates data the user already has access to. Use bounded, read-only source requests. Redact passwords and tokens before storing evidence and preserve other run details. Give the user and explicitly trusted teammates full run details by default. Users decide what to share outside Plow.
+- Commit synthetic fixtures only. Keep real run data and credentials out of the public repository.
 - Keep imports repeatable and document provenance, coverage, and failure behavior. Check the replay and the relevant partial-data case when changing an import or join.
 
 ## Directory width
 
-Keep at most ten immediate files and ten immediate subdirectories in each affected first-party directory. The [hook documentation](CONTRIBUTING.md#commit-hook) defines the limited exclusions and root allowances.
+Keep at most ten immediate files and ten immediate subdirectories in each affected first-party directory. The [hook documentation](tooling/README.md#commit-hook) defines the limited exclusions and root allowances.
 
 ## Comments
 
-Put explanations in visible Markdown documentation. Staged code and configuration may retain or remove existing lexical comments. Adding, editing, or duplicating a comment is rejected by the [commit hook](CONTRIBUTING.md#commit-hook).
+Put explanations in visible Markdown documentation. Staged code and configuration may retain or remove existing lexical comments. Adding, editing, or duplicating a comment is rejected by the [commit hook](tooling/README.md#commit-hook).
 
-## Verification and delivery
+## Definition of Done
 
-- Verify the changed entry point. Plow's dashboard is desktop-only for design and acceptance. Review the actual build at representative desktop widths, in affected themes, and with relevant keyboard paths and data states. Skip phone and mobile-width layout work and verification unless explicitly requested. Use the approved design reference when available.
-- Record the exact commands and evidence for the change and state any gaps.
-- Assigned Plow implementation work includes standing authorization to merge its eligible PRs and let the existing automatic Clanker rollout proceed. Treat a draft PR as a checkpoint, follow checks and review, resolve in-scope blockers, and finish after verifying the merge and applicable rollout. Proceed without asking for separate merge or routine rollout confirmation.
+- Verify the changed entry point. Record the commands, evidence, and any gaps. When user-facing behavior changes, update the owning stream’s `enablement/verification.json` in the same PR with reproduction steps and the expected result.
+- For dashboard changes, inspect the actual build at representative desktop widths, in affected themes, and with relevant keyboard paths and data states. Use the approved design reference when available. Include a screenshot in the handoff. Phone and mobile-width checks apply only when requested.
+- Merge the eligible PR and confirm CI passed on the exact commit landed on `main`.
+- Ship the change to the intended user surface through its normal delivery path. Confirm delivery from CI/CD when the change requires a rollout. Link the passing CI run, delivery evidence when applicable, and the relevant verification recipe in the handoff.
+
+Assigned implementation work authorizes merging eligible PRs and the existing automatic Clanker rollout. Follow checks and review, and resolve in-scope blockers. Issue links and PR keywords such as `Closes` and `Refs` are optional.
+
 - New production services, manual deployments outside the existing release process, source-side instrumentation, and spend require separate authorization.
 - Honor explicit draft-only requests, merge holds, and required approvals. When T3 requires a PR watch, register it and yield. Resume the merge work when the watch reports an update.
-- Follow [CONTRIBUTING.md](CONTRIBUTING.md) for review and publication.

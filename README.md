@@ -16,4 +16,4 @@ bash infra/lgtm/check.sh
 
 The loopback stack runs Grafana, Alloy, Loki, Tempo, and Mimir with synthetic Codex and T3 evidence. It builds the analysis plugin and checks the Grafana query, replay behavior, and the Grafana MCP query. See [the stack guide](infra/lgtm/README.md) for an interactive candidate.
 
-[Contributor guide](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [MIT license](LICENSE)
+[Agent instructions](AGENTS.md) · [MIT license](LICENSE)
