@@ -1,0 +1,19 @@
+{
+  "stream": "Platform",
+  "features": [
+    {
+      "id": "durable-etl",
+      "name": "Durable evidence processing and ranking publication",
+      "entryPoint": "Run the isolated ETL stack or inspect a registered production worker.",
+      "expectedResult": "Restate processes acknowledged Loki evidence and publishes replay-safe PostgreSQL snapshots for Grafana.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "private-restate",
+      "name": "Private Restate dashboard",
+      "entryPoint": "Open the Restate dashboard from the approved Tailscale identity.",
+      "expectedResult": "The approved user can inspect services and query invocation state over HTTPS. Requests without that identity are denied.",
+      "verification": "platform/enablement/verification.json"
+    }
+  ]
+}
