@@ -92,10 +92,10 @@ compose stop postgres
 invoke PlowEtl/roll/send "$roll" retry-fixture > "$job/retry-admission.json"
 for ((attempt=0; attempt<30; attempt++)); do
   compose logs plow-etl > "$job/retry.log"
-  if rg --threads 1 -q 'Stage process failed' "$job/retry.log"; then break; fi
+  if grep -Fq 'Stage process failed' "$job/retry.log"; then break; fi
   sleep 1
 done
-rg --threads 1 -q 'Stage process failed' "$job/retry.log"
+grep -Fq 'Stage process failed' "$job/retry.log"
 compose up -d --wait --wait-timeout 120 postgres
 invoke PlowEtl/roll "$roll" retry-fixture > "$job/first-publication.json"
 invoke PlowEtl/roll "$roll" replay-fixture > "$job/replay-publication.json"
