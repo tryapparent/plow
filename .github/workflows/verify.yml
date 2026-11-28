@@ -28,3 +28,5 @@ jobs:
           bash .githooks/pre-commit "$PLOW_VERIFY_BASE" "$GITHUB_SHA"
       - run: npm run verify
       - run: bash infra/lgtm/check.sh
+      - if: ${{ hashFiles('load/enablement/verify.sh') != '' }}
+        run: bash load/enablement/verify.sh
