@@ -1,4 +1,4 @@
-name: Verify
+name: repository-policy
 on:
   pull_request:
   push:
