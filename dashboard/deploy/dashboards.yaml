@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: Plow runtime
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /opt/plow/etl-dashboards

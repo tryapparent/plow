@@ -1,0 +1,117 @@
+set -euo pipefail
+
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+root=$PWD
+job=$(mktemp -d /tmp/apparent-dev-plow-runtime-XXXXXX)
+suffix=${job##*-}
+project=plow-runtime-${suffix,,}
+export PLOW_PG_READER_FILE="$job/reader-password"
+export PLOW_ETL_GRAFANA_PASSWORD_FILE="$job/grafana-password"
+export GOMAXPROCS=${GOMAXPROCS:-2}
+image_option=(--no-build)
+if [[ -z ${PLOW_ETL_GRAFANA_IMAGE:-} ]]; then
+  export PLOW_ETL_GRAFANA_IMAGE="$project:local"
+  image_option=(--build)
+fi
+export PLOW_ETL_GRAFANA_PORT=0
+export PLOW_ETL_PG_HOST=postgres:5432 PLOW_ETL_PG_DATABASE=plow
+export PLOW_ETL_PG_USER=plow_dashboard PLOW_ETL_PG_SSLMODE=disable
+
+openssl rand -hex 24 > "$PLOW_PG_READER_FILE"
+openssl rand -hex 24 > "$PLOW_ETL_GRAFANA_PASSWORD_FILE"
+openssl rand -hex 24 > "$job/postgres-password"
+chmod 444 "$PLOW_PG_READER_FILE" "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/postgres-password"
+
+cat > "$job/compose.yaml" <<YAML
+include:
+  - "$root/dashboard/deploy/etl.compose.yaml"
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_DB: plow
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_PASSWORD_FILE: /run/secrets/fixture_postgres_password
+    secrets: [fixture_postgres_password]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "plow", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+secrets:
+  fixture_postgres_password:
+    file: "$job/postgres-password"
+YAML
+
+compose() { docker compose -p "$project" -f "$job/compose.yaml" "$@"; }
+cleanup() {
+  local status=$?
+  if (( status != 0 )); then compose logs > "$job/compose.log" 2>&1 || true; fi
+  compose down --volumes > "$job/cleanup.log" 2>&1 || true
+  rm -f "$job/reader-password" "$job/grafana-password" "$job/postgres-password"
+  printf 'Dashboard verification evidence: %s\n' "$job"
+}
+trap cleanup EXIT
+sql() { compose exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d plow "$@"; }
+
+compose config -q
+compose up -d --wait --wait-timeout 90 postgres
+sql < dashboard/fixtures/runtime.sql > "$job/seed.log"
+sql -c "ALTER ROLE plow_dashboard PASSWORD '$(cat "$PLOW_PG_READER_FILE")'" > /dev/null
+[[ $(sql -c "SELECT has_table_privilege('plow_dashboard','plow_read.snapshots','SELECT')
+             AND NOT has_table_privilege('plow_dashboard','plow_read.snapshots','UPDATE')") == t ]]
+compose up -d "${image_option[@]}" --wait --wait-timeout 120 grafana-etl
+endpoint=$(compose port grafana-etl 3000)
+[[ $endpoint == 127.0.0.1:* ]]
+origin="http://$endpoint"
+admin="admin:$(cat "$PLOW_ETL_GRAFANA_PASSWORD_FILE")"
+
+curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/json' \
+  --data '{"name":"dashboard-proof","role":"Viewer"}' "$origin/api/serviceaccounts" > "$job/account.json"
+account=$(jq -er .id "$job/account.json")
+token=$(curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/json' \
+  --data '{"name":"loopback-proof","secondsToLive":600}' "$origin/api/serviceaccounts/$account/tokens" | jq -er .key)
+api() { curl -fsS --max-time 10 -H "Authorization: Bearer $token" "$@"; }
+
+for view in ranking invocations source; do
+  api "$origin/api/dashboards/uid/plow-runtime-$view" > "$job/$view.json"
+  jq -e '.meta.provisioned' "$job/$view.json" > /dev/null
+done
+[[ $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$origin/api/dashboards/uid/plow-runtime-ranking") == 401 ]]
+api "$origin/api/datasources/uid/plow-runtime-postgres" |
+  jq -e '.readOnly and .secureJsonFields.password' > /dev/null
+invocation=$(sql -c "SELECT encode(convert_to(json_build_array('codex_history', 'fixture-session-B', 'fixture-exec/1')::text, 'UTF8'), 'hex')")
+
+
+query() {
+  local view=$1
+  local name=$2
+  jq --arg selection "'41:Compound shell invocation'" \
+    --arg invocation "$invocation" '
+      {from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==1)|.targets[0]|
+      .rawSql |= (gsub("\\$\\{selection:sqlstring\\}"; $selection)
+      | gsub("\\$\\{invocation:sqlstring\\}"; "\u0027" + $invocation + "\u0027"))]}
+    ' "$job/$view.json" > "$job/request.json"
+  api -H 'Content-Type: application/json' --data-binary @"$job/request.json" \
+    "$origin/api/ds/query" > "$job/$name-response.json"
+  jq -ce '.results.A.frames[0] | [.schema.fields[].name] as $names | .data.values as $values |
+    [range(0; $names | length) | {key:$names[.], value:$values[.]}] | from_entries' "$job/$name-response.json"
+}
+query ranking ranked | jq -e '
+  .Rank == [1,2,3] and .Runtime == [54000,26000,8000] and .Executions == [2,1,1]
+  and .["Affected / active threads"] == ["2 / 10","1 / 10","1 / 10"]
+  and .Freshness == ["Stale cutoff","Stale cutoff","Stale cutoff"]
+  and .Coverage == ["Partial","Partial","Partial"] and .["Unknown runtime"] == [1,1,1]' > /dev/null
+query invocations selected | jq -e '.Session == ["fixture-session-A","fixture-session-B","fixture-session-A"]
+  and .Runtime == [48000,6000,null]' > /dev/null
+
+sql -c "INSERT INTO plow_read.snapshots VALUES
+ (42,1,0,(extract(epoch FROM now()) * 1000)::bigint,now(),'{\"partial\":false}',0)" > /dev/null
+query ranking empty | jq -e '._selection == [null] and .Rank == [null] and .Freshness == ["Current cutoff"]' > /dev/null
+query source pinned | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
+  and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
+
+compose up -d --no-build --wait --wait-timeout 90
+[[ $(compose port grafana-etl 3000) == "$endpoint" ]]
+query source reapplied | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
+  and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null

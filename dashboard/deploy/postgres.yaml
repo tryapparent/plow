@@ -1,0 +1,19 @@
+apiVersion: 1
+datasources:
+  - name: Plow runtime snapshots
+    uid: plow-runtime-postgres
+    type: postgres
+    access: proxy
+    url: $PLOW_ETL_PG_HOST
+    user: $PLOW_ETL_PG_USER
+    editable: false
+    jsonData:
+      database: $PLOW_ETL_PG_DATABASE
+      sslmode: $PLOW_ETL_PG_SSLMODE
+      postgresVersion: 1700
+      maxOpenConns: 4
+      maxIdleConns: 2
+      maxIdleConnsAuto: false
+      connMaxLifetime: 300
+    secureJsonData:
+      password: $PLOW_ETL_PG_PASSWORD

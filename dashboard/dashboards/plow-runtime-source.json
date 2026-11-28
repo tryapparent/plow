@@ -1,0 +1,169 @@
+{
+  "uid": "plow-runtime-source",
+  "title": "Runtime source evidence",
+  "tags": [
+    "plow",
+    "runtime"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 42,
+  "editable": false,
+  "refresh": "",
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "selection",
+        "hide": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "query": "",
+        "options": []
+      },
+      {
+        "type": "textbox",
+        "name": "invocation",
+        "hide": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "query": "",
+        "options": []
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Invocations",
+      "url": "d/plow-runtime-invocations/runtime-invocations?var-selection=${selection:percentencode}",
+      "keepTime": false,
+      "includeVars": false
+    },
+    {
+      "type": "link",
+      "title": "Runtime ranking",
+      "url": "d/plow-runtime-ranking/runtime-ranking",
+      "keepTime": false,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 10,
+      "type": "marcusolsson-dynamictext-panel",
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Runtime source evidence</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }"
+      },
+      "transparent": true
+    },
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Invocation evidence",
+      "description": "Inspect Source receipts to copy the original event identities and Loki coordinates.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT f.\"Field\", f.\"Value\"\nFROM plow_read.invocations i\nJOIN plow_read.snapshots s USING (snapshot_id)\nCROSS JOIN LATERAL (VALUES\n  (1, 'Source', i.source),\n  (2, 'Session', i.session_id),\n  (3, 'Invocation', i.invocation_id),\n  (4, 'Thread', i.thread_id),\n  (5, 'Category', i.category),\n  (6, 'Started (UTC)', to_char(to_timestamp(i.start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')),\n  (7, 'Ended (UTC)', to_char(to_timestamp(i.end_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')),\n  (8, 'Snapshot cutoff (UTC)', to_char(to_timestamp(s.cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (9, 'Source receipts', (i.evidence->'receipts')::text)\n) AS f(position, \"Field\", \"Value\")\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\n  AND encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') = ${invocation:sqlstring}\nORDER BY f.position"
+        }
+      ],
+      "gridPos": {
+        "h": 17,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "custom": {
+            "minWidth": 90
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Field"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Value"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "transformations": []
+    }
+  ]
+}
