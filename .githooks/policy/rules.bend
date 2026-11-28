@@ -68,7 +68,7 @@ def path_scopes(scopes: Scopes, +path: String) -> Scopes:
       Bool.pick(Scopes, Bool.or(String.ends_with(path, ".md"), String.eq(path, "LICENSE")),
         Scopes{collect, analyze, hooks},
         Bool.pick(Scopes, String.starts_with(path, ".githooks/"), Scopes{collect, analyze, True{}},
-          Bool.pick(Scopes, String.starts_with(path, "collect/"), Scopes{True{}, True{}, hooks},
+          Bool.pick(Scopes, String.starts_with(path, "extract/"), Scopes{True{}, True{}, hooks},
             Bool.pick(Scopes, String.starts_with(path, "analyze/"), Scopes{collect, True{}, hooks}, Scopes{True{}, True{}, True{}}))))
 
 def include_scope(name: String, include: Bool, +rest: List<&2, String>) -> List<&2, String>:
@@ -77,7 +77,7 @@ def include_scope(name: String, include: Bool, +rest: List<&2, String>) -> List<
 def scope_names(scopes: Scopes) -> List<&2, String>:
   match scopes:
     case Scopes{collect, analyze, hooks}:
-      include_scope("collect", collect, include_scope("analyze", analyze, include_scope("hooks", hooks, [])))
+      include_scope("extract", collect, include_scope("analyze", analyze, include_scope("hooks", hooks, [])))
 
 def push_scopes(paths: List<&2, String>) -> List<&2, String>:
   scope_names(List.foldl(~&2, ~String, ~Scopes, ~(scopes => path => path_scopes(scopes, path)), paths, Scopes{False{}, False{}, False{}}))

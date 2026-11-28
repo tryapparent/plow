@@ -36,7 +36,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     mkdirSync(join(cwd, ".githooks"));
     mkdirSync(join(cwd, "node_modules/web-tree-sitter"), { recursive: true });
     symlinkSync(fileURLToPath(new URL("../node_modules/js-tiktoken", import.meta.url)), join(cwd, "node_modules/js-tiktoken"));
-    mkdirSync(join(cwd, "collect/source"), { recursive: true });
+    mkdirSync(join(cwd, "extract/readers/source"), { recursive: true });
     mkdirSync(join(cwd, "analyze"));
     mkdirSync(join(cwd, "verify"));
     write("verify/README.md", "Synthetic verification owner\n");
@@ -48,7 +48,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     for (const file of ["pre-push", "snapshot.ts", "check-bend-paths.ts"]) {
       copyFileSync(new URL("./" + file, import.meta.url), join(cwd, ".githooks", file));
     }
-    write(".gitattributes", "collect/source/attempt.test.ts export-ignore\n");
+    write(".gitattributes", "extract/readers/source/attempt.test.ts export-ignore\n");
     write(".githooks/check-comments.ts", "process.exit(0)\n");
     mkdirSync(join(cwd, ".githooks/policy"));
     for (const file of ["paths.bend", "rules.bend", "width.bend"]) {
@@ -60,9 +60,9 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     }
     const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     write("package.json", JSON.stringify(packageJson));
-    write("collect/source/attempt.test.ts", 'console.log("committed collector test")\n');
-    write("collect/fixture.test.ts", "process.exit(0)\n");
-    pass("add", "README.md", "package.json", "package-lock.json", "collect", "analyze", "verify", "tooling", ".githooks", ".gitattributes");
+    write("extract/readers/source/attempt.test.ts", 'console.log("committed collector test")\n');
+    write("extract/readers/fixture.test.ts", "process.exit(0)\n");
+    pass("add", "README.md", "package.json", "package-lock.json", "extract", "analyze", "verify", "tooling", ".githooks", ".gitattributes");
     pass("commit", "--quiet", "-m", "baseline");
     pass("push", "--quiet", "origin", "main");
     const install = spawnSync(process.execPath, ["tooling/bend.ts", "--install-hooks"], { cwd, encoding: "utf8" });
@@ -73,25 +73,25 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     commit("README.md");
     assert.doesNotMatch(pass("push", "origin", "feature").stderr, /checking .* tests/);
 
-    write("collect/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
-    commit("collect/source/attempt.test.ts");
-    write("collect/source/attempt.test.ts", 'import "../../analyze/run.test.ts";\nprocess.exit(1)\n');
+    write("extract/readers/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
+    commit("extract/readers/source/attempt.test.ts");
+    write("extract/readers/source/attempt.test.ts", 'import "../../../analyze/run.test.ts";\nprocess.exit(1)\n');
     const success = pass("push", "origin", "feature");
-    assert.match(success.stderr, /Bend2 warning: "collect\/source\/attempt.test.ts"/);
-    assert.match(success.stderr, /checking collect analyze tests/);
+    assert.match(success.stderr, /Bend2 warning: "extract\/readers\/source\/attempt.test.ts"/);
+    assert.match(success.stderr, /checking extract analyze tests/);
     assert.match(success.stdout, /pushed snapshot test/);
     assert.doesNotMatch(success.stderr, /checking hook tests/);
 
-    commit("collect/source/attempt.test.ts");
+    commit("extract/readers/source/attempt.test.ts");
     const boundary = git("push", "origin", "feature");
     assert.equal(boundary.status, 1);
-    assert.match(boundary.stderr, /collect\/source\/attempt\.test\.ts:1 cannot import/);
+    assert.match(boundary.stderr, /extract\/readers\/source\/attempt\.test\.ts:1 cannot import/);
 
-    write("collect/source/attempt.test.ts", "process.exit(1)\n");
-    commit("collect/source/attempt.test.ts");
+    write("extract/readers/source/attempt.test.ts", "process.exit(1)\n");
+    commit("extract/readers/source/attempt.test.ts");
     const failure = git("push", "origin", "feature");
     assert.equal(failure.status, 1);
-    assert.match(failure.stderr, /checking collect analyze tests/);
+    assert.match(failure.stderr, /checking extract analyze tests/);
     assert.match(failure.stdout, /not ok/);
     write("oversized.bend", `def example() -> String:\n  "${" a".repeat(4100)}"\n`);
     commit("oversized.bend");
