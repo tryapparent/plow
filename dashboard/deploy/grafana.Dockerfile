@@ -15,10 +15,10 @@ COPY public/assets/youngserif.woff2 public/assets/source-serif-4.woff2 public/as
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS policy
 WORKDIR /src
 COPY tooling/bend.ts tooling/bend.ts
-COPY analyze/policy/main.ts analyze/policy/main.ts
+COPY transform/cli/main.ts transform/cli/main.ts
 COPY transform/*.bend transform/
 COPY transform/runtime/classify.bend transform/runtime/json.bend transform/runtime/
-RUN mkdir -p /out /dashboards && node analyze/policy/main.ts --compile /out
+RUN mkdir -p /out /dashboards && node transform/cli/main.ts --compile /out
 COPY dashboard/legacy/dashboards/run-breakdown.json /src/dashboards.json
 RUN node -e 'const fs = require("node:fs"); for (const d of require("/src/dashboards.json")) fs.writeFileSync("/dashboards/" + d.uid + ".json", JSON.stringify(d))'
 
@@ -40,8 +40,8 @@ COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
 COPY --from=policy /out/ /opt/plow/policy/
 COPY --from=policy /dashboards/ /opt/plow/dashboards/
 COPY dashboard/legacy/dashboards/codex-trace*.json dashboard/legacy/dashboards/collection-health.json /opt/plow/dashboards/
-COPY analyze/policy/main.ts /opt/plow/policy/main.ts
-COPY --chmod=0755 dashboard/deploy/policy.sh /opt/plow/policy/analyze
+COPY transform/cli/main.ts /opt/plow/policy/main.ts
+COPY --chmod=0755 transform/enablement/policy.sh /opt/plow/policy/analyze
 ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
     PLOW_POLICY_COMMAND=/opt/plow/policy/analyze \
     PLOW_POLICY_MODULE=/opt/plow/policy/run.mjs \

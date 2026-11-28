@@ -80,7 +80,7 @@ a tracked provisioned JSON bundle, unpacked at image build time into native
 dashboard files. Any additional independently authored dashboard can use a
 separate file provider pointing at its provisioned directory.
 
-Run `node --test analyze/policy/main.test.ts` for source-clock edge cases,
+Run `node --test transform/cli/main.test.ts` for source-clock edge cases,
 replay, nullable buckets, provider and admission overlap, unrelated CI, and
 exact detail links. `bash infra/lgtm/check.sh` exercises both dashboard
 query contracts through Grafana and Grafana MCP.
