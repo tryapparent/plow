@@ -1,35 +1,13 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { array, capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, type WireList as List } from "../fixture.ts";
+import { array, capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, wireList, type WireList as List } from "../fixture.ts";
 import { buildPolicy, loadPolicy } from "../../tooling/bend.ts";
+import { archived, bindings, list, missing, ms, object, read, repair, source, sourceURL, SourceError, text, timestamp,
+  type Binding, type HistoryPolicy } from "./history.ts";
 
-type Binding = { $: "T3Binding"; owner: string; driver: string; native_driver: string; strength: string; session: string; reference: string };
 type Run = { $: "T3Run"; owner: string; id: string; started: string; completed: string; provider: string };
 type Policy = { t3_run(thread: string, requested: string, refs: List<Binding>, runs: List<Run>): string };
-
-function object(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("Invalid T3 response");
-  return input as Record<string, unknown>;
-}
-
-function list<T>(input: unknown, cap: number, decode: (input: unknown) => T): List<T> {
-  if (!Array.isArray(input) || input.length > cap) throw Error("Invalid T3 result list");
-  return input.reduceRight<List<T>>((tail, entry) => ({ $: "Con", head: decode(entry), tail }), { $: "Nil" });
-}
-
-const text = (input: unknown) => typeof input === "string" ? input : "";
-const timestamp = (input: unknown) => Date.parse(text(input));
-const ms = (input: unknown) => String(timestamp(input));
-
-function bindings(projection: Record<string, unknown>) {
-  return list<Binding>(projection.providerThreads, 64, value => {
-    const item = object(value);
-    const native = object(item.nativeThreadRef ?? {});
-    return { $: "T3Binding", owner: text(item.appThreadId), driver: text(item.driver),
-      native_driver: text(native.driver), strength: text(native.strength), session: text(native.nativeId), reference: text(item.id) };
-  });
-}
 
 export async function projectT3Run(scratch: string, thread: string, requested: string, input: unknown) {
   const projection = object(object(input).projection);
@@ -47,99 +25,13 @@ export async function projectT3Run(scratch: string, thread: string, requested: s
   return result;
 }
 
-class SourceError extends Error {
-  readonly status: number;
-  constructor(status: number) {
-    super("T3 source request returned HTTP " + status);
-    this.status = status;
-  }
-}
-
-function sourceURL(path: string, origin: string) {
-  const url = new URL(path, origin);
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "127.0.0.1")) {
-    throw Error("Use HTTPS or loopback for T3");
-  }
-  return url;
-}
-
-async function source(url: URL, token: string, limit: number, method = "GET", timeout = 5000) {
-  const response = await fetch(url, { method, headers: { authorization: "Bearer " + token,
-    "x-t3-orchestration-protocol": "2" }, redirect: "error", signal: AbortSignal.timeout(timeout) });
-  if (!response.ok || !response.body) {
-    await response.body?.cancel();
-    throw new SourceError(response.status);
-  }
-  const reader = response.body.getReader();
-  const blocks: Uint8Array[] = [];
-  let bytes = 0;
-  try {
-    for (;;) {
-      const block = await reader.read();
-      if (block.done) break;
-      bytes += block.value.length;
-      if (bytes > limit) throw Error("T3 source response exceeded its byte limit");
-      blocks.push(block.value);
-    }
-  } finally {
-    await reader.cancel();
-  }
-  return object(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(blocks))));
-}
-
-async function read(origin: string, token: string, thread: string, cursor = "") {
-  const url = sourceURL("/api/orchestration/threads/" + encodeURIComponent(thread) + (cursor ? "/history" : "/bounded"), origin);
-  url.search = cursor ? new URLSearchParams({ cursor, view: "activity" }).toString() : "dedupeBodies=1";
-  return source(url, token, 8 << 20);
-}
-
-async function archived(origin: string, token: string) {
-  const response = await source(sourceURL("/api/auth/websocket-ticket", origin), token, 8192, "POST");
-  const ticket = text(response.ticket);
-  if (!ticket || ticket.length > 4096) throw Error("Invalid T3 websocket ticket");
-  const address = sourceURL("/ws", origin);
-  address.protocol = address.protocol === "https:" ? "wss:" : "ws:";
-  address.searchParams.set("orchestrationProtocol", "2");
-  address.searchParams.set("wsTicket", ticket);
-  const socket = new WebSocket(address);
-  const signal = AbortSignal.timeout(15_000);
-  try {
-    return await new Promise<Record<string, unknown>>((resolve, reject) => {
-      const fail = () => reject(Error("Archived T3 inventory unavailable"));
-      signal.addEventListener("abort", fail, { once: true });
-      socket.addEventListener("error", fail);
-      socket.addEventListener("close", fail);
-      socket.addEventListener("open", () => socket.send(JSON.stringify({
-        _tag: "Request", id: "1", tag: "orchestration.getArchivedShellSnapshot", payload: {}, headers: [],
-      })));
-      socket.addEventListener("message", event => {
-        try {
-          if (typeof event.data !== "string" || Buffer.byteLength(event.data) > 64 << 20) return fail();
-          for (const item of [JSON.parse(event.data)].flat()) {
-            const frame = object(item);
-            if (frame._tag !== "Exit" || frame.requestId !== "1") continue;
-            const result = object(frame.exit);
-            return result._tag === "Success" ? resolve(object(result.value)) : fail();
-          }
-        } catch { fail(); }
-      });
-    });
-  } finally {
-    socket.close();
-  }
-}
-
-type Capture = Awaited<ReturnType<typeof capturePolicy>> & {
-  trace_data(attempts: string, turns: string): unknown;
-  run(scope: string, thread: string, id: string, owner: string, status: string, requested: string,
-    started: string, completed: string, revision: string, observed: string, provider: string, refs: List<Binding>,
-    active: string, trace: unknown): string;
+type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & {
   operation(...fields: string[]): string;
   pr_link(...fields: string[]): string;
   page(previous: string, next: string, more: boolean): boolean;
 };
 
-type Page = { lines: string[]; next: string; oldest: number; runHistoryGap: boolean };
+type Page = { lines: string[]; next: string; oldest: number; runHistoryGap: boolean; runRefs: string[] };
 
 function page(policy: Capture, scope: string, thread: string, input: Record<string, unknown>, cursor: string, observed: number): Page {
   const next = cursor ? input.nextCursor : input.historyCursor;
@@ -149,6 +41,7 @@ function page(policy: Capture, scope: string, thread: string, input: Record<stri
     throw Error("incomplete_projection");
   }
   const lines: string[] = [];
+  const runRefs: string[] = [];
   let oldest = 0;
   let runHistoryGap = false;
   const receipt = String(observed);
@@ -164,13 +57,14 @@ function page(policy: Capture, scope: string, thread: string, input: Record<stri
     const refs = bindings(projection);
     const runs = array(projection.runs, 4096);
     const trace = policy.trace_data(JSON.stringify(projection.attempts ?? null), JSON.stringify(projection.providerTurns ?? null));
-    runHistoryGap = input.hasMoreHistory === true || runs.length === 4096;
+    runHistoryGap = policy.run_history_gap(input.hasMoreHistory, runs.length === 4096);
     for (const run of runs) {
       const line = policy.run(scope, thread, text(run.id), text(run.threadId), text(run.status),
         ms(run.requestedAt), ms(run.startedAt), ms(run.completedAt), ms(run.updatedAt ?? head.updatedAt), receipt, text(run.providerThreadId), refs,
         text(run.activeAttemptId), trace);
       if (!line) continue;
       lines.push(line);
+      runRefs.push(text(run.id));
       observe(timestamp(run.requestedAt) || timestamp(run.startedAt) || timestamp(run.completedAt));
     }
     for (const pr of array(head.pullRequests ?? [], 100)) {
@@ -181,6 +75,10 @@ function page(policy: Capture, scope: string, thread: string, input: Record<stri
     items = array(projection.turnItems, 4096).map(item => ({ item, owner: text(item.threadId), visibility: "local" }));
   }
   for (const { item, owner, visibility } of items) {
+    if (cursor) {
+      const id = policy.history_ref(thread, owner, text(item.threadId), visibility, text(item.runId));
+      if (id) runRefs.push(id);
+    }
     const native = object(item.nativeItemRef ?? {});
     const line = policy.operation(scope, thread, text(item.id), owner === text(item.threadId) ? owner : "", visibility,
       text(item.runId), text(item.type), text(native.driver), text(native.strength), ms(item.startedAt),
@@ -188,10 +86,12 @@ function page(policy: Capture, scope: string, thread: string, input: Record<stri
     if (owner === thread && visibility === "local") observe(timestamp(item.startedAt) || timestamp(item.updatedAt));
     if (line) lines.push(line);
   }
-  return { lines, next: text(next), oldest, runHistoryGap };
+  return { lines, next: text(next), oldest, runHistoryGap, runRefs };
 }
 
-type T3Mark = { revision: number; cursor: string; oldest: number; uncertain: boolean; previous: string[]; retry?: number };
+type T3Mark = { revision: number; cursor: string; oldest: number; uncertain: boolean; previous: string[]; retry?: number;
+  headRuns?: string[]; missingRuns?: string[] };
+
 type State = { last: number; lastRead?: number; oldest: number; count: number; marks: Record<string, T3Mark> };
 
 async function capture(lane: string, once: boolean, origin: string, tokenFile: string) {
@@ -246,13 +146,20 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           const result = page(policy, scope, thread, await read(origin, token, thread, cursor), cursor, observed);
           if (result.next && old?.previous.includes(result.next)) throw Error("incomplete_projection");
           if (result.next && (old?.previous.length ?? 0) >= 10_000) throw Error("bounded_inventory");
+          const headRuns = cursor ? old?.headRuns : result.runRefs;
+          const missingRuns = cursor ? missing(policy, headRuns ?? [], old?.missingRuns ?? [], result.runRefs) : [];
+          if (policy.repair_history(result.next, wireList(missingRuns))) {
+            const rows = await repair(policy, scope, thread, observed, missingRuns, since => read(origin, token, thread, since), headRuns);
+            for (const row of rows) result.lines.push(row);
+          }
           publish(join(spool, "t3"), scope + "-" + lane, result.lines, 128);
           const oldest = old?.oldest && result.oldest ? Math.min(old.oldest, result.oldest) : old?.oldest || result.oldest;
           state.marks[thread] = {
             revision: cursor && old ? old.revision : revision,
             cursor: backfill ? result.next : "",
-            oldest, uncertain: result.runHistoryGap || !!(cursor && old?.uncertain),
+            oldest, uncertain: policy.run_history_gap(!!cursor, result.runHistoryGap),
             previous: result.next && backfill ? [...(cursor ? old!.previous : []), result.next] : [],
+            ...(backfill && result.next ? { headRuns, missingRuns } : {}),
           };
           if (oldest) state.oldest = Math.min(state.oldest || oldest, oldest);
           state.count += result.lines.length;

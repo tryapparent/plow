@@ -141,10 +141,28 @@ threads without Codex binding. A run can carry a Codex session only when
 the run's provider-thread pointer resolves to one strong local native
 Codex binding. The cursor covers turn items, including strongly referenced
 command executions. The stock history response has no separate run ledger.
-The health heartbeat records this distinction even after the turn-item
-cursor is exhausted. Failed pages retain the cursor and retry behind unread work. An HTTP 400
-for a saved cursor triggers a fresh head read. No collection predicate uses the Grafana
-range.
+
+Backfill checkpoints the bounded head run identities and up to 4,096 distinct
+run references from local history items that the head did not cover. When a
+cursor reaches its final page with unresolved references, it attempts one
+full-thread GET under the existing bearer scope, five-second deadline and
+8 MiB response cap. Older in-progress checkpoints compare with one fresh
+bounded head before attempting the full read. The fallback accepts a
+referenced run only when the projection and unique run identity belong to
+the requested thread. Recovered rows use the existing scoped T3 event
+identity, the run's own clocks and revision, and the same strong Codex
+binding rules as the bounded head. Only normalized evidence is spooled.
+The full projection stays in memory.
+
+A failed or capped full read leaves the history cursor progress intact,
+including evidence from its final page. There is no second full read for
+the same completed traversal. Missing clocks stay null. Health continues
+to report `incomplete_projection` after a historical traversal because
+turn items cannot establish coverage for unreferenced runs. Already
+exhausted checkpoints are not replayed by this change. Failed history
+pages retain the cursor and retry behind unread work. An HTTP 400 for a
+saved cursor triggers a fresh head read. No collection predicate uses the
+Grafana range.
 
 Codex reads newline-complete records from active, rotated and archived
 `rollout-*.jsonl` files, including gzip and Zstandard archives. Plain files resume by

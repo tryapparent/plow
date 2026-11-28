@@ -69,6 +69,18 @@ test("T3 live head and durable opaque backfill advance independently", async () 
   let discovered = false;
   let completed = false;
   let pageReads = 0;
+  const fullReads: string[] = [];
+  const later = "+next/";
+  const variants = ["cap", "unavailable", "foreign", "known", "legacy"];
+  let moreFixtures = false;
+  const item = (thread: string, run: string, owner = thread, visibility = "local") => ({
+    sourceThreadId: owner, visibility, item: { id: thread + "-" + run, threadId: thread, runId: run, type: "command_execution",
+      nativeItemRef: { driver: "codex", strength: "strong" }, startedAt: old, completedAt: old, updatedAt: old },
+  });
+  const historical = (threadId: string, id: string, completedAt: string | null = now) => ({
+    threadId, id, providerThreadId: "provider-ref", startedAt: old, completedAt, status: "completed",
+    updatedAt: now, prompt: "private fallback prompt",
+  });
   const active = [{ id: "thread-active", updatedAt: now }];
   const archived = { id: "thread-archived", updatedAt: old };
   const server = createServer((request, response) => {
@@ -77,15 +89,35 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     const reply = (value: unknown) => response.end(JSON.stringify(value));
     if (url.pathname.endsWith("/websocket-ticket")) return reply({ ticket: "fixture-ticket" });
     if (url.pathname.endsWith("/shell")) return reply({ threads: discovered ? [...active, { id: "thread-new", updatedAt: active[0].updatedAt }] : active });
+    if (!url.pathname.endsWith("/bounded") && !url.pathname.endsWith("/history")) {
+      const id = url.pathname.split("/").at(-1)!;
+      fullReads.push(id);
+      assert.equal(request.method, "GET");
+      assert.equal(request.headers["x-t3-orchestration-protocol"], "2");
+      assert.equal(url.search, "");
+      if (id === "thread-cap") return reply({ padding: "x".repeat(8 << 20) });
+      if (id === "thread-unavailable") { response.writeHead(503); return response.end(); }
+      return reply({ projection: { thread: { id: id === "thread-foreign" ? "other" : id },
+        providerThreads: [{ id: "provider-ref", appThreadId: id, driver: "codex",
+          nativeThreadRef: { driver: "codex", strength: "strong", nativeId: nativeSession } }],
+        runs: [historical(id, "recovered"), historical(id, "partial", null), historical(id, "unreferenced"),
+          historical("other", "wrong-owner"), historical(id, "duplicate"), historical("other", "duplicate")],
+      } });
+    }
     const id = url.pathname.split("/").at(-2)!;
     if (url.pathname.endsWith("/history")) {
-      assert.equal(url.searchParams.get("cursor"), cursor);
+      const marker = url.searchParams.get("cursor");
+      assert.ok(marker === cursor || marker === later);
       assert.equal(url.searchParams.get("view"), "activity");
       pageReads++;
       if (unavailable) { response.writeHead(503); return response.end(); }
-      return reply({ hasMoreHistory: false, nextCursor: null, snapshotSequence: 1, items: [] });
+      const more = id === archived.id && marker === cursor;
+      const items = id === "thread-known"
+        ? [item(id, id + "-run"), item(id, "inherited", id, "inherited"), item(id, "nonlocal", "other")]
+        : more ? [item(id, "recovered")] : [item(id, "partial"), item(id, "wrong-owner"), item(id, "duplicate")];
+      return reply({ hasMoreHistory: more, nextCursor: more ? later : null, snapshotSequence: 1, items });
     }
-    const more = id === "thread-archived";
+    const more = id === "thread-archived" || variants.some(name => id === "thread-" + name);
     const start = more ? old : now;
     const end = completed && !more ? new Date(Date.parse(now) + 1000).toISOString() : null;
     return reply({ hasMoreHistory: more, historyCursor: more ? cursor : null, snapshotSequence: 1,
@@ -106,7 +138,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
     socket.once("data", () => {
       const payload = Buffer.from(JSON.stringify({ _tag: "Exit", requestId: "1",
-        exit: { _tag: "Success", value: { threads: [archived] } } }));
+        exit: { _tag: "Success", value: { threads: [archived, ...(moreFixtures ? variants.map(name => ({ ...archived, id: "thread-" + name })) : [])] } } }));
       const header = Buffer.alloc(4);
       header[0] = 0x81;
       header[1] = 126;
@@ -126,7 +158,9 @@ test("T3 live head and durable opaque backfill advance independently", async () 
       child.on("error", reject);
       child.on("close", resolve);
     });
-    const marks = () => JSON.parse(readFileSync(join(state, "t3-fixture-backfill.json"), "utf8")).marks;
+    const checkpoint = join(state, "t3-fixture-backfill.json");
+    const progress = () => JSON.parse(readFileSync(checkpoint, "utf8"));
+    const marks = () => progress().marks;
     assert.equal(await capture("backfill"), 0);
     assert.equal(marks()["thread-archived"].cursor, cursor);
     const report = JSON.parse(readFileSync(join(spool, "health", readdirSync(join(spool, "health"))[0]), "utf8"));
@@ -141,12 +175,37 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.equal(pageReads, 1);
     unavailable = false;
     assert.equal(await capture("backfill"), 0);
-    assert.equal(marks()["thread-archived"].cursor, "");
+    assert.equal(marks()["thread-archived"].cursor, later);
+    assert.deepEqual(marks()["thread-archived"].missingRuns, ["recovered"]);
+    assert.deepEqual(fullReads, []);
+    const beforeLastPage = progress();
     assert.equal(await capture("backfill"), 0);
-    assert.equal(pageReads, 2);
+    assert.equal(marks()["thread-archived"].cursor, "");
+    assert.deepEqual(fullReads, [archived.id]);
+    assert.equal(pageReads, 3);
+    writeFileSync(checkpoint, JSON.stringify(beforeLastPage));
+    assert.equal(await capture("backfill"), 0);
+    assert.deepEqual(fullReads, [archived.id, archived.id]);
     completed = true;
     active[0].updatedAt = new Date(Date.parse(now) + 1000).toISOString();
     assert.equal(await capture("live"), 0);
+    moreFixtures = true;
+    assert.equal(await capture("backfill"), 0);
+    const legacy = progress();
+    delete legacy.marks["thread-legacy"].headRuns;
+    delete legacy.marks["thread-legacy"].missingRuns;
+    writeFileSync(checkpoint, JSON.stringify(legacy));
+    assert.equal(await capture("backfill"), 0);
+    for (const name of variants) {
+      const mark = marks()["thread-" + name];
+      assert.equal(mark.cursor, "");
+      assert.equal(mark.uncertain, true);
+    }
+    assert.equal(await capture("backfill"), 0);
+    assert.deepEqual(fullReads.slice().sort(), [archived.id, archived.id, "thread-cap", "thread-foreign", "thread-legacy", "thread-unavailable"]);
+    const heartbeats = readdirSync(join(spool, "health")).map(file => readFileSync(join(spool, "health", file), "utf8"));
+    assert.ok(heartbeats.some(line => JSON.parse(line).gapCode === "incomplete_projection"));
+    assert.doesNotMatch(readFileSync(checkpoint, "utf8"), /private fallback prompt|missingRuns|padding/);
     const chunks = readdirSync(join(spool, "t3")).map(file => [file, readFileSync(join(spool, "t3", file))] as const);
     const revisions = chunks.filter(([file, chunk]) => file.startsWith("fixture-live-") && chunk.includes('"id":"thread-active-run"'))
       .map(([, chunk]) => chunk);
@@ -159,10 +218,21 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.match(output, /"sessionId":""/);
     assert.ok(output.includes('"sessionId":"' + nativeSession + '"'));
     const runs = output.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "t3_activity_run");
-    assert.deepEqual(runs.filter(row => row.run.codexTurnId).map(row => [row.run.id, row.run.codexTurnId]), [
-      ["thread-active-run", nativeTurn],
-    ]);
-    assert.doesNotMatch(output, /private fixture title|private turn payload|fixture-read|opaque/);
+    const traceLinks = new Set(runs.filter(row => row.run.codexTurnId).map(row => row.run.id + ":" + row.run.codexTurnId));
+    assert.deepEqual([...traceLinks], ["thread-active-run:" + nativeTurn]);
+    const [repaired, replay] = runs.filter(row => row.run.id === "recovered");
+    assert.deepEqual([repaired.run, repaired.eventId, repaired.timestampMs], [replay.run, replay.eventId, replay.timestampMs]);
+    for (const name of ["cap", "unavailable"]) assert.ok(output.includes('"eventId":"fixture:thread-' + name + '-partial"'));
+    assert.deepEqual(repaired?.run, { id: "recovered", threadId: archived.id, sessionId: nativeSession,
+      status: "completed", requestedMs: null, startedMs: Date.parse(old), completedMs: Date.parse(now), codexTurnId: "" });
+    assert.equal(repaired.eventId, "fixture:recovered");
+    assert.equal(repaired.threadKey, "fixture:" + archived.id);
+    assert.equal(repaired.revisionMs, Date.parse(now));
+    const partial = runs.filter(row => row.run.id === "partial");
+    assert.deepEqual(partial.map(row => row.run.threadId).sort(), [archived.id, archived.id, "thread-legacy"]);
+    assert.ok(partial.every(row => row.run.completedMs === null));
+    assert.doesNotMatch(output, /private fixture title|private turn payload|fixture-read|opaque|private fallback prompt|unreferenced/);
+    assert.ok(runs.every(row => !["wrong-owner", "duplicate"].includes(row.run.id)));
   } finally {
     server.close();
     rmSync(scratch, { recursive: true, force: true });

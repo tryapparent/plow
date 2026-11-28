@@ -43,6 +43,9 @@
     "collect/t3/read.ts",
     "collect/t3/read.test.ts"
   ],
+  "T3 read-only HTTP transport and foreign-format decoding (see collect/README.md)": [
+    "collect/t3/history.ts"
+  ],
   "Retained Codex trace SQLite read-only, pinned compiler, OTLP and Tempo HTTP, checkpoint filesystem and synthetic wire I/O (see collect/trace-replay/README.md)": [
     "collect/trace-replay/main.ts",
     "collect/trace-replay/main.test.ts"
