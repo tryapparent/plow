@@ -6,7 +6,7 @@ Plow is a public MIT-licensed project for observing how coding-agent work reache
 
 Plow is the agent observability value stream. See [the architecture](ARCHITECTURE.md) for the repository boundaries.
 
-- [Collection](collect/README.md) reads sources and emits allowlisted evidence.
+- [Collection](collect/README.md) uses Grafana Alloy as the primary collector. Use native Alloy receivers where they support the source. Keep source adapters focused on protocols and formats Alloy cannot read directly, and feed their output through Alloy.
 - [Analysis](analyze/policy/README.md) owns evidence identity, pairing, coverage, and timing decisions. The [Grafana data source](analyze/datasource/README.md) handles bounded source reads and frames the result.
 - [Grafana](grafana/README.md) owns the dashboards and provisioning. [Infrastructure](infra/lgtm/README.md) owns the reproducible Compose candidate.
 
@@ -35,6 +35,7 @@ Use native Grafana dashboards and controls. Keep evidence decisions in Bend2.
 
 - Treat thread start, merge, landed CI success, publication, and verified access as distinct facts. Shipping requires evidence for the intended surface and an explicit delivery mapping. Preserve partial coverage and unknown clocks.
 - Keep elapsed delivery time, hosted queue, hosted execution, tool envelopes, and observed processes distinct. Preserve overlaps and parent/child spans.
+- Local-only Plow collection, storage, and analysis may retain and display the source fields a feature needs, including actual file paths, tool names, and arguments. Treat existing collector allowlists and redaction as implementation choices that may be revised for local use. Apply disclosure controls at the boundary where data is shared or exported.
 - Use bounded, read-only source requests. Commit synthetic fixtures only. Keep real imports, raw prompts, outputs, private identifiers and links, local paths, and credentials out of Git and public artifacts.
 - Keep imports repeatable and document provenance, coverage, and failure behavior. Check the replay and the relevant partial-data case when changing an import or join.
 

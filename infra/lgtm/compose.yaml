@@ -192,6 +192,12 @@ services:
       - /proc/meminfo:/run/plow/host-proc/meminfo:ro
       - ../../collect/alloy/config.txt:/etc/alloy/config.alloy:ro
       - ../../collect/alloy/collection-health.txt:/etc/alloy/collection-health.alloy:ro
+      - type: bind
+        source: ${PLOW_T3_PROVIDER_LOGS:-/dev/null}
+        target: /run/plow/t3-provider
+        read_only: true
+        bind:
+          create_host_path: false
       - ${PLOW_LGTM_WORKDIR:?Set a private fixture work directory}/spool:/spool:ro
       - alloy-data:/var/lib/alloy
   codex-live:

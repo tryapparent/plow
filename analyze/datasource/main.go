@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -29,6 +30,7 @@ const (
 	ioTimeout             = 4 * time.Second
 	activityCacheTTL      = 5 * time.Second
 	activityPolicyTimeout = 8 * time.Second
+	fileReadSource        = "t3_file_actions"
 )
 
 var (
@@ -135,6 +137,7 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 		RunID        string `json:"runId"`
 		History      string `json:"history"`
 		Trace        bool   `json:"trace"`
+		View         string `json:"view"`
 		ActivityView string `json:"activityView"`
 		Range        string `json:"range"`
 		Operation    string `json:"operation"`
@@ -146,7 +149,7 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 	if model.History == "1" {
 		validID = len(model.RunID) <= 512 && historyID.MatchString(model.RunID)
 	}
-	if model.ActivityView == "" && !validID {
+	if model.ActivityView == "" && model.View != "fileReads" && !validID {
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Enter a valid run ID")
 	}
 
@@ -155,6 +158,9 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Select a valid time range of at most 7 days")
 	}
 
+	if model.View == "fileReads" {
+		return ds.fileReads(ctx, window)
+	}
 	if model.ActivityView != "" {
 		return ds.activity(ctx, window.To, model.ActivityView, model.Range, model.Operation)
 	}
@@ -193,6 +199,77 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 		gaps = append(gaps, gap)
 	}
 	return render(output, gaps)
+}
+
+type fileReadReport struct {
+	Files []struct {
+		File            string
+		Reads, Sessions int64
+	}
+	Coverage *struct {
+		Successful, UnknownActions, Unsuccessful, Unconfirmed, Conflicts int64
+	}
+	Invalid int64
+	Partial bool
+}
+
+func lokiLineLimit(source string) int {
+	switch source {
+	case fileReadSource:
+		return 256 << 10
+	case activitySummarySource:
+		return summaryLineBytes
+	default:
+		return maxLineBytes
+	}
+}
+
+func (ds *datasource) fileReads(ctx context.Context, window backend.TimeRange) backend.DataResponse {
+	readContext, cancel := context.WithTimeout(ctx, activityReadTimeout)
+	defer cancel()
+	pages := 31
+	rows := ds.loki.readActivityShard(readContext, activityRead{window: window, source: fileReadSource}, activitySplitDepth, activityShardBytes, &pages)
+	if rows.failure != nil {
+		return *rows.failure
+	}
+	if ctx.Err() != nil {
+		return *lokiTransportFailure(ctx.Err())
+	}
+	raw, failure := runPolicy(ctx, ds.policy, map[string]any{
+		"view": "fileReads", "from": window.From.UnixMilli(), "to": window.To.UnixMilli(),
+		"records": append([]string{}, rows.lines...), "partial": rows.gaps != 0,
+	})
+	if failure != nil {
+		return *failure
+	}
+	var report fileReadReport
+	if json.Unmarshal(raw, &report) != nil || report.Files == nil || report.Coverage == nil {
+		return *policyFailure(backend.StatusInternal, "Invalid file-read ranking")
+	}
+	frame := data.NewFrame("Most-read files",
+		data.NewField("File", nil, []string{}),
+		data.NewField("Reads", nil, []int64{}),
+		data.NewField("Sessions", nil, []int64{}))
+	for _, row := range report.Files {
+		frame.AppendRow(row.File, row.Reads, row.Sessions)
+	}
+	stats := report.Coverage
+	notice := data.Notice{Severity: data.NoticeSeverityInfo, Inspect: data.InspectTypeData}
+	switch {
+	case report.Partial || report.Invalid != 0 || stats.Conflicts != 0:
+		notice.Severity = data.NoticeSeverityWarning
+		notice.Text = "Some command evidence could not be counted. Try a narrower time range or check collection. "
+	case len(rows.lines) == 0:
+		notice.Text = "No T3 command evidence in this range. Check local provider-log collection or widen the time range."
+	case len(report.Files) == 0:
+		notice.Text = "No parsed file reads on successful commands in this range. "
+	}
+	if len(rows.lines) != 0 {
+		notice.Text += fmt.Sprintf("Successful commands: %d. With unknown actions: %d. Unsuccessful: %d. Completion unconfirmed: %d.",
+			stats.Successful, stats.UnknownActions, stats.Unsuccessful, stats.Unconfirmed)
+	}
+	frame.Meta = &data.FrameMeta{Notices: []data.Notice{notice}}
+	return backend.DataResponse{Frames: data.Frames{frame}}
 }
 
 func (ds *datasource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {

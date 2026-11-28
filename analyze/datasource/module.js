@@ -8,6 +8,7 @@ System.register(['react', '@grafana/data', '@grafana/runtime', '@grafana/ui'], f
 
   function QueryEditor({ query, onChange, onRunQuery }) {
     const inputId = React.useId();
+    if (query.view === 'fileReads') return React.createElement('span', null, 'Most-read files');
     if (query.activityView) return React.createElement('span', null, 'Activity · ' + query.activityView);
     return React.createElement(
       InlineField,
@@ -44,6 +45,7 @@ System.register(['react', '@grafana/data', '@grafana/runtime', '@grafana/ui'], f
     execute() {
       class DataSource extends DataSourceWithBackend {
         applyTemplateVariables(query, scopedVars) {
+          if (query.view === 'fileReads') return query;
           const template = getTemplateSrv();
           if (query.activityView) return {
             ...query,

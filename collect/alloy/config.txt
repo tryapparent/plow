@@ -55,6 +55,56 @@ otelcol.receiver.filelog "t3_history" {
   }
 }
 
+otelcol.receiver.filelog "t3_file_actions" {
+  include           = ["/run/plow/t3-provider/events.*.log", "/run/plow/t3-provider/events.*.log.[0-9]*"]
+  fingerprint_size  = "256B"
+  include_file_name = false
+  start_at          = "beginning"
+  storage           = otelcol.storage.file.positions.handler
+  resource          = { "plow_source" = "t3_file_actions" }
+  retry_on_failure {
+    enabled          = true
+    max_elapsed_time = "0s"
+  }
+  output {
+    logs = [otelcol.processor.transform.t3_file_actions.input]
+  }
+}
+
+otelcol.processor.transform "t3_file_actions" {
+  error_mode = "silent"
+
+  log_statements {
+    context = "log"
+    statements = [
+      `set(cache["line"], ExtractPatterns(body, "^\\[(?P<observed>[^]]+)\\] NTIVE: (?P<frame>\\{.*\\})$")) where IsString(body)`,
+      `set(body, false)`,
+      `set(cache["frame"], ParseJSON(cache["line"]["frame"])) where IsString(cache["line"]["frame"])`,
+      `set(cache["message"], cache["frame"]["event"]["payload"]) where cache["frame"]["provider"] == "codex" and cache["frame"]["kind"] == "protocol"`,
+      `set(cache["method"], cache["message"]["method"]) where IsMap(cache["message"])`,
+      `set(cache["params"], cache["message"]["params"]) where cache["method"] == "item/started" or cache["method"] == "item/completed"`,
+      `set(cache["item"], cache["params"]["item"]) where cache["params"]["item"]["type"] == "commandExecution"`,
+      `set(cache["observed"], UnixMilli(Time(cache["line"]["observed"], "%Y-%m-%dT%H:%M:%S.%LZ", "UTC"))) where IsMap(cache["item"])`,
+      `set(cache["clock"], cache["item"]["startedAtMs"]) where cache["method"] == "item/started"`,
+      `set(cache["clock"], cache["item"]["completedAtMs"]) where cache["method"] == "item/completed"`,
+      `set(cache["record"], ParseJSON("{\"kind\":\"t3_file_actions\"}")) where cache["observed"] > 0 and IsString(cache["params"]["threadId"]) and IsString(cache["params"]["turnId"])`,
+      `set(cache["record"]["observedMs"], cache["observed"]) where IsMap(cache["record"])`,
+      `set(cache["record"]["timestampMs"], cache["observed"]) where IsMap(cache["record"])`,
+      `set(cache["record"]["timestampMs"], Int(cache["clock"])) where IsMap(cache["record"]) and (IsInt(cache["clock"]) or IsDouble(cache["clock"])) and Double(cache["clock"]) >= 1.0 and Double(cache["clock"]) <= 9223372036854.0 and Double(cache["clock"]) == Double(Int(cache["clock"]))`,
+      `set(cache["record"]["method"], cache["method"]) where IsMap(cache["record"])`,
+      `set(cache["record"]["threadId"], cache["params"]["threadId"]) where IsMap(cache["record"])`,
+      `set(cache["record"]["turnId"], cache["params"]["turnId"]) where IsMap(cache["record"])`,
+      `keep_keys(cache["item"], ["id", "type", "source", "status", "cwd", "exitCode", "commandActions", "startedAtMs", "completedAtMs"]) where IsMap(cache["record"])`,
+      `set(cache["record"]["item"], cache["item"]) where IsMap(cache["record"])`,
+      `set(body, String(cache["record"])) where IsMap(cache["record"])`,
+    ]
+  }
+
+  output {
+    logs = [otelcol.processor.transform.transport.input]
+  }
+}
+
 otelcol.receiver.filelog "github_history" {
   include           = ["/spool/github/*.jsonl"]
   fingerprint_size = "128B"

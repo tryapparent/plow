@@ -67,6 +67,13 @@ failed-job execution separate. A confirmed outcome requires independent
 clock evidence. Source coverage shows the absence of a confirmed outcome
 feed.
 
+**Most-read files** ranks up to 10 file paths in the selected Grafana time
+range, up to seven days. It counts a parsed read once per successful command
+and file. **Reads** shows the count on a common bar scale. **Sessions** shows
+how many distinct Codex sessions contributed reads. File paths wrap in the
+table. The panel notice describes gaps in the source query or command parsing.
+The panel requires the local T3 provider-log receiver.
+
 Exact run drilldown opens the existing historical-run dashboard with the
 measured full-run bounds. The Activity dashboard and historical runs share
 a tracked provisioned JSON bundle, unpacked at image build time into native

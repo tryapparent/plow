@@ -33,6 +33,17 @@ function interval(callId: string, start: number | null, end: number | null, dura
     endMs: end === null ? null : epoch + end, durationMs };
 }
 
+test("deduplicates parsed file reads", () => {
+  const row = { kind: "t3_file_actions", method: "item/completed", timestampMs: epoch,
+    threadId: "s", turnId: "t", item: { id: "c", type: "commandExecution",
+      status: "completed", exitCode: 0, cwd: "/repo",
+      commandActions: ["a", "./a"].map(path => ({ type: "read", path })) } };
+  const result = execute({ view: "fileReads", from: epoch, to: epoch,
+    records: [JSON.stringify(row), JSON.stringify(row)] });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).files, [{ file: "/repo/a", reads: 1, sessions: 1 }]);
+});
+
 test("pairs tool calls within the selected session and preserves unknown coverage on replay", () => {
   const events = [
     event("a-end", "a", 3000, true),

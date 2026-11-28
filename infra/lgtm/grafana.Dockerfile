@@ -3,6 +3,7 @@ WORKDIR /src
 COPY analyze/datasource/go.mod analyze/datasource/go.sum ./
 RUN go mod download
 COPY analyze/datasource/ ./
+ARG GOMAXPROCS=2
 RUN CGO_ENABLED=0 go test -mod=readonly ./...
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o "/out/gpx_plow_linux_$(go env GOARCH)" .
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags=-X=main.buildMode=activity-refresh -o /plow-activity-refresh .
