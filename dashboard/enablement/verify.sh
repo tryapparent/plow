@@ -105,7 +105,7 @@ verify_mcp() {
   local view=$1
   local name=$2
   PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="plow-runtime-$view" \
-    node verify/grafana-mcp.ts "$job/$name-request.json" "$job/$name-response.json" \
+    node platform/verification/grafana-mcp.ts "$job/$name-request.json" "$job/$name-response.json" \
     "$job/$name-mcp.json" --ignore-query-stats -p "$project" -f "$job/compose.yaml"
 }
 
