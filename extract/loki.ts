@@ -7,7 +7,7 @@ export type Reference = { version: 1; labels: Record<string, string>; timestampN
 export type Evidence = { reference: Reference; record: Record<string, unknown>; metadata: Record<string, unknown>; syntax?: BashSyntax };
 type Entry = { reference: Reference; line: string; metadata: Record<string, unknown> };
 
-const sources = new Set(["codex_history", "t3", "t3_history", "t3_file_actions", "github_history"]);
+const sources = new Set(["codex_history", "t3", "t3_history", "t3_file_actions", "github_history", "claude_code_history", "antigravity_history"]);
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const exactLimit = 1024;
