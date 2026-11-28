@@ -29,6 +29,18 @@
         "jq",
         "openssl"
       ]
+    },
+    {
+      "name": "Overview frames from prepared PostgreSQL data",
+      "command": "bash dashboard/enablement/verify.sh",
+      "evidence": "Provisioned Grafana overview and detail dashboards return Viewer frames for historical work share with nulls, pinned category zoom, operation runtime, stale cutoff, and active thread intervals with duplicate display titles and missing clocks.",
+      "requires": [
+        "Docker Compose v2.20 or newer",
+        "Node.js 22",
+        "curl",
+        "jq",
+        "openssl"
+      ]
     }
   ]
 }

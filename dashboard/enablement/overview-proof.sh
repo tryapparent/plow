@@ -1,0 +1,38 @@
+overview_query() {
+  local uid=$1 panel=$2 name=$3 snapshot=${4:-63} category=${5:-}
+  jq -ce --argjson panel "$panel" --arg snapshot "'$snapshot'" --arg category "'$category'" '
+    {from:"now-7d",to:"now",queries:[.dashboard.panels[]|select(.id==$panel)|.targets[0]|
+    .rawSql |= (gsub("\\$\\{overview:sqlstring\\}"; $snapshot) | gsub("\\$\\{category:sqlstring\\}"; $category))]}
+  ' "$job/$uid.json" > "$job/$name-request.json"
+  api -H 'Content-Type: application/json' --data-binary @"$job/$name-request.json" "$origin/api/ds/query" > "$job/$name.json"
+  jq -ce '.results.A | select(.status == 200) | .frames[0] |
+    [.schema.fields[].name] as $names | .data.values as $values |
+    [range(0; $names | length) | {key:$names[.], value:$values[.]}] | from_entries' "$job/$name.json"
+}
+
+api "$origin/api/dashboards/uid/plow-overview" > "$job/plow-overview.json"
+api "$origin/api/dashboards/uid/plow-runtime-breakdown" > "$job/plow-runtime-breakdown.json"
+jq -e '.meta.provisioned and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")' "$job/plow-overview.json" > /dev/null
+jq -e '.meta.provisioned' "$job/plow-runtime-breakdown.json" > /dev/null
+
+overview_query plow-overview 11 overview-share | jq -e '.["Agent work share"] == [0.54,0.61,0.59,0.71,0.66,0.625,null,0.75]' > /dev/null
+overview_query plow-overview 12 overview-runtime | jq -e '
+  .Path == ["Agent work␟Shell work","Agent work␟Editing","CI␟Hosted execution"]
+  and .Runtime == [48,12,36] and ._category == ["4167656e7420776f726b","4167656e7420776f726b","4349"]
+' > /dev/null
+overview_query plow-overview 13 overview-threads | jq -e '
+  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown"] and .Thread == ["Fixture thread","Fixture thread","Fixture thread","Fixture thread without a phase"]
+  and .Phase == ["Admission wait","Agent work","Agent work",null] and (.time[1] > .timeend[0])
+' > /dev/null
+overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
+  .Operation == ["Shell work","Hosted execution","Editing","Unmeasured operation"]
+  and .Runtime == [2880000,2160000,720000,null] and .Executions == [6,2,3,1]
+' > /dev/null
+overview_query plow-overview 10 overview-cutoff | jq -e '.cutoff | length == 1 and all(endswith(" UTC"))' > /dev/null
+overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
+  .["Status at cutoff"] == ["running","running","running"]
+  and (.["Observed at"] | length == 3) and (.["Overview cutoff"] | unique | length == 1)
+' > /dev/null
+overview_query plow-runtime-breakdown 12 overview-pinned 61 | jq -e '.Operation == ["Old operation"] and .Runtime == [1200000]' > /dev/null
+overview_query plow-runtime-breakdown 14 overview-category 63 4167656e7420776f726b | jq -e '.Path == ["Shell work","Editing"] and .Runtime == [48,12]' > /dev/null
+overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Stale"))' > /dev/null

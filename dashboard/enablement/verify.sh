@@ -58,6 +58,7 @@ sql() { compose exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d plo
 compose config -q
 compose up -d --wait --wait-timeout 90 postgres
 sql < dashboard/fixtures/runtime.sql > "$job/seed.log"
+sql < dashboard/fixtures/overview.sql >> "$job/seed.log"
 sql -c "ALTER ROLE plow_dashboard PASSWORD '$(cat "$PLOW_PG_READER_FILE")'" > /dev/null
 [[ $(sql -c "SELECT has_table_privilege('plow_dashboard','plow_read.snapshots','SELECT')
              AND NOT has_table_privilege('plow_dashboard','plow_read.snapshots','UPDATE')") == t ]]
@@ -72,7 +73,7 @@ curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/json' \
 account=$(jq -er .id "$job/account.json")
 token=$(curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/json' \
   --data '{"name":"loopback-proof","secondsToLive":600}' "$origin/api/serviceaccounts/$account/tokens" | jq -er .key)
-api() { curl -fsS --max-time 10 -H "Authorization: Bearer $token" "$@"; }
+api() { curl -sS --fail-with-body --max-time 10 -H "Authorization: Bearer $token" "$@"; }
 printf '%s\n' "$token" > "$PLOW_MCP_TOKEN_FILE"
 chmod 444 "$PLOW_MCP_TOKEN_FILE"
 compose build grafana-etl-mcp
@@ -131,3 +132,5 @@ compose up -d --no-build --wait --wait-timeout 90
 [[ $(compose port grafana-etl 3000) == "$endpoint" ]]
 query source reapplied | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
+
+source dashboard/enablement/overview-proof.sh

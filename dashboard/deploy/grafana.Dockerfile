@@ -10,7 +10,9 @@ RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags=-X=main.buildMode=ac
 
 FROM caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d AS brand
 ADD --checksum=sha256:ed6f7e8b07fa6bc6922c3e6a41948408833bb0c60a2a867579437048718dc5d5 https://grafana.com/api/plugins/marcusolsson-dynamictext-panel/versions/6.3.1/download /tmp/business-text.zip
+ADD --checksum=sha256:eda36c920aa7ce98e52abe75274ba1774d6e9157382f925bf60c41b58cec7e55 https://grafana.com/api/plugins/marcusolsson-treemap-panel/versions/2.1.1/download /tmp/treemap.zip
 RUN unzip -q /tmp/business-text.zip -d /plugins
+RUN unzip -q /tmp/treemap.zip -d /plugins
 COPY public/assets/youngserif.woff2 public/assets/source-serif-4.woff2 public/assets/youngserif-ofl.txt public/assets/source-serif-4-ofl.txt public/assets/field.jpg /brand/
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS policy
 WORKDIR /src

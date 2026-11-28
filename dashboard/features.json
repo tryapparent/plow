@@ -56,6 +56,13 @@
       "entryPoint": "Open the protected Grafana dashboard through the existing Access or Tailscale endpoint.",
       "expectedResult": "An authorized Viewer can open dashboards and query read-only data. Requests without a valid identity are denied.",
       "verification": "dashboard/access/README.md#verify-and-apply"
+    },
+    {
+      "id": "etl-overview",
+      "name": "Plow overview",
+      "entryPoint": "Open Plow overview and follow the panel link for operation details.",
+      "expectedResult": "See measured agent work share over time, runtime by category and operation, and observed phases for currently active threads.",
+      "verification": "dashboard/README.md#verify-the-overview"
     }
   ]
 }
