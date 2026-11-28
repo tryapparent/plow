@@ -230,8 +230,8 @@ def report(mark: Watermark, +rows: List<&2, S.Evidence>, conflicts: Nat, +range:
       +runs = classifiers(rows,"run")
       +threads = List.sort(~S.Thread,~thread_before,prepare(Map.values(&2,Batch,batches(rows,Map.new(&2,Batch))),start,end))
       +attempts = classifiers(rows,"github_actions_attempt")
-      +ci = CI.join(List.concat(&2,S.Evidence,[attempts,classifiers(rows,"github_actions_job")]),
-        List.concat(&2,S.Evidence,[classifiers(rows,"t3_ci_link"),classifiers(rows,"t3_pr_link")]),attempts)
+      +ci = CI.join(S.concat(~S.Evidence,[attempts,classifiers(rows,"github_actions_job")]),
+        S.concat(~S.Evidence,[classifiers(rows,"t3_ci_link"),classifiers(rows,"t3_pr_link")]),attempts)
       +lanes = S.sort(~S.Thread,~thread_before,CI.timeline(ci,start,end))
       +ci_status = Bool.pick(String,List.is_empty(&2,S.Thread,lanes),
         "No linked CI clocks in range","Exact linkage only. Other CI coverage is unknown")
@@ -241,7 +241,7 @@ def report(mark: Watermark, +rows: List<&2, S.Evidence>, conflicts: Nat, +range:
       Activity{start,cutoff,oldest,status,codex,
         ci_status,"No confirmed outcome feed checkpoint",partial,clock_gaps(runs,start,end),conflicts,
         filter(threads,operation),run_links(runs,start,end),lanes,totals,R.categories(totals),R.series(count,threads,start,step),
-        R.rank(List.concat(&2,S.Evidence,[runs,ci,confirmed]),start,end)}
+        R.rank(S.concat(~S.Evidence,[runs,ci,confirmed]),start,end)}
 
 def analyzed(indexed: Indexed, range: String, to: Nat, partial: Bool, operation: String) -> Activity:
   match indexed:

@@ -11,6 +11,19 @@ type Span is Data:
 type Thread is Data:
   Thread{id: String, spans: List<&2, Span>}
 
+def reverse_onto(~A: Data, rows: List<&2,A>, result: List<&2,A>) -> List<&2,A>:
+  match rows:
+    case []: result
+    case head <> rest: reverse_onto(~A,rest,head <> result)
+
+def concat_reversed(~A: Data, rows: List<&2,List<&2,A>>, result: List<&2,A>) -> List<&2,A>:
+  match rows:
+    case []: List.reverse(&2,A,result)
+    case head <> rest: concat_reversed(~A,rest,reverse_onto(~A,head,result))
+
+def concat(~A: Data, rows: List<&2,List<&2,A>>) -> List<&2,A>:
+  concat_reversed(~A,rows,[])
+
 def count(~A: Data, rows: List<&2,A>, size: Nat) -> Nat:
   match rows:
     case []: size
@@ -31,7 +44,7 @@ def merge_pass(~A: Data, ~less: A -> A -> Bool, +size: Nat, rows: List<&2,List<&
 
 def merge_all(~A: Data, ~less: A -> A -> Bool, fuel: Nat, +size: Nat, rows: List<&2,List<&2,A>>) -> List<&2,A>:
   match fuel:
-    case 0n: List.concat(&2,A,rows)
+    case 0n: concat(~A,rows)
     case 1n+rest:
       match rows:
         case []: []
