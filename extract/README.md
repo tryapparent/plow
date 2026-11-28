@@ -1,6 +1,6 @@
 # Extract
 
-Alloy owns file positions, provider-log decoding, OTLP routing and durable Loki export. The [established capture commands](../collect/README.md) stage the normalized Codex, T3 and GitHub records for those receivers. The Codex file and archive reader and T3 and GitHub clients cover source formats and protocols that Alloy does not read directly. The mounted Alloy paths moved under this directory. The entry point, component names, receivers, queue, tenant, volumes and legacy source commands retain their existing identities.
+Alloy owns file positions, provider-log decoding, OTLP routing and durable Loki export. The [established capture commands](readers/README.md) stage the normalized Codex, T3 and GitHub records for those receivers. The Codex file and archive reader and T3 and GitHub clients cover source formats and protocols that Alloy does not read directly. The mounted Alloy paths moved under this directory. The entry point, component names, receivers, queue, tenant, volumes and on-disk state retain their existing identities.
 
 ## Evidence readback
 
@@ -14,7 +14,7 @@ Alloy owns file positions, provider-log decoding, OTLP routing and durable Loki 
 | `t3` | The single-run reader's native T3 run and verified session binding. |
 | `t3_history` | Run revisions, operation envelopes, PR links and source coverage from the bounded native T3 API. |
 | `t3_file_actions` | Provider command lifecycle frames with thread, turn and item IDs, structured actions and native item clocks. The provider log clock supplies indexed time when the item clock is unavailable. |
-| `github_history` | The [GitHub collector's](../collect/github/README.md) scoped workflow, attempt and pull request evidence. Records with unknown source clocks retain null and use Alloy's observation clock for indexing. |
+| `github_history` | The [GitHub collector's](readers/github/README.md) scoped workflow, attempt and pull request evidence. Records with unknown source clocks retain null and use Alloy's observation clock for indexing. |
 
 Collector health remains on its separate tenant, and Codex live spans and retained trace replay continue through Tempo. Source windows describe acknowledged Loki entries. They cannot establish which native events were never emitted, retained or collected. The original record, clock fields and available structured metadata determine what the caller can infer about provenance and coverage.
 

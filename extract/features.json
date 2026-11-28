@@ -4,7 +4,7 @@
     {
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
-      "entryPoint": "Configure the documented source readers and run the Alloy stack.",
+      "entryPoint": "Configure extract/readers and run the Alloy stack.",
       "expectedResult": "Existing source records appear in Loki with their identities, available clocks and source metadata.",
       "verification": "extract/enablement/verification.json"
     },
@@ -14,6 +14,13 @@
       "entryPoint": "Pipe retained or live provider JSONL to extract/harness/import.ts with a private Alloy spool.",
       "expectedResult": "Alloy delivers source-scoped tool and usage receipts to Loki with native identifiers, known clocks, and replay-stable references.",
       "verification": "extract/enablement/verification.json"
+    },
+    {
+      "id": "historical-trace-replay",
+      "name": "Retained Codex trace replay",
+      "entryPoint": "Run extract/readers/trace-replay/main.ts with a verified private manifest.",
+      "expectedResult": "Retained native trace coordinates are replayed to Tempo without duplicating observed evidence or inventing missing fields.",
+      "verification": "extract/readers/trace-replay/README.md#verification"
     },
     {
       "id": "evidence-replay",
