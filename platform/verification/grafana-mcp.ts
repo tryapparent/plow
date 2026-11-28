@@ -6,11 +6,13 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 
 const [queryFile, directFile, resultFile, comparison, ...composeArgs] = process.argv.slice(2);
+const service = process.env.PLOW_MCP_COMPOSE_SERVICE ?? "grafana-mcp";
+const dashboardUid = process.env.PLOW_MCP_VERIFY_DASHBOARD_UID ?? "plow-run-breakdown";
 if (process.env.PLOW_FILE_READS_GRAFANA) {
   await verifyFileReads(process.env.PLOW_FILE_READS_GRAFANA, process.env.PLOW_FILE_READS_LOKI ?? "");
 }
 const child = spawn("docker", ["compose", ...composeArgs,
-  "run", "--rm", "--no-deps", "-T", "grafana-mcp",
+  "run", "--rm", "--no-deps", "-T", service,
 ], {
   stdio: ["pipe", "pipe", "inherit"],
 });
@@ -130,9 +132,9 @@ try {
     result.structuredContent ?? JSON.parse(result.content[0].text);
   const search = decode(await api({ endpoint: "/api/search?type=dash-db" }));
   assert.equal(search.status, 200);
-  assert.ok(search.data.some((entry: { uid: string }) => entry.uid === "plow-run-breakdown"));
+  assert.ok(search.data.some((entry: { uid: string }) => entry.uid === dashboardUid));
   const dashboard = decode(await api({
-    endpoint: "/api/dashboards/uid/plow-run-breakdown",
+    endpoint: "/api/dashboards/uid/" + dashboardUid,
     headers: { Authorization: "Bearer invalid" },
   }));
   assert.equal(dashboard.status, 200);
