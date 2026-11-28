@@ -120,7 +120,7 @@ function evidence(source: string, value: unknown, traceBinding: boolean) {
     t3_history: { t3_activity_run: "run", t3_coverage: "t3_coverage", operation: "operation",
       t3_ci_link: "t3_ci_link", t3_pr_link: "t3_pr_link", confirmed_delay: "confirmed_delay" },
     github_history: { github_pr: "github_pr", github_actions_attempt: "github_actions_attempt",
-      github_actions_job: "github_actions_job", github_release: "github_release", github_coverage: "github_coverage" },
+      github_actions_job: "github_actions_job", github_actions_step: "github_actions_step", github_release: "github_release", github_coverage: "github_coverage" },
     codex_history: { codex_coverage: "codex_coverage" },
   };
   return {
@@ -128,12 +128,12 @@ function evidence(source: string, value: unknown, traceBinding: boolean) {
     kind: Object.hasOwn(wireKinds[source] ?? {}, kind) ? wireKinds[source][kind] : "",
     id: field(row.eventId ?? run.id),
     thread: field(row.threadKey ?? run.threadId ?? row.threadId),
-    run: field(run.id ?? row.t3RunId ?? String(row.runId ?? "")), session: field(run.sessionId ?? row.sessionId),
-    group: field(traceBinding ? run.codexTurnId : row.operation ?? String(row.prNumber ?? "")),
+    run: field(run.id ?? row.t3RunId ?? String(row.runId ?? "")), session: field(run.sessionId ?? row.sessionId ?? row.program),
+    group: field(traceBinding ? run.codexTurnId : row.operation ?? row.action ?? String(row.prNumber ?? "")),
     status: field(run.status ?? row.conclusion ?? row.status),
     stamp: nat(row.timestampMs ?? run.completedMs), seen: nat(row.observedMs),
     revision: nat(row.revisionMs ?? row.sourceUpdatedMs ?? row.updatedMs ?? row.observedMs),
-    first: nat(run.requestedMs ?? row.requestedMs ?? row.createdMs ?? row.oldestSourceMs),
+    first: nat(run.requestedMs ?? row.requestedMs ?? row.createdMs ?? row.oldestSourceMs ?? row.stepNumber),
     start: nat(run.startedMs ?? row.executionStartedMs ?? row.startedMs ?? (Object.hasOwn(row, "cutoffMs") ? row.cutoffMs : (kind.endsWith("_coverage") ? row.timestampMs : null))),
     end: nat(run.completedMs ?? row.executionCompletedMs ?? row.completedMs),
     repository: field(row.repository), attempt: String(row.attempt ?? ""),
@@ -178,7 +178,7 @@ async function activity(request: Record<string, unknown>, module: string) {
     if (value?.$ === "Some") return value.value;
     if (value?.$ === "Con" || value?.$ === "Nil") return array(value, row => row);
     if (request.view === "activity" && value?.$ === "Span") {
-      return { a: value.first, b: value.last, n: value.operation };
+      return { a: value.first, b: value.last, n: value.operation, u: value.category === "CI" ? value.run : undefined };
     }
     if (value?.$) {
       const { $: _, ...fields } = value;

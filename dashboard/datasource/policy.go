@@ -212,6 +212,7 @@ type activityLane struct {
 		First     int64  `json:"a"`
 		Last      int64  `json:"b"`
 		Operation string `json:"n"`
+		URL       string `json:"u"`
 	}
 }
 
@@ -384,22 +385,6 @@ func renderActivity(report activityOutput, view string) data.Frames {
 	default:
 		return nil
 	}
-}
-
-func renderTimeline(lanes []activityLane) data.Frames {
-	frames := make(data.Frames, 0, len(lanes))
-	for _, lane := range lanes {
-		frame := data.NewFrame(lane.ID,
-			data.NewField("Start time", nil, []time.Time{}),
-			data.NewField("End time", nil, []time.Time{}),
-			data.NewField(lane.ID, nil, []string{}))
-		frame.Fields[2].Config = &data.FieldConfig{DisplayName: lane.ID}
-		for _, span := range lane.Spans {
-			frame.AppendRow(time.UnixMilli(span.First).UTC(), time.UnixMilli(span.Last).UTC(), span.Operation)
-		}
-		frames = append(frames, frame)
-	}
-	return frames
 }
 
 type traceLink struct {
