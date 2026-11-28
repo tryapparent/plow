@@ -8,7 +8,7 @@ def default_suites() -> List<&2, String>:
   ["hooks", "extract", "analyze"]
 
 def owner_directories() -> List<&2, String>:
-  ["extract", "analyze", "tooling"]
+  ["extract", "analyze", "tooling", "load", "platform"]
 
 def select_scope(+scope: String, +rest: Suites) -> Suites:
   match rest:
@@ -38,9 +38,10 @@ def owner_grammar(+extension: String) -> String:
       "typescript", Bool.pick(String, Bool.or(String.eq(extension, ".js"), Bool.or(String.eq(extension, ".mjs"),
         Bool.or(String.eq(extension, ".cjs"), String.eq(extension, ".jsx")))), "javascript", "")))
 
-def local_import(+owner: String, target: String, target_owner: String) -> Bool:
+def local_import(+owner: String, +target: String, target_owner: String) -> Bool:
   Bool.or(String.eq(owner, target_owner),
-    Bool.and(String.eq(target, "tooling/bend.ts"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "analyze"))))
+    Bool.or(Bool.and(String.eq(target, "tooling/bend.ts"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "analyze"))),
+      Bool.and(String.eq(target, "extract/loki.ts"), String.eq(owner, "platform"))))
 
 def disallowed_specifier(+value: String) -> Bool:
   Bool.or(String.is_empty(value), Bool.or(String.contains(value, "\\"),

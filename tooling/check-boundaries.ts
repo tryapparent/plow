@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, extname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Language, Parser } from "web-tree-sitter";
@@ -45,7 +45,9 @@ export async function checkBoundaries(policy: VerificationPolicy): Promise<boole
   let passed = true;
   try {
     for (const owner of fromBend(policy.owner_directories())) {
-      for (const file of readdirSync(join(root, owner), { recursive: true })) {
+      const directory = join(root, owner);
+      if (!existsSync(directory)) continue;
+      for (const file of readdirSync(directory, { recursive: true })) {
         const extension = extname(file);
         const grammar = policy.owner_grammar(extension);
         if (!grammar) continue;
