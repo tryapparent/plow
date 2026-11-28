@@ -7,6 +7,13 @@
       "entryPoint": "Run the Load verification recipe against an isolated PostgreSQL candidate.",
       "expectedResult": "Readers see a complete snapshot and its execution evidence. A repeated publication returns the original receipt.",
       "verification": "load/enablement/verification.json"
+    },
+    {
+      "id": "postgres-recovery",
+      "name": "Automatic PostgreSQL recovery",
+      "entryPoint": "Start or reapply the Load Compose service from the pinned release. Run the Load verification recipe in an isolated candidate.",
+      "expectedResult": "PostgreSQL returns to healthy after an unexpected exit, and published snapshots and receipts survive recovery.",
+      "verification": "load/enablement/verification.json"
     }
   ]
 }

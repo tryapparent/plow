@@ -3,6 +3,7 @@ import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const writer = fileURLToPath(new URL("./publish.ts", import.meta.url));
@@ -167,4 +168,25 @@ execFileSync("bash", [migrate, "-f", process.env.PLOW_LOAD_COMPOSE!], { stdio: "
 assert.equal(sql("SELECT count(*) FROM plow_migrations.applied", adminEnv), "1");
 assert.equal(sql("SELECT count(*) FROM plow_read.snapshots"), "3");
 assert.deepEqual(receipt(empty), emptyReceipt);
-console.log("Verified replay, unknown commit receipt, rollback, coherent snapshot reads, reader grants and Compose and migration reapply.");
+
+function recoveryState() {
+  return execFileSync("docker", ["inspect", "--format",
+    "{{.HostConfig.RestartPolicy.Name}} {{.RestartCount}} {{.State.Health.Status}}", originalContainer,
+  ], { encoding: "utf8" }).trim();
+}
+
+assert.equal(recoveryState(), "unless-stopped 0 healthy");
+execFileSync("docker", ["exec", "--user", "postgres", originalContainer,
+  "sh", "-ec", 'pg_ctl -D "$PGDATA" stop -m immediate -W',
+], { stdio: "inherit" });
+const deadline = Date.now() + 45000;
+let state = recoveryState();
+while (state !== "unless-stopped 1 healthy" && Date.now() < deadline) {
+  await delay(1000);
+  state = recoveryState();
+}
+assert.equal(state, "unless-stopped 1 healthy");
+assert.equal(sql("SELECT count(*) FROM plow_read.snapshots"), "3");
+assert.equal(sql(`SELECT duration_ms FROM plow_read.invocations WHERE invocation_id = 'invoke-1' AND snapshot_id = ${firstReceipt.snapshotId}`), "500");
+assert.deepEqual(receipt(empty), emptyReceipt);
+console.log("Verified replay, unknown commit receipt, rollback, coherent snapshot reads, reader grants, Compose and migration reapply, and automatic PostgreSQL recovery with durable snapshots.");
