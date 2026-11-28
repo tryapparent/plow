@@ -1,4 +1,4 @@
-name: Load
+name: load
 on:
   pull_request:
   push:

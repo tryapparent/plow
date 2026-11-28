@@ -1,4 +1,4 @@
-name: Transform
+name: transform
 on:
   pull_request:
   push:

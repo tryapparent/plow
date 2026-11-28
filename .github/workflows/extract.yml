@@ -1,4 +1,4 @@
-name: Extract
+name: extract
 on:
   pull_request:
   push:

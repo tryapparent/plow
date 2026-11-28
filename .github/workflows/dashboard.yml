@@ -1,4 +1,4 @@
-name: Dashboard
+name: dashboard
 on:
   pull_request:
   push:
