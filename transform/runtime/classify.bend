@@ -1,0 +1,180 @@
+import Base
+import ./json.bend as Wire
+
+type Command is Data:
+  Command{category: String, executed: Bool}
+
+type Syntax is Data:
+  Syntax{group: String, commands: List<&2, Command>}
+
+def rust_category(action: String) -> String:
+  match action:
+    case "build": "Rust build"
+    case "check": "Rust check"
+    case "test": "Rust test"
+    case "clippy": "Rust lint"
+    case _: "Other Rust command"
+
+def git_category(action: String) -> String:
+  match action:
+    case "push": "Git push"
+    case "fetch": "Git fetch"
+    case "commit": "Git commit"
+    case "status": "Git inspection"
+    case "log": "Git inspection"
+    case "diff": "Git inspection"
+    case "show": "Git inspection"
+    case "rev-parse": "Git inspection"
+    case _: "Other Git command"
+
+def category(program: String, +action: String) -> String:
+  match program:
+    case "cargo": rust_category(action)
+    case "git": git_category(action)
+    case "gh":
+      Bool.pick(String, String.eq(action, "pr"), "GitHub PR operation",
+        Bool.pick(String, String.eq(action, "run"), "GitHub Actions operation", "GitHub operation"))
+    case "node": Bool.pick(String, String.eq(action, "--test"), "JavaScript test", "JavaScript command")
+    case "npm":
+      Bool.pick(String, Bool.or(String.eq(action, "test"), String.eq(action, "run test")), "JavaScript test",
+        Bool.pick(String, String.eq(action, "ci"), "Install dependencies", "Package command"))
+    case "docker": "Container operation"
+    case "t3-build": "Build runner"
+    case "mkdir": "File preparation"
+    case "mktemp": "File preparation"
+    case "echo": "Shell output"
+    case "printf": "Shell output"
+    case "test": "Shell check"
+    case "rg": "File inspection"
+    case "cat": "File inspection"
+    case "ls": "File inspection"
+    case "tail": "File inspection"
+    case "sed": "File inspection"
+    case _: ""
+
+def first(args: List<&2, String>) -> String:
+  match args:
+    case value <> _: value
+    case []: ""
+
+def action(program: String, +words: List<&2, String>) -> String:
+  match program words:
+    case "cargo" +head <> rest: Bool.pick(String, String.starts_with(head, "+"), first(rest), head)
+    case "git" "-C" <> _ <> rest: action("git", rest)
+    case "git" "-c" <> _ <> rest: action("git", rest)
+    case "git" "--git-dir" <> _ <> rest: action("git", rest)
+    case "git" "--work-tree" <> _ <> rest: action("git", rest)
+    case "npm" "run" <> "test" <> _: "run test"
+    case _ _: first(words)
+
+def words(items: List<&2, Wire.Value>, +output: List<&2, String>) -> List<&2, String>:
+  match items:
+    case []: List.reverse(&2, String, output)
+    case item <> rest: words(rest, Wire.text(item) <> output)
+
+def structured(items: List<&2, Wire.Value>, +output: List<&2, Command>) -> List<&2, Command>:
+  match items:
+    case []: List.reverse(&2, Command, output)
+    case +item <> rest:
+      +program = Wire.field(item, "program")
+      +args = words(Wire.rows(Wire.at(item, "args")), [])
+      structured(rest, Command{category(program, action(program, args)), Wire.flag(item, "executed")} <> output)
+
+def index_matches(expected: Maybe<&2, Nat>, index: Nat) -> Bool:
+  match expected:
+    case Some{value}: Nat.is_eq(value, index)
+    case None{}: False{}
+
+def index_is(row: Wire.Value, field: String, index: Nat) -> Bool:
+  index_matches(Wire.clock(row, field), index)
+
+def lexical_words(nodes: List<&2, Wire.Value>, +command: Nat, +name: Nat, +program: String, +words: List<&2, String>,
+    +index: Nat) -> String:
+  match nodes:
+    case []: category(program, action(program, List.reverse(&2, String, words)))
+    case +node <> rest:
+      +node_type = Wire.field(node, "type")
+      +parent_name = index_is(node, "parent", name)
+      +parent_command = index_is(node, "parent", command)
+      +is_name = Bool.and(parent_command, String.eq(node_type, "command_name"))
+      +word = String.eq(node_type, "word")
+      +literal = Wire.field(node, "text")
+      +next_name = Bool.pick(Nat, is_name, index, name)
+      +next_program = Bool.pick(String, Bool.and(parent_name, word), literal, program)
+      +argument = Bool.and(parent_command, Bool.and(Wire.flag(node, "named"), Bool.not(is_name)))
+      +value = Bool.pick(String, word, literal, "")
+      +next = Bool.pick(List<&2, String>, argument, value <> words, words)
+      lexical_words(rest, command, next_name, next_program, next, Nat.add(index, 1n))
+
+def single_category(nodes: List<&2, Wire.Value>, +index: Nat) -> String:
+  lexical_words(nodes, index, 4294967295n, "", [], Nat.add(index, 1n))
+
+def lexical_label(collect: Bool, nodes: List<&2, Wire.Value>, index: Nat, found: String) -> String:
+  match collect:
+    case True{}: single_category(nodes, index)
+    case False{}: found
+
+def lexical_result(direct: Nat, compound: Bool, found: String) -> Syntax:
+  match direct compound:
+    case _ True{}: Syntax{"unknown", []}
+    case 0n False{}: Syntax{"", []}
+    case 1n False{}: Syntax{"single", [Command{found, False{}}]}
+    case _ False{}: Syntax{"unknown", []}
+
+def lexical(nodes: List<&2, Wire.Value>, +index: Nat, +found: String, +direct: Nat, +compound: Bool) -> Syntax:
+  match nodes:
+    case []: lexical_result(direct, compound, found)
+    case +node <> +rest:
+      +node_type = Wire.field(node, "type")
+      +top = Bool.and(index_is(node, "parent", 0n), Wire.flag(node, "named"))
+      +command = Bool.and(top, String.eq(node_type, "command"))
+      +complex = Bool.and(top, Bool.not(Bool.or(command, String.eq(node_type, "comment"))))
+      +next = Nat.add(direct, Bool.pick(Nat, command, 1n, 0n))
+      +collect = Bool.and(command, Nat.is_eq(direct, 0n))
+      +label = lexical_label(collect, rest, index, found)
+      lexical(rest, Nat.add(index, 1n), label, next, Bool.or(compound, complex))
+
+def syntax_kind(language: String, error: Bool, +value: Wire.Value) -> Syntax:
+  match language error:
+    case "bash" False{}: lexical(Wire.rows(Wire.at(value, "nodes")), 0n, "", 0n, False{})
+    case "" False{}: Syntax{Wire.field(value, "group"), structured(Wire.rows(Wire.at(value, "commands")), [])}
+    case _ _: Syntax{"", []}
+
+def syntax(+value: Wire.Value) -> Syntax:
+  syntax_kind(Wire.field(value, "language"), Wire.flag(value, "hasError"), value)
+
+def action_category(kind: String) -> String:
+  match kind:
+    case "read": "File inspection"
+    case "search": "File inspection"
+    case "listFiles": "File inspection"
+    case _: ""
+
+def all_actions(actions: List<&2, Wire.Value>, +valid: Bool) -> Bool:
+  match actions:
+    case []: valid
+    case item <> rest: all_actions(rest, Bool.and(valid, Wire.named(action_category(Wire.field(item, "type")))))
+
+def action_categories(actions: List<&2, Wire.Value>) -> String:
+  match actions:
+    case []: ""
+    case _: Bool.pick(String, all_actions(actions, True{}), "File inspection", "")
+
+def tool_category(label: String, tool: String) -> String:
+  match label tool:
+    case "" "apply_patch": "File editing"
+    case "" "web_search": "Web search"
+    case "" "web.run": "Web search"
+    case "" "view_image": "Image inspection"
+    case other _: other
+
+def receipt_category(tool: String, actions: List<&2, Wire.Value>) -> String:
+  tool_category(action_categories(actions), tool)
+
+def classified(facts: Syntax, fallback: String) -> String:
+  match facts:
+    case Syntax{"single", Command{label, _} <> []}: Wire.prefer(label, fallback)
+    case Syntax{"parallel", _}: "Compound shell invocation"
+    case Syntax{"sequential", _}: "Compound shell invocation"
+    case Syntax{"unknown", _}: "Compound shell invocation"
+    case _: fallback

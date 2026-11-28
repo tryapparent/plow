@@ -1,0 +1,47 @@
+# Transform
+
+Transform v1 pairs source evidence, publishes canonical execution records, and ranks the three categories with the most measured invocation runtime in the 24 hours ending at the supplied cutoff. The policy and wire types are in [runtime/](runtime/). The existing [analysis CLI](../analyze/policy/README.md) provides JSON and compiler I/O for both the legacy views and this interface.
+
+## Run or package the policy
+
+Use Node 22.18 or newer. From the checkout, run `node analyze/policy/main.ts` with one request on stdin. Build the reusable artifact with `node analyze/policy/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
+
+A minimal request looks like this:
+
+```json
+{
+  "mode": "transform-v1",
+  "cutoffMs": 1700000000200,
+  "partial": false,
+  "evidence": [
+    {"source":"fixture","eventId":"a","sessionId":"s","invocationId":"i","threadId":"t","kind":"start","atMs":1700000000000,"syntax":{"group":"single","commands":[{"program":"cargo","args":["build"]}]}},
+    {"source":"fixture","eventId":"b","sessionId":"s","invocationId":"i","threadId":"t","kind":"end","atMs":1700000000150},
+    {"kind":"activity","threadId":"other-thread","atMs":1700000000160}
+  ]
+}
+```
+
+The cutoff and clocks use nonnegative integer UTC milliseconds up to the pinned Bend2 runtime limit of 2⁴⁸−1. The cutoff must leave room for a full 24-hour window. A missing clock is null or omitted. An `observedMs` on an endpoint can establish window visibility if its source clock is missing. An end event can carry a trusted `durationMs` from a receipt bound to that specific invocation. An activity point establishes that a thread was observed in the window. An activity row with a session ID also asserts a thread binding for Codex envelopes. Callers supply stable source, event, session, invocation and thread identifiers in a single consistent identity namespace.
+
+The CLI also accepts Extract's retained evidence envelopes in the same array. A version 1 locator provides `reference.labels.plow_source`, optional `plow_hour`, `reference.timestampNs` and `reference.lineSha256`. `record` is the decoded source object and `syntax` can contain Extract's Bash node facts. The policy reads these source records:
+
+| Source | Facts used |
+| --- | --- |
+| `t3_file_actions` | Provider `item/started` and `item/completed` for a command execution. The invocation key uses the native item ID, with the provider thread and turn as its session scope. Only `item.startedAtMs` and `item.completedAtMs` provide endpoint clocks. The fallback observation clock can place an incomplete receipt in the window. |
+| `codex_history` | Session and call IDs pair `function_call` with `function_call_output`. The elapsed clock describes the tool envelope. These rows contribute execution and coverage evidence. |
+| `t3`, `t3_history` | Run receipts supply observed thread activity and session bindings. A session claimed by different threads leaves a Codex envelope unattributed. |
+| Other retained records in those streams, and `github_history` | The current policy ignores these records. |
+
+Provider command and Codex envelope receipts use a unique native-session-to-T3-thread binding when present. A provider receipt with no matching run binding retains its native thread ID. Conflicting bindings leave the receipt unattributed. Pass `partial: true` when the evidence read was incomplete. Submit revised evidence for the same cutoff as a distinct publication revision. The policy observes no wall clock of its own.
+
+## Result
+
+The result supplies `version: 1`, `windowStartMs`, `cutoffMs`, `executions`, `rankings`, `estimatedRankings` and `coverage`. The stable execution key is the tuple `(source, sessionId, invocationId)`. The result includes nullable `threadId`, `startMs`, `endMs`, `durationMs`, `windowRuntimeMs`, `clockKind` and `category`, alongside `timingStatus`, `classificationStatus` and paired source `receipts`. A locator retains its stream source, optional hour, nanosecond timestamp text and line digest. Generic normalized inputs expose their event IDs.
+
+The ranking window is open at its start and closed at its cutoff. Paired durations are clipped to the window. A trusted elapsed-only receipt retains its full duration and any missing absolute endpoints. An authoritative end clock places up to that duration in the window. An observation clock alone can show the receipt in coverage while leaving its window runtime null. Missing, contradictory and reversed clocks leave duration null unless an independently trusted elapsed receipt supplies it. An event ID reused for conflicting invocations or clocks invalidates the affected timing. Concurrent distinct executions add their individual times. The tool envelope clock stays separately identified and does not contribute to the invocation ranking.
+
+The ordered `rankings` rows carry `rank`, `category`, `runtimeMs`, `executionCount` and `affectedThreadCount`. Ties use the category name. An affected thread counts once for the category. `coverage.activeThreadCount` is the denominator for every category and includes independently observed activity with no invocation. Coverage also lists the execution, measured, unknown-timing, unclassified, unattributed, invalid-evidence and unplaced-evidence counts. `coverage.partial` records an incomplete read or evidence with invalid identity or no window clock.
+
+A single literal shell command can use the carried-forward command categories for Rust build and test, Git push and inspection, JavaScript tests and other known commands. Existing provider `commandActions` can classify file inspection when the retained actions all support that category. Compound or unrecognized syntax keeps its whole-invocation clock, with category `Compound shell invocation` or null as applicable.
+
+Each execution supplies `estimates` and an optional `estimateMethod`. A normalized syntax plan supplies `group` and an ordered `commands` array. Each command supplies `program`, `args` and `executed: true` when receipt evidence confirms that occurrence. A `sequential` plan with at least two commands, all confirmed, gets an even split, with remainder milliseconds assigned in occurrence order. A `parallel` plan gives each confirmed occurrence the group duration. Each estimate carries both total and window milliseconds. The separate `estimatedRankings` applies the same top-three rule to estimated child durations. Raw syntax alone supplies neither occurrence confirmation nor child timing. Use independently timed child receipts as separate normalized invocations when their identity and timing are established.
