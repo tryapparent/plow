@@ -196,7 +196,8 @@ function startMcp() {
   const token = readFileSync('/run/plow-mcp-token', 'utf8').trim()
   if (!/^[A-Za-z0-9_=-]+$/.test(token)) throw Error('Invalid Grafana Viewer token')
   const socketPath = process.env.PLOW_MCP_GRAFANA_SOCKET
-  const grafana = socketPath ? { socketPath } : { hostname: 'grafana', port: 3000 }
+  const hostname = process.env.PLOW_MCP_GRAFANA_ETL === '1' ? 'grafana-etl' : 'grafana'
+  const grafana = socketPath ? { socketPath } : { hostname, port: 3000 }
   const server = createServer((incoming, response) => {
     const send = status => response.writeHead(status).end()
     const [path] = incoming.url.split('?')
@@ -234,15 +235,15 @@ function startMcp() {
       '-t', 'stdio', '--enabled-tools=api', '--disable-write', '--enable-query', '--usage-stats=disabled',
     ], {
       env: { GRAFANA_URL: 'http://127.0.0.1:' + server.address().port },
-      stdio: 'inherit',
+      stdio: ['inherit', 'pipe', 'inherit'],
     })
-    const close = code => {
+    child.stdout.pipe(process.stdout, { end: false })
+    child.once('error', error => console.error('Grafana MCP failed to start:', error.code))
+    child.once('close', code => {
       server.closeAllConnections()
       server.close()
       process.exitCode = code ?? 1
-    }
-    child.once('error', () => close(1))
-    child.once('exit', close)
+    })
     process.once('SIGTERM', () => child.kill('SIGTERM'))
     process.once('SIGINT', () => child.kill('SIGINT'))
   })
