@@ -56,7 +56,7 @@ const etl = restate.service({
       const cutoff = milliseconds(input?.cutoffMs);
       if (cutoff < dayMs) throw new restate.TerminalError("Cutoff precedes the ranking window", { errorCode: 400 });
       const prepared = await ctx.run("prepare-ranking", async () =>
-        transform(cutoff, await read(range(ns(cutoff - dayMs), ns(cutoff)), endpoint)), retry);
+        transform(cutoff, await read(range(ns(cutoff - dayMs), ns(cutoff + 1)), endpoint)), retry);
       return ctx.run("publish-snapshot", () => publish("publish", prepared), retry);
     },
   },

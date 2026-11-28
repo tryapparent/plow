@@ -18,7 +18,7 @@ Call the asynchronous `/send` form for admission or the synchronous form when th
 | Method | Input | Effect |
 | --- | --- | --- |
 | `POST /PlowEtl/source` | Extract's stable v1 Loki reference | Confirm the acknowledged record, read its bounded evidence context and upsert canonical executions. |
-| `POST /PlowEtl/reconcile` | A bounded range and fixed cutoff | Reprocess evidence whose individual trigger may have been lost. |
+| `POST /PlowEtl/reconcile` | `startMs` inclusive, `cutoffMs` exclusive | Reprocess evidence whose individual trigger may have been lost. |
 | `POST /PlowEtl/roll` | A fixed cutoff | Transform the trailing 24 hours and atomically publish the resulting execution and ranking facts. |
 
 Extract may retry a source request with the same Restate idempotency key. Restate journals the prepared facts and the publication receipt. A lost acknowledgement from Load can cause a write to run again with the same prepared facts. Load's transaction and replay identity govern the resulting rows and publication time.
