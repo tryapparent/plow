@@ -10,7 +10,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](analyze/policy/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | PostgreSQL publication is part of the ETL migration |
 | `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [`grafana/`](grafana/README.md), [`analyze/datasource/`](analyze/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
-| `public/` | The public site, its assets, and delivery | [`public/`](public/) |
+| `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
 | `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Root Compose](compose.yaml), [`infra/lgtm/`](infra/lgtm/README.md), and [`verify/`](verify/) provide the current assembly and checks |
 
 Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. Move legacy paths with their callers, tests, mounts, and path checks. Retire root `infra/` once its consumers have moved. Keep existing entry points usable during the migration.

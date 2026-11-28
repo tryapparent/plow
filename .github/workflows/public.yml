@@ -1,0 +1,20 @@
+name: public
+on:
+  pull_request:
+    paths:
+      - 'public/**'
+      - '.github/workflows/public.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'public/**'
+      - '.github/workflows/public.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: bash public/enablement/verify.sh

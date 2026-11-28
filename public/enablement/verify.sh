@@ -1,0 +1,78 @@
+set -euo pipefail
+
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+revision=$(git rev-parse --verify --end-of-options "${1:-HEAD}^{commit}")
+work=$(mktemp -d /tmp/apparent-dev-plow-public-XXXXXX)
+printf 'Public verification for %s\nEvidence directory %s\n' "$revision" "$work"
+
+bash public/enablement/build.sh "$revision" > "$work/site.tar.gz"
+bash public/enablement/build.sh "$revision" > "$work/repeated.tar.gz"
+cmp "$work/site.tar.gz" "$work/repeated.tar.gz"
+sha256sum "$work/site.tar.gz"
+tar -xzf "$work/site.tar.gz" -C "$work"
+
+site="$work/public"
+job=${work##*-}
+export PLOW_SITE_PORT=0
+compose() { docker compose -p "plow-public-check-${job,,}" -f "$site/compose.yaml" "$@"; }
+cleanup() {
+  local status=$?
+  if (( status != 0 )); then
+    compose logs > "$work/compose.log" 2>&1 || true
+  fi
+  if ! compose down --volumes > "$work/cleanup.log" 2>&1; then
+    cat "$work/cleanup.log" >&2
+    exit 1
+  fi
+}
+trap cleanup EXIT
+
+compare_route() {
+  local origin=$1 route=$2 file=$3 mime=$4 response
+  response=$(curl --noproxy 127.0.0.1 -fsS --max-time 15 -o "$work/body" \
+    -w '%{http_code} %{content_type}' "$origin$route")
+  if [[ $response != "200 $mime" && $response != "200 $mime;"* ]]; then
+    printf 'Unexpected response for %s%s (%s)\n' "$origin" "$route" "$response" >&2
+    return 1
+  fi
+  cmp "$file" "$work/body"
+  printf 'Matched %s%s (%s)\n' "$origin" "$route" "$response"
+}
+
+compare_site() {
+  local origin=$1 file mime
+  compare_route "$origin" / "$site/index.html" text/html
+  compare_route "$origin" /brand/ "$site/brand/index.html" text/html
+  for file in "$site/assets/"*; do
+    case "$file" in
+      *.jpg) mime=image/jpeg ;;
+      *.png) mime=image/png ;;
+      *.txt) mime=text/plain ;;
+      *.woff2) mime=font/woff2 ;;
+      *) printf 'Unsupported site asset %s\n' "${file##*/}" >&2; return 1 ;;
+    esac
+    compare_route "$origin" "/assets/${file##*/}" "$file" "$mime"
+  done
+}
+
+compose config --quiet
+compose up -d --wait --wait-timeout 60
+container=$(compose ps -q plow-public)
+endpoint=$(compose port plow-public 8080)
+[[ -n $container && $endpoint == 127.0.0.1:* ]]
+compare_site "http://$endpoint"
+for route in /compose.yaml /brand.md /enablement/verify.sh; do
+  status=$(curl --noproxy 127.0.0.1 -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://$endpoint$route")
+  if [[ $status != 404 ]]; then
+    printf 'Expected 404 for %s, got %s\n' "$route" "$status" >&2
+    exit 1
+  fi
+done
+
+compose up -d --wait --wait-timeout 60
+[[ $(compose ps -q plow-public) == "$container" ]]
+[[ $(compose port plow-public 8080) == "$endpoint" ]]
+compare_site "http://$endpoint"
+if [[ -n ${PLOW_SITE_VERIFY_ORIGIN:-} ]]; then
+  compare_site "${PLOW_SITE_VERIFY_ORIGIN%/}"
+fi

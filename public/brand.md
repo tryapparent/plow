@@ -59,16 +59,4 @@ See the [landing-page reference](index.html) and the artwork and font licenses i
 
 ## Hosting
 
-Serve this directory on a static host with `index.html` as the directory index. The landing page is at `/` and the visual guide is at `/brand/`. Both use local artwork and font assets. The labeled delivery example on the landing page is illustrative.
-
-### Compose deployment
-
-Start the public site as its own Compose project. This keeps the landing and brand pages independent of Grafana and its data.
-
-```sh
-docker compose -p plow-public -f public/compose.yaml up -d --wait
-curl -fsS http://127.0.0.1:3032/
-curl -fsS http://127.0.0.1:3032/brand/
-```
-
-The origin binds to loopback. Point the Cloudflare Tunnel for `plow.tryapparent.com` to `http://127.0.0.1:3032`. Compose mounts the landing page, brand page, and their assets read-only. The publishing route has no access to dashboard snapshots or APIs. The static HTML, asset formats, and Compose wiring are exact-path exceptions because the browser and container runtime consume these formats directly.
+The landing page is at `/` and the visual guide is at `/brand/`. Both use local artwork and font assets. The labeled delivery example on the landing page is illustrative. See the [public site delivery guide](enablement/README.md) for packaging, Compose and verification.
