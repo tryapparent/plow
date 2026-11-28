@@ -2,6 +2,7 @@ import Base
 import 0x29d6f1ff259add9ea6c8f213fda12377/sha256.bend as Sha
 import ./project.bend as P
 import ./turn.bend as T
+import ./history.bend as H
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as J
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
@@ -25,19 +26,22 @@ def value(clock: String) -> Nat:
 def fresh_identity(scope: String, id: String) -> String:
   String.concat([scope,":",id])
 
-def hex_digit(ch: Char) -> Bool:
-  +code = Char.to_u32(ch)
-  Bool.or(Bool.and(U32.is_ge(code,48),U32.is_le(code,57)),
-    Bool.or(Bool.and(U32.is_ge(code,65),U32.is_le(code,70)),Bool.and(U32.is_ge(code,97),U32.is_le(code,102))))
+def history_ref(thread: String, owner: String, inner: String, visibility: String, id: String) -> String:
+  H.reference(thread,owner,inner,visibility,id)
 
-def stock_chars(input: String) -> Bool:
-  match input:
-    case SNil{}: True{}
-    case SCon{'%',SCon{a,SCon{b,tail}}}: Bool.and(Bool.and(hex_digit(a),hex_digit(b)),stock_chars(tail))
-    case SCon{ch,tail}: Bool.and(P.token_chars(SCon{ch,SNil{}}),stock_chars(tail))
+def missing_runs(head: List<&2,String>, saved: List<&2,String>, current: List<&2,String>) -> List<&2,String>:
+  H.missing(head,saved,current)
 
-def stock_id(+input: String) -> Bool:
-  Bool.and(Bool.and(Nat.is_gt(String.length(input),0n),Nat.is_le(String.length(input),512n)),stock_chars(input))
+def history_runs(thread: String, owner: String, wanted: List<&2,String>, runs: List<&2,H.HistoricalRun>) -> List<&2,H.HistoricalRun>:
+  H.exact(thread,owner,wanted,runs)
+
+def repair_history(next: String, wanted: List<&2,String>) -> Bool:
+  match wanted:
+    case []: False{}
+    case _ <> _: String.is_empty(next)
+
+def run_history_gap(history: Bool, saturated: Bool) -> Bool:
+  Bool.or(history,saturated)
 
 def run_status(status: String) -> String:
   match status:
@@ -78,7 +82,7 @@ def run(+scope: String,+thread: String,+id: String,owner: String,+status: String
   +session = P.chosen_run(P.binding(thread,provider,refs,P.Missing{}))
   +turn = Bool.pick(String,Bool.and(terminal_trace(status),Bool.and(Nat.is_gt(s,0n),Nat.is_le(s,e))),
     T.lookup(id,provider,session,active,trace),"")
-  +valid = Bool.and(Bool.and(P.token(scope),stock_id(thread)),Bool.and(stock_id(id),String.eq(thread,owner)))
+  +valid = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(H.stock_id(id),String.eq(thread,owner)))
   +key = fresh_identity(scope,id)
   row : J.Val = J.Obj{[str("kind","t3_activity_run"),str("eventId",key),
     ms(Bool.pick(Nat,Nat.is_gt(at,0n),at,Nat.max(1n,rev))),num("revisionMs",rev),num("observedMs",seen),
@@ -95,7 +99,7 @@ def operation(+scope: String,+thread: String,+id: String,owner: String,visibilit
   +seen = value(observed)
   +strong = Bool.and(String.eq(driver,"codex"),String.eq(strength,"strong"))
   +local = Bool.and(String.eq(thread,owner),String.eq(visibility,"local"))
-  +valid = Bool.and(Bool.and(P.token(scope),stock_id(thread)),Bool.and(stock_id(id),stock_id(run)))
+  +valid = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(H.stock_id(id),H.stock_id(run)))
   +eligible = Bool.and(Bool.and(strong,local),Bool.and(valid,String.eq(kind,"command_execution")))
   +at = Nat.max(a,b)
   row : J.Val = J.Obj{[str("kind","operation"),str("eventId",fresh_identity(scope,id)),str("threadId",fresh_identity(scope,thread)),
@@ -199,7 +203,7 @@ def repo_chars(input: String) -> Bool:
 def pr_link(+scope: String,+thread: String,host: String,+repo: String,+number: String,+origin: String,
     revision: String,observed: String) -> String:
   +owned = Bool.or(String.eq(origin,"created"),String.eq(origin,"agent"))
-  +valid = Bool.and(Bool.and(P.token(scope),stock_id(thread)),Bool.and(owned,String.eq(host,"github.com")))
+  +valid = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(owned,String.eq(host,"github.com")))
   +at = value(revision)
   +key = String.concat([scope,":",thread,":",repo,":",number])
   row : J.Val = J.Obj{[str("kind","t3_pr_link"),str("eventId",key),str("threadId",fresh_identity(scope,thread)),
