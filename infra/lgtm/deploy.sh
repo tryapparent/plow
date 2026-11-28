@@ -74,6 +74,10 @@ compose=(docker compose -p "$project")
 if [[ $mode == --access ]]; then
   compose+=(-f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml)
   export PLOW_GRAFANA_IMAGE="${PLOW_ACCESS_IMAGE:-plow-grafana-greenfield:local}"
+  if [[ ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
+    export PLOW_OVERVIEW_RELEASE_ROOT="$PWD"
+    compose+=(-f dashboard/deploy/overview.compose.yaml)
+  fi
 elif [[ $github == true ]]; then
   compose+=(-f compose.yaml)
 fi
@@ -151,6 +155,24 @@ if [[ $mode == --access ]]; then
   [[ ! -L "$PLOW_LGTM_WORKDIR/access-grafana" ]]
   mkdir -p "$PLOW_LGTM_WORKDIR/access-grafana"
   chmod 0777 "$PLOW_LGTM_WORKDIR/access-grafana"
+  if [[ ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
+    [[ -s ${PLOW_PG_READER_FILE:?Set the PostgreSQL reader password file} ]]
+    reader_dir="$PLOW_LGTM_WORKDIR/overview"
+    mkdir -p -m 0700 "$reader_dir"
+    [[ ! -L "$reader_dir" && $(stat -c '%u:%a' "$reader_dir") == "$(id -u):700" ]]
+    export PLOW_OVERVIEW_READER_FILE="$reader_dir/reader-password"
+    (
+      flock -x 9
+      if ! cmp -s "$PLOW_PG_READER_FILE" "$PLOW_OVERVIEW_READER_FILE"; then
+        staged=$(mktemp "$reader_dir/reader-password.XXXXXX")
+        trap 'rm -f -- "$staged"' EXIT
+        install -m 0444 "$PLOW_PG_READER_FILE" "$staged"
+        mv -fT "$staged" "$PLOW_OVERVIEW_READER_FILE"
+      fi
+    ) 9>"$reader_dir/reader.lock"
+    PLOW_OVERVIEW_READER_REVISION=$(stat -c '%i:%Y' "$PLOW_OVERVIEW_READER_FILE")
+    export PLOW_OVERVIEW_READER_REVISION
+  fi
 fi
 "${compose[@]}" config --quiet
 wait_timeout=120
