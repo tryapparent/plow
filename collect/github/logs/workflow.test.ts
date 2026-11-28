@@ -48,7 +48,8 @@ test("collector joins one archive download to step clocks without spooling raw o
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const token = join(root, "token");
   writeFileSync(token, "fixture-token", { mode: 0o600 });
-  const created = 1000 * Math.floor(Date.now() / 1000) - 120_000;
+  const cutoff = Date.parse("2026-07-10T18:00:00Z");
+  const created = cutoff - 120_000;
   const at = (offset: number) => new Date(created + offset).toISOString();
   const sha = "a".repeat(40);
   const secret = "private-fixture-output";
@@ -70,6 +71,7 @@ test("collector joins one archive download to step clocks without spooling raw o
       { number: 3, name: secret, status: "completed", conclusion: "skipped", started_at: at(8000), completed_at: at(8000) },
     ],
   };
+  const paths = new Set<string>();
   let requests = 0;
   let downloads = 0;
   const server = createServer((req, res) => {
@@ -82,6 +84,7 @@ test("collector joins one archive download to step clocks without spooling raw o
     }
     assert.equal(req.headers.authorization, "Bearer fixture-token");
     const path = url.pathname.replace("/repos/example/demo/", "");
+    paths.add(path);
     if (path === "actions/runs/7/attempts/1/logs") {
       requests++;
       res.writeHead(302, { location: "/fixture.zip" }).end();
@@ -105,11 +108,12 @@ test("collector joins one archive download to step clocks without spooling raw o
     PLOW_GITHUB_CREDENTIAL_LAYOUT: "legacy", PLOW_GITHUB_READ_TOKEN_FILE: token,
     PLOW_GITHUB_WORKFLOW_LOGS: "1", PLOW_GITHUB_ACTIONS_SINCE: at(-3600_000) };
   const spool = join(root,"spool","github");
-  await execute(process.execPath, [cli,"--once"], { env });
-  await execute(process.execPath, [cli,"--once"], { env });
+  const flags = ["--import", "data:text/javascript," + encodeURIComponent("Date.now = () => " + cutoff), cli, "--once"];
+  await execute(process.execPath, flags, { env });
+  await execute(process.execPath, flags, { env });
   const lines = readdirSync(spool).filter(file => file.endsWith(".jsonl")).map(file => readFileSync(join(spool,file),"utf8")).join("");
   const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
-  assert.equal(requests, 1);
+  assert.equal(requests, 1, [...paths].join(", "));
   assert.equal(downloads, 1);
   assert.equal(steps.length, 2);
   assert.deepEqual(steps.find(row => row.stepNumber === 2) && steps.filter(row => row.stepNumber === 2)
