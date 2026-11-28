@@ -15,7 +15,8 @@
         "The database commits a snapshot before the client loses its receipt. Retry returns the existing snapshot ID and publication clock.",
         "Earlier replay and failed transactions preserve current rows. A reader sees the old complete publication until the new one commits.",
         "Snapshot-scoped invocation evidence and an empty publication remain readable with the dashboard login. The login cannot use writer interfaces.",
-        "Reapplying Compose retains the PostgreSQL container. Reapplying migrations keeps one ledger entry and preserves published data."
+        "Reapplying Compose retains the PostgreSQL container. Reapplying migrations keeps one ledger entry and preserves published data.",
+        "PostgreSQL exits in the isolated candidate and Docker automatically restarts the same container. Published rows and their original receipts survive recovery."
       ],
       "limits": ["This candidate uses synthetic prepared facts and exercises Load independently of Restate, Transform, Grafana and production hosting."]
     }
