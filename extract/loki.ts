@@ -48,8 +48,8 @@ function interval(input: Window): [bigint, bigint] {
   return [start, end];
 }
 
-function validReference(reference: unknown): reference is Reference {
-  return object(reference) && reference.version === 1 && labels(reference.labels) &&
+export function validReference(reference: unknown): reference is Reference {
+  return object(reference) && Object.keys(reference).length === 4 && reference.version === 1 && labels(reference.labels) &&
     timestamp(reference.timestampNs) && typeof reference.lineSha256 === "string" && /^[a-f0-9]{64}$/.test(reference.lineSha256);
 }
 

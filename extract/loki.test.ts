@@ -163,6 +163,8 @@ test("loopback Alloy capture, Loki readback, and resumable Restate admission", {
   const exact = await read({ startNs: window.startNs, endNs: String(base + 1n), reference: start.reference }, loki);
   assert(exact.referenceFound);
   assert.equal(exact.evidence[0].record.threadId, start.record.threadId);
+  const extraField = { ...start.reference, body: "synthetic unexpected field" };
+  await assert.rejects(read({ ...window, reference: extraField }, loki), /Invalid Loki source reference/);
 });
 
 test("real Loki pagination preserves boundaries and exposes undecodable and saturated rows", {
