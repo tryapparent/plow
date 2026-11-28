@@ -178,7 +178,11 @@ wait_timeout=120
 case ",${COMPOSE_PROFILES:-}," in
   *,activity-refresh,*|*,'*',*) wait_timeout=240 ;;
 esac
-"${compose[@]}" up -d --build --wait --wait-timeout "$wait_timeout"
+deploy_scope=()
+if [[ $mode == --access && ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
+  deploy_scope=(--no-deps grafana)
+fi
+"${compose[@]}" up -d --build --wait --wait-timeout "$wait_timeout" "${deploy_scope[@]}"
 admin() {
   curl -fsS --max-time 15 "${admin_socket[@]}" --netrc-file <(printf 'default login admin password %s\n' "$(cat "$PLOW_LGTM_WORKDIR/grafana-password")") "$@"
 }
