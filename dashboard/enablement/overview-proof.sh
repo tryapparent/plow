@@ -1,5 +1,5 @@
 overview_query() {
-  local uid=$1 panel=$2 name=$3 snapshot=${4:-63} category=${5:-}
+  local uid=$1 panel=$2 name=$3 snapshot=${4-63} category=${5:-}
   jq -ce --argjson panel "$panel" --arg snapshot "'$snapshot'" --arg category "'$category'" '
     {from:"now-7d",to:"now",queries:[.dashboard.panels[]|select(.id==$panel)|.targets[0]|
     .rawSql |= (gsub("\\$\\{overview:sqlstring\\}"; $snapshot) | gsub("\\$\\{category:sqlstring\\}"; $category))]}
@@ -35,5 +35,7 @@ overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
   and (.["Observed at"] | length == 3) and (.["Overview cutoff"] | unique | length == 1)
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-pinned 61 | jq -e '.Operation == ["Old operation"] and .Runtime == [1200000]' > /dev/null
+overview_query plow-runtime-breakdown 12 overview-default "" | jq -e '.Operation[0] == "Shell work" and .Runtime[0] == 2880000' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-category 63 4167656e7420776f726b | jq -e '.Path == ["Shell work","Editing"] and .Runtime == [48,12]' > /dev/null
 overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Stale"))' > /dev/null
+printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links and unmeasured states.\n'
