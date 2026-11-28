@@ -1,0 +1,12 @@
+{
+  "stream": "Load",
+  "features": [
+    {
+      "id": "execution-publication",
+      "name": "Execution records and ranking snapshots",
+      "entryPoint": "Run the Load verification recipe against an isolated PostgreSQL candidate.",
+      "expectedResult": "Readers see a complete snapshot and its execution evidence. A repeated publication returns the original receipt.",
+      "verification": "load/enablement/verification.json"
+    }
+  ]
+}
