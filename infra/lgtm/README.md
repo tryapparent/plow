@@ -34,7 +34,7 @@ Loki uses TSDB schema v13 and native OTLP ingestion. This fixture stack admits o
 
 ## Plugin and Grafana MCP
 
-The Grafana image builds the [data source plugin](../../analyze/datasource/) and compiles the Bend2 rule before the stack starts. The image allows this single unsigned plugin for the loopback candidate. Open the [run breakdown dashboard](../../grafana/) using the displayed Grafana port.
+The Grafana image builds the [data source plugin](../../dashboard/datasource/) and compiles the Bend2 rule before the stack starts. The image allows this single unsigned plugin for the loopback candidate. Open the [run breakdown dashboard](../../dashboard/legacy/) using the displayed Grafana port.
 
 ## Managed Grafana MCP
 
@@ -149,7 +149,7 @@ docker compose -p plow-grafana run --rm --no-deps codex-trace-fanout \
 
 The overlay preserves the original `otlp_http` exporter in the traces pipeline. Check the pinned base exporter list before changing the base version. At the authorized cutover, stop the standalone Collector, retain its configuration for rollback, then start the tracked service with `docker compose -p plow-grafana up -d --no-deps codex-trace-fanout`. Only one Collector can bind the original port. The evidence receiver stays running. Check a fresh authenticated Codex export in both sinks and compare the exact span identity and clocks. Reapply the same command on future releases, or persist `COMPOSE_PROFILES=codex-trace-fanout` with these inputs in the deployment environment after adoption. To roll back, remove the profile from that environment, stop the Compose service with `docker compose -p plow-grafana --profile codex-trace-fanout stop codex-trace-fanout`, and restart the original Collector on its existing port.
 
-See the [Codex trace guide](../../grafana/traces.md) for the Viewer routes, receipt metric and coverage limits.
+See the [Codex trace guide](../../dashboard/legacy/traces.md) for the Viewer routes, receipt metric and coverage limits.
 
 ### Historical Codex trace discovery
 
@@ -174,7 +174,7 @@ curl -fsS "$tempo_query/api/v2/traces/$trace_id"
 
 In the standalone check, the 27-hour trace appeared in its historical window after one backend block was indexed with the original seconds in its metadata. The 2-minute default indexed the 27-hour fixture with block times at the WAL cut and returned an empty historical search. With 48-hour slack, the 47-hour probe was discoverable and the 49-hour probe was available by exact ID with an empty historical search. The test used a two-second blocklist poll to exercise the normal indexing path sooner.
 
-[Collection Health](../../grafana/collection-health.md) uses a separate Loki tenant for allowlisted progress reports and the existing Mimir data source for Alloy self-metrics.
+[Collection Health](../../dashboard/legacy/collection-health.md) uses a separate Loki tenant for allowlisted progress reports and the existing Mimir data source for Alloy self-metrics.
 Activity reads evidence in bounded windows up to eight days. The single-node
 candidate splits Loki range reads by day. Hourly query splitting multiplied
 each panel's source reads into hundreds of subqueries and delayed short
