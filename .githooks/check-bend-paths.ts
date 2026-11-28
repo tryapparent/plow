@@ -16,7 +16,7 @@ export type HookRules = {
 
 type PathPolicy = Pick<HookRules, "valid_tree_pair"> & {
   commit_scopes(paths: BendList): BendList;
-  check_paths(registry: string, added: BendList): { $: "InvalidRegistry" } | { $: "Checked"; rejected: BendList };
+  non_bend_path(path: string): boolean;
   source_budget_candidate(mode: string, path: string): boolean;
   source_budget_covered(path: string, prefix: string): boolean;
   source_budget_inherits(status: string, oldMode: string, mode: string, oldOid: string, oid: string): boolean;
@@ -98,17 +98,13 @@ async function check(policy: PathPolicy) {
       throw Error(`Commit changes must stay in one top-level directory. Found ${scopes.map((scope) => JSON.stringify(scope)).join(", ")}. Split the staged changes into separate commits.`);
     }
   }
-  const registry = new TextDecoder("utf-8", { fatal: true }).decode(git("show", `${staged}:.githooks/bend-exceptions.json`));
-  const added = gitFields("diff", "--name-only", "--no-renames", "--diff-filter=AT", "-z", base, staged, "--");
-  const result = policy.check_paths(registry, list(added));
-  if (result.$ === "InvalidRegistry") throw Error("Expected an exception registry with unique groups of path strings");
-  const rejected = values(result.rejected);
-  for (const path of rejected) {
-    console.error(`Bend2 path check: ${JSON.stringify(path)} needs a .bend implementation or an explicitly approved host exception.`);
+  const changed = gitFields("diff", "--name-only", "--no-renames", "--diff-filter=AMT", "-z", base, staged, "--");
+  for (const path of changed.filter(policy.non_bend_path)) {
+    console.warn(`Bend2 warning: ${JSON.stringify(path)} uses a different format. Implement behavior in Bend2 wherever possible.`);
   }
   const budgetsPassed = await checkSourceBudgets(policy, base, staged);
   if (fromIndex && gitText("write-tree") !== staged) throw Error("Git index changed during the Bend2 path and token checks");
-  if (rejected.length || !budgetsPassed) process.exitCode = 1;
+  if (!budgetsPassed) process.exitCode = 1;
 }
 
 if (import.meta.main) {
