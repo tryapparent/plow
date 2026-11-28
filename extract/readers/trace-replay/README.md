@@ -53,4 +53,4 @@ The [Bend2 policy](policy.bend) owns evidence bounds, validation, redaction, cov
 node --test extract/readers/trace-replay/main.test.ts
 ```
 
-For standalone verification, use the Tempo image digest in [the tracked Compose spec](../../../infra/lgtm/compose.yaml) with [the tracked Tempo config](../../../infra/lgtm/tempo.yaml). Bind ports 3200 and 4318 to disposable IPv4 loopback host ports and use fresh container storage. Run the same test with `PLOW_REPLAY_TEST_QUERY` and `PLOW_REPLAY_TEST_INGEST` set to those two isolated origins. The test writes synthetic data to the destination.
+For standalone verification, use the Tempo image digest in [the tracked Compose spec](../../../platform/legacy/telemetry.compose.yaml) with [the tracked Tempo config](../../../platform/legacy/tempo.yaml). Bind ports 3200 and 4318 to disposable IPv4 loopback host ports and use fresh container storage. Run the same test with `PLOW_REPLAY_TEST_QUERY` and `PLOW_REPLAY_TEST_INGEST` set to those two isolated origins. The test writes synthetic data to the destination.
