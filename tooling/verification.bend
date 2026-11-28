@@ -5,7 +5,7 @@ type Suites is Data:
   Selected{directories: List<&2, String>}
 
 def default_suites() -> List<&2, String>:
-  ["hooks", "extract", "analyze"]
+  ["hooks", "extract", "transform"]
 
 def owner_directories() -> List<&2, String>:
   ["extract", "analyze", "tooling", "load", "platform"]
@@ -17,7 +17,8 @@ def select_scope(+scope: String, +rest: Suites) -> Suites:
       Bool.pick(Suites, String.eq(scope, "hooks"), Selected{".githooks" <> "tooling/tests" <> directories},
         Bool.pick(Suites, Bool.or(String.eq(scope, "extract"), String.eq(scope, "collect")),
           Selected{"extract/readers" <> directories},
-          Bool.pick(Suites, String.eq(scope, "analyze"), Selected{scope <> directories}, Invalid{})))
+          Bool.pick(Suites, Bool.or(String.eq(scope, "transform"), String.eq(scope, "analyze")),
+            Selected{"analyze" <> "transform" <> directories}, Invalid{})))
 
 def collect_suites(scopes: List<&2, String>) -> Suites:
   match scopes:
