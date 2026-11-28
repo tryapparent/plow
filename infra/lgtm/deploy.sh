@@ -55,6 +55,11 @@ case "$mode" in
   ""|--access|--restore-private|--github-only) ;;
   *) exit 2 ;;
 esac
+if [[ -n ${PLOW_T3_PROVIDER_LOGS:-} ]]; then
+  printf '%s\n' 'Use a separate loopback Compose project for PLOW_T3_PROVIDER_LOGS.' >&2
+  exit 2
+fi
+export PLOW_T3_PROVIDER_LOGS=
 github=${PLOW_GITHUB_ENABLED:-false}
 project=plow-grafana
 if [[ $mode == --github-only ]]; then

@@ -1,4 +1,5 @@
 import Base
+import ./file-reads.bend as Reads
 
 type Run is Data:
   Run{id: String, threadId: String, sessionId: String, startedMs: Nat, completedMs: Nat}
@@ -180,6 +181,9 @@ def analyze(+run: Run, +events: List<&2, ToolEvent>) -> Report:
 
 def evidence_gap(events: Nat) -> String:
   Bool.pick(String,Nat.is_eq(events,0n),"missing_events","")
+
+def file_reads(rows: List<&2, Reads.Command>, from: Nat, to: Nat, partial: Bool) -> Reads.Report:
+  Reads.rank(rows, from, to, partial)
 
 type TraceMatch is Data:
   TraceMatch{id: String, session: String, turn: String, start: Nat, end: Nat}

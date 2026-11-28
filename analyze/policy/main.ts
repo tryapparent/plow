@@ -217,6 +217,48 @@ function traceMatch(value: unknown) {
     start: nat(row.start), end: nat(row.end) };
 }
 
+function readCommand(line: string) {
+  const row = object(JSON.parse(line), "command evidence");
+  const item = object(row.item, "command item");
+  const actions = (Array.isArray(item.commandActions) ? item.commandActions : []).reduceRight<List<{
+    $: "Action"; kind: string; path: string;
+  }>>((tail, value) => {
+    const action = value && typeof value === "object" ? value : {};
+    return { $: "Con", head: { $: "Action", kind: field(action.type),
+      path: typeof action.path === "string" ? action.path : "" }, tail };
+  }, { $: "Nil" });
+  return {
+    $: "Command", kind: field(row.kind), method: field(row.method), at: nat(row.timestampMs),
+    session: field(row.threadId), turn: field(row.turnId), id: field(item.id), itemType: field(item.type), source: field(item.source),
+    status: field(item.status), exitCode: Number.isSafeInteger(item.exitCode) ? String(item.exitCode) : "",
+    cwd: typeof item.cwd === "string" ? item.cwd : "", actions,
+  };
+}
+
+type FileReadPolicy = {
+  file_reads(records: List<ReturnType<typeof readCommand>>, from: number, to: number, partial: boolean): unknown;
+};
+
+function fileReads(request: Record<string, unknown>, policy: FileReadPolicy) {
+  if (!Array.isArray(request.records)) throw Error("Expected bounded command evidence");
+  let input: List<ReturnType<typeof readCommand>> = { $: "Nil" };
+  let partial = request.partial === true;
+  for (const line of request.records) {
+    try {
+      input = { $: "Con", head: readCommand(line), tail: input };
+    } catch {
+      partial = true;
+    }
+  }
+  const report = policy.file_reads(input, nat(request.from), nat(request.to), partial);
+  process.stdout.write(JSON.stringify(report, (key, value) => {
+    if (key === "$") return undefined;
+    if (typeof value === "bigint") return Number(value);
+    if (value?.$ === "Con" || value?.$ === "Nil") return array(value, row => row);
+    return value;
+  }) + "\n");
+}
+
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
   if (mode === "--compile" && directory && !extra.length) {
@@ -233,9 +275,10 @@ async function main() {
     if (request.view === "activity_summary") return await activitySummary(request, module);
     if (range) return await activity(request, module);
     const { default: policy } = await import(pathToFileURL(module).href) as {
-      default: { analyze(run: Run, events: List<ToolEvent>): Report; evidence_gap(events: bigint): string;
+      default: FileReadPolicy & { analyze(run: Run, events: List<ToolEvent>): Report; evidence_gap(events: bigint): string;
         trace(session: string, turn: string, complete: boolean, matches: List<ReturnType<typeof traceMatch>>): unknown };
     };
+    if (request.view === "fileReads") return fileReads(request, policy);
     if (request.view === "exactTrace") {
       if (!Array.isArray(request.matches) || request.matches.length > 8) throw Error("Expected bounded Tempo matches");
       const matches = request.matches.reduceRight<List<ReturnType<typeof traceMatch>>>((tail, row) =>

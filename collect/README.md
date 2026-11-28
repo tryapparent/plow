@@ -171,3 +171,19 @@ Run `node --test collect/fixture.test.ts collect/t3/read.test.ts` for source
 restart, active arrivals, cursor exhaustion, failure and archive replay.
 Run `bash infra/lgtm/check.sh` for a recent-first insert followed by an event
 from three days earlier, then verify that both exact event times are readable.
+
+## Local T3 file actions
+
+Set `PLOW_T3_PROVIDER_LOGS` to an absolute path to the T3 provider log directory
+on the Docker host. Use a separate [loopback Compose project](../infra/lgtm/README.md)
+with its own volumes. Leave the variable unset on shared deployments. The
+directory mounts read-only and Alloy uses its persistent file positions to
+read `events.*.log` and numbered rotations. The default mount exposes no logs.
+
+Alloy decodes Codex command start and completion frames in the native provider
+stream. Loki indexes them under `plow_source=t3_file_actions` by command time
+when the item supplies it and by the provider log's observation time otherwise.
+Each record retains both clocks, native thread, turn and item IDs, status, exit
+code, working directory and the structured command actions. Bend2 determines
+which paths represent counted reads and handles replayed evidence. Coverage
+depends on retained provider logs and the command parser's recognized actions.

@@ -191,10 +191,7 @@ func (l lokiClient) readPage(ctx context.Context, window backend.TimeRange, quer
 
 	var lines []string
 	var clocks []int64
-	lineLimit := maxLineBytes
-	if source == activitySummarySource {
-		lineLimit = summaryLineBytes
-	}
+	lineLimit := lokiLineLimit(source)
 	for _, stream := range payload.Data.Result {
 		if stream.Stream["plow_source"] != source || stream.Values == nil {
 			return lokiPage{}, lokiFailure(backend.StatusBadGateway, "Loki returned an unexpected stream")

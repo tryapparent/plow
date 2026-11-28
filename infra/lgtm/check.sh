@@ -4,6 +4,8 @@ cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 export PLOW_LGTM_WORKDIR
 PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-lgtm-XXXXXX)
 export PLOW_HOST_ALIAS=loopback-fixture
+export PLOW_T3_PROVIDER_LOGS="$PLOW_LGTM_WORKDIR/provider-logs"
+mkdir "$PLOW_T3_PROVIDER_LOGS"
 job=${PLOW_LGTM_WORKDIR##*-}
 export PLOW_GRAFANA_IMAGE="plow-grafana-check-${job,,}:local"
 compose() { docker compose -p "plow-lgtm-${job,,}" "$@"; }
@@ -176,8 +178,11 @@ mkdir -m 0700 "$(dirname "$PLOW_MCP_TOKEN_FILE")"
 (umask 077; grafana_post "serviceaccounts/$account/tokens" '{"name":"verification","secondsToLive":300}' |
   jq -er .key > "$PLOW_MCP_TOKEN_FILE")
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
-node verify/grafana-mcp.ts "$PLOW_LGTM_WORKDIR/query.json" \
-  "$PLOW_LGTM_WORKDIR/analysis.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact -p "plow-lgtm-${job,,}"
+verify_mcp() {
+  local dir=$PLOW_LGTM_WORKDIR
+  node verify/grafana-mcp.ts "$dir/$1.json" "$dir/$2.json" "$dir/$3.json" --exact -p "plow-lgtm-${job,,}"
+}
+verify_mcp query analysis mcp
 
 mkdir -p "$PLOW_LGTM_WORKDIR/spool/t3"
 end_ms=$(( $(date +%s) * 1000 - 1000 ))
@@ -227,7 +232,7 @@ for period in 7d 24h; do
     (.results.share.frames[0].data.values[0] | length) ==
       (if $period=="7d" then 7 else 6 end)
   ' "$PLOW_LGTM_WORKDIR/activity.json"
-  node verify/grafana-mcp.ts "$PLOW_LGTM_WORKDIR/activity-query.json" "$PLOW_LGTM_WORKDIR/activity.json" \
-    "$PLOW_LGTM_WORKDIR/activity-mcp.json" --exact -p "plow-lgtm-${job,,}"
+  verify_mcp activity-query activity activity-mcp
 done
-printf 'Verified Loki, Grafana, replay, Tempo, Mimir and Grafana MCP. Evidence: %s\n' "$PLOW_LGTM_WORKDIR"
+PLOW_FILE_READS_GRAFANA=$grafana PLOW_FILE_READS_LOKI=$loki verify_mcp file-reads-query file-reads file-reads-mcp
+printf 'Verified LGTM and Grafana MCP. Evidence: %s\n' "$PLOW_LGTM_WORKDIR"

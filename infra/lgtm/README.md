@@ -28,6 +28,8 @@ Grafana, Loki, Tempo, Mimir and the Alloy OTLP receiver get dynamic IPv4 loopbac
 
 Grafana's database, Loki's filesystem and WAL, Tempo blocks, Mimir data, and Alloy's file offsets and pending OTLP queue use separate named volumes. Reapply the same project with the same spool and volume names. Stop it with `compose down` to retain the volumes.
 
+For **Most-read files**, set `PLOW_T3_PROVIDER_LOGS` to the local T3 provider log directory before starting this separate loopback project. Open Activity and select a time range that overlaps the logs. The receiver backfills matching retained files and then follows new records. The fixture check verifies the Alloy-to-Grafana path and compares the same ranking through Grafana MCP. [File action capture](../../collect/README.md#local-t3-file-actions)
+
 Loki uses TSDB schema v13 and native OTLP ingestion. This fixture stack admits old source timestamps and queries the ingesters across the historical time range. The single-binary filesystem configuration needs both `querier.query_ingesters_within: 0s` and `ingester.query_store_max_look_back_period: -1ns` for immediate queries against old unflushed entries. The test uses one narrow source window. Plan a separate bounded backfill policy before using real inputs. [Loki ingestion limits](https://grafana.com/docs/loki/latest/configure/loki-limits/)
 
 ## Plugin and Grafana MCP
