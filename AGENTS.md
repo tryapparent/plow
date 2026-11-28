@@ -85,6 +85,8 @@ Put explanations in visible Markdown documentation. Staged code and configuratio
 
 ## Definition of Done
 
+On Clanker, run CPU-heavy local builds, test suites, and pushes whose pre-push hooks run those suites through `/home/simon/.local/bin/t3-build`. Wrap the outer command once. For a guarded push, run `t3-build -- git push` and leave the hooks enabled. While the runner is at capacity, wait for admission.
+
 - Verify the changed entry point. Record the commands, evidence, and any gaps. When user-facing behavior changes, update the owning stream’s `enablement/verification.json` in the same PR with reproduction steps and the expected result.
 - For dashboard changes, inspect the actual build at representative desktop widths, in affected themes, and with relevant keyboard paths and data states. Use the approved design reference when available. Include a screenshot in the handoff. Phone and mobile-width checks apply only when requested.
 - Merge the eligible PR and confirm CI passed on the exact commit landed on `main`.
