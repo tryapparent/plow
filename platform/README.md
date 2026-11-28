@@ -30,3 +30,11 @@ Recurring ticks use five-minute cutoffs. The Grafana candidate treats a cutoff o
 Run `bash platform/enablement/verify.sh` from a checkout containing the stage entry points. Docker Compose, Node, curl, jq, and OpenSSL are required. The script creates an isolated project, provisions ephemeral local credentials, and exercises source acknowledgement, reconciliation, publication retry and replay, and the provisioned Grafana query. It removes the candidate containers and volumes on exit and reports the private evidence directory.
 
 The candidate uses `platform/compose.yaml` explicitly. The root Compose entry point continues to own legacy deployments.
+
+## Restate dashboard on Clanker
+
+Start the standalone production Restate service and apply its private dashboard route with `bash platform/enablement/deploy/restate.sh`. The deployment command requires `PLOW_RESTATE_ADMIN_PORT` for the local admin listener, `PLOW_RESTATE_TAILNET_PORT` for a dedicated HTTPS listener, and `PLOW_RESTATE_VIEWER` for the approved Tailscale login. Supply these values through the deployment environment.
+
+The standalone project retains its journal in the `plow-restate_restate-data` volume. The owner-only Unix socket trusts the Tailscale Serve login header and proxies the dashboard, its assets, and the read-only SQL query endpoint. Restate ingress and admin listeners bind to loopback. The Tailscale listener exposes the dashboard at `/ui/`.
+
+This deployment starts Restate and its viewer. Production ETL worker deployment, scheduling, and stage connections have their own lifecycle. Confirm cluster services through the dashboard after applying those connections.

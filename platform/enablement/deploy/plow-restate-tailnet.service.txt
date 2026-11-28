@@ -1,0 +1,15 @@
+[Unit]
+Description=Plow Restate tailnet viewer
+
+[Service]
+EnvironmentFile=%h/.config/plow/restate/tailnet.env
+Environment=PLOW_RESTATE_SOCKET=%t/plow-restate-tailnet/admin.sock
+RuntimeDirectory=plow-restate-tailnet
+RuntimeDirectoryMode=0700
+ExecStartPre=/usr/bin/rm -f %t/plow-restate-tailnet/admin.sock
+ExecStart=/usr/bin/node %h/.local/share/plow-restate/tailnet.mjs
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

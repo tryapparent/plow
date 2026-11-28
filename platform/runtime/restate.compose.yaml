@@ -1,0 +1,18 @@
+services:
+  restate:
+    image: restatedev/restate:1.6.0@sha256:33f227db946864b5482340a8621e32ec5eaf464f4dc41d5deccfd3282bb930ae
+    cpus: 2
+    restart: "${PLOW_RESTATE_RESTART:-no}"
+    environment:
+      RESTATE_BASE_DIR: /restate-data
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+        published: "${PLOW_ETL_INGRESS_PORT:-0}"
+      - target: 9070
+        host_ip: 127.0.0.1
+        published: "${PLOW_ETL_ADMIN_PORT:-0}"
+    volumes:
+      - restate-data:/restate-data
+volumes:
+  restate-data:
