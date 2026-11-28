@@ -1,0 +1,43 @@
+import { createRequire } from "node:module";
+import { Language, Parser, type Node } from "web-tree-sitter";
+
+type SyntaxNode = { type: string; named: boolean; parent: number; startIndex: number; endIndex: number; text?: string };
+export type BashSyntax = { language: "bash"; hasError: boolean; nodes: SyntaxNode[] };
+
+const require = createRequire(import.meta.url);
+const maxSourceLength = 16_384;
+const maxNodes = 4_096;
+let parser: Promise<Parser> | undefined;
+
+async function loadParser() {
+  await Parser.init();
+  const bash = await Language.load(require.resolve("tree-sitter-bash/tree-sitter-bash.wasm"));
+  const parser = new Parser();
+  parser.setLanguage(bash);
+  return parser;
+}
+
+export async function bashSyntax(source: string): Promise<BashSyntax | undefined> {
+  if (source.length > maxSourceLength) return undefined;
+  parser ??= loadParser();
+  const tree = (await parser).parse(source);
+  if (!tree) throw Error("Bash syntax parser returned no tree");
+  try {
+    const nodes: SyntaxNode[] = [];
+    const pending: { node: Node; parent: number }[] = [{ node: tree.rootNode, parent: -1 }];
+    while (pending.length) {
+      if (nodes.length >= maxNodes) return undefined;
+      const { node, parent } = pending.pop()!;
+      const index = nodes.length;
+      const fact: SyntaxNode = { type: node.type, named: node.isNamed, parent, startIndex: node.startIndex, endIndex: node.endIndex };
+      if (node.childCount === 0) fact.text = node.text;
+      nodes.push(fact);
+      for (let i = node.childCount - 1; i >= 0; i--) {
+        pending.push({ node: node.child(i)!, parent: index });
+      }
+    }
+    return { language: "bash", hasError: tree.rootNode.hasError, nodes };
+  } finally {
+    tree.delete();
+  }
+}

@@ -6,7 +6,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 
 | Root | Responsibility | Current implementation paths on main |
 | --- | --- | --- |
-| `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`collect/`](collect/README.md) and the telemetry services in [`infra/lgtm/`](infra/lgtm/README.md) |
+| `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`collect/`](collect/README.md), and the telemetry services in [`infra/lgtm/`](infra/lgtm/README.md) |
 | `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`analyze/policy/`](analyze/policy/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | PostgreSQL publication is part of the ETL migration |
 | `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [`grafana/`](grafana/README.md), [`analyze/datasource/`](analyze/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
@@ -46,7 +46,7 @@ Sources → Extract / Alloy → Loki evidence
                            Dashboard
 ```
 
-The Restate handler uses a bounded Loki reference and retries if the acknowledged evidence is temporarily unavailable. A replayable scan reconciles missed triggers. Tree-sitter supplies syntax facts when needed. Bend2 decides which actions and clocks the evidence supports. Tempo supplies native trace detail, and Mimir can supply context when the execution host is verified.
+The Restate handler uses a bounded Loki reference and retries if the acknowledged evidence is temporarily unavailable. The [Extract readback interface](extract/README.md#evidence-readback) supplies exact references, and a replayable scan reconciles missed triggers. Tree-sitter supplies syntax facts when needed. Bend2 decides which actions and clocks the evidence supports. Tempo supplies native trace detail, and Mimir can supply context when the execution host is verified.
 
 Load publishes a snapshot with its source cutoff, coverage, and policy revision in one transaction. Stable execution identities make repeated publication safe. Refresh rolling snapshots when new evidence arrives and as records age out. Grafana reads the prepared ranking and opens execution evidence through source references.
 

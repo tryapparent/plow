@@ -1,0 +1,6 @@
+{
+  "name": "Extract loopback evidence and acknowledged handoff",
+  "command": "bash extract/enablement/verify.sh",
+  "requires": ["Node 22.18 or later", "npm ci --ignore-scripts", "Docker Compose", "pinned Bend2 compiler bundle or its download endpoints"],
+  "evidence": ["Alloy/Loki startup and reapply", "original clocks and source labels", "retained-history replay", "late arrivals and unknown clocks", "malformed and saturated readback", "Restate ingress contract and duplicate admission keys"]
+}

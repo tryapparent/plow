@@ -92,9 +92,11 @@ otelcol.processor.transform "t3_file_actions" {
       `set(cache["record"]["timestampMs"], cache["observed"]) where IsMap(cache["record"])`,
       `set(cache["record"]["timestampMs"], Int(cache["clock"])) where IsMap(cache["record"]) and (IsInt(cache["clock"]) or IsDouble(cache["clock"])) and Double(cache["clock"]) >= 1.0 and Double(cache["clock"]) <= 9223372036854.0 and Double(cache["clock"]) == Double(Int(cache["clock"]))`,
       `set(cache["record"]["method"], cache["method"]) where IsMap(cache["record"])`,
+      string.format(`set(cache["command"], cache["item"]["command"]) where IsMap(cache["record"]) and IsString(cache["item"]["command"]) and %t == true`, sys.env("PLOW_T3_RETAIN_COMMAND") == "true"),
       `set(cache["record"]["threadId"], cache["params"]["threadId"]) where IsMap(cache["record"])`,
       `set(cache["record"]["turnId"], cache["params"]["turnId"]) where IsMap(cache["record"])`,
       `keep_keys(cache["item"], ["id", "type", "source", "status", "cwd", "exitCode", "commandActions", "startedAtMs", "completedAtMs"]) where IsMap(cache["record"])`,
+      `set(cache["item"]["command"], cache["command"]) where IsString(cache["command"])`,
       `set(cache["record"]["item"], cache["item"]) where IsMap(cache["record"])`,
       `set(body, String(cache["record"])) where IsMap(cache["record"])`,
     ]

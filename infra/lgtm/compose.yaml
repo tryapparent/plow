@@ -183,6 +183,7 @@ services:
       PLOW_HOST_ALIAS: ${PLOW_HOST_ALIAS:-loopback-fixture}
       PLOW_HOST_PROCFS: /run/plow/host-proc
       PLOW_T3_HISTORY_GLOB: ${PLOW_T3_HISTORY_GLOB:-}
+      PLOW_T3_RETAIN_COMMAND: ${PLOW_T3_RETAIN_COMMAND:-false}
     ports:
       - target: 4318
         published: "${PLOW_TEMPO_ALLOY_PORT:-0}"
@@ -190,8 +191,8 @@ services:
     volumes:
       - /proc/stat:/run/plow/host-proc/stat:ro
       - /proc/meminfo:/run/plow/host-proc/meminfo:ro
-      - ../../collect/alloy/config.txt:/etc/alloy/config.alloy:ro
-      - ../../collect/alloy/collection-health.txt:/etc/alloy/collection-health.alloy:ro
+      - ../../extract/alloy/config.txt:/etc/alloy/config.alloy:ro
+      - ../../extract/alloy/collection-health.txt:/etc/alloy/collection-health.alloy:ro
       - type: bind
         source: ${PLOW_T3_PROVIDER_LOGS:-/dev/null}
         target: /run/plow/t3-provider
@@ -217,7 +218,7 @@ services:
       PLOW_TEMPO_ALLOY_PORT: ${PLOW_TEMPO_ALLOY_PORT:-0}
     volumes:
       - ${PLOW_CODEX_TRACE_BASE_CONFIG:-/dev/null}:/etc/plow.yaml:ro
-      - ../../collect/alloy/codex-collector-fanout.yaml:/etc/plow-fanout.yaml:ro
+      - ../../extract/alloy/codex-collector-fanout.yaml:/etc/plow-fanout.yaml:ro
     command: ["--config=/etc/plow.yaml", "--config=/etc/plow-fanout.yaml"]
   t3-live:
     <<: *t3-capture
