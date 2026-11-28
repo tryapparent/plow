@@ -75,7 +75,6 @@ if [[ $mode == --access ]]; then
   compose+=(-f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml)
   export PLOW_GRAFANA_IMAGE="${PLOW_ACCESS_IMAGE:-plow-grafana-greenfield:local}"
   if [[ ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
-    export PLOW_OVERVIEW_RELEASE_ROOT="$PWD"
     compose+=(-f dashboard/deploy/overview.compose.yaml)
   fi
 elif [[ $github == true ]]; then
