@@ -2,7 +2,7 @@
 
 Plow explains where coding-agent run time went and shows the evidence behind each finding. Grafana is the user interface. Bend2 supplies the analysis.
 
-See [Architecture](ARCHITECTURE.md) for the repository layout and data flow. See [the run breakdown](grafana/README.md) for the provisioned Grafana dashboard.
+See [Architecture](ARCHITECTURE.md) for the repository layout and data flow. See [Runtime ranking](dashboard/README.md) for the ETL candidate and [legacy Grafana views](dashboard/legacy/README.md) for Activity, historical runs and traces.
 
 ## Verify locally
 
