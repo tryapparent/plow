@@ -1,3 +1,0 @@
-include:
-  - path: ./enablement/deploy/compose.yaml
-    project_directory: .

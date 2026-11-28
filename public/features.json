@@ -4,9 +4,9 @@
     {
       "id": "landing-page",
       "name": "Plow landing page",
-      "entryPoint": "Open the landing page with the Compose service in public/compose.yaml.",
+      "entryPoint": "Deploy with public/enablement/deploy/compose.yaml using public as the Compose project directory, then open the landing page.",
       "expectedResult": "Read what Plow measures and explore the illustrated delivery-time example.",
-      "verification": "public/compose.yaml"
+      "verification": "public/enablement/verify.sh"
     },
     {
       "id": "brand-guide",
