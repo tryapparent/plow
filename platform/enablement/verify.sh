@@ -1,5 +1,6 @@
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+bash infra/lgtm/check.sh
 
 job=$(mktemp -d /tmp/apparent-dev-plow-etl-XXXXXX)
 suffix=${job##*-}
