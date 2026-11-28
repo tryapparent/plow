@@ -25,6 +25,8 @@ Extract may retry a source request with the same Restate idempotency key. Restat
 
 Recurring ticks use five-minute cutoffs. The Grafana candidate treats a cutoff older than 15 minutes as stale. A later cutoff can pick up evidence that arrived after an earlier read. Operators can reconcile older retained evidence with an explicit bounded range. Extract and Bend2 govern evidence coverage, and the orchestrator passes their partial flags through to publication.
 
+`POST /PlowOverview/roll` publishes prepared work share, operation totals, and observed thread lifecycle at a fixed cutoff. Its history read covers 24 hours plus one hour for crossing intervals. A separately bounded observation read covers the five minutes through the cutoff. Bend2 owns the 60-second freshness rule and the observation, clock, and coverage semantics. The overview schedule publishes every five minutes independently of ranking.
+
 ## Verify on loopback
 
 Run `bash platform/enablement/verify.sh` from a checkout containing the stage entry points. Docker Compose, Node, curl, jq, and OpenSSL are required. The script creates an isolated project, provisions ephemeral local credentials, and exercises source acknowledgement, reconciliation, publication retry and replay, and the provisioned Grafana query. It removes the candidate containers and volumes on exit and reports the private evidence directory.
@@ -46,3 +48,5 @@ This deployment starts Restate and its viewer. Production ETL worker deployment,
 Use `platform/production.compose.yaml` from the landed Platform checkout. This Compose project attaches the worker to the existing evidence, storage, and Restate Docker networks. `PLOW_ETL_IMAGE` identifies the worker build from the landed revision. `PLOW_ETL_WRITER_FILE` names the existing Load worker-password file. The Restate service retains its separate lifecycle and journal volume.
 
 Build and start the worker with `docker compose -p plow-etl-production -f platform/production.compose.yaml up -d --build --wait plow-etl`. Register the service and start rolling publication with `docker compose -p plow-etl-production -f platform/production.compose.yaml run --rm --no-deps plow-etl-register`. Read back service registration and the latest snapshot through the approved admin and published read interfaces.
+
+Apply the additive Load overview schema before deploying the overview worker. The worker serves ranking on its existing internal port 9080 and registers overview separately on port 9081. This lets Restate retain the ranking deployment and journals while adding the overview schedule. Confirm both cutoffs through the read-only PostgreSQL views before switching Grafana's default.
