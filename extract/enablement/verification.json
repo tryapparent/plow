@@ -9,7 +9,7 @@
   ],
   "evidence": [
     "Alloy/Loki startup and reapply",
-    "Opt-in T3 thread observation readback separated from ordinary discovery",
+    "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",
     "original clocks and source labels",
     "Claude Code retained tool and cache usage receipts and Antigravity live headless receipts",

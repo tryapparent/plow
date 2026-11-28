@@ -26,6 +26,8 @@ Collector health remains on its separate tenant, and Codex live spans and retain
 
 The existing live T3 shell inventory poll writes version 1 `t3_thread_observation` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads, discovery, and default reference validation keep their existing source selection.
 
+With that opt-in, supply `threadObservationStartNs` as a decimal nanosecond string to read observations over `[threadObservationStartNs, endNs)` and ordinary evidence over `[startNs, endNs)`. Both windows must be nonempty and at most eight days. Each scan has its own page and byte budget. The result is partial if either scan is partial. With no separate start, both sources share the original window and budget. An exact reference can still be read outside its scan window.
+
 | Fields | Source and meaning |
 | --- | --- |
 | `schemaVersion`, `eventId`, `threadKey`, `threadId` | Version 1. The scoped thread key combines the configured source alias and native thread ID. An observation ID also includes its shell receipt time. |

@@ -137,23 +137,37 @@ test("loopback Alloy capture, Loki readback, and resumable Restate admission", {
     .filter(row => row.reference.labels.plow_source === "github_history"), rows => rows.length === 1);
   assert.equal(github[0].record.timestampMs, null);
 
-  const observationTime = Date.now();
-  await stage("t3-observations", [JSON.stringify({
+  const observationTime = Math.max(Date.now(), Number(BigInt(github[0].reference.timestampNs) / 1_000_000n) + 1);
+  const observation = {
     kind: "t3_thread_observation", schemaVersion: 1, eventId: "fixture-shell-observation", threadKey: "fixture:thread-live",
     status: "running", timestampMs: observationTime, observedMs: observationTime,
-  }).padEnd(140)]);
+  };
+  await stage("t3-observations", [
+    JSON.stringify({ ...observation, eventId: "fixture-old-observation", timestampMs: observationTime - 1_000,
+      observedMs: observationTime - 1_000 }).padEnd(140),
+    JSON.stringify(observation).padEnd(140),
+  ]);
   const options = { ...githubWindow, includeThreadObservations: true };
   const overview = await eventually(() => read(options, loki),
-    result => result.evidence.some(row => row.reference.labels.plow_source === "t3_thread_observation"));
+    result => result.evidence.filter(row => row.reference.labels.plow_source === "t3_thread_observation").length === 2);
   const snapshot = overview.evidence.find(row => row.record.eventId === "fixture-shell-observation")!;
   assert.equal(snapshot.reference.timestampNs, String(BigInt(observationTime) * 1_000_000n));
+  const splitOptions = { ...options, threadObservationStartNs: snapshot.reference.timestampNs };
+  const split = await read(splitOptions, loki);
+  assert.equal(split.partial, false);
+  assert(split.evidence.some(row => row.record.eventId === "fixture-gh"));
+  assert.deepEqual(split.evidence.filter(row => row.reference.labels.plow_source === "t3_thread_observation"), [snapshot]);
+  await assert.rejects(read({ ...splitOptions, includeThreadObservations: false }, loki), /requires includeThreadObservations/);
+  await assert.rejects(read({ ...splitOptions, threadObservationStartNs: options.endNs }, loki), /nonempty Loki window/);
   const ordinary = await read(githubWindow, loki);
   assert(!ordinary.evidence.some(row => row.reference.labels.plow_source === "t3_thread_observation"));
   assert(!(await discover(githubWindow, loki)).references.some(reference => reference.labels.plow_source === "t3_thread_observation"));
   assert(!validReference(snapshot.reference));
   assert(validReference(snapshot.reference, true));
-  const exactObservation = await read({ ...options, reference: snapshot.reference }, loki);
+  const olderObservation = overview.evidence.find(row => row.record.eventId === "fixture-old-observation")!;
+  const exactObservation = await read({ ...splitOptions, reference: olderObservation.reference }, loki);
   assert(exactObservation.referenceFound);
+  assert(exactObservation.evidence.some(row => row.record.eventId === olderObservation.record.eventId));
 
   const rows = retained.evidence.filter(row => row.record.kind === "function_call")
     .map(row => JSON.stringify(row.record));
@@ -209,6 +223,9 @@ test("real Loki pagination preserves boundaries and exposes undecodable and satu
   assert(!result.evidence.some(row => row.record.eventId === "excluded-end"));
   const invalid = await read({ ...range, reference: locators.references.find(ref => ref.timestampNs === String(base)) }, endpoint);
   assert.equal(invalid.referenceFound, true);
+  const partialOrdinary = await read({ ...range, includeThreadObservations: true,
+    threadObservationStartNs: String(base + 10n) }, endpoint);
+  assert.equal(partialOrdinary.partial, true);
 
   await push(tenant, "t3_history", Array.from({ length: 130 }, (_, index) => row(290, "recoverable-" + index))
     .concat([row(291, "after-dense")]));
@@ -221,4 +238,12 @@ test("real Loki pagination preserves boundaries and exposes undecodable and satu
   const dense = { startNs: String(base + 300n), endNs: String(base + 302n) };
   const partial = await eventually(() => read(dense, endpoint), result => result.partial);
   assert(partial.evidence.some(row => row.record.eventId === "after-collision"));
+
+  await push(tenant, "t3_thread_observation", Array.from({ length: 1026 }, (_, index) => row(290, "observation-" + index))
+    .concat([row(291, "after-observation-collision")]));
+  const splitRange = { ...recoverable, includeThreadObservations: true, threadObservationStartNs: recoverable.startNs };
+  const partialObservations = await eventually(() => read(splitRange, endpoint),
+    result => result.evidence.some(row => row.record.eventId === "after-observation-collision"));
+  assert.equal(partialObservations.partial, true);
+  assert(partialObservations.evidence.some(row => row.record.eventId === "after-dense"));
 });

@@ -9,6 +9,7 @@ type Entry = { reference: Reference; line: string; metadata: Record<string, unkn
 
 const sources = new Set(["codex_history", "t3", "t3_history", "t3_file_actions", "github_history", "claude_code_history", "antigravity_history"]);
 const threadObservations = "t3_thread_observation";
+const observationSelection = '{plow_source="' + threadObservations + '"}';
 const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
@@ -159,13 +160,32 @@ export async function discover(input: Window, endpoint: LokiEndpoint) {
   return { references: [...result.entries.values()].map(entry => entry.reference), partial: result.partial };
 }
 
-export async function read(input: Window & { reference?: Reference; includeThreadObservations?: boolean }, endpoint: LokiEndpoint) {
+export async function read(input: Window & {
+  reference?: Reference;
+  includeThreadObservations?: boolean;
+  threadObservationStartNs?: string;
+}, endpoint: LokiEndpoint) {
   const [start, end] = interval(input);
   const reference = input.reference;
   if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
     throw Error("Invalid Loki source reference");
   }
-  const result = await scan(endpoint, start, end, input.includeThreadObservations ? overviewSelection : selection);
+  let observationStart: bigint | undefined;
+  if (input.threadObservationStartNs !== undefined) {
+    if (input.includeThreadObservations !== true) {
+      throw Error("threadObservationStartNs requires includeThreadObservations");
+    }
+    [observationStart] = interval({ startNs: input.threadObservationStartNs, endNs: input.endNs });
+  }
+  const selector = input.includeThreadObservations && observationStart === undefined ? overviewSelection : selection;
+  const [result, observations] = await Promise.all([
+    scan(endpoint, start, end, selector),
+    observationStart === undefined ? undefined : scan(endpoint, observationStart, end, observationSelection),
+  ]);
+  if (observations) {
+    for (const [key, entry] of observations.entries) result.entries.set(key, entry);
+    result.partial ||= observations.partial;
+  }
   let referenceFound: boolean | undefined;
   if (reference) {
     const key = referenceKey(reference);
