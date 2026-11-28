@@ -1,4 +1,4 @@
-name: Public site
+name: public
 on:
   pull_request:
     paths:
