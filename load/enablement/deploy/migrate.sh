@@ -2,19 +2,14 @@
 set -euo pipefail
 
 deploy_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+schema_only=false
+if [[ ${1:-} == --schema-only ]]; then
+  schema_only=true
+  shift
+fi
 if (( $# == 0 )); then
   set -- -f "$deploy_dir/compose.yaml"
 fi
-
-docker compose "$@" exec -T postgres sh -s <<'MIGRATE'
-set -eu
-set -o pipefail
-PGPASSWORD="$(cat /run/secrets/plow_pg_admin)"
-PLOW_WRITER_PASSWORD="$(cat /run/secrets/plow_pg_writer)"
-PLOW_READER_PASSWORD="$(cat /run/secrets/plow_pg_reader)"
-test -n "$PLOW_WRITER_PASSWORD"
-test -n "$PLOW_READER_PASSWORD"
-export PGPASSWORD PLOW_WRITER_PASSWORD PLOW_READER_PASSWORD
 
 {
   cat <<'SQL'
@@ -25,24 +20,37 @@ CREATE SCHEMA IF NOT EXISTS plow_migrations;
 REVOKE ALL ON SCHEMA plow_migrations FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS plow_migrations.applied (name text PRIMARY KEY);
 SQL
-  for path in /plow/migrations/*.sql; do
-    test -f "$path"
+  for path in "$deploy_dir/../../postgres/migrations/"*.sql; do
+    test -f "$path" || exit 1
     name="${path##*/}"
     case "$name" in
       *[!a-z0-9.-]*|"") exit 1 ;;
     esac
     printf 'SELECT NOT EXISTS (SELECT FROM plow_migrations.applied WHERE name = \047%s\047) AS pending\\gset\n' "$name"
-    printf '\\if :pending\n\\i %s\n' "$path"
-    printf 'INSERT INTO plow_migrations.applied VALUES (\047%s\047);\n\\endif\n' "$name"
+    printf '\\if :pending\n'
+    cat "$path" || exit 1
+    printf '\nINSERT INTO plow_migrations.applied VALUES (\047%s\047);\n\\endif\n' "$name"
   done
-  cat <<'SQL'
+  if [[ $schema_only == false ]]; then
+    cat <<'SQL'
 \getenv writer_password PLOW_WRITER_PASSWORD
 \getenv reader_password PLOW_READER_PASSWORD
 ALTER ROLE plow_ingest PASSWORD :'writer_password';
 ALTER ROLE plow_dashboard PASSWORD :'reader_password';
 REVOKE CONNECT, TEMPORARY ON DATABASE plow FROM PUBLIC;
 GRANT CONNECT ON DATABASE plow TO plow_writer, plow_reader;
-COMMIT;
 SQL
-} | psql -X -qAtw -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -h 127.0.0.1 -U postgres -d plow
-MIGRATE
+  fi
+  printf 'COMMIT;\n'
+} | docker compose "$@" exec -T postgres sh -eu -c '
+  PGPASSWORD="$(cat /run/secrets/plow_pg_admin)"
+  export PGPASSWORD
+  if [ "$1" = false ]; then
+    PLOW_WRITER_PASSWORD="$(cat /run/secrets/plow_pg_writer)"
+    PLOW_READER_PASSWORD="$(cat /run/secrets/plow_pg_reader)"
+    test -n "$PLOW_WRITER_PASSWORD"
+    test -n "$PLOW_READER_PASSWORD"
+    export PLOW_WRITER_PASSWORD PLOW_READER_PASSWORD
+  fi
+  exec psql -X -qAtw -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -h 127.0.0.1 -U postgres -d plow
+' migrate "$schema_only"

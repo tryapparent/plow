@@ -7,7 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const writer = fileURLToPath(new URL("./publish.ts", import.meta.url));
-const migrate = fileURLToPath(new URL("../enablement/deploy/migrate.sh", import.meta.url));
+const migrate = process.env.PLOW_LOAD_LEGACY_MIGRATE!;
 const writerEnv = login("plow_ingest", process.env.PLOW_PG_WRITER_FILE!);
 const readerEnv = login("plow_dashboard", process.env.PLOW_PG_READER_FILE!);
 const adminEnv = login("postgres", process.env.PLOW_PG_ADMIN_FILE!);

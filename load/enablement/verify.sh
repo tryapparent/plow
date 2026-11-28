@@ -31,7 +31,12 @@ cleanup() {
 trap cleanup EXIT
 
 "${compose[@]}" up -d --wait --wait-timeout 60 postgres
-bash "$owner/deploy/migrate.sh" -f "$PLOW_LOAD_COMPOSE"
+legacy="$job/legacy"
+mkdir -p "$legacy/enablement/deploy" "$legacy/postgres/migrations"
+cp "$owner/deploy/migrate.sh" "$legacy/enablement/deploy/"
+cp "$owner/../postgres/migrations/001-publication.sql" "$legacy/postgres/migrations/"
+export PLOW_LOAD_LEGACY_MIGRATE="$legacy/enablement/deploy/migrate.sh"
+bash "$PLOW_LOAD_LEGACY_MIGRATE" -f "$PLOW_LOAD_COMPOSE"
 PLOW_LOAD_TEST_CONTAINER="$("${compose[@]}" ps -q postgres)"
 export PLOW_LOAD_TEST_CONTAINER
 export PLOW_LOAD_DROP_LOG="$job/dropped-client.log"
@@ -48,4 +53,6 @@ fi
 exec "${client[@]}" "$@"
 SHIM
 chmod 700 "$job/psql"
-PATH="$job:$PATH" node "$owner/../postgres/publication.integration.ts"
+export PATH="$job:$PATH"
+node "$owner/../postgres/publication.integration.ts"
+node "$owner/../postgres/overview.integration.ts"
