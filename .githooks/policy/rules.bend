@@ -77,7 +77,9 @@ def grafana_inputs() -> List<&2, String>:
 
 def stream_inputs(scope: String) -> List<&2, String>:
   match scope:
-    case "extract": "compose.yaml" <> "infra/lgtm/compose.yaml" <> "infra/lgtm/loki.yaml" <> ".dockerignore" <> node_inputs()
+    case "extract": List.append(&2, String,
+      ["compose.yaml", "infra/lgtm/compose.yaml", "platform/legacy/telemetry.compose.yaml", "platform/legacy/loki.yaml", ".dockerignore"],
+      node_inputs())
     case "transform": "analyze/" <> node_inputs()
     case "load": ["package.json"]
     case "dashboard": grafana_inputs()
