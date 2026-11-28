@@ -21,15 +21,6 @@ RUN mkdir -p /out /dashboards && node analyze/policy/main.ts --compile /out
 COPY dashboard/legacy/dashboards/run-breakdown.json /src/dashboards.json
 RUN node -e 'const fs = require("node:fs"); for (const d of require("/src/dashboards.json")) fs.writeFileSync("/dashboards/" + d.uid + ".json", JSON.stringify(d))'
 
-FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS capture
-WORKDIR /opt/plow
-COPY tooling/bend.ts tooling/bend.ts
-COPY collect/fixture.ts collect/*.bend collect/
-COPY collect/t3/read.ts collect/t3/history.ts collect/t3/
-RUN mkdir /opt/plow/policy && node --input-type=module -e 'import { buildPolicies } from "./tooling/bend.ts"; await buildPolicies("/opt/plow/policy", [[new URL("./collect/project.bend", import.meta.url), "collect.mjs"], [new URL("./collect/capture.bend", import.meta.url), "capture.mjs"]])'
-ENV PLOW_COLLECT_MODULE=/opt/plow/policy/collect.mjs \
-    PLOW_CAPTURE_MODULE=/opt/plow/policy/capture.mjs
-
 FROM grafana/mcp-grafana:2.3.0@sha256:c27248b5919d09d64ea273ca1b128b32902c6796f6e2dfcd11849d4f1363f9ed AS grafana-mcp-upstream
 
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS grafana-mcp
