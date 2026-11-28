@@ -1,0 +1,87 @@
+import * as restate from "@restatedev/restate-sdk";
+import { read, validReference } from "../../extract/loki.ts";
+import { publish, transform } from "./stages.ts";
+
+const intervalMs = 5 * 60 * 1000;
+const dayMs = 24 * 60 * 60 * 1000;
+const nanosPerMilli = 1_000_000n;
+const retry = { initialRetryInterval: 1_000, maxRetryInterval: 30_000, maxRetryDuration: 5 * 60 * 1000 };
+const endpoint = {
+  origin: process.env.PLOW_ETL_LOKI_ORIGIN ?? "http://loki:3100",
+  tenant: process.env.PLOW_ETL_LOKI_TENANT ?? "plow-fixture",
+};
+
+function milliseconds(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0 || value > 9_223_372_036_853) {
+    throw new restate.TerminalError("Expected Unix time in whole milliseconds", { errorCode: 400 });
+  }
+  return value;
+}
+
+function ns(ms: number) {
+  return BigInt(ms) * nanosPerMilli;
+}
+
+function range(start: bigint, end: bigint) {
+  return { startNs: String(start), endNs: String(end) };
+}
+
+const etl = restate.service({
+  name: "PlowEtl",
+  handlers: {
+    async source(ctx: restate.Context, reference: unknown) {
+      if (!validReference(reference)) throw new restate.TerminalError("Expected a Loki reference", { errorCode: 400 });
+      const at = BigInt(reference.timestampNs);
+      const cutoffMs = await ctx.date.now();
+      const start = at > ns(dayMs) ? at - ns(dayMs) : 0n;
+      const end = ns(Math.min(cutoffMs, Number(at / nanosPerMilli) + dayMs));
+      const prepared = await ctx.run("prepare-source", async () => {
+        const evidence = await read({ ...range(start, end > at ? end : at + 1n), reference }, endpoint);
+        if (!evidence.referenceFound) throw Error("Acknowledged Loki record unavailable");
+        return transform(cutoffMs, evidence);
+      }, retry);
+      return ctx.run("upsert-executions", () => publish("upsert", prepared), retry);
+    },
+    async reconcile(ctx: restate.Context, input: { startMs: number; cutoffMs: number }) {
+      const start = milliseconds(input?.startMs);
+      const cutoff = milliseconds(input?.cutoffMs);
+      if (start >= cutoff || cutoff - start > 8 * dayMs) {
+        throw new restate.TerminalError("Expected a nonempty Loki range of at most eight days", { errorCode: 400 });
+      }
+      const prepared = await ctx.run("prepare-reconciliation", async () =>
+        transform(cutoff, await read(range(ns(start), ns(cutoff)), endpoint)), retry);
+      return ctx.run("upsert-executions", () => publish("upsert", prepared), retry);
+    },
+    async roll(ctx: restate.Context, input: { cutoffMs: number }) {
+      const cutoff = milliseconds(input?.cutoffMs);
+      if (cutoff < dayMs) throw new restate.TerminalError("Cutoff precedes the ranking window", { errorCode: 400 });
+      const prepared = await ctx.run("prepare-ranking", async () =>
+        transform(cutoff, await read(range(ns(cutoff - dayMs), ns(cutoff)), endpoint)), retry);
+      return ctx.run("publish-snapshot", () => publish("publish", prepared), retry);
+    },
+  },
+});
+
+const schedule = restate.object({
+  name: "PlowEtlSchedule",
+  handlers: {
+    async start(ctx: restate.ObjectContext) {
+      const running = await ctx.get<boolean>("running");
+      if (!running) {
+        ctx.genericSend({ service: "PlowEtlSchedule", method: "tick", key: ctx.key, parameter: {} });
+        ctx.set("running", true);
+      }
+    },
+    async tick(ctx: restate.ObjectContext) {
+      const now = await ctx.date.now();
+      const cutoffMs = Math.floor(now / intervalMs) * intervalMs;
+      ctx.serviceSendClient(etl).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
+      ctx.genericSend({
+        service: "PlowEtlSchedule", method: "tick", key: ctx.key, parameter: {},
+        delay: cutoffMs + intervalMs - now, idempotencyKey: `tick-v1-${cutoffMs + intervalMs}`,
+      });
+    },
+  },
+});
+
+await restate.serve({ services: [etl, schedule] });

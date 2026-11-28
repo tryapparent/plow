@@ -1,0 +1,23 @@
+FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS build
+WORKDIR /opt/plow
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY tooling/bend.ts tooling/bend.ts
+COPY analyze/policy/ analyze/policy/
+COPY transform/ transform/
+RUN mkdir policy && node analyze/policy/main.ts --compile-transform policy
+
+FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+WORKDIR /opt/plow
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+COPY --from=build /opt/plow/package.json ./package.json
+COPY --from=build /opt/plow/node_modules ./node_modules
+COPY --from=build /opt/plow/policy ./policy
+COPY --from=build /opt/plow/analyze/policy/main.ts ./analyze/policy/main.ts
+COPY extract/loki.ts extract/syntax.ts ./extract/
+COPY load/postgres/publish.ts ./load/postgres/publish.ts
+COPY platform/runtime/ ./platform/runtime/
+ENV PLOW_TRANSFORM_MODULE=/opt/plow/policy/transform-v1.mjs
+USER postgres
+ENTRYPOINT ["node"]
+CMD ["platform/runtime/service.ts"]

@@ -1,0 +1,46 @@
+include:
+  - ../compose.yaml
+  - ../load/enablement/deploy/compose.yaml
+  - ../dashboard/deploy/etl.compose.yaml
+services:
+  restate:
+    image: restatedev/restate:1.6.0@sha256:33f227db946864b5482340a8621e32ec5eaf464f4dc41d5deccfd3282bb930ae
+    environment:
+      RESTATE_BASE_DIR: /restate-data
+    ports:
+      - target: 8080
+        host_ip: 127.0.0.1
+        published: "${PLOW_ETL_INGRESS_PORT:-0}"
+      - target: 9070
+        host_ip: 127.0.0.1
+        published: "${PLOW_ETL_ADMIN_PORT:-0}"
+    volumes:
+      - restate-data:/restate-data
+  plow-etl:
+    image: ${PLOW_ETL_IMAGE:-plow-etl:local}
+    build:
+      context: ..
+      dockerfile: platform/runtime/Dockerfile
+    init: true
+    depends_on:
+      - loki
+      - restate
+      - postgres
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: plow
+      PGUSER: plow_ingest
+      PLOW_ETL_WRITER_PASSWORD_FILE: /run/secrets/plow_pg_writer
+      PLOW_ETL_LOKI_ORIGIN: http://loki:3100
+      PLOW_ETL_LOKI_TENANT: ${PLOW_ETL_LOKI_TENANT:-plow-fixture}
+    secrets:
+      - plow_pg_writer
+  plow-etl-register:
+    profiles: [register]
+    image: ${PLOW_ETL_IMAGE:-plow-etl:local}
+    command: ["platform/runtime/register.ts", "--schedule"]
+    depends_on:
+      - plow-etl
+volumes:
+  restate-data:
