@@ -108,12 +108,13 @@ test("collector joins one archive download to step clocks without spooling raw o
     PLOW_GITHUB_CREDENTIAL_LAYOUT: "legacy", PLOW_GITHUB_READ_TOKEN_FILE: token,
     PLOW_GITHUB_WORKFLOW_LOGS: "1", PLOW_GITHUB_ACTIONS_SINCE: at(-3600_000) };
   const spool = join(root,"spool","github");
-  const flags = ["--import", "data:text/javascript," + encodeURIComponent("Date.now = () => " + cutoff), cli, "--once"];
-  await execute(process.execPath, flags, { env });
-  await execute(process.execPath, flags, { env });
+  for (const clock of [cutoff, cutoff + 300_000]) {
+    await execute(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent("Date.now = () => " + clock),
+      cli, "--once"], { env });
+  }
   const lines = readdirSync(spool).filter(file => file.endsWith(".jsonl")).map(file => readFileSync(join(spool,file),"utf8")).join("");
   const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
-  assert.equal(requests, 1, [...paths].join(", "));
+  assert.equal(requests, 1, JSON.stringify({ paths: [...paths], checkpoint: JSON.parse(readFileSync(join(root,"state","checkpoint.json"),"utf8")) }));
   assert.equal(downloads, 1);
   assert.equal(steps.length, 2);
   assert.deepEqual(steps.find(row => row.stepNumber === 2) && steps.filter(row => row.stepNumber === 2)
