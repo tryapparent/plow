@@ -4,7 +4,7 @@
       "name": "Public site package and loopback origin",
       "command": "bash public/enablement/verify.sh",
       "requires": ["Git", "Bash", "gzip", "tar", "curl", "Docker Compose"],
-      "verifies": "Repeatable packaging, the homepage, the brand page, public assets, unserved deployment files and Compose reapplication."
+      "verifies": "Repeatable packaging, deployment from the packaged owner Compose file, the homepage, brand page, public assets, and reapplication with the same container and port."
     },
     {
       "name": "Public delivery",

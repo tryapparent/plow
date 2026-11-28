@@ -14,7 +14,10 @@ tar -xzf "$work/site.tar.gz" -C "$work"
 site="$work/public"
 job=${work##*-}
 export PLOW_SITE_PORT=0
-compose() { docker compose -p "plow-public-check-${job,,}" -f "$site/compose.yaml" "$@"; }
+compose() {
+  docker compose --project-directory "$site" -p "plow-public-check-${job,,}" \
+    -f "$site/enablement/deploy/compose.yaml" "$@"
+}
 cleanup() {
   local status=$?
   if (( status != 0 )); then
@@ -61,7 +64,7 @@ container=$(compose ps -q plow-public)
 endpoint=$(compose port plow-public 8080)
 [[ -n $container && $endpoint == 127.0.0.1:* ]]
 compare_site "http://$endpoint"
-for route in /compose.yaml /brand.md /enablement/verify.sh; do
+for route in /compose.yaml /brand.md /enablement/deploy/compose.yaml /enablement/verify.sh; do
   status=$(curl --noproxy 127.0.0.1 -sS --max-time 5 -o /dev/null -w '%{http_code}' "http://$endpoint$route")
   if [[ $status != 404 ]]; then
     printf 'Expected 404 for %s, got %s\n' "$route" "$status" >&2
