@@ -133,9 +133,9 @@ test("loopback Alloy capture, Loki readback, and resumable Restate admission", {
   assert(start.syntax?.nodes.some(node => node.type === "|" && node.named === false));
   assert(start.syntax?.nodes.every((node, index) => node.parent < index &&
     (node.text === undefined || command.slice(node.startIndex, node.endIndex) === node.text)));
-  const github = await eventually(() => read(githubWindow, loki), result => result.evidence.length === 1);
-  assert.equal(github.evidence[0].reference.labels.plow_source, "github_history");
-  assert.equal(github.evidence[0].record.timestampMs, null);
+  const github = await eventually(async () => (await read(githubWindow, loki)).evidence
+    .filter(row => row.reference.labels.plow_source === "github_history"), rows => rows.length === 1);
+  assert.equal(github[0].record.timestampMs, null);
 
   const rows = retained.evidence.filter(row => row.record.kind === "function_call")
     .map(row => JSON.stringify(row.record));

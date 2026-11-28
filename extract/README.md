@@ -9,6 +9,8 @@ Alloy owns file positions, provider-log decoding, OTLP routing and durable Loki 
 | Indexed `plow_source` | Stored evidence |
 | --- | --- |
 | `codex_history` | Rollout tool call and result envelopes with native call and session IDs and source clocks, through live file following or retained archive replay. |
+| `claude_code_history` | Claude tool-use and tool-result receipts, message usage, and headless session summaries. |
+| `antigravity_history` | Antigravity CLI headless init, step and result receipts. |
 | `t3` | The single-run reader's native T3 run and verified session binding. |
 | `t3_history` | Run revisions, operation envelopes, PR links and source coverage from the bounded native T3 API. |
 | `t3_file_actions` | Provider command lifecycle frames with thread, turn and item IDs, structured actions and native item clocks. The provider log clock supplies indexed time when the item clock is unavailable. |
@@ -34,6 +36,21 @@ PLOW_RESTATE_INGRESS=http://127.0.0.1:8080 \
 ```
 
 The command reports counts and exits nonzero if any submission fails or the discovery is partial. Replay the same window after admission recovers. Narrow capped windows before retrying. A long outage or newly imported old events require rescanning their indexed event time, which can precede the wall-clock arrival by days. Loki is the durable recovery input while the entries are retained. Platform owns scheduled sweeps, Restate registration and downstream replay safety after an ingress idempotency key expires.
+
+## Claude Code and Antigravity
+
+Feed newline-complete JSONL to the importer from a retained file or a live pipe. Use the private spool already mounted by Alloy. For Claude Code, supply an existing local transcript or saved headless NDJSON. For Antigravity CLI, supply the documented headless `stream-json` output. For live following of one local transcript on Linux, replace file redirection with `tail -n +1 -f -- "$transcript" |` before the importer and stop following when that file is complete.
+
+```sh
+PLOW_CAPTURE_SCOPE=claude-installation node extract/harness/import.ts claude-code "$PLOW_CAPTURE_SPOOL" < "$transcript"
+PLOW_CAPTURE_SCOPE=antigravity-capture node extract/harness/import.ts antigravity "$PLOW_CAPTURE_SPOOL" < "$headless_stream"
+```
+
+Each complete input row is staged as an immutable, content-addressed chunk. Reuse the scope and spool when replaying the same input. A Claude scope identifies a source installation. An Antigravity scope identifies one stream capture. Use a distinct alias for separate Antigravity captures that resume the same conversation so their step indexes stay scoped. The importer reports malformed, oversized, and incomplete JSON lines as partial and exits with status 2 after preserving the complete records. Valid events outside the supported projection are skipped. The stream can be replayed from its beginning to recover a truncated final record after it is completed.
+
+The importer performs external stream and file I/O and decodes nested foreign JSON fields. Capture omits prompt content, tool inputs and outputs, raw responses, and other unneeded fields. Claude receipt timestamps come from the original envelope when present. Antigravity headless step durations are reported in seconds and the recorded events have no source wall-clock timestamp. Loki indexes clockless receipts at observation time. On recovery into a new empty spool, the observation clock can change while the receipt digest and source coordinates remain stable. Google documents the local transcript path but does not specify its record schema, so Antigravity history here means retained headless streams. [Claude Agent SDK types](https://code.claude.com/docs/en/agent-sdk/typescript) · [Antigravity stream contract](https://antigravity.google/docs/cli/headless/)
+
+Extract stores source-native receipts. [Transform](../transform/README.md) owns pairing tool calls and results, reconciling source identities and replay, and normalizing usage and cache metrics in Bend2. Claude tool-use and tool-result timestamps bound the observed envelope. Claude can repeat message usage across frames with one message ID, and the assistant output count can be provisional. The headless result usage and cumulative per-model usage stay distinct. Claude's ordinary input count excludes cache reads and writes. Antigravity step and cumulative usage are distinct, and its input accounting must be verified for the source version and mode before calculating cache reuse. The existing runtime ranking policy does not yet consume these two new sources. [Claude cache accounting](https://code.claude.com/docs/en/monitoring-usage) · [Antigravity usage examples](https://antigravity.google/docs/cli/headless/)
 
 ## Bash syntax facts
 

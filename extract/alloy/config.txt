@@ -123,6 +123,38 @@ otelcol.receiver.filelog "github_history" {
   }
 }
 
+otelcol.receiver.filelog "claude_code_history" {
+  include           = ["/spool/claude-code/*.jsonl"]
+  fingerprint_size  = "128B"
+  include_file_name = false
+  start_at          = "beginning"
+  storage           = otelcol.storage.file.positions.handler
+  resource          = { "plow_source" = "claude_code_history" }
+  retry_on_failure {
+    enabled          = true
+    max_elapsed_time = "0s"
+  }
+  output {
+    logs = [otelcol.processor.transform.transport.input]
+  }
+}
+
+otelcol.receiver.filelog "antigravity_history" {
+  include           = ["/spool/antigravity/*.jsonl"]
+  fingerprint_size  = "128B"
+  include_file_name = false
+  start_at          = "beginning"
+  storage           = otelcol.storage.file.positions.handler
+  resource          = { "plow_source" = "antigravity_history" }
+  retry_on_failure {
+    enabled          = true
+    max_elapsed_time = "0s"
+  }
+  output {
+    logs = [otelcol.processor.transform.transport.input]
+  }
+}
+
 otelcol.processor.transform "transport" {
   error_mode = "silent"
 
@@ -144,6 +176,7 @@ otelcol.processor.transform "transport" {
       `set(attributes["run_id"], cache["record"]["run"]["id"]) where IsString(cache["record"]["run"]["id"])`,
       `set(attributes["session_id"], cache["record"]["run"]["sessionId"]) where IsString(cache["record"]["run"]["sessionId"])`,
       `set(cache["observed_clock_fallback"], true) where resource.attributes["plow_source"] == "github_history" and cache["clock"] == nil and IsString(cache["record"]["eventId"]) and IsString(cache["record"]["repository"])`,
+      `set(cache["observed_clock_fallback"], true) where (resource.attributes["plow_source"] == "claude_code_history" or resource.attributes["plow_source"] == "antigravity_history") and cache["clock"] == nil and IsString(cache["record"]["eventId"])`,
       `set(body, cache["wire"]) where IsString(cache["record"]["kind"]) and ((cache["timestamp"] != nil and IsString(attributes["plow_hour"])) or cache["observed_clock_fallback"] == true)`,
     ]
   }
