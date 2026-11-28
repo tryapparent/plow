@@ -1,0 +1,35 @@
+services:
+  loki:
+    restart: ${PLOW_LGTM_RESTART:-no}
+    image: grafana/loki:3.6.2@sha256:fad94db64eeb0e14544953789c942453df68a860b6f760d867f06c5b31f461ab
+    command: ["-config.file=/etc/loki/plow.yaml"]
+    ports:
+      - target: 3100
+        host_ip: 127.0.0.1
+    volumes:
+      - ./loki.yaml:/etc/loki/plow.yaml:ro
+      - loki-data:/loki
+  tempo:
+    restart: ${PLOW_LGTM_RESTART:-no}
+    image: grafana/tempo:2.10.2@sha256:b6ade23a821c6bdb89487130dee39bd7bf6595e9fc521212ecb7878feb934d72
+    command: ["-config.file=/etc/tempo/plow.yaml"]
+    ports:
+      - target: 3200
+        host_ip: 127.0.0.1
+    volumes:
+      - ./tempo.yaml:/etc/tempo/plow.yaml:ro
+      - tempo-data:/var/tempo
+  mimir:
+    restart: ${PLOW_LGTM_RESTART:-no}
+    image: grafana/mimir:3.0.0@sha256:dfa02581c519a28e2ce50c7304d05a635bb1e14b36e2f8a7a54815b36d4d1f9b
+    command: ["-config.file=/etc/mimir/plow.yaml"]
+    ports:
+      - target: 9009
+        host_ip: 127.0.0.1
+    volumes:
+      - ./mimir.yaml:/etc/mimir/plow.yaml:ro
+      - mimir-data:/data
+volumes:
+  loki-data:
+  tempo-data:
+  mimir-data:
