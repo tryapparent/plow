@@ -3,7 +3,7 @@ import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { buildPolicies, loadPolicy } from "../../../tooling/bend.ts";
 import { list } from "./attempts.ts";
-import type { Evidence, Progress } from "./attempts.ts";
+import type { Evidence, Progress, StepPolicy } from "./attempts.ts";
 import { emptyRepo, errorResult, healthLines, initial, lanes, stage, step } from "./cycle.ts";
 import type { Context, State, Target } from "./cycle.ts";
 import { Budget, credential, github, nowSeconds, seconds, SourceError } from "./http.ts";
@@ -70,6 +70,13 @@ async function main() {
     ]);
     const evidence = await loadPolicy<Evidence>(evidenceModule);
     const progress = await loadPolicy<Progress>(progressModule);
+    const stepsEnabled = value("PLOW_GITHUB_WORKFLOW_LOGS", "1");
+    if (stepsEnabled !== "0" && stepsEnabled !== "1") throw Error("Set PLOW_GITHUB_WORKFLOW_LOGS to 0 or 1");
+    let stepPolicy: StepPolicy | undefined;
+    if (stepsEnabled === "1") {
+      const [module] = await buildPolicies(scratch, [[new URL("../../extract/github/evidence.bend", import.meta.url), "steps.mjs"]]);
+      stepPolicy = await loadPolicy<StepPolicy>(module);
+    }
     const configured = targets(evidence);
     const floors = actionFloors(configured);
     const layout = value("PLOW_GITHUB_CREDENTIAL_LAYOUT", "legacy");
@@ -100,7 +107,7 @@ async function main() {
     }
     const contextFor = (target: Target, read: Context["read"]): Context => ({
       read, evidence, progress, now: nowSeconds(), repo: target.repository,
-      floor: floors.get(target.scope) ?? floor, receipts, jobNames,
+      floor: floors.get(target.scope) ?? floor, receipts, jobNames, steps: stepPolicy,
       state: state.repositories[target.repository], records: [], confirmed: [],
     });
     const save = () => atomic(checkpoint, JSON.stringify(state) + "\n");

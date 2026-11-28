@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { collectAttempt } from "./attempts.ts";
-import type { Evidence, List, Projected, Progress, Read, Run } from "./attempts.ts";
+import type { Evidence, List, Projected, Progress, Read, Run, StepPolicy } from "./attempts.ts";
 import { SourceError } from "./http.ts";
 import { begin, cursor, pullPage, runPage, startPage } from "./inventory.ts";
 import type { Cursor } from "./inventory.ts";
@@ -27,7 +27,7 @@ export function emptyRepo(): Repository {
 }
 
 export type Context = { read: Read; evidence: Evidence; progress: Progress; repo: string; state: Repository;
-  now: number; floor: number; jobNames: List<string>; receipts: string; records: Projected[]; confirmed: string[] };
+  now: number; floor: number; jobNames: List<string>; steps?: StepPolicy; receipts: string; records: Projected[]; confirmed: string[] };
 
 function laneOutcome(context: Context, lane: Inventory) {
   const current = context.state.cursors[lane];
@@ -119,7 +119,7 @@ async function actionPage(context: Context, lane: Action, current: Cursor) {
 async function attemptStep(context: Context, run: Run, requested?: Action) {
   const { progress, evidence, repo, now, state } = context;
   const key = evidence.attempt_key(run.run, run.attempt);
-  const receipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head));
+  const receipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + (context.steps ? ":logs-v1" : "")));
   if (existsSync(receipt)) {
     if (state.pending[key]) {
       const associated = state.pending[key].lanes;
@@ -135,15 +135,18 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
     return;
   }
   try {
-    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames);
+    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.steps);
     context.records.push(...result.records);
     for (const origin of sources) state.cursors[origin].success = now;
-    if (!progress.retain(result.terminal, result.complete, true)) {
+    if (!result.logsPending && !progress.retain(result.terminal, result.complete, true)) {
       delete state.pending[key];
       context.confirmed.push(receipt);
     } else {
-      const gap = result.inconsistent ? "inventory_changed" : result.complete ? "" : "capped";
-      state.pending[key] = { run, lanes: sources, due: result.complete ? progress.active_at(now) : progress.sweep_at(now), failures: 0, gap };
+      const gap = result.logsPending ? "logs_pending" : result.inconsistent ? "inventory_changed" : result.complete ? "" : "capped";
+      const failures = result.logsPending ? (previous?.failures ?? 0) + 1 : 0;
+      const due = result.logsPending ? progress.resume_at(now, failures, 0) :
+        result.complete ? progress.active_at(now) : progress.sweep_at(now);
+      state.pending[key] = { run, lanes: sources, due, failures, gap };
     }
   } catch (error) {
     if (!(error instanceof SourceError) || error.limited) throw error;

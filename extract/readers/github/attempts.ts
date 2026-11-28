@@ -1,3 +1,4 @@
+import { archiveSteps, shellBlock } from "../../extract/github/archive.ts";
 import { clock, count, id, object, rows, seconds, SourceError, text, u32 } from "./http.ts";
 import type { Reply, Row } from "./http.ts";
 
@@ -10,7 +11,12 @@ export type Run = { run: string; attempt: number; head: string; created: number 
 export type Read = (repo: string, endpoint: string) => Promise<Reply>;
 type Bounds = { lo: number; hi: number };
 type Link = { $: "Link"; number: string; base: string };
-type Job = { id: string; name: string; status: string; conclusion: string; created: number; start: number; end: number };
+export type StepPolicy = {
+  retry_log(status: number, invalid: boolean): boolean;
+  step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
+    conclusion: string, start: number, end: number, log: string, script: string): Projection;
+};
+type Job = { steps: Row[]; id: string; name: string; status: string; conclusion: string; created: number; start: number; end: number };
 
 export type Evidence = {
   identifier(id: string): boolean;
@@ -82,7 +88,7 @@ export function checked<T extends Projection>(row: T): Extract<T, Projected> {
   return row as Extract<T, Projected>;
 }
 
-function exactJobs(row: Row, expected: Run, evidence: Evidence): Job {
+function exactJobs(row: Row, expected: Run, evidence: Evidence, includeSteps: boolean): Job {
   const jobId = id(row.id);
   if (!evidence.exact_job(jobId, expected.run, id(row.run_id), expected.attempt, u32(row.run_attempt), expected.head,
     text(row.head_sha), row.run_attempt === undefined)) mismatch();
@@ -91,16 +97,16 @@ function exactJobs(row: Row, expected: Run, evidence: Evidence): Job {
   const created = clock(row.created_at);
   const start = evidence.job_start(created, clock(row.started_at), evidence.identifier(id(row.runner_id)), status, conclusion, expected.attempt);
   const end = evidence.job_end(start, clock(row.completed_at), status);
-  return { id: jobId, name: text(row.name), status, conclusion, created, start, end };
+  return { steps: includeSteps && Array.isArray(row.steps) ? row.steps.slice(0, 256).map(object) : [], id: jobId, name: text(row.name), status, conclusion, created, start, end };
 }
 
-async function jobInventory(read: Read, repo: string, path: string, run: Run, evidence: Evidence, progress: Progress) {
+async function jobInventory(read: Read, repo: string, path: string, run: Run, evidence: Evidence, progress: Progress, includeSteps: boolean) {
   let total = 0;
   const jobs: Job[] = [];
   for (let page = 1; ; page++) {
     const reply = await read(repo, path + "/jobs?per_page=100&page=" + page);
     const body = object(reply.data);
-    const batch = rows(body.jobs).map(row => exactJobs(row, run, evidence));
+    const batch = rows(body.jobs).map(row => exactJobs(row, run, evidence, includeSteps));
     const reported = count(body.total_count);
     const decision = progress.job_page(reported, total, page, batch.length, Boolean(reply.next)).$;
     if (decision === "Invalid" || (reply.next && reply.next !== page + 1)) mismatch();
@@ -121,11 +127,11 @@ function attemptMetadata(row: Row, expected: Run, evidence: Evidence) {
     pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
 }
 
-export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>) {
+export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, steps?: StepPolicy) {
   const path = "actions/runs/" + run.run + "/attempts/" + run.attempt;
   const load = async () => attemptMetadata(object((await read(repo, path)).data), run, evidence);
   const metadata = await load();
-  const { jobs, total, complete } = await jobInventory(read, repo, path, run, evidence, progress);
+  const { jobs, total, complete } = await jobInventory(read, repo, path, run, evidence, progress, Boolean(steps));
   const confirmed = await load();
   if (metadata.status !== confirmed.status || metadata.updated !== confirmed.updated ||
       metadata.conclusion !== confirmed.conclusion || metadata.created !== confirmed.created ||
@@ -138,5 +144,60 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     job.status, job.conclusion, job.created, job.start, job.end));
   const terminal = evidence.terminal(metadata.status);
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
-  return { records: [attempt, ...projected], complete, terminal: terminal && jobsTerminal, inconsistent: terminal && !jobsTerminal };
+  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps) :
+    { records: [], pending: false };
+  return { records: [attempt, ...projected, ...detail.records], complete, terminal: terminal && jobsTerminal,
+    inconsistent: terminal && !jobsTerminal, logsPending: detail.pending };
+}
+
+async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], policy: StepPolicy) {
+  if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
+  let entries: ReturnType<typeof archiveSteps> | undefined;
+  let absent = "unavailable";
+  try {
+    const reply = await read(repo, path + "/logs");
+    try {
+      if (Buffer.isBuffer(reply.data)) entries = archiveSteps(reply.data);
+    } catch {
+      absent = "invalid";
+    }
+  } catch (error) {
+    if (!(error instanceof SourceError) || error.limited) throw error;
+    if (policy.retry_log(error.status, error.invalid)) return { records: [], pending: true };
+    absent = error.invalid ? "invalid" : "unavailable";
+  }
+  const names = new Map<string, number>();
+  for (const job of jobs) names.set(job.name, (names.get(job.name) ?? 0) + 1);
+  const result: Projected[] = [];
+  for (const job of jobs) {
+    const numbers = new Set<number>();
+    const repeated = new Set<number>();
+    for (const row of job.steps) {
+      const number = u32(row.number);
+      if (numbers.has(number)) repeated.add(number);
+      numbers.add(number);
+    }
+    for (const row of job.steps) {
+      const number = u32(row.number);
+      if (repeated.has(number)) continue;
+      const unique = names.get(job.name) === 1;
+      const entry = unique ? entries?.get(job.name + "/" + number) : undefined;
+      let script = "";
+      let coverage = entries ? (unique ? "unmatched" : "ambiguous") : absent;
+      if (entry && entry.name === text(row.name)) {
+        try {
+          script = shellBlock(entry.raw);
+          coverage = "available";
+        } catch {
+          coverage = "invalid";
+        }
+      } else if (entry === null) {
+        coverage = "ambiguous_or_bounded";
+      }
+      const step = policy.step(repo, run.run, run.attempt, job.id, run.head, number, text(row.status),
+        text(row.conclusion), clock(row.started_at), clock(row.completed_at), coverage, script);
+      if (step.$ === "Projected") result.push(step);
+    }
+  }
+  return { records: result, pending: false };
 }

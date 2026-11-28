@@ -90,7 +90,7 @@ function pagination(headers: Headers, source: URL) {
   return links;
 }
 
-async function body(response: Response) {
+async function bytes(response: Response) {
   if (!response.body) throw new SourceError(0, false, 0, true);
   const reader = response.body.getReader();
   const blocks: Uint8Array[] = [];
@@ -106,7 +106,11 @@ async function body(response: Response) {
   } finally {
     await reader.cancel();
   }
-  return JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(Buffer.concat(blocks)),
+  return Buffer.concat(blocks);
+}
+
+async function body(response: Response) {
+  return JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(await bytes(response)),
     (_key, value, context) => typeof value === "number" && !Number.isSafeInteger(value) && /^\d+$/.test(context?.source ?? "")
       ? context.source : value);
 }
@@ -131,12 +135,31 @@ export function github(origin: string, requests: number) {
     const url = new URL(prefix + endpoint, base);
     if (url.origin !== base.origin || !url.pathname.startsWith(prefix)) throw Error("GitHub request escaped repository scope");
     try {
-      const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(Math.min(time, 10_000)),
+      const archive = /^actions\/runs\/[1-9][0-9]*\/attempts\/[1-9][0-9]*\/logs$/.test(endpoint);
+      const signal = AbortSignal.timeout(Math.min(time, 10_000));
+      const response = await fetch(url, { redirect: archive ? "manual" : "error", signal,
         headers: { authorization: "Bearer " + token, accept: "application/vnd.github+json",
           "user-agent": "plow-github-history", "x-github-api-version": "2022-11-28" } });
       const now = nowSeconds();
       let limited = response.status === 429 || response.headers.get("x-ratelimit-remaining") === "0"
         || (response.status === 403 && response.headers.has("retry-after"));
+      if (archive && response.status === 302) {
+        const download = new URL(response.headers.get("location") ?? "", base);
+        await response.body?.cancel();
+        const fixture = base.protocol === "http:" && download.origin === base.origin;
+        const storage = download.protocol === "https:" &&
+          (download.hostname.endsWith(".blob.core.windows.net") || download.hostname.endsWith(".actions.githubusercontent.com"));
+        if ((!fixture && !storage) || download.username || download.password || (!fixture && download.port)) {
+          throw new SourceError(0, false, 0, true);
+        }
+        const file = await fetch(download, { redirect: "error", signal });
+        if (!file.ok) {
+          await file.body?.cancel();
+          throw new SourceError(file.status);
+        }
+        return { data: await bytes(file), next: 0, last: 0, cooldown: limited ? retryAt(response.headers, now, limited) : 0 };
+      }
+      if (archive && response.ok) throw new SourceError(0, false, 0, true);
       if (!response.ok) {
         if (response.status === 403 && !limited) {
           const error = await body(response).catch(() => null);
