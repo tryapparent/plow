@@ -7,7 +7,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | Root | Responsibility | Current implementation paths on main |
 | --- | --- | --- |
 | `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`extract/readers/`](extract/readers/README.md), and the telemetry services in [`infra/lgtm/`](infra/lgtm/README.md) |
-| `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](analyze/policy/README.md) |
+| `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](transform/cli/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | [PostgreSQL publication and read interface](load/README.md) |
 | `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [runtime ranking candidate](dashboard/README.md), [legacy Grafana views](dashboard/legacy/README.md), [Grafana SDK datasource](dashboard/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
 | `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
@@ -25,7 +25,7 @@ Host and collector metrics            → Alloy → Mimir
 Grafana / Grafana MCP → Plow datasource → bounded evidence reads → Bend2 → results
 ```
 
-The [Activity dashboard](dashboard/legacy/README.md#activity) shows run, tool, and CI timing. The [historical run policy](analyze/policy/README.md) pairs Codex tool requests and results and preserves missing or ambiguous endpoints. The optional Activity refresh publishes prepared summaries to Loki. The [Most-read files panel](dashboard/legacy/README.md#activity) uses structured T3 provider-log evidence when the local receiver is configured. The [Codex trace view](dashboard/legacy/traces.md) reads native OTLP spans from Tempo.
+The [Activity dashboard](dashboard/legacy/README.md#activity) shows run, tool, and CI timing. The [historical run policy](transform/cli/README.md) pairs Codex tool requests and results and preserves missing or ambiguous endpoints. The optional Activity refresh publishes prepared summaries to Loki. The [Most-read files panel](dashboard/legacy/README.md#activity) uses structured T3 provider-log evidence when the local receiver is configured. The [Codex trace view](dashboard/legacy/traces.md) reads native OTLP spans from Tempo.
 
 ## Target ETL data flow
 
