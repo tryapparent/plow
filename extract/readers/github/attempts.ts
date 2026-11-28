@@ -127,7 +127,7 @@ function attemptMetadata(row: Row, expected: Run, evidence: Evidence) {
     pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
 }
 
-export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, steps?: StepPolicy) {
+export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, steps?: () => Promise<StepPolicy>) {
   const path = "actions/runs/" + run.run + "/attempts/" + run.attempt;
   const load = async () => attemptMetadata(object((await read(repo, path)).data), run, evidence);
   const metadata = await load();
@@ -150,8 +150,9 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     inconsistent: terminal && !jobsTerminal, logsPending: detail.pending };
 }
 
-async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], policy: StepPolicy) {
+async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>) {
   if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
+  const policy = await loadSteps();
   let entries: ReturnType<typeof archiveSteps> | undefined;
   let absent = "unavailable";
   try {

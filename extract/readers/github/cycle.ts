@@ -27,7 +27,7 @@ export function emptyRepo(): Repository {
 }
 
 export type Context = { read: Read; evidence: Evidence; progress: Progress; repo: string; state: Repository;
-  now: number; floor: number; jobNames: List<string>; steps?: StepPolicy; receipts: string; records: Projected[]; confirmed: string[] };
+  now: number; floor: number; jobNames: List<string>; steps?: () => Promise<StepPolicy>; receipts: string; records: Projected[]; confirmed: string[] };
 
 function laneOutcome(context: Context, lane: Inventory) {
   const current = context.state.cursors[lane];
