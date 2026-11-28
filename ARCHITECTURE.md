@@ -7,7 +7,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | Root | Responsibility | Current implementation paths on main |
 | --- | --- | --- |
 | `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`collect/`](collect/README.md), and the telemetry services in [`infra/lgtm/`](infra/lgtm/README.md) |
-| `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`analyze/policy/`](analyze/policy/README.md) |
+| `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](analyze/policy/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | PostgreSQL publication is part of the ETL migration |
 | `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [`grafana/`](grafana/README.md), [`analyze/datasource/`](analyze/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
 | `public/` | The public site, its assets, and delivery | [`public/`](public/) |
@@ -50,7 +50,7 @@ The Restate handler uses a bounded Loki reference and retries if the acknowledge
 
 Load publishes a snapshot with its source cutoff, coverage, and policy revision in one transaction. Stable execution identities make repeated publication safe. Refresh rolling snapshots when new evidence arrives and as records age out. Grafana reads the prepared ranking and opens execution evidence through source references.
 
-The first ranking shows the top three categories by **cumulative observed tool runtime in the last 24 hours**, with execution count and share of all observed active threads. Distinct concurrent invocations contribute their own runtime. Select one supported timing level per execution to avoid counting an outer wrapper and its children for the same work. Unknown clocks, conflicting evidence, and unavailable source coverage remain visible. Individual commands in a compound shell keep their own durations unknown until separate timing evidence exists.
+The first ranking shows the top three categories by **cumulative observed tool runtime in the last 24 hours**, with execution count and share of all observed active threads. Distinct concurrent invocations contribute their own runtime. Select one supported timing level per execution to avoid counting an outer wrapper and its children for the same work. Unknown clocks, conflicting evidence, and unavailable source coverage remain visible. Individual commands in a compound shell keep their measured durations unknown until separate timing evidence exists. Transform v1 reports labeled sequential and parallel estimates separately when execution evidence confirms the child occurrences.
 
 ## Evidence and verification
 
