@@ -74,7 +74,7 @@ test("collector joins one archive download to step clocks without spooling raw o
   const paths = new Set<string>();
   let requests = 0;
   let downloads = 0;
-  const server = createServer((req, res) => {
+  const server = createServer({ keepAliveTimeout: 100 }, (req, res) => {
     const url = new URL(req.url!, "http://" + req.headers.host);
     if (url.pathname === "/fixture.zip") {
       assert.equal(req.headers.authorization, undefined);

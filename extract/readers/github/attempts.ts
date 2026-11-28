@@ -152,9 +152,9 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
 
 async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>) {
   if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
-  const policy = await loadSteps();
   let entries: ReturnType<typeof archiveSteps> | undefined;
   let absent = "unavailable";
+  let failure: SourceError | undefined;
   try {
     const reply = await read(repo, path + "/logs");
     try {
@@ -164,9 +164,11 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
     }
   } catch (error) {
     if (!(error instanceof SourceError) || error.limited) throw error;
-    if (policy.retry_log(error.status, error.invalid)) return { records: [], pending: true };
+    failure = error;
     absent = error.invalid ? "invalid" : "unavailable";
   }
+  const policy = await loadSteps();
+  if (failure && policy.retry_log(failure.status, failure.invalid)) return { records: [], pending: true };
   const names = new Map<string, number>();
   for (const job of jobs) names.set(job.name, (names.get(job.name) ?? 0) + 1);
   const result: Projected[] = [];
