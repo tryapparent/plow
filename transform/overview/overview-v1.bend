@@ -1,0 +1,46 @@
+import Base
+import ../activity.bend as A
+import ../activity-spans.bend as S
+import ../runtime/json.bend as W
+import ./activity-input.bend as I
+import ./runtime.bend as R
+import ./lifecycle.bend as L
+
+type Coverage is Data:
+  Coverage{partial: Bool, unknownRunClocks: Nat, conflictingActivityRecords: Nat,
+    freshThreadObservations: Nat, staleThreadObservations: Nat, conflictingThreadObservations: Nat,
+    lifecycleStatus: String, lifecycleFreshnessMs: Nat}
+
+type Report is Data:
+  Rejected{}
+  Report{version: Nat, windowStartMs: Nat, cutoffMs: Nat, coverage: Coverage, workShare: R.WorkShare,
+    operations: List<&2,R.Operation>, activeThreads: List<&2,L.ActiveThread>}
+
+def combine(+activity: A.Indexed, lifecycle: L.Lifecycle, +from: Nat, +cutoff: Nat, +partial: Bool) -> Report:
+  match activity lifecycle:
+    case A.Indexed{+rows,+activity_conflicts} L.Lifecycle{threads,+fresh,+stale,+observation_conflicts}:
+      +batches = Map.values(&2,A.Batch,A.batches(rows,Map.new(&2,A.Batch)))
+      +timing = S.sort(~S.Thread,~A.thread_before,A.prepare(batches,from,cutoff))
+      +ops = R.operations(timing)
+      +unknown = A.clock_gaps(A.classifiers(rows,"run"),from,cutoff)
+      +conflict = Nat.is_gt(Nat.add(activity_conflicts,observation_conflicts),0n)
+      +liveness = Bool.pick(String,Nat.is_gt(fresh,0n),"observed","unknown")
+      Report{1n,from,cutoff,Coverage{Bool.or(partial,conflict),unknown,activity_conflicts,
+        fresh,stale,observation_conflicts,liveness,60000n},R.work_share(timing,from,cutoff,ops),ops,threads}
+
+def window(+cutoff: Nat, partial: Bool, +rows: List<&2,W.InputRow>, valid: Bool) -> Report:
+  match valid:
+    case False{}: Rejected{}
+    case True{}:
+      +from = Nat.sub(cutoff,86400000n)
+      +activity = A.selected(Map.values(&2,A.Receipt,
+        A.index(I.rows(rows,cutoff,[]),cutoff,cutoff,Map.new(&2,A.Receipt))),[],0n)
+      combine(activity,L.active(rows,from,cutoff),from,cutoff,partial)
+
+def checked(cutoff: Maybe<&2,Nat>, partial: Bool, rows: List<&2,W.InputRow>) -> Report:
+  match cutoff:
+    case None{}: Rejected{}
+    case Some{+at}: window(at,partial,rows,Nat.is_ge(at,86400000n))
+
+def overview_v1(cutoff: String, partial: Bool, rows: List<&2,W.InputRow>) -> Report:
+  checked(Nat.read(cutoff),partial,rows)
