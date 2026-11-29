@@ -151,7 +151,7 @@ export async function buildPolicy(directory: string, source: URL, filename: stri
 
 export async function buildPolicies(directory: string, policies: ReadonlyArray<readonly [URL, string]>,
   bundle = configuredCompiler(), native = false) {
-  const scratch = mkdtempSync(join(directory, "bend-"));
+  const scratch = mkdtempSync(join(resolve(directory), "bend-"));
   try {
     writeCompiler(scratch, bundle ? readCompiler(bundle) : await downloadCompiler());
     const names = join(scratch, "bend-lib", "names");
