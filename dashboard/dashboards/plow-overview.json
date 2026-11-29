@@ -87,7 +87,7 @@
         "h": 8,
         "w": 10,
         "x": 0,
-        "y": 4
+        "y": 13
       },
       "id": 11,
       "options": {
@@ -219,7 +219,7 @@
         "h": 8,
         "w": 14,
         "x": 10,
-        "y": 4
+        "y": 13
       },
       "id": 12,
       "links": [
@@ -252,7 +252,7 @@
           "refId": "A"
         }
       ],
-      "title": "Where time went",
+      "title": "Measured runtime · 24 hours",
       "type": "marcusolsson-treemap-panel"
     },
     {
@@ -281,7 +281,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 12
+        "y": 21
       },
       "fieldConfig": {
         "defaults": {
@@ -431,7 +431,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Threads active at the displayed cutoff and last-seen threads whose status is unknown. Ongoing bands stop at the last observation. Rows with unknown timing show no band for that phase. The panel link shows individual observation times.",
+      "description": "Observed phases for threads active at the cutoff and threads whose status is unknown. Bands are clipped to the displayed time range. Ongoing bands stop at the last observation. A phase with unknown timing has no band.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -439,8 +439,9 @@
             "mode": "fixed"
           },
           "custom": {
-            "fillOpacity": 92,
-            "lineWidth": 0
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "axisWidth": 305
           },
           "displayName": "${__field.labels.Thread}",
           "links": [
@@ -500,10 +501,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
-        "w": 24,
-        "x": 0,
-        "y": 19
+        "h": 9,
+        "w": 15,
+        "x": 9,
+        "y": 4
       },
       "hideTimeOverride": false,
       "id": 13,
@@ -531,13 +532,27 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH phases AS (\n  SELECT t.thread_key, t.title, t.status, t.observed_at, p.phase, p.phase_index,\n         p.phase_start, p.phase_end, coalesce(p.phase_end, t.observed_at) AS observed_through,\n         bool_or(p.phase_start IS NULL) OVER thread AS missing_start,\n         bool_or(p.phase_start <= t.observed_at AND p.phase_end IS NULL) OVER thread AS ongoing\n  FROM plow_read.overview_active_threads t\n  LEFT JOIN plow_read.overview_thread_phases p\n    ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n  WHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  WINDOW thread AS (PARTITION BY t.thread_key)\n)\nSELECT coalesce(phase_start, observed_at) AS time, CASE WHEN phase_start IS NULL THEN observed_at ELSE observed_through END AS timeend,\n       thread_key AS \"Thread key\", coalesce(nullif(title, ''), thread_key)\n       || CASE WHEN status = 'unknown' THEN ' · Status unknown'\n               WHEN missing_start THEN ' · Timing unknown'\n               WHEN ongoing THEN ' · Ongoing'\n               ELSE '' END AS \"Thread\",\n       CASE WHEN phase_start < observed_through THEN phase END AS \"Phase\"\nFROM phases\nWHERE (phase_start <= observed_through AND observed_through >= $__timeFrom() AND phase_start <= $__timeTo())\n   OR (phase_start IS NULL AND observed_at BETWEEN $__timeFrom() AND $__timeTo())\nORDER BY time, thread_key, phase_index",
+          "rawSql": "WITH phases AS (\n  SELECT t.thread_key, t.title, t.status, t.observed_at, p.phase, p.phase_index,\n         p.phase_start, p.phase_end, coalesce(p.phase_end, t.observed_at) AS observed_through,\n         bool_or(p.phase_start IS NULL) OVER thread AS missing_start,\n         bool_or(p.phase_start <= t.observed_at AND p.phase_end IS NULL) OVER thread AS ongoing\n  FROM plow_read.overview_active_threads t\n  LEFT JOIN plow_read.overview_thread_phases p\n    ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n  WHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  WINDOW thread AS (PARTITION BY t.thread_key)\n), visible AS (\n  SELECT *,\n         greatest(phase_start, $__timeFrom()) AS visible_start,\n         least(observed_through, $__timeTo()) AS visible_end\n  FROM phases\n  WHERE (phase_start <= observed_through AND observed_through >= $__timeFrom() AND phase_start <= $__timeTo())\n     OR (phase_start IS NULL AND observed_at BETWEEN $__timeFrom() AND $__timeTo())\n), bands AS (\nSELECT CASE WHEN phase_start IS NULL THEN observed_at ELSE visible_start END AS time,\n       CASE WHEN phase_start IS NULL THEN observed_at ELSE visible_end END AS timeend,\n       thread_key AS \"Thread key\", coalesce(nullif(title, ''), thread_key)\n       || CASE WHEN status = 'unknown' THEN ' · Status unknown'\n               WHEN missing_start THEN ' · Timing unknown'\n               WHEN ongoing THEN ' · Ongoing'\n               ELSE '' END AS \"Thread\",\n       CASE WHEN phase_start IS NOT NULL AND visible_start < visible_end THEN phase END AS \"Phase\",\n       CASE WHEN phase_start IS NOT NULL AND visible_start < visible_end AND phase IS NOT NULL\n            THEN extract(epoch FROM visible_end - visible_start)::double precision / 60 END AS \"Minutes\",\n       phase_index\nFROM visible\n)\nSELECT time, timeend, \"Thread key\", \"Thread\", \"Phase\", \"Minutes\",\n       \"Minutes\" / nullif(sum(\"Minutes\") OVER (), 0) AS \"Share\"\nFROM bands\nORDER BY time, \"Thread key\", phase_index",
           "refId": "A"
         }
       ],
       "timeFrom": "1h",
       "title": "Active threads",
       "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "time",
+                "timeend",
+                "Thread key",
+                "Thread",
+                "Phase"
+              ]
+            }
+          }
+        },
         {
           "id": "partitionByValues",
           "options": {
@@ -555,6 +570,179 @@
           "targetBlank": false,
           "title": "View thread observation times",
           "url": "d/plow-runtime-breakdown/runtime-breakdown?viewPanel=13&var-overview=${overview:raw}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "barchart",
+      "title": "Active thread phase share",
+      "description": "Share of observed minutes in the adjacent timeline. Minutes add across threads, including when threads overlap. Gaps and phases without known timing contribute no minutes.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "datasource",
+            "uid": "-- Dashboard --"
+          },
+          "panelId": 13,
+          "withTransforms": false
+        }
+      ],
+      "gridPos": {
+        "h": 9,
+        "w": 9,
+        "x": 0,
+        "y": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "color": {
+            "fixedColor": "#8da46d",
+            "mode": "fixed"
+          },
+          "min": 0,
+          "max": 1.35,
+          "custom": {
+            "fillOpacity": 100,
+            "gradientMode": "none",
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Phase"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "admission": {
+                        "color": "#98775c",
+                        "index": 0,
+                        "text": "Admission wait"
+                      },
+                      "provider": {
+                        "color": "#8da46d",
+                        "index": 1,
+                        "text": "Provider active"
+                      },
+                      "waiting_for_approval": {
+                        "color": "#d6ae68",
+                        "index": 2,
+                        "text": "Waiting for approval"
+                      },
+                      "waiting_for_input": {
+                        "color": "#a58eb1",
+                        "index": 3,
+                        "text": "Waiting for input"
+                      },
+                      "background_working": {
+                        "color": "#69959a",
+                        "index": 4,
+                        "text": "Background work"
+                      },
+                      "background_monitoring": {
+                        "color": "#8391a0",
+                        "index": 5,
+                        "text": "Background monitoring"
+                      },
+                      "waiting": {
+                        "color": "#d6ae68",
+                        "index": 6,
+                        "text": "Waiting"
+                      },
+                      "waiting_on_thread": {
+                        "color": "#a58eb1",
+                        "index": 7,
+                        "text": "Waiting on thread"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share (sum)"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Share"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "Phase",
+        "colorByField": "Phase",
+        "xTickLabelRotation": 0,
+        "barWidth": 0.52,
+        "showValue": "always",
+        "stacking": "none",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        },
+        "text": {
+          "valueSize": 20
+        }
+      },
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Share",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "Phase": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "Share": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              }
+            }
+          }
         }
       ]
     }
