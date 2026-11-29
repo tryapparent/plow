@@ -2,6 +2,13 @@
   "stream": "Dashboard",
   "features": [
     {
+      "id": "protected-delivery",
+      "name": "Automatic protected Dashboard delivery",
+      "entryPoint": "Merge a Dashboard change and let the Clanker delivery timer run once the Dashboard CI job on main passes.",
+      "expectedResult": "The protected Grafana service runs the verified revision and a Viewer can query the prepared Overview publication. Reapplying the same release preserves the service and its data.",
+      "verification": "dashboard/enablement/verification.json"
+    },
+    {
       "id": "runtime-ranking",
       "name": "Runtime Ranking",
       "entryPoint": "Open Runtime Ranking in the ETL candidate and select a category, then an invocation.",
