@@ -47,4 +47,4 @@ bash platform/enablement/legacy.sh
 
 ## Contribute
 
-See [repository checks](tooling/README.md) for local verification and [project instructions](AGENTS.md) for ownership, scope, and evidence privacy.
+See [repository checks](.githooks/README.md) for local verification and [project instructions](AGENTS.md) for ownership, scope, and evidence privacy.
