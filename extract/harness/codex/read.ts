@@ -7,6 +7,8 @@ import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compi
 import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg } from "../../readers/spool.ts";
 
 import { decode, noToolDetails, toolDetails, type ToolDetails } from "./input.ts";
+import { commandMatcher } from "./command-match.ts";
+import { loadNestedCalls } from "./script.ts";
 
 type CodexPolicy = {
   codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string;
@@ -118,7 +120,8 @@ async function extendArchive(path: string, prior: ReturnType<typeof fstatSync>, 
   return archiveBytes(file, offset, (64 << 20) + 1, zstd);
 }
 
-async function codexFile(path: string, previous: Mark | undefined, project: Projection, policy: CodexPolicy) {
+async function codexFile(path: string, previous: Mark | undefined, project: Projection, policy: CodexPolicy,
+    details: (payload: Record<string, unknown>) => ToolDetails) {
   const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   let closeFile = true;
   try {
@@ -165,7 +168,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
         newest = Math.max(newest, Number(t));
       }
       if (envelope.type === "response_item") {
-        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, toolDetails(payload));
+        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, details(payload));
         if (event) lines.push(event);
       }
     }
@@ -189,6 +192,9 @@ export async function captureCodex(lane: string, once: boolean) {
   const policy = await capturePolicy(stateDir);
   const project = await fixturePolicy(stateDir);
   const events = await codexPolicy(stateDir);
+  const match = commandMatcher(stateDir);
+  const calls = await loadNestedCalls().catch(() => undefined);
+  const details = (payload: Record<string, unknown>) => toolDetails(payload, match, calls);
   do {
     let eligible: number | null = null;
     let scanned = 0;
@@ -206,7 +212,7 @@ export async function captureCodex(lane: string, once: boolean) {
       const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })));
       for (const file of queue.slice(0, 8)) {
         try {
-          const result = await codexFile(file, state.paths[file], project, events);
+          const result = await codexFile(file, state.paths[file], project, events, details);
           publish(join(spool, "codex"), scope + "-" + lane, result.lines, 1024);
           state.paths[file] = result.mark;
           delete retries[file];

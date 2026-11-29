@@ -28,7 +28,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
   const later = "+next/";
   const variants = ["cap", "unavailable", "foreign", "known", "legacy"];
   let moreFixtures = false;
-  const wrapped = '/bin/bash -lc "git status --short"';
+  const wrapped = "/bin/bash -lc 'git status --short'";
   let activeItemInput = wrapped;
   const inspection = `/bin/bash -lc "rg -n 'alpha|beta' extract/readers/project.bend extract/readers/fixture.ts; nl -ba extract/alloy/config.txt | sed -n '238,270p'; rg -n 'gamma|delta' platform/runtime --glob '*.ts'"`;
   const item = (thread: string, run: string, owner = thread, visibility = "local") => ({
@@ -188,13 +188,12 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     const heartbeats = readdirSync(join(spool, "health")).map(file => readFileSync(join(spool, "health", file), "utf8"));
     assert.ok(heartbeats.some(line => JSON.parse(line).gapCode === "incomplete_projection"));
     assert.doesNotMatch(readFileSync(checkpoint, "utf8"), /private fallback prompt|missingRuns|padding/);
-    const chunks = readdirSync(join(spool, "t3")).map(file => [file, readFileSync(join(spool, "t3", file))] as const);
-    const revisions = chunks.filter(([, chunk]) => chunk.includes('"id":"thread-active-run"'))
-      .map(([, chunk]) => chunk);
+    const chunks = readdirSync(join(spool, "t3")).map(file => readFileSync(join(spool, "t3", file)));
+    const revisions = chunks.filter(chunk => chunk.includes('"id":"thread-active-run"'));
     assert.equal(revisions.length, 2);
     assert.notDeepEqual(revisions[0].subarray(0, 128), revisions[1].subarray(0, 128));
     assert.ok(revisions.some(chunk => chunk.includes('"completedMs":' + Date.parse(active[0].updatedAt))));
-    const output = chunks.map(([, chunk]) => chunk).join("");
+    const output = chunks.join("");
     assert.match(output, /thread-new-run/);
     assert.match(output, /thread-archived-run/);
     assert.match(output, /"sessionId":""/);
@@ -233,6 +232,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.equal(await capture("live"), 0);
     const operations = activeOperations();
     assert.equal(operations.length, 2);
+    assert.ok(operations.every(row => /^[a-f0-9]{64}$/.test(row.commandMatch)));
     assert.deepEqual(new Set(operations.map(row => row.toolInput)), new Set([wrapped, inspection]));
     assert.equal(operations[0].revisionMs, operations[1].revisionMs);
     assert.notEqual(operations[0].completedMs, operations[1].completedMs);

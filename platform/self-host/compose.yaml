@@ -136,6 +136,7 @@ services:
     environment:
       PLOW_CAPTURE_SCOPE: ${PLOW_CODEX_SCOPE:-codex-local}
       PLOW_CAPTURE_STATE: /state
+      PLOW_COMMAND_MATCH_STATE: /command-match
       PLOW_CAPTURE_SPOOL: /spool
       PLOW_CODEX_ROOTS: /input/sessions
     volumes:
@@ -147,6 +148,7 @@ services:
           create_host_path: false
       - spool:/spool
       - capture-state:/state
+      - command-match-state:/command-match
 
   github-collector:
     image: plow-self-host-github:local
@@ -182,6 +184,7 @@ services:
 volumes:
   spool:
   capture-state:
+  command-match-state:
   github-state:
   alloy-data:
   loki-data:

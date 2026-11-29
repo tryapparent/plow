@@ -3,10 +3,11 @@ import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
 import ../thread-trace.bend as T
+import ../thread-command-links.bend as Link
 
-def span(value: T.Span) -> V.Json:
+def span(value: Link.Span) -> V.Json:
   match value:
-    case T.Span{id,parent,name,source,evidenceId,status,start,end,url,tool_name,tool_input}:
+    case Link.Span{id,parent,name,source,evidenceId,status,start,end,url,tool_name,tool_input,_}:
       J.obj([
         ("id",J.str(id)),
         ("parent",J.str(parent)),
@@ -25,7 +26,7 @@ def thread_trace(value: T.ThreadTrace) -> V.Json:
     case T.ThreadTrace{threadKey,spans,unknown}:
       J.obj([
         ("threadKey",J.str(threadKey)),
-        ("spans",O.array(~T.Span,~span,spans)),
+        ("spans",O.array(~Link.Span,~span,spans)),
         ("unknown",O.number(unknown))])
 
 def publication(value: T.Publication) -> V.Json:

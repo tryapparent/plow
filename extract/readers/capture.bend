@@ -91,14 +91,14 @@ def run(+scope: String,+thread: String,+id: String,owner: String,+status: String
       str("status",run_status(status)),num("requestedMs",r),num("startedMs",s),num("completedMs",e),str("codexTurnId",turn)]})]}
   Bool.pick(String,valid,P.render(row),"")
 
-def operation_fields(empty: Bool,input: String, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+def operation_fields(empty: Bool,key: String,input: String, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
   match empty:
     case True{}: fields
-    case False{}: str("toolInput",input) <> fields
+    case False{}: str(key,input) <> fields
 
 def operation(+scope: String,+thread: String,+id: String,owner: String,visibility: String,+run: String,kind: String,
     driver: String,strength: String,started: String,completed: String,updated: String,observed: String,
-    +input: String) -> String:
+    +input: String,+fingerprint: String) -> String:
   +a = value(started)
   +b = value(completed)
   +rev = value(updated)
@@ -108,9 +108,10 @@ def operation(+scope: String,+thread: String,+id: String,owner: String,visibilit
   +valid = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(H.stock_id(id),H.stock_id(run)))
   +eligible = Bool.and(Bool.and(strong,local),Bool.and(valid,String.eq(kind,"command_execution")))
   +at = Nat.max(a,b)
-  row : J.Val = J.Obj{operation_fields(String.is_empty(input),input,[str("kind","operation"),str("eventId",fresh_identity(scope,id)),str("threadId",fresh_identity(scope,thread)),
-    str("t3RunId",run),str("operation","command_execution"),ms(Bool.pick(Nat,Nat.is_gt(at,0n),at,Nat.max(1n,rev))),
-    num("revisionMs",rev),num("observedMs",seen),num("startedMs",a),num("completedMs",b)])}
+  row : J.Val = J.Obj{operation_fields(String.is_empty(fingerprint),"commandMatch",fingerprint,
+    operation_fields(String.is_empty(input),"toolInput",input,[str("kind","operation"),
+      str("eventId",fresh_identity(scope,id)),str("threadId",fresh_identity(scope,thread)),str("t3RunId",run),str("operation","command_execution"),
+      ms(Bool.pick(Nat,Nat.is_gt(at,0n),at,Nat.max(1n,rev))),num("revisionMs",rev),num("observedMs",seen),num("startedMs",a),num("completedMs",b)]))}
   Bool.pick(String,eligible,P.render(row),"")
 
 def trigger_kind(kind: String, actor: String, origin: String) -> String:

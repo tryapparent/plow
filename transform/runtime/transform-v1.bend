@@ -86,7 +86,7 @@ def index_rows(rows: List<&2, W.InputRow>, +from: Nat, +to: Nat, +input: Input) 
 
 def visible(call: P.Call, from: Nat, to: Nat) -> Bool:
   match call:
-    case P.Call{_, _, _, _, _, start, end, _, _, observed, _, _, _}:
+    case P.Call{_, _, _, _, _, start, end, _, _, observed, _, _, _, _}:
       Bool.or(observed, P.observation_window(P.clock_value(start), P.clock_value(end), from, to))
 
 def string_value(value: Maybe<&2, String>) -> String:
@@ -129,7 +129,7 @@ def binding_for(source: String, session: String, +raw: P.TextClaim, bindings: Ma
 def record_visible(+call: P.Call, bindings: Map<&2, P.TextClaim>, from: Nat, to: Nat, +out: Output, yes: Bool) -> Output:
   match call yes:
     case _ False{}: out
-    case P.Call{P.Identity{source, session, _}, thread, _, _, _, _, _, _, _, _, _, _, _} True{}:
+    case P.Call{P.Identity{source, session, _}, thread, _, _, _, _, _, _, _, _, _, _, _, _} True{}:
       +binding = binding_for(source, session, thread, bindings)
       record(out, R.execution(call, binding, from, to))
 

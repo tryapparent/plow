@@ -101,8 +101,13 @@ db() {
 }
 [[ $(db "SELECT title FROM plow_read.overview_active_threads WHERE thread_key = 'fixture:thread-selected'") == 'Verify deploy workflow' ]]
 [[ $(db "SELECT unlinked_codex FROM plow_read.thread_trace_publication") == 1 ]]
-[[ $(db "SELECT count(DISTINCT source) FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:thread-selected'") == 3 ]]
+[[ $(db "SELECT count(DISTINCT source) FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:thread-selected'") == 4 ]]
 [[ $(db "SELECT parent, name, tool_name, tool_input FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-local'") == 'run:fixture-run|Rust test|exec_command|cargo test' ]]
+[[ $(db "SELECT codex.evidence_id, t3.start_ms, t3.end_ms, t3.tool_input
+        FROM plow_read.thread_trace_spans t3
+        JOIN plow_read.thread_trace_spans codex ON (codex.thread_key, codex.id) = (t3.thread_key, t3.parent)
+        WHERE t3.evidence_id = 'command-linked' AND t3.source = 't3_history' AND codex.source = 'codex_history'") == "call-local|$((start+14000))|$((start+19000))|/bin/bash -lc \"cargo test\"" ]]
+[[ $(db "SELECT parent FROM plow_read.thread_trace_spans WHERE evidence_id = 'command-ambiguous' AND source = 't3_history'") == 'run:fixture-run' ]]
 compose stop loki
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
@@ -117,55 +122,29 @@ done
 id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/first.json")
 [[ $(jq -er '.results.A.frames[0].data.values[0][0]' "$job/replay.json") == "$id" ]]
 curl -fsS --max-time 10 "http://$tempo/api/traces/$id" > "$job/tempo.json"
-jq -e --argjson start "$start" '
-  [.batches[].scopeSpans[].spans[]] as $spans |
-  def one($prefix): first($spans[] | select(.name | startswith($prefix)));
-  def attribute($key): first(.attributes[]? | select(.key == $key) | .value.stringValue) // null;
-  def call($id): first($spans[] | select(attribute("plow.evidence.id") == $id));
-  def timing($requested; $completed):
-    (.startTimeUnixNano | tonumber) == (($start+$requested)*1000000)
-    and (.endTimeUnixNano | tonumber) == (($start+$completed)*1000000);
-  (first($spans[] | select(.name == "Agent run" and any(.attributes[]; .value.stringValue == "fixture:fixture-run"))).spanId) as $run | (one("CI attempt 2").spanId) as $attempt |
-  (one("CI job · Test and build").spanId) as $job | one("CI step 2") as $step |
-  [$spans[] | select(.name == "Command execution")] as $commands |
-  ([.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | sort == ["Codex","GitHub Actions","T3"])
-  and ($commands | length == 2 and all(.parentSpanId == $run))
-  and (call("command-a") | .name == "Command execution" and (attribute("plow.tool.input") | contains("nl -ba extract/alloy/config.txt | sed -n")))
-  and (call("command-b") | .name == "Command execution" and attribute("plow.tool.input") == null)
-  and ([$spans[] | select(attribute("plow.source") == "codex_history")] | length == 4 and all(.parentSpanId == $run))
-  and (call("call-local") | .name == "Rust test" and timing(12000; 30000)
-    and attribute("plow.tool.name") == "exec_command" and attribute("plow.tool.input") == "cargo test")
-  and (call("call-wait") | .name == "Wait for process output" and timing(32000; 32513)
-    and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == "write_stdin (empty input)")
-  and (call("call-named") | .name == "fixture_tool" and attribute("plow.tool.name") == "fixture_tool"
-    and attribute("plow.tool.input") == null)
-  and (call("call-legacy") | .name == "Codex tool call" and attribute("plow.tool.name") == null
-    and attribute("plow.tool.input") == null)
-  and one("CI job · Test and build").parentSpanId == $attempt and $step.parentSpanId == $job
-  and $step.name == "CI step 2 · Rust build"
-  and ($step.startTimeUnixNano | tonumber) == (($start+31000)*1000000)
-  and ($step.endTimeUnixNano | tonumber) == (($start+60000)*1000000)
-  and (one("Agent run ended").startTimeUnixNano == one("Agent run ended").endTimeUnixNano)
-  and ([$spans[] | select(.name == "Human input")] | length == 2 and all(.startTimeUnixNano == .endTimeUnixNano))
-  and (one("Idle until human input").startTimeUnixNano | tonumber) == (($start+70000)*1000000)
-  and (one("Idle until human input").endTimeUnixNano | tonumber) == (($start+76000)*1000000)
-  and (one("Idle until T3 notification").endTimeUnixNano | tonumber) == (($start+85000)*1000000)
-  and (one("Between runs · trigger unknown").endTimeUnixNano | tonumber) == (($start+96000)*1000000)
-  and ($step.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/job/733#step:2:1"))))
-  and (one("Thread ").attributes | any(.key == "plow.evidence.unknown_timing" and .value.stringValue == "1"))
-  and (one("Thread ").attributes | any(.key == "plow.ci.partial" and .value.stringValue == "true"))
-  and one("CI step 4").parentSpanId == (first($spans[] | select(.name | endswith("#735"))).spanId)
-  and ($spans | all(.name | test("CI step [35]|CI attempt 1|734|#81|#92|#93") | not))
-' "$job/tempo.json" > /dev/null
+node dashboard/enablement/thread-trace/tempo.mjs "$start" "$job/tempo.json" > /dev/null
 
 jq -n --arg id "$id" '{from:"0",to:"0",queries:[{
   refId:"A",queryType:"traceId",query:$id,datasource:{type:"tempo",uid:"plow-tempo"}}]}' > "$job/grafana-query.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/grafana-query.json" "$origin/api/ds/query" > "$job/grafana-tempo.json"
 jq -e '.results.A.status == 200 and (.results.A.frames | length > 0)' "$job/grafana-tempo.json" > /dev/null
+jq --arg from "$((start+54000))" --arg to "$((start+55000))" '.from=$from | .to=$to' "$job/lookup.json" > "$job/narrow.json"
+api -H 'Content-Type: application/json' --data-binary @"$job/narrow.json" "$origin/api/ds/query" > "$job/narrow-result.json"
+narrow_id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/narrow-result.json")
+curl -fsS --max-time 10 "http://$tempo/api/traces/$narrow_id" > "$job/narrow-tempo.json"
+jq -e '
+  [.batches[].scopeSpans[].spans[]] as $spans |
+  def rows($id): [$spans[] | select(any(.attributes[]; .key == "plow.evidence.id" and .value.stringValue == $id))];
+  rows("command-digest") as $command | rows("call-digest") as $call | rows("fixture:fixture-run") as $run |
+  ([$command, $call, $run] | all(length == 1))
+  and ($command[0].parentSpanId == $call[0].spanId and $call[0].parentSpanId == $run[0].spanId)
+  and ($call[0].endTimeUnixNano | tonumber) < ($command[0].endTimeUnixNano | tonumber)
+  and (rows("call-local") | length == 0)
+' "$job/narrow-tempo.json" > /dev/null
 jq '.queries[0].threadId = "fixture:missing"' "$job/lookup.json" > "$job/empty.json"
 status=$(curl -sS --max-time 20 -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
   --data-binary @"$job/empty.json" -o "$job/empty-result.json" -w '%{http_code}' "$origin/api/ds/query")
 [[ $status == 400 || $status == 404 ]]
 jq -e '.results.A.error | contains("No measured spans")' "$job/empty-result.json" > /dev/null
 
-printf 'Verified a PostgreSQL publication and one native Tempo waterfall with T3 command, Codex tool call, and linked GitHub Actions spans.\n'
+printf 'Verified Codex calls, linked and unmatched T3 commands, and GitHub Actions spans in PostgreSQL and one native Tempo waterfall.\n'

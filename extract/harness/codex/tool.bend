@@ -5,7 +5,7 @@ import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 import ../../readers/project.bend as P
 
 type ToolDetails is Data:
-  ToolDetails{name: String, nested: String, command: List<&2,String>, exact: String, stdin: String}
+  ToolDetails{name: String, nested: String, command: List<&2,String>, exact: String, stdin: String, commandMatch: String}
 
 def namespace(parts: List<&2,String>) -> Bool:
   match parts:
@@ -177,7 +177,8 @@ def optional_tool_field(key: String, +value: String, tail: List<&1,Bytes.Bytes &
 
 def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match kind details:
-    case "function_call" ToolDetails{raw,nested,command,exact,stdin}:
+    case "function_call" ToolDetails{raw,nested,command,exact,stdin,commandMatch}:
       +name = tool_name(raw)
-      optional_tool_field("toolName",name,optional_tool_field("toolInput",tool_input(name,nested,command,exact,stdin),tail))
+      optional_tool_field("toolName",name,optional_tool_field("toolInput",tool_input(name,nested,command,exact,stdin),
+        optional_tool_field("commandMatch",commandMatch,tail)))
     case _ _: tail

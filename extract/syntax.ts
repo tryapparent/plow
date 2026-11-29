@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { Language, Parser, type Node } from "web-tree-sitter";
+import { bashCommand } from "./shell.ts";
 
 type SyntaxNode = { type: string; named: boolean; parent: number; startIndex: number; endIndex: number; text?: string };
 export type BashSyntax = { language: "bash"; hasError: boolean; nodes: SyntaxNode[] };
@@ -17,7 +18,7 @@ async function loadParser() {
   return parser;
 }
 
-export async function bashSyntax(source: string): Promise<BashSyntax | undefined> {
+export async function bashSyntax(source: string, retainCommands = false): Promise<BashSyntax | undefined> {
   if (source.length > maxSourceLength) return undefined;
   parser ??= loadParser();
   const tree = (await parser).parse(source);
@@ -30,7 +31,8 @@ export async function bashSyntax(source: string): Promise<BashSyntax | undefined
       const { node, parent } = pending.pop()!;
       const index = nodes.length;
       const fact: SyntaxNode = { type: node.type, named: node.isNamed, parent, startIndex: node.startIndex, endIndex: node.endIndex };
-      if (node.childCount === 0) fact.text = node.text;
+      if (node.childCount === 0 || (retainCommands && node.type === "command"
+          && (node.parent?.type === "program" || node.parent?.type === "pipeline"))) fact.text = node.text;
       nodes.push(fact);
       for (let i = node.childCount - 1; i >= 0; i--) {
         pending.push({ node: node.child(i)!, parent: index });
@@ -40,4 +42,10 @@ export async function bashSyntax(source: string): Promise<BashSyntax | undefined
   } finally {
     tree.delete();
   }
+}
+
+export function reviewedCommandSyntax(input: string) {
+  if (input.length > maxSourceLength || input.endsWith(" [arguments omitted]")) return undefined;
+  const script = bashCommand(input);
+  return script ? bashSyntax(script, true) : undefined;
 }

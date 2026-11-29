@@ -14,8 +14,8 @@ def terminal(status: String) -> Bool:
 
 def order(a: S.Evidence, b: S.Evidence) -> Bool:
   match a b:
-    case S.Evidence{_,_,id_a,+thread_a,_,_,_,_,_,_,_,+req_a,_,_,_,_,_,_,_}
-         S.Evidence{_,_,id_b,+thread_b,_,_,_,_,_,_,_,+req_b,_,_,_,_,_,_,_}:
+    case S.Evidence{_,_,id_a,+thread_a,_,_,_,_,_,_,_,+req_a,_,_,_,_,_,_,_,_}
+         S.Evidence{_,_,id_b,+thread_b,_,_,_,_,_,_,_,+req_b,_,_,_,_,_,_,_,_}:
       Bool.pick(Bool,String.eq(thread_a,thread_b),
         Bool.pick(Bool,Nat.is_eq(req_a,req_b),String.is_lt(id_a,id_b),Nat.is_lt(req_a,req_b)),
         String.is_lt(thread_a,thread_b))
@@ -30,7 +30,7 @@ def put(found: Map<&2,P.TextClaim> & P.TextClaim, +key: String, kind: String) ->
 def triggers(rows: List<&2,S.Evidence>, +table: Map<&2,P.TextClaim>) -> Map<&2,P.TextClaim>:
   match rows:
     case []: table
-    case S.Evidence{_,kind,_,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_} <> rest:
+    case S.Evidence{_,kind,_,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_,_} <> rest:
       +key = trigger_key(thread,run,at)
       triggers(rest,put(Map.get(P.TextClaim,P.Absent{},table,key),key,kind))
 
@@ -46,13 +46,13 @@ def label(found: Map<&2,P.TextClaim> & P.TextClaim, partial: Bool) -> String:
 def append(+name: String, source: String, id: String, thread: String, +req: Nat,
     prior: Nat, valid: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   Bool.pick(List<&2,S.Evidence>,Bool.and(valid,W.named(name)),
-    S.Evidence{source,"t3_inter_run",id,thread,"","",name,"",req,0n,0n,0n,prior,req,"","","","",""} <> out,out)
+    S.Evidence{source,"t3_inter_run",id,thread,"","",name,"",req,0n,0n,0n,prior,req,"","","","","",S.no_tool_evidence()} <> out,out)
 
 def collect(rows: List<&2,S.Evidence>, +events: Map<&2,P.TextClaim>, +owner: String, +busy_until: Nat, +open: Bool,
     +partial: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
     case []: out
-    case S.Evidence{source,_,id,+thread,run,_,_,status,_,_,_,+req,start,+end,_,_,_,_,_} <> rest:
+    case S.Evidence{source,_,id,+thread,run,_,_,status,_,_,_,+req,start,+end,_,_,_,_,_,_} <> rest:
       +same = String.eq(owner,thread)
       +prior = Bool.pick(Nat,same,busy_until,0n)
       +still_open = Bool.and(same,open)

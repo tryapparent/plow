@@ -10,12 +10,14 @@ x-t3-capture: &t3-capture
   environment:
     PLOW_CAPTURE_SCOPE: ${PLOW_T3_SCOPE:-t3-local}
     PLOW_CAPTURE_STATE: /state
+    PLOW_COMMAND_MATCH_STATE: /command-match
     PLOW_CAPTURE_SPOOL: /spool
     PLOW_T3_ORIGIN: ${PLOW_T3_ORIGIN:-}
     PLOW_T3_READ_TOKEN_FILE: ${PLOW_T3_READ_TOKEN_FILE:+/run/plow-t3-bearer}
   volumes:
     - spool:/spool
     - t3-state:/state
+    - command-match-state:/command-match
     - type: bind
       source: ${PLOW_T3_READ_TOKEN_FILE:-/dev/null}
       target: /run/plow-t3-bearer

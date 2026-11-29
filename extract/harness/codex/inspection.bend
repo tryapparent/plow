@@ -34,25 +34,29 @@ def decimal(text: String) -> Bool:
       +n = Char.to_u32(c)
       Bool.and(Bool.and(U32.is_ge(n,48),U32.is_le(n,57)),decimal(tail))
 
+def count(+text: String) -> Bool:
+  Bool.and(Nat.is_gt(String.length(text),0n),Bool.and(Nat.is_le(String.length(text),6n),decimal(text)))
+
 def line_range(parts: List<&2,String>) -> Bool:
   match parts:
     case +first <> +last <> []:
       Bool.and(String.starts_with(first,"'"),Bool.and(String.ends_with(last,"p'"),
-        Bool.and(decimal(String.drop(first,1n)),decimal(String.take(last,Nat.sub(String.length(last),2n))))))
+        Bool.and(count(String.drop(first,1n)),count(String.take(last,Nat.sub(String.length(last),2n))))))
     case _: False{}
 
-def inspection(+program: String,+flag: String,+argument: String,rest: List<&2,String>) -> Bool:
-  match rest:
-    case []:
-      Bool.or(Bool.and(String.eq(program,"nl"),Bool.and(String.eq(flag,"-ba"),path(argument))),
-        Bool.and(String.eq(program,"sed"),Bool.and(String.eq(flag,"-n"),line_range(String.split(argument,',')))))
-    case first <> tail:
-      Bool.and(String.eq(program,"rg"),Bool.and(String.eq(flag,"-n"),
-        Bool.and(pattern(argument),Bool.and(path(first),search_suffix(tail)))))
+def lengths(values: List<&2,String>) -> Bool:
+  match values:
+    case "-n" <> size <> rest: Bool.and(count(size),paths(rest))
+    case _: paths(values)
 
 def segment(words: List<&2,String>) -> Bool:
   match words:
-    case program <> flag <> argument <> rest: inspection(program,flag,argument,rest)
+    case "cat" <> first <> rest: Bool.and(path(first),paths(rest))
+    case "head" <> rest: lengths(rest)
+    case "tail" <> rest: lengths(rest)
+    case "nl" <> "-ba" <> argument <> []: path(argument)
+    case "sed" <> "-n" <> argument <> rest: Bool.and(line_range(String.split(argument,',')),paths(rest))
+    case "rg" <> "-n" <> argument <> first <> rest: Bool.and(pattern(argument),Bool.and(path(first),search_suffix(rest)))
     case _: False{}
 
 def inspected(commands: List<&2,List<&2,String>>) -> Bool:

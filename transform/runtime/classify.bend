@@ -7,6 +7,9 @@ type Command is Data:
 type Syntax is Data:
   Syntax{group: String, commands: List<&2, Command>}
 
+type LexicalCommand is Data:
+  LexicalCommand{program: String, category: String}
+
 def rust_category(action: String) -> String:
   match action:
     case "build": "Rust build"
@@ -47,6 +50,7 @@ def category(program: String, +action: String) -> String:
     case "test": "Shell check"
     case "rg": "File inspection"
     case "cat": "File inspection"
+    case "nl": "File inspection"
     case "ls": "File inspection"
     case "tail": "File inspection"
     case "sed": "File inspection"
@@ -89,9 +93,9 @@ def index_is(row: Wire.Value, field: String, index: Nat) -> Bool:
   index_matches(Wire.clock(row, field), index)
 
 def lexical_words(nodes: List<&2, Wire.Value>, +command: Nat, +name: Nat, +program: String, +words: List<&2, String>,
-    +index: Nat) -> String:
+    +index: Nat) -> LexicalCommand:
   match nodes:
-    case []: category(program, action(program, List.reverse(&2, String, words)))
+    case []: LexicalCommand{program, category(program, action(program, List.reverse(&2, String, words)))}
     case +node <> rest:
       +node_type = Wire.field(node, "type")
       +parent_name = index_is(node, "parent", name)
@@ -106,8 +110,15 @@ def lexical_words(nodes: List<&2, Wire.Value>, +command: Nat, +name: Nat, +progr
       +next = Bool.pick(List<&2, String>, argument, value <> words, words)
       lexical_words(rest, command, next_name, next_program, next, Nat.add(index, 1n))
 
-def single_category(nodes: List<&2, Wire.Value>, +index: Nat) -> String:
+def lexical_command(nodes: List<&2, Wire.Value>, +index: Nat) -> LexicalCommand:
   lexical_words(nodes, index, 4294967295n, "", [], Nat.add(index, 1n))
+
+def lexical_category(command: LexicalCommand) -> String:
+  match command:
+    case LexicalCommand{_, label}: label
+
+def single_category(nodes: List<&2, Wire.Value>, index: Nat) -> String:
+  lexical_category(lexical_command(nodes,index))
 
 def lexical_label(collect: Bool, nodes: List<&2, Wire.Value>, index: Nat, found: String) -> String:
   match collect:

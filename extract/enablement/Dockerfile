@@ -1,6 +1,14 @@
+FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS syntax-dependencies
+WORKDIR /syntax
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS capture
 WORKDIR /opt/plow
+COPY --from=syntax-dependencies /syntax/node_modules/web-tree-sitter ./node_modules/web-tree-sitter
+COPY --from=syntax-dependencies /syntax/node_modules/@repomix/tree-sitter-wasms/out/tree-sitter-javascript.wasm ./node_modules/@repomix/tree-sitter-wasms/out/tree-sitter-javascript.wasm
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
+COPY extract/shell.ts extract/shell.ts
 COPY extract/harness/codex/*.ts extract/harness/codex/*.bend extract/harness/codex/
 COPY extract/readers/spool.ts extract/readers/*.bend extract/readers/
 COPY extract/readers/t3/read.ts extract/readers/t3/history.ts extract/readers/t3/observations.ts extract/readers/t3/receipts.ts extract/readers/t3/

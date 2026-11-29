@@ -8,11 +8,11 @@ def bounded(+value: String, maximum: Nat) -> String:
 
 def codex_tool(request: Bool, +row: W.Value) -> E.ToolDetail:
   match request:
-    case False{}: E.ToolDetail{"", ""}
+    case False{}: E.ToolDetail{"", "", ""}
     case True{}:
       +name = bounded(W.field(row, "toolName"), 128n)
       +input = Bool.pick(String, W.named(name), bounded(W.field(row, "toolInput"), 1024n), "")
-      E.ToolDetail{name, input}
+      E.ToolDetail{name, input, bounded(W.field(row, "commandMatch"), 64n)}
 
 def codex_event(+row: W.Value, +kind: String, ref: E.Reference, +clock: Maybe<&2, Nat>) -> E.Row:
   +is_end = String.eq(kind, "end")
