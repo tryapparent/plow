@@ -5,7 +5,7 @@ Plow is a public MIT-licensed project for observing how coding-agent work reache
 ## Architecture
 
 - Alloy collects existing Codex, T3, and GitHub evidence into Loki. Tempo holds traces, and Mimir holds host and collector metrics.
-- Today, Grafana and Grafana MCP use the Plow datasource to read bounded evidence and run Bend2 analysis.
+- Grafana and Grafana MCP read prepared execution and ranking data from PostgreSQL. Plow health also reads collector reports from Loki.
 - The ETL target is **Loki → Restate → Bend2 → PostgreSQL → Grafana**. Restate starts from an acknowledged Loki write, coordinates retries, and passes Bend2’s results to Load for replay-safe publication. Grafana reads prepared results.
 
 See [Architecture](ARCHITECTURE.md) for the current paths and the migration.
@@ -20,7 +20,6 @@ See [Architecture](ARCHITECTURE.md) for the current paths and the migration.
 | Tool envelope | The interval between an observed tool request and its result when both clocks are known. |
 | Coverage | Which sources and time windows the analysis could observe, including gaps. |
 | Ranking snapshot | A published ranking tied to a source cutoff, coverage, and policy revision. |
-| Activity | The Grafana overview for run, tool, and CI timing. |
 
 ## Ownership
 

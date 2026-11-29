@@ -27,7 +27,7 @@ test("lexical comment parsers distinguish comments from literals", async () => {
     }
     await assert.rejects(comments("example.unknown", Buffer.from("x")), /Unsupported comment syntax/);
     await assert.rejects(comments("example.json", Buffer.from('{"x":1 /* marked */}')));
-    for (const path of [".githooks/pre-commit", "dashboard/datasource/go.mod", "dashboard/datasource/go.sum"]) {
+    for (const path of [".githooks/pre-commit", "dashboard/deploy/collection-status.yaml"]) {
       assert.deepEqual(await comments(path, readFileSync(path)), []);
     }
   });

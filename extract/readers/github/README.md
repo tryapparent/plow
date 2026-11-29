@@ -71,7 +71,7 @@ Use the service UID and GID as seen inside the container. On Clanker's rootless 
 
 The script targets the existing `plow-grafana` project by default. Set `COMPOSE_PROJECT_NAME` to a unique name for an isolated candidate. The GitHub-only mode starts or reapplies only `github-collector` with the production restart policy. For a full stack deployment, export `PLOW_GITHUB_ENABLED=true` with the same inputs and use the deployment mode for the current ingress. Keep the configured T3 and Codex capture profiles and inputs on full deployments.
 
-After startup, verify a fresh GitHub `live` and `backfill` heartbeat for each configured alias in Collection Health. Confirm both lanes record successful source reads and check any gap code. A running container or a staged spool file alone does not prove delivery to Grafana.
+After startup, verify a fresh GitHub `live` and `backfill` heartbeat for each configured alias in Plow health. Confirm both lanes record successful source reads and check any gap code. A running container or a staged spool file alone does not prove delivery to Grafana.
 
 To roll back the worker, unset the enable flag for subsequent full deployments and stop just the service from the release directory with the same inputs.
 
@@ -81,7 +81,7 @@ docker compose -p plow-grafana -f platform/legacy/compose.yaml -f platform/legac
 
 Retain `github-state`, the shared spool and Alloy storage for resume. Use the same overlay and `docker compose -f platform/legacy/compose.yaml -f platform/legacy/github.compose.yaml run --rm --no-deps github-collector --once` for a bounded run against an isolated state and spool.
 
-The [common Alloy configuration](../../alloy/config.txt) reads the GitHub spool and indexes records by source time when present, partitioned by UTC hour for late-arriving history. Records without a source anchor use Alloy’s observation time. Both producer clocks remain in each record. A separate receiver sends health reports to the [Collection Health dashboard](../../../dashboard/legacy/collection-health.md). [Alloy filelog settings](https://grafana.com/docs/alloy/latest/reference/components/otelcol/otelcol.receiver.filelog/) · [Loki ordering limits](https://grafana.com/docs/loki/latest/configure/)
+The [common Alloy configuration](../../alloy/config.txt) reads the GitHub spool and indexes records by source time when present, partitioned by UTC hour for late-arriving history. Records without a source anchor use Alloy’s observation time. Both producer clocks remain in each record. A separate receiver sends health reports to the [Plow health dashboard](../../../dashboard/README.md#plow-health). [Alloy filelog settings](https://grafana.com/docs/alloy/latest/reference/components/otelcol/otelcol.receiver.filelog/) · [Loki ordering limits](https://grafana.com/docs/loki/latest/configure/)
 
 ## Verification
 
@@ -103,4 +103,4 @@ The Node adapter handles HTTPS, UTF-8 and ZIP decompression. The [Extract Bend2 
 
 The existing Grafana Linked CI timeline shows matching steps and links to the original runner log, subject to GitHub access and retention. Transform v1 also carries each source step as a `ci_step` execution. CI step time stays outside the agent invocation ranking.
 
-Run `node --test extract/readers/github/logs/workflow.test.ts transform/cli/transform.test.ts` for the synthetic collector, replay, coverage and drill-down checks.
+Run `node --test extract/readers/github/logs/workflow.test.ts transform/cli/transform.test.ts` for the synthetic collector, replay, coverage and measured step timing checks.

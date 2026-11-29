@@ -30,7 +30,8 @@ services:
         host_ip: 127.0.0.1
     environment:
       GOMAXPROCS: "2"
-      GF_PATHS_PROVISIONING: /opt/plow/etl-provisioning
+      GF_PATHS_PROVISIONING: /opt/plow/provisioning
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: plow-thread-trace-datasource
       GF_SERVER_ROOT_URL: ${PLOW_ETL_GRAFANA_ROOT_URL:-http://localhost:3000/}
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/plow_etl_grafana_password
       GF_SECURITY_DISABLE_GRAVATAR: "true"
@@ -38,7 +39,7 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
       GF_USERS_DEFAULT_THEME: debug
-      GF_USERS_HOME_PAGE: /d/plow-runtime-ranking/runtime-ranking
+      GF_USERS_HOME_PAGE: /d/plow-overview/plow-overview
       GF_FEATURE_TOGGLES_ENABLE: extraThemes
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
@@ -55,9 +56,6 @@ services:
       - plow_etl_grafana_password
     volumes:
       - grafana-etl-data:/var/lib/grafana
-      - ../dashboards:/opt/plow/etl-dashboards:ro
-      - ./dashboards.yaml:/opt/plow/etl-provisioning/dashboards/plow-etl.yaml:ro
-      - ./postgres.yaml:/opt/plow/etl-provisioning/datasources/plow-etl.yaml:ro
     entrypoint:
       - /bin/sh
       - -ec

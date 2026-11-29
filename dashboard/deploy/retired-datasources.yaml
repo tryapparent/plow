@@ -1,0 +1,6 @@
+apiVersion: 1
+deleteDatasources:
+  - name: Plow Agent Observability
+    orgId: 1
+  - name: Mimir
+    orgId: 1

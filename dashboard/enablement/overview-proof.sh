@@ -15,7 +15,7 @@ api "$origin/api/dashboards/uid/plow-runtime-breakdown" > "$job/plow-runtime-bre
 jq -e '
   .meta.provisioned and .dashboard.time == {from:"now-24h",to:"now"}
   and .dashboard.timepicker.hidden == false
-  and any(.dashboard.links[]; .title == "Activity" and .keepTime)
+  and any(.dashboard.links[]; .title == "Plow health")
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
   and (.dashboard.panels as $panels |
@@ -97,11 +97,12 @@ printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links 
 overview_query plow-runtime-breakdown 14 overview-command-zoom 63 436f6d6d616e6420657865637574696f6e |
   jq -e '.Path == ["Compound shell invocation","GitHub Actions operation","Git inspection","File inspection"]' > /dev/null
 
+api "$origin/api/dashboards/uid/plow-thread-details" > "$job/plow-thread-details.json"
 jq -e '{
   from:"now-2h",to:"now",
-  queries:[.templating.list[] | select(.name == "thread" and .type == "query" and .allowCustomValue) |
+  queries:[.dashboard.templating.list[] | select(.name == "thread" and .type == "query" and .allowCustomValue) |
     {refId:"A",datasource,rawSql:.query,format:"table",rawQuery:true}]
-} | select(.queries | length == 1)' dashboard/legacy/dashboards/thread-details.json > "$job/thread-picker-request.json"
+} | select(.queries | length == 1)' "$job/plow-thread-details.json" > "$job/thread-picker-request.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/thread-picker-request.json" "$origin/api/ds/query" |
   jq -e '.results.A.frames[0] |
     .schema.fields[0].name == "__text" and .schema.fields[1].name == "__value"

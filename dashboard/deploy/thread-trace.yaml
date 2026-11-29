@@ -1,0 +1,21 @@
+apiVersion: 1
+datasources:
+  - name: Plow Thread Trace
+    uid: plow-thread-trace
+    type: plow-thread-trace-datasource
+    access: proxy
+    editable: false
+    jsonData:
+      lokiUrl: http://loki:3100
+      lokiTenant: plow-fixture
+      tempoUrl: http://tempo:3200
+      tempoIngestUrl: http://tempo:4318
+  - name: Tempo
+    uid: plow-tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: false
+    jsonData:
+      traceQuery:
+        timeShiftEnabled: false

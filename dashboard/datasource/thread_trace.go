@@ -35,8 +35,8 @@ type threadTrace struct {
 }
 
 func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange, thread string) backend.DataResponse {
-	if !historyID.MatchString(thread) || len(thread) > 512 {
-		return backend.ErrDataResponse(backend.StatusBadRequest, "Enter a valid thread key or open a thread from Activity")
+	if !threadKey.MatchString(thread) || len(thread) > 512 {
+		return backend.ErrDataResponse(backend.StatusBadRequest, "Enter a valid thread key or open a thread from Overview")
 	}
 	if ds.tempoIngest == nil || ds.tempo == nil {
 		return backend.ErrDataResponse(backend.Status(http.StatusServiceUnavailable), "Thread traces need Tempo query and ingest endpoints")
@@ -81,26 +81,26 @@ func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange
 }
 
 func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRange, thread string) (threadTrace, *backend.DataResponse) {
-	readCtx, cancel := context.WithTimeout(ctx, activityReadTimeout)
+	readCtx, cancel := context.WithTimeout(ctx, traceReadTimeout)
 	defer cancel()
-	readWindow := backend.TimeRange{From: window.From.Add(-activityDay), To: window.To}
+	readWindow := backend.TimeRange{From: window.From.Add(-traceLookback), To: window.To}
 	if readWindow.From.Before(minTime) {
 		readWindow.From = minTime
 	}
 	owner := strconv.Quote(thread)
-	reads := []activityRead{
+	reads := []lokiRead{
 		{window: readWindow, source: "t3_history", kinds: "t3_activity_run|operation",
 			query: ` | json trace_thread="threadKey", trace_owner="threadId" | trace_thread=` + owner +
 				` or trace_owner=` + owner + ` | drop trace_thread, trace_owner`},
 		{window: readWindow, source: "t3_history", kinds: "t3_ci_link|t3_pr_link"},
 		{window: readWindow, source: "github_history", kinds: "github_actions_attempt|github_actions_job|github_actions_step"},
 	}
-	results := make([]activityRows, len(reads))
+	results := make([]lokiRows, len(reads))
 	var readers sync.WaitGroup
 	for i, read := range reads {
 		readers.Go(func() {
 			pages := 31
-			results[i] = ds.loki.readActivityShard(readCtx, read, activitySplitDepth, maxResponseBytes, &pages)
+			results[i] = ds.loki.readShard(readCtx, read, lokiSplitDepth, maxResponseBytes, &pages)
 		})
 	}
 	readers.Wait()
@@ -117,7 +117,7 @@ func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRa
 	raw, failure := runPolicyWithin(ctx, ds.policy, map[string]any{
 		"view": "threadTrace", "threadId": thread, "from": window.From.UnixMilli(), "to": window.To.UnixMilli(),
 		"observedMs": time.Now().UnixMilli(), "records": records, "partial": results[0].gaps != 0 || ciPartial, "ciPartial": ciPartial,
-	}, activityPolicyTimeout)
+	}, tracePolicyTimeout)
 	if failure != nil {
 		return threadTrace{}, failure
 	}

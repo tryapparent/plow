@@ -71,18 +71,12 @@ case "$github" in
   *) printf '%s\n' 'Set PLOW_GITHUB_ENABLED to true or false.' >&2; exit 2 ;;
 esac
 compose=(docker compose -p "$project" -f platform/legacy/compose.yaml)
-home=activity
 if [[ $mode == --access ]]; then
   compose+=(-f dashboard/access/compose.yaml)
   export PLOW_GRAFANA_IMAGE="${PLOW_ACCESS_IMAGE:-plow-grafana-greenfield:local}"
-  if [[ ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
-    case ${PLOW_OVERVIEW_HOME_PAGE:-/d/plow-activity/activity} in
-      /d/plow-activity/activity) ;;
-      /d/plow-overview/plow-overview) home=overview ;;
-      *) printf '%s\n' 'Choose the Activity or Plow overview home dashboard.' >&2; exit 2 ;;
-    esac
-    compose+=(-f dashboard/deploy/overview.compose.yaml)
-  fi
+fi
+if [[ $mode != --github-only ]]; then
+  compose+=(-f dashboard/deploy/overview.compose.yaml)
 fi
 umask 077
 if [[ $github == true ]]; then
@@ -153,42 +147,36 @@ if [[ ! -s "$PLOW_LGTM_WORKDIR/grafana-password" ]]; then
   chmod 444 "$PLOW_LGTM_WORKDIR/grafana-password"
 fi
 
+[[ $(stat -c '%u:%a' "$PLOW_LGTM_WORKDIR") == "$(id -u):700" ]]
+exec 8>"$PLOW_LGTM_WORKDIR/grafana-access-release.lock"
+flock -x 8
 if [[ $mode == --access ]]; then
-  [[ $(stat -c '%u:%a' "$PLOW_LGTM_WORKDIR") == "$(id -u):700" ]]
-  exec 8>"$PLOW_LGTM_WORKDIR/grafana-access-release.lock"
-  flock -x 8
   [[ ! -L "$PLOW_LGTM_WORKDIR/access-grafana" ]]
   mkdir -p "$PLOW_LGTM_WORKDIR/access-grafana"
   chmod 0777 "$PLOW_LGTM_WORKDIR/access-grafana"
-  if [[ ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
-    [[ -s ${PLOW_PG_READER_FILE:?Set the PostgreSQL reader password file} ]]
-    reader_dir="$PLOW_LGTM_WORKDIR/overview"
-    mkdir -p -m 0700 "$reader_dir"
-    [[ ! -L "$reader_dir" && $(stat -c '%u:%a' "$reader_dir") == "$(id -u):700" ]]
-    export PLOW_OVERVIEW_READER_FILE="$reader_dir/reader-password"
-    (
-      flock -x 9
-      if ! cmp -s "$PLOW_PG_READER_FILE" "$PLOW_OVERVIEW_READER_FILE"; then
-        staged=$(mktemp "$reader_dir/reader-password.XXXXXX")
-        trap 'rm -f -- "$staged"' EXIT
-        install -m 0444 "$PLOW_PG_READER_FILE" "$staged"
-        mv -fT "$staged" "$PLOW_OVERVIEW_READER_FILE"
-      fi
-    ) 9>"$reader_dir/reader.lock"
-    PLOW_OVERVIEW_READER_REVISION=$(stat -c '%i:%Y' "$PLOW_OVERVIEW_READER_FILE")
-    export PLOW_OVERVIEW_READER_REVISION
-  fi
 fi
+[[ -s ${PLOW_PG_READER_FILE:?Set the PostgreSQL reader password file} ]]
+reader_dir="$PLOW_LGTM_WORKDIR/overview"
+mkdir -p -m 0700 "$reader_dir"
+[[ ! -L "$reader_dir" && $(stat -c '%u:%a' "$reader_dir") == "$(id -u):700" ]]
+export PLOW_OVERVIEW_READER_FILE="$reader_dir/reader-password"
+(
+  flock -x 9
+  if ! cmp -s "$PLOW_PG_READER_FILE" "$PLOW_OVERVIEW_READER_FILE"; then
+    staged=$(mktemp "$reader_dir/reader-password.XXXXXX")
+    trap 'rm -f -- "$staged"' EXIT
+    install -m 0444 "$PLOW_PG_READER_FILE" "$staged"
+    mv -fT "$staged" "$PLOW_OVERVIEW_READER_FILE"
+  fi
+) 9>"$reader_dir/reader.lock"
+PLOW_OVERVIEW_READER_REVISION=$(stat -c '%i:%Y' "$PLOW_OVERVIEW_READER_FILE")
+export PLOW_OVERVIEW_READER_REVISION
 "${compose[@]}" config --quiet
-wait_timeout=120
-case ",${COMPOSE_PROFILES:-}," in
-  *,activity-refresh,*|*,'*',*) wait_timeout=240 ;;
-esac
 deploy_scope=()
-if [[ $mode == --access && ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
+if [[ $mode == --access ]]; then
   deploy_scope=(--no-deps grafana)
 fi
-"${compose[@]}" up -d --build --wait --wait-timeout "$wait_timeout" "${deploy_scope[@]}"
+"${compose[@]}" up -d --build --wait --wait-timeout 120 "${deploy_scope[@]}"
 admin() {
   curl -fsS --max-time 15 "${admin_socket[@]}" --netrc-file <(printf 'default login admin password %s\n' "$(cat "$PLOW_LGTM_WORKDIR/grafana-password")") "$@"
 }
@@ -205,29 +193,28 @@ viewer_uid=$(admin "$backend/api/users/$viewer_id" | jq -er '
 admin "$backend/api/users/$viewer_id/orgs" | jq -e 'length == 1 and .[0].role == "Viewer"' > /dev/null
 (
   flock -x 9
-  star_defaults="$PLOW_LGTM_WORKDIR/grafana-star-defaults-$viewer_uid"
+  star_defaults="$PLOW_LGTM_WORKDIR/grafana-star-defaults-overview-$viewer_uid"
   if [[ ! -f $star_defaults ]]; then
     viewer() {
       curl -fsS --max-time 15 "${admin_socket[@]}" -H "$viewer_header: $PLOW_TAILNET_VIEWER" "$@"
     }
     viewer "$backend/api/user" | jq -e --arg uid "$viewer_uid" '.uid == $uid' > /dev/null
-    for dashboard in plow-activity plow-collection-health plow-codex-traces; do
+    for dashboard in plow-overview plow-runtime-ranking plow-health; do
       viewer -X POST "$backend/api/user/stars/dashboard/uid/$dashboard" | jq -e '.message' > /dev/null
     done
     touch "$star_defaults"
   fi
 ) 9>"$PLOW_LGTM_WORKDIR/grafana-star-defaults.lock"
+admin "$backend/api/dashboards/uid/plow-overview" |
+  jq -e '.dashboard.uid == "plow-overview" and .meta.provisioned' > /dev/null
+retired_refresh=$(docker ps -aq --filter "label=com.docker.compose.project=$project" \
+  --filter 'label=com.docker.compose.service=activity-refresh')
+if [[ -n $retired_refresh ]]; then
+  mapfile -t workers <<< "$retired_refresh"
+  docker rm -f "${workers[@]}" > /dev/null
+fi
 serve_target="$legacy_target"
 if [[ $mode == --access ]]; then
-  admin "$backend/api/dashboards/uid/plow-$home" |
-    jq -e --arg uid "plow-$home" '.dashboard.uid == $uid and .meta.provisioned' > /dev/null
-  (
-    home_file="$PLOW_LGTM_WORKDIR/grafana-home"
-    staged=$(mktemp "$PLOW_LGTM_WORKDIR/.grafana-home.XXXXXX")
-    trap 'rm -f -- "$staged"' EXIT
-    printf '%s\n' "$home" > "$staged"
-    if ! cmp -s "$staged" "$home_file"; then mv -fT "$staged" "$home_file"; fi
-  )
   serve_target="$access_target"
 fi
 if [[ ${PLOW_TAILNET_SUDO:-false} == true ]]; then

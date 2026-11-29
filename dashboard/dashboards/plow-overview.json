@@ -3,12 +3,6 @@
   "links": [
     {
       "type": "link",
-      "title": "Activity",
-      "url": "d/plow-activity/activity",
-      "keepTime": true
-    },
-    {
-      "type": "link",
       "title": "Runtime ranking",
       "url": "d/plow-runtime-ranking/runtime-ranking",
       "keepTime": false

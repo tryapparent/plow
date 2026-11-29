@@ -13,14 +13,8 @@
   "links": [
     {
       "type": "link",
-      "title": "Activity",
-      "url": "d/plow-activity/activity",
-      "keepTime": true
-    },
-    {
-      "type": "link",
-      "title": "Codex traces",
-      "url": "d/plow-codex-traces/plow-codex-traces",
+      "title": "Plow overview",
+      "url": "d/plow-overview/plow-overview",
       "keepTime": true
     }
   ],
@@ -51,14 +45,14 @@
         "hide": 2,
         "skipUrlSync": true,
         "datasource": {
-          "type": "plow-agent-observability-datasource",
-          "uid": "plow-agent-observability"
+          "type": "plow-thread-trace-datasource",
+          "uid": "plow-thread-trace"
         },
         "refresh": 2,
         "query": "$thread",
         "definition": "$thread",
         "current": {
-          "text": "Select a thread by title or open one from Overview or Activity.",
+          "text": "Select a thread by title or open one from Overview.",
           "value": "{ span.plow.unavailable = true }"
         },
         "options": []
