@@ -21,7 +21,7 @@
     {
       "name": "Protected Viewer and MCP socket on loopback",
       "command": "npm ci --prefix dashboard/access --ignore-scripts && bash dashboard/access/check.sh",
-      "evidence": "Isolated Grafana Access and Tailscale authentication, denied claims, successful Viewer queries, and a read-only MCP socket query after Compose reapply.",
+      "evidence": "Isolated Grafana Access and Tailscale authentication, denied claims, Viewer queries, overview home selection and restoration, and a read-only MCP socket query after Compose reapply.",
       "requires": [
         "Docker Compose v2.20 or newer",
         "Node.js 22",
