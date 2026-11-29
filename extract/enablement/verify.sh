@@ -15,7 +15,7 @@ mkdir "$PLOW_CODEX_SESSIONS"
 cp extract/readers/fixtures/codex.jsonl "$PLOW_CODEX_SESSIONS/rollout-fixture.jsonl"
 mkdir "$PLOW_T3_PROVIDER_LOGS"
 job=${PLOW_LGTM_WORKDIR##*-}
-compose() { docker compose -p "plow-extract-${job,,}" "$@"; }
+compose() { docker compose -f platform/legacy/compose.yaml -p "plow-extract-${job,,}" "$@"; }
 cleanup() {
   status=$?
   if (( status != 0 )); then

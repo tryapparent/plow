@@ -63,7 +63,7 @@ test("history chunks distinguish shared prefixes and remain immutable on replay"
 test("T3 versioned-only reads require exact counterparts for every legacy chunk", () => {
   const directory = join(workdir, "t3-legacy");
   const row = projectRun(policy, fixture("t3.json"));
-  const deploy = fileURLToPath(new URL("../../infra/lgtm/deploy.sh", import.meta.url));
+  const deploy = fileURLToPath(new URL("../../platform/enablement/deploy/legacy.sh", import.meta.url));
   const audit = () => spawnSync("bash", [deploy, "--verify-t3-v2", directory]).status;
   assert.equal(audit(), 0);
   publish(directory, "fixture-live", [row]);
