@@ -148,9 +148,41 @@ services:
       - spool:/spool
       - capture-state:/state
 
+  github-collector:
+    image: plow-self-host-github:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: extract/readers/github/enablement/Dockerfile
+    profiles: [github]
+    user: "0:0"
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp:mode=1777]
+    restart: unless-stopped
+    environment:
+      PLOW_GITHUB_REPOSITORIES: ${PLOW_GITHUB_REPOSITORIES:-}
+      PLOW_GITHUB_ACTIONS_SINCE: ${PLOW_GITHUB_ACTIONS_SINCE:-}
+      PLOW_GITHUB_ACTIONS_SINCE_BY_ALIAS: ${PLOW_GITHUB_ACTIONS_SINCE_BY_ALIAS:-}
+      PLOW_GITHUB_CREDENTIAL_LAYOUT: per-alias
+      PLOW_GITHUB_CREDENTIAL_DIR: /run/secrets
+      PLOW_GITHUB_WORKFLOW_LOGS: ${PLOW_GITHUB_WORKFLOW_LOGS:-1}
+    volumes:
+      - spool:/spool
+      - github-state:/state
+      - type: bind
+        source: ${PLOW_GITHUB_CREDENTIAL_DIR:-/dev/null}
+        target: /run/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+
 volumes:
   spool:
   capture-state:
+  github-state:
   alloy-data:
   loki-data:
   tempo-data:
