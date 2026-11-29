@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { hookCompilerDirectory, withHookPolicy } from "./bend/policy.ts";
-import { git, gitFields, gitText, list, rulesFile, values, type HookRules } from "./check-bend-paths.ts";
+import { git, gitFields, gitText, rulesFile, type HookRules } from "./check-bend-paths.ts";
+
+import { verificationPlan } from "./plan.ts";
 
 function snapshot(rules: HookRules, commit: string, destination: string) {
   if (!rules.valid_object_id(commit)) throw Error("Expected a Git commit ID and snapshot destination");
@@ -24,12 +26,6 @@ function optionalGit(...args: string[]) {
   } catch {
     return "";
   }
-}
-
-function verificationPlan(rules: HookRules, base: string, head: string): string[] {
-  if (!rules.valid_tree_pair(base, head) || !base || !head) throw Error("Expected two Git object IDs");
-  const changed = gitFields("diff", "--name-only", "--no-renames", "-z", base, head, "--");
-  return values(rules.push_scopes(list(changed)));
 }
 
 function verifySnapshot(rules: HookRules, head: string, scopes: string[], bundle: string) {
@@ -75,10 +71,7 @@ function push(rules: HookRules, remote: string) {
     const target = route === "main" ? main : route === "remote" ? remoteOid : "";
     const base = target && optionalGit("merge-base", head, target);
     if (!base) throw Error("Cannot identify the integration base. Fetch the remote main branch and retry.");
-    if (!existsSync("node_modules/web-tree-sitter")) throw Error("Install Node 22.18+ and run npm ci --ignore-scripts.");
-    for (const check of [".githooks/check-directory-width.ts", ".githooks/check-comments.ts", ".githooks/check-bend-paths.ts"]) {
-      execFileSync(process.execPath, [check, base, head], { stdio: "inherit" });
-    }
+    execFileSync("sh", ["platform/enablement/git/check.sh", base, head], { stdio: "inherit" });
     const scopes = verificationPlan(rules, base, head);
     if (scopes.length) verifySnapshot(rules, head, scopes, bundle);
   }

@@ -2,10 +2,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { prepareCompiler } from "../../platform/enablement/bend/compiler.ts";
+import { prepareCompiler } from "../../bend/compiler.ts";
 import { checkBoundaries, loadVerification, suiteDirectories, verificationInput } from "./check-boundaries.ts";
 
-const cwd = fileURLToPath(new URL("../../", import.meta.url));
+const cwd = fileURLToPath(new URL("../../../../", import.meta.url));
 const parent = process.env.PLOW_TEST_DIRECTORY;
 const job = mkdtempSync(parent ? join(parent, "verify-") : "/tmp/apparent-dev-plow-verify-");
 try {

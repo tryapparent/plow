@@ -28,8 +28,8 @@ jobs:
           if [[ "$PLOW_VERIFY_BASE" == 0000000000000000000000000000000000000000 ]]; then
             PLOW_VERIFY_BASE=$(git hash-object -t tree -w --stdin </dev/null)
           fi
-          bash .githooks/pre-commit "$PLOW_VERIFY_BASE" "$GITHUB_SHA"
-          scopes=$(node .githooks/snapshot.ts --plan "$PLOW_VERIFY_BASE" "$GITHUB_SHA")
+          bash platform/enablement/git/check.sh "$PLOW_VERIFY_BASE" "$GITHUB_SHA"
+          scopes=$(node platform/enablement/git/snapshot.ts --plan "$PLOW_VERIFY_BASE" "$GITHUB_SHA")
           printf 'scopes=%s\n' "$scopes" >> "$GITHUB_OUTPUT"
       - if: contains(fromJSON(steps.plan.outputs.scopes), 'hooks')
         run: npm run test:hooks

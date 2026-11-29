@@ -1,4 +1,11 @@
 {
+  "inputs": [
+    "package.json",
+    "package-lock.json",
+    "platform/enablement/bend/compiler.ts",
+    "platform/enablement/git/verification/",
+    ".githooks/verification/"
+  ],
   "recipes": [
     {
       "name": "Transform policy and runtime ranking",

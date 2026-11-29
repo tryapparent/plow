@@ -1,4 +1,11 @@
 {
+  "inputs": [
+    ".dockerignore",
+    "public/assets/plow-cream.png",
+    "public/assets/youngserif.woff2",
+    "public/assets/youngserif-ofl.txt",
+    "public/assets/field.jpg"
+  ],
   "recipes": [
     {
       "name": "Verified protected Dashboard delivery",

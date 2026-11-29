@@ -1,4 +1,16 @@
 {
+  "inputs": [
+    "compose.yaml",
+    "platform/legacy/compose.yaml",
+    "platform/legacy/telemetry.compose.yaml",
+    "platform/legacy/loki.yaml",
+    ".dockerignore",
+    "package.json",
+    "package-lock.json",
+    "platform/enablement/bend/compiler.ts",
+    "platform/enablement/git/verification/",
+    ".githooks/verification/"
+  ],
   "name": "Extract loopback evidence and acknowledged handoff",
   "command": "bash extract/enablement/verify.sh",
   "requires": [

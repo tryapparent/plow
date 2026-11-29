@@ -35,7 +35,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     pass("remote", "add", "origin", remote);
     mkdirSync(join(cwd, ".githooks"));
     mkdirSync(join(cwd, "node_modules/web-tree-sitter"), { recursive: true });
-    symlinkSync(fileURLToPath(new URL("../node_modules/js-tiktoken", import.meta.url)), join(cwd, "node_modules/js-tiktoken"));
+    symlinkSync(fileURLToPath(new URL("../../../node_modules/js-tiktoken", import.meta.url)), join(cwd, "node_modules/js-tiktoken"));
     mkdirSync(join(cwd, "extract/readers/source"), { recursive: true });
     mkdirSync(join(cwd, "extract/enablement"), { recursive: true });
     mkdirSync(join(cwd, "load/postgres/migrations"), { recursive: true });
@@ -45,43 +45,48 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     write("verify/README.md", "Synthetic verification owner\n");
     mkdirSync(join(cwd, "platform/enablement/bend"));
     const compiler = "platform/enablement/bend/compiler.ts";
-    copyFileSync(new URL("../" + compiler, import.meta.url), join(cwd, compiler));
-    mkdirSync(join(cwd, ".githooks/bend"));
-    mkdirSync(join(cwd, ".githooks/verification"));
-    for (const file of ["bend/install.ts", "bend/policy.ts", "check-directory-width.ts", "verification/verify.ts",
-      "verification/check-boundaries.ts", "verification/verification.bend"]) {
-      copyFileSync(new URL(file, import.meta.url), join(cwd, ".githooks", file));
+    copyFileSync(new URL("../../../" + compiler, import.meta.url), join(cwd, compiler));
+    const tooling = "platform/enablement/git";
+    for (const directory of ["bend", "policy", "verification"]) mkdirSync(join(cwd, tooling, directory), { recursive: true });
+    for (const file of ["bend/install.ts", "bend/policy.ts", "check-directory-width.ts", "check.sh",
+      "verification/verify.ts", "verification/check-boundaries.ts", "verification/verification.bend",
+      "snapshot.ts", "plan.ts", "check-bend-paths.ts", "policy/paths.bend", "policy/rules.bend", "policy/width.bend"]) {
+      copyFileSync(new URL(file, import.meta.url), join(cwd, tooling, file));
     }
+    copyFileSync(new URL("../../../.githooks/pre-push", import.meta.url), join(cwd, ".githooks/pre-push"));
     write("transform/run.test.ts", 'console.log("synthetic transform suite")\n');
     write("extract/enablement/verify.sh", 'set -e\n[ "$1" = --push ]\nnpm run verify -- extract\n');
     write("load/postgres/migrations/001.sql", "SELECT 1;\n");
     write("platform/enablement/verify.sh", "exit 0\n");
+    write("transform/legacy.bend", 'def synthetic_legacy() -> Nat: 0n\n');
     write("transform/runtime/rank.bend", 'def synthetic_rank() -> Nat: 0n\n');
-    for (const file of ["pre-push", "snapshot.ts", "check-bend-paths.ts"]) {
-      copyFileSync(new URL("./" + file, import.meta.url), join(cwd, ".githooks", file));
+    mkdirSync(join(cwd, "public/assets"), { recursive: true });
+    write("public/assets/synthetic.svg", "<svg/>\n");
+    for (const stream of ["extract", "transform", "load", "dashboard", "platform", "public"]) {
+      const path = `${stream}/enablement/verification.json`;
+      const { inputs } = JSON.parse(readFileSync(new URL("../../../" + path, import.meta.url), "utf8"));
+      if (stream === "dashboard") inputs.push("public/assets/synthetic.svg");
+      mkdirSync(join(cwd, dirname(path)), { recursive: true });
+      write(path, JSON.stringify({ inputs }));
     }
     write(".gitattributes", "extract/readers/source/attempt.test.ts export-ignore\n");
-    write(".githooks/check-comments.ts", "process.exit(0)\n");
-    mkdirSync(join(cwd, ".githooks/policy"));
-    for (const file of ["paths.bend", "rules.bend", "width.bend"]) {
-      copyFileSync(new URL("./policy/" + file, import.meta.url), join(cwd, ".githooks/policy", file));
-    }
+    write(`${tooling}/check-comments.ts`, "process.exit(0)\n");
     write("README.md", "Baseline\n");
     for (const file of ["package-lock.json"]) {
-      copyFileSync(new URL("../" + file, import.meta.url), join(cwd, file));
+      copyFileSync(new URL("../../../" + file, import.meta.url), join(cwd, file));
     }
-    const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    const packageJson = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
     write("package.json", JSON.stringify(packageJson));
     write("extract/readers/source/attempt.test.ts", 'console.log("committed collector test")\n');
     write("extract/readers/fixture.test.ts", "process.exit(0)\n");
-    pass("add", "README.md", "package.json", "package-lock.json", "extract", "load", "platform", "transform", "verify", ".githooks", ".gitattributes");
+    pass("add", "README.md", "package.json", "package-lock.json", "extract", "load", "platform", "transform", "dashboard", "public", "verify", ".githooks", ".gitattributes");
     pass("commit", "--quiet", "-m", "baseline");
     pass("push", "--quiet", "origin", "main");
-    const install = spawnSync(process.execPath, [".githooks/bend/install.ts"], { cwd, encoding: "utf8" });
+    const install = spawnSync(process.execPath, [`${tooling}/bend/install.ts`], { cwd, encoding: "utf8" });
     assert.equal(install.status, 0, install.stderr);
     pass("switch", "--quiet", "-c", "feature");
     const plan = (base: string, head: string) => {
-      const result = spawnSync(process.execPath, [".githooks/snapshot.ts", "--plan", base, head], { cwd, env, encoding: "utf8" });
+      const result = spawnSync(process.execPath, [`${tooling}/snapshot.ts`, "--plan", base, head], { cwd, env, encoding: "utf8" });
       assert.equal(result.status, 0, result.stderr);
       return JSON.parse(result.stdout);
     };
@@ -92,6 +97,20 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     const main = pass("rev-parse", "origin/main").stdout.trim();
     assert.deepEqual(plan(main, docs), []);
     assert.doesNotMatch(pass("push", "origin", "feature").stderr, /pre-push: verifying/);
+
+    write("public/assets/synthetic.svg", "<svg></svg>\n");
+    pass("add", "public/assets/synthetic.svg");
+    const asset = pass("write-tree").stdout.trim();
+    write("dashboard/enablement/verification.json", '{"inputs":[]}');
+    assert.deepEqual(plan(docs, asset), ["dashboard", "public"]);
+    pass("add", "dashboard/enablement/verification.json");
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["dashboard", "public"]);
+    pass("restore", "--staged", "--worktree", "public/assets/synthetic.svg", "dashboard/enablement/verification.json");
+    write("transform/legacy.bend", 'def synthetic_legacy() -> Nat: 1n\n');
+    pass("add", "transform/legacy.bend");
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "platform"]);
+    pass("restore", "--staged", "--worktree", "transform/legacy.bend");
+
 
     pass("rm", "load/postgres/migrations/001.sql");
     const deletion = pass("write-tree").stdout.trim();
