@@ -4,8 +4,9 @@ COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY extract/harness/codex/*.ts extract/harness/codex/*.bend extract/harness/codex/
 COPY extract/readers/fixture.ts extract/readers/spool.ts extract/readers/*.bend extract/readers/
 COPY extract/readers/t3/read.ts extract/readers/t3/history.ts extract/readers/t3/observations.ts extract/readers/t3/receipts.ts extract/readers/t3/
-RUN mkdir /opt/plow/policy && node --input-type=module -e 'import { buildPolicies } from "./platform/enablement/bend/compiler.ts"; await buildPolicies("/opt/plow/policy", [[new URL("./extract/harness/codex/rollout.bend", import.meta.url), "collect.mjs"], [new URL("./extract/harness/codex/receipt.bend", import.meta.url), "codex.mjs"], [new URL("./extract/readers/project.bend", import.meta.url), "t3-run.mjs"], [new URL("./extract/readers/capture.bend", import.meta.url), "capture.mjs"]])'
+RUN mkdir /opt/plow/policy && node --input-type=module -e 'import { buildPolicies } from "./platform/enablement/bend/compiler.ts"; await buildPolicies("/opt/plow/policy", [[new URL("./extract/harness/codex/rollout.bend", import.meta.url), "collect.mjs"], [new URL("./extract/harness/codex/receipt.bend", import.meta.url), "codex.mjs"], [new URL("./extract/harness/codex/inspection.bend", import.meta.url), "inspection.mjs"], [new URL("./extract/readers/project.bend", import.meta.url), "t3-run.mjs"], [new URL("./extract/readers/capture.bend", import.meta.url), "capture.mjs"]])'
 ENV PLOW_COLLECT_MODULE=/opt/plow/policy/collect.mjs \
     PLOW_CODEX_MODULE=/opt/plow/policy/codex.mjs \
+    PLOW_INSPECTION_MODULE=/opt/plow/policy/inspection.mjs \
     PLOW_T3_RUN_MODULE=/opt/plow/policy/t3-run.mjs \
     PLOW_CAPTURE_MODULE=/opt/plow/policy/capture.mjs

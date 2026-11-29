@@ -110,7 +110,20 @@ def reviewed_runner(parts: List<&2,String>) -> Bool:
     case "t3-build" <> []: True{}
     case _: False{}
 
-def reviewed_command(words: List<&2,String>) -> Bool:
+def reviewed_source_path(+path: String) -> Bool:
+  +lower = String.to_lower(path)
+  +blocked = P.has_marker(lower,["..","/.","secret","token","password","credential","ghp_","gho_","github_pat_","sk-","xoxb-","xoxp-"])
+  +suffix = Bool.or(String.ends_with(lower,".txt"),Bool.or(String.ends_with(lower,".md"),
+    Bool.or(String.ends_with(lower,".ts"),Bool.or(String.ends_with(lower,".bend"),String.ends_with(lower,".go")))))
+  Bool.and(String.contains(path,"/"),Bool.and(Bool.not(String.starts_with(path,"/")),Bool.and(suffix,Bool.not(blocked))))
+
+def reviewed_listing(words: List<&2,String>) -> Bool:
+  match words:
+    case program <> flag <> path <> []:
+      Bool.and(String.eq(program,"nl"),Bool.and(String.eq(flag,"-ba"),reviewed_source_path(path)))
+    case _: False{}
+
+def reviewed_standard(words: List<&2,String>) -> Bool:
   match words:
     case runner <> "--" <> "npm" <> "ci" <> flags:
       Bool.and(reviewed_runner(String.split(runner,'/')),reviewed_flags("npm",flags))
@@ -124,7 +137,8 @@ def projected_shell(words: List<&2,String>, exact: String) -> String:
   Bool.pick(String,trimmed,String.append(preview," [arguments omitted]"),preview)
 
 def shell_input(+words: List<&2,String>, +exact: String) -> String:
-  Bool.pick(String,Bool.and(Bool.not(String.is_empty(exact)),reviewed_command(words)),exact,projected_shell(words,exact))
+  +reviewed = Bool.or(reviewed_standard(words),reviewed_listing(words))
+  Bool.pick(String,Bool.and(Bool.not(String.is_empty(exact)),reviewed),exact,projected_shell(words,exact))
 
 def stdin_input(value: String) -> String:
   match value:

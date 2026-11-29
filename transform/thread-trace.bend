@@ -50,7 +50,7 @@ def ci_url(repo: String,run: String) -> String:
 
 def project_kind(kind: String, +source: String, +id: String, +run: String, session: String, group: String,
     +status: String, first: Nat, +s: Nat, +e: Nat, +repo: String, +attempt: String, sha: String, +job: String,
-    +lo: Nat, +hi: Nat, +tail: List<&2,Span>) -> List<&2,Span>:
+    input: String, +lo: Nat, +hi: Nat, +tail: List<&2,Span>) -> List<&2,Span>:
   match kind:
     case "run":
       +wait = add(Span{String.append("admission:",id),"","T3 admission wait",source,id,"",first,s,"","",""},lo,hi,tail)
@@ -66,7 +66,7 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
     case "operation":
       +name = S.safe_operation(group)
       Bool.pick(List<&2,Span>,named(name),
-        add(Span{String.append("operation:",id),t3_key(run),name,source,id,status,s,e,"","",""},lo,hi,tail),tail)
+        add(Span{String.append("operation:",id),t3_key(run),name,source,id,status,s,e,"","",input},lo,hi,tail),tail)
     case "github_actions_attempt":
       +key = ci_key(repo,run,attempt,sha)
       +url = String.concat([ci_url(repo,run),"/attempts/",attempt])
@@ -93,8 +93,8 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
 
 def project(row: S.Evidence, lo: Nat, hi: Nat, tail: List<&2,Span>) -> List<&2,Span>:
   match row:
-    case S.Evidence{source,kind,id,_,run,session,group,status,_,_,_,first,s,e,repo,attempt,sha,job}:
-      project_kind(kind,source,id,run,session,group,status,first,s,e,repo,attempt,sha,job,lo,hi,tail)
+    case S.Evidence{source,kind,id,_,run,session,group,status,_,_,_,first,s,e,repo,attempt,sha,job,input}:
+      project_kind(kind,source,id,run,session,group,status,first,s,e,repo,attempt,sha,job,input,lo,hi,tail)
 
 def missing(kind: String, +a: Nat, +b: Nat) -> Bool:
   match kind:
@@ -107,7 +107,7 @@ def missing(kind: String, +a: Nat, +b: Nat) -> Bool:
 
 def timing_gap(row: S.Evidence, lo: Nat) -> Bool:
   match row:
-    case S.Evidence{_,kind,_,_,_,_,_,_,stamp,_,_,_,a,b,_,_,_,_}:
+    case S.Evidence{_,kind,_,_,_,_,_,_,stamp,_,_,_,a,b,_,_,_,_,_}:
       Bool.and(Nat.is_le(lo,stamp),missing(kind,a,b))
 
 def record_row(entry: Map<&2,ThreadTrace> & ThreadTrace, +row: S.Evidence, +lo: Nat, hi: Nat) -> Map<&2,ThreadTrace>:
@@ -120,7 +120,7 @@ def collect(rows: List<&2,S.Evidence>, +lo: Nat, +hi: Nat, +table: Map<&2,Thread
     case []: table
     case +row <> rest:
       match row:
-        case S.Evidence{_,_,_,+key,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+        case S.Evidence{_,_,_,+key,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
           collect(rest,lo,hi,Bool.pick(Map<&2,ThreadTrace>,named(key),
             record_row(Map.get(ThreadTrace,ThreadTrace{key,[],0n},table,key),row,lo,hi),table))
 
@@ -134,14 +134,14 @@ def sessions(rows: List<&2,S.Evidence>, +table: Map<&2,Session>) -> Map<&2,Sessi
     case []: table
     case +row <> rest:
       match row:
-        case S.Evidence{_,_,_,+thread,_,+session,_,_,_,_,_,_,_,_,_,_,_,_}:
+        case S.Evidence{_,_,_,+thread,_,+session,_,_,_,_,_,_,_,_,_,_,_,_,_}:
           sessions(rest,Bool.pick(Map<&2,Session>,Bool.and(named(thread),named(session)),
             record_session(Map.get(Session,Session{P.Absent{},[]},table,session),session,thread,row),table))
 
 def parent_for(rows: List<&2,S.Evidence>, +a: Nat, +b: Nat, +prior: P.TextClaim) -> String:
   match rows:
     case []: P.text_value(prior)
-    case S.Evidence{_,_,_,_,run,_,_,_,_,_,_,_,+s,+e,_,_,_,_} <> rest:
+    case S.Evidence{_,_,_,_,run,_,_,_,_,_,_,_,+s,+e,_,_,_,_,_} <> rest:
       +contains = Bool.and(S.valid(s,e),Bool.and(Nat.is_le(s,a),Nat.is_le(b,e)))
       parent_for(rest,a,b,Bool.pick(P.TextClaim,contains,P.text_claim(prior,t3_key(run)),prior))
 

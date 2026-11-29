@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { buildPolicies } from "../../../platform/enablement/bend/compiler.ts";
 
 test("T3 live head and durable opaque backfill advance independently", async () => {
   const scratch = mkdtempSync("/tmp/apparent-dev-plow-t3-cursors-");
@@ -27,9 +28,12 @@ test("T3 live head and durable opaque backfill advance independently", async () 
   const later = "+next/";
   const variants = ["cap", "unavailable", "foreign", "known", "legacy"];
   let moreFixtures = false;
+  const wrapped = '/bin/bash -lc "git status --short"';
+  let activeItemInput = wrapped;
+  const inspection = `/bin/bash -lc "rg -n 'alpha|beta' extract/readers/project.bend extract/readers/fixture.ts; nl -ba extract/alloy/config.txt | sed -n '238,270p'; rg -n 'gamma|delta' platform/runtime --glob '*.ts'"`;
   const item = (thread: string, run: string, owner = thread, visibility = "local") => ({
     sourceThreadId: owner, visibility, item: { id: thread + "-" + run, threadId: thread, runId: run, type: "command_execution",
-      nativeItemRef: { driver: "codex", strength: "strong" }, startedAt: old, completedAt: old, updatedAt: old },
+      input: inspection, nativeItemRef: { driver: "codex", strength: "strong" }, startedAt: old, completedAt: old, updatedAt: old },
   });
   const trigger = (thread: string, id: string, type: string, createdBy: string, creationSource: string) => ({
     id, threadId: thread, runId: thread + "-run", type, createdBy, creationSource,
@@ -83,7 +87,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
         providerThreads: more ? [] : [{ id: "provider-ref", appThreadId: id, driver: "codex",
           nativeThreadRef: { driver: "codex", strength: "strong", nativeId: nativeSession } }],
         turnItems: id === "thread-active" ? [
-          { ...item(id, id + "-run").item, completedAt: activeItemEnd },
+          { ...item(id, id + "-run").item, completedAt: activeItemEnd, input: activeItemInput },
           trigger(id, "typed", "user_message", "user", "web"),
           trigger(id, "mcp", "user_message", "user", "mcp"),
           trigger(id, "delivery", "notification", "", ""),
@@ -116,7 +120,13 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
     assert.ok(address && typeof address === "object");
+    const [captureModule, commandModule, inspectionModule] = await buildPolicies(scratch, [
+      [new URL("../capture.bend", import.meta.url), "capture.mjs"],
+      [new URL("../../harness/codex/receipt.bend", import.meta.url), "codex.mjs"],
+      [new URL("../../harness/codex/inspection.bend", import.meta.url), "inspection.mjs"],
+    ]);
     const env = { ...process.env, PLOW_T3_ORIGIN: "http://127.0.0.1:" + address.port,
+      PLOW_CAPTURE_MODULE: captureModule, PLOW_CODEX_MODULE: commandModule, PLOW_INSPECTION_MODULE: inspectionModule,
       PLOW_T3_READ_TOKEN_FILE: token, PLOW_CAPTURE_SCOPE: "fixture", PLOW_CAPTURE_STATE: state, PLOW_CAPTURE_SPOOL: spool };
     const capture = (lane: string) => new Promise<number | null>((resolve, reject) => {
       const child = spawn(process.execPath, [fileURLToPath(new URL("./read.ts", import.meta.url)), "--capture", lane, "--once"], { env, stdio: "inherit" });
@@ -189,13 +199,13 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.match(output, /thread-archived-run/);
     assert.match(output, /"sessionId":""/);
     assert.ok(output.includes('"sessionId":"' + nativeSession + '"'));
-    const triggers = output.trim().split("\n").map(line => JSON.parse(line))
-      .filter(row => row.kind === "t3_human_input" || row.kind === "t3_notification");
+    const rows = output.trim().split("\n").map(line => JSON.parse(line));
+    const triggers = rows.filter(row => row.kind === "t3_human_input" || row.kind === "t3_notification");
     assert.deepEqual(triggers.map(row => row.eventId).sort(), ["fixture:trigger:delivery", "fixture:trigger:typed"]);
     assert.ok(triggers.every(row => row.threadKey === "fixture:thread-active" && row.t3RunId === "thread-active-run"
       && row.startedMs === Date.parse(now)));
     assert.doesNotMatch(output, /private trigger input/);
-    const runs = output.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "t3_activity_run");
+    const runs = rows.filter(row => row.kind === "t3_activity_run");
     const traceLinks = new Set(runs.filter(row => row.run.codexTurnId).map(row => row.run.id + ":" + row.run.codexTurnId));
     assert.deepEqual([...traceLinks], ["thread-active-run:" + nativeTurn]);
     const recovered = runs.filter(row => row.run.id === "recovered");
@@ -216,11 +226,14 @@ test("T3 live head and durable opaque backfill advance independently", async () 
       readFileSync(join(spool, "t3", file), "utf8").trim().split("\n").map(line => JSON.parse(line)))
       .filter(row => row.kind === "operation" && row.eventId === "fixture:thread-active-thread-active-run");
     assert.equal(activeOperations().length, 1);
+    assert.equal(activeOperations()[0].toolInput, wrapped);
+    activeItemInput = inspection;
     activeItemEnd = new Date(Date.parse(old) + 1000).toISOString();
     active[0].updatedAt = new Date(Date.parse(now) + 2000).toISOString();
     assert.equal(await capture("live"), 0);
     const operations = activeOperations();
     assert.equal(operations.length, 2);
+    assert.deepEqual(new Set(operations.map(row => row.toolInput)), new Set([wrapped, inspection]));
     assert.equal(operations[0].revisionMs, operations[1].revisionMs);
     assert.notEqual(operations[0].completedMs, operations[1].completedMs);
   } finally {

@@ -3,7 +3,7 @@ import ./activity-spans.bend as S
 
 def same(repo: String, run: String, attempt: String, sha: String, record: S.Evidence) -> Bool:
   match record:
-    case S.Evidence{_,_,_,_,id,_,_,_,_,_,_,_,_,_,r,a,h,_}:
+    case S.Evidence{_,_,_,_,id,_,_,_,_,_,_,_,_,_,r,a,h,_,_}:
       Bool.and(String.eq(repo,r),Bool.and(String.eq(run,id),Bool.and(String.eq(attempt,a),String.eq(sha,h))))
 
 type Link is Data:
@@ -26,7 +26,7 @@ def exact(links: List<&2,S.Evidence>, +repo: String, +run: String, +attempt: Str
     case []: link
     case +row <> rest:
       match row:
-        case S.Evidence{_,kind,_,+thread,_,_,number,_,_,_,_,_,_,_,owner_repo,_,_,_}:
+        case S.Evidence{_,kind,_,+thread,_,_,number,_,_,_,_,_,_,_,owner_repo,_,_,_,_}:
           +direct = same(repo,run,attempt,sha,row)
           +through_pr = Bool.and(String.eq(kind,"t3_pr_link"),
             Bool.and(nonempty(pr),Bool.and(String.eq(pr,number),String.eq(repo,owner_repo))))
@@ -51,7 +51,7 @@ def resolve_attempt(valid: Bool, links: List<&2,S.Evidence>, repo: String, run: 
 def attempt_links(rows: List<&2,S.Evidence>, +links: List<&2,S.Evidence>, table: Map<&2,Link>) -> Map<&2,Link>:
   match rows:
     case []: table
-    case S.Evidence{_,_,_,_,+run,_,pr,_,_,_,_,_,_,_,+repo,+attempt,+sha,_} <> rest:
+    case S.Evidence{_,_,_,_,+run,_,pr,_,_,_,_,_,_,_,+repo,+attempt,+sha,_,_} <> rest:
       +binding = resolve_attempt(identity(repo,run,attempt,sha),links,repo,run,attempt,sha,pr)
       attempt_links(rest,links,Map.set(&2,Link,table,key(repo,run,attempt,sha),binding))
 
@@ -61,13 +61,13 @@ def binding(entry: Map<&2,Link> & Link) -> Link:
 
 def evidence(row: S.Evidence, table: Map<&2,Link>) -> Link:
   match row:
-    case S.Evidence{_,_,_,_,run,_,_,_,_,_,_,_,_,_,repo,attempt,sha,_}:
+    case S.Evidence{_,_,_,_,run,_,_,_,_,_,_,_,_,_,repo,attempt,sha,_,_}:
       binding(Map.get(Link,Unlinked{},table,key(repo,run,attempt,sha)))
 
 def linked(row: S.Evidence, match_link: Link, tail: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match row match_link:
-    case S.Evidence{src,kind,id,_,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job} Linked{thread}:
-      S.Evidence{src,kind,id,thread,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job} <> tail
+    case S.Evidence{src,kind,id,_,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job,_} Linked{thread}:
+      S.Evidence{src,kind,id,thread,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job,""} <> tail
     case _ _: tail
 
 def joined(rows: List<&2,S.Evidence>, +table: Map<&2,Link>, result: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
@@ -80,7 +80,7 @@ def join(rows: List<&2,S.Evidence>, links: List<&2,S.Evidence>, attempts: List<&
 
 def lane(record: S.Evidence, +lo: Nat, +hi: Nat, +tail: List<&2,S.Thread>) -> List<&2,S.Thread>:
   match record:
-    case S.Evidence{_,"github_actions_job",_,_,run,_,+name,+status,_,_,_,created,+start,end,repo,attempt,job_sha,job}:
+    case S.Evidence{_,"github_actions_job",_,_,run,_,+name,+status,_,_,_,created,+start,end,repo,attempt,job_sha,job,_}:
       +id = String.concat(["Job ",job," · ",repo," #",run,"/",attempt])
       +execute = Bool.pick(String,Bool.or(String.eq(status,"failure"),String.eq(status,"timed_out")),"Job failed","Job execution")
       +prefix = Bool.pick(String,Bool.not(String.is_empty(name)),String.append(name," · "),"")

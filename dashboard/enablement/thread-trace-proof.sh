@@ -130,6 +130,8 @@ jq -e --argjson start "$start" '
   [$spans[] | select(.name == "Command execution")] as $commands |
   ([.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | sort == ["Codex","GitHub Actions","T3"])
   and ($commands | length == 2 and all(.parentSpanId == $run))
+  and (call("command-a") | .name == "Command execution" and (attribute("plow.tool.input") | contains("nl -ba extract/alloy/config.txt | sed -n")))
+  and (call("command-b") | .name == "Command execution" and attribute("plow.tool.input") == null)
   and ([$spans[] | select(attribute("plow.source") == "codex_history")] | length == 4 and all(.parentSpanId == $run))
   and (call("call-local") | .name == "Rust test" and timing(12000; 30000)
     and attribute("plow.tool.name") == "exec_command" and attribute("plow.tool.input") == "cargo test")

@@ -4,11 +4,12 @@ import ./activity-ci.bend as CI
 import ./thread-trace.bend as Trace
 import ./thread-lifecycle.bend as Life
 import ./runtime/json.bend as W
+import ./runtime/pair.bend as P
 import ./runtime/transform-v1.bend as V
 
 type Receipt is Data:
   Missing{}
-  Current{record: S.Evidence}
+  Current{record: S.Evidence, input: P.TextClaim}
   Conflict{revision: Nat, kind: String, ownership: Maybe<&2,S.Evidence>}
 
 type Batch is Data:
@@ -19,13 +20,13 @@ def key(+left: String,right: String) -> String:
 
 def signature(item: S.Evidence) -> String:
   match item:
-    case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,_,revision,a,b,c,repo,attempt,sha,job}:
+    case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,_,revision,a,b,c,repo,attempt,sha,job,_}:
       String.concat([key(source,kind),key(id,thread),key(run,session),key(group,status),key(Nat.show(stamp),Nat.show(revision)),
         key(Nat.show(a),Nat.show(b)),key(Nat.show(c),repo),key(attempt,sha),job])
 
 def ownership_key(row: S.Evidence) -> String:
   match row:
-    case S.Evidence{_,_,_,_,run,_,pr,_,_,_,_,_,_,_,repo,attempt,sha,_}:
+    case S.Evidence{_,_,_,_,run,_,pr,_,_,_,_,_,_,_,repo,attempt,sha,_,_}:
       key(CI.key(repo,run,attempt,sha),pr)
 
 def agree(prior: Maybe<&2,S.Evidence>, next: S.Evidence) -> Maybe<&2,S.Evidence>:
@@ -33,20 +34,34 @@ def agree(prior: Maybe<&2,S.Evidence>, next: S.Evidence) -> Maybe<&2,S.Evidence>
     case None{}: None{}
     case Some{+row}: Bool.pick(Maybe<&2,S.Evidence>,String.eq(ownership_key(row),ownership_key(next)),Some{row},None{})
 
+def tool_input(row: S.Evidence) -> String:
+  match row:
+    case S.Evidence{"t3_history","operation",_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,input}: input
+    case _: ""
+
+def current(+row: S.Evidence) -> Receipt:
+  Current{row,P.text_claim(P.Absent{},tool_input(row))}
+
+def with_input(row: S.Evidence, input: P.TextClaim) -> S.Evidence:
+  match row:
+    case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,seen,revision,a,b,c,repo,attempt,sha,job,_}:
+      S.Evidence{source,kind,id,thread,run,session,group,status,stamp,seen,revision,a,b,c,repo,attempt,sha,job,P.text_value(input)}
+
 def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) -> Receipt:
   match prior:
-    case Missing{}: Current{record}
+    case Missing{}: current(record)
     case Conflict{+at,prior_kind,+ownership}:
       +witness = Bool.pick(Maybe<&2,S.Evidence>,Nat.is_eq(at,revision),agree(ownership,record),ownership)
-      Bool.pick(Receipt,Nat.is_lt(at,revision),Current{record},Conflict{at,prior_kind,witness})
-    case Current{+previous}:
+      Bool.pick(Receipt,Nat.is_lt(at,revision),current(record),Conflict{at,prior_kind,witness})
+    case Current{+previous,+input}:
       match previous:
-        case S.Evidence{_,_,_,_,_,_,_,_,_,_,+at,_,_,_,_,_,_,_}:
+        case S.Evidence{_,_,_,_,_,_,_,_,_,_,+at,_,_,_,_,_,_,_,_}:
           +ownership = Bool.pick(Maybe<&2,S.Evidence>,String.eq(kind,"github_actions_attempt"),
             agree(Some{previous},record),None{})
-          Bool.pick(Receipt,Nat.is_lt(at,revision),Current{record},
-            Bool.pick(Receipt,Bool.or(Nat.is_lt(revision,at),String.eq(signature(previous),signature(record))),
-              Current{previous},Conflict{revision,kind,ownership}))
+          Bool.pick(Receipt,Nat.is_lt(at,revision),current(record),
+            Bool.pick(Receipt,Nat.is_lt(revision,at),Current{previous,input},
+              Bool.pick(Receipt,String.eq(signature(previous),signature(record)),
+                Current{previous,P.text_claim(input,tool_input(record))},Conflict{revision,kind,ownership})))
 
 def update(entry: Map<&2, Receipt> & Receipt, id: String, record: S.Evidence, revision: Nat, kind: String) -> Map<&2, Receipt>:
   match entry:
@@ -54,7 +69,7 @@ def update(entry: Map<&2, Receipt> & Receipt, id: String, record: S.Evidence, re
 
 def entity(item: S.Evidence) -> String:
   match item:
-    case S.Evidence{source,+kind,id,_,run,_,_,_,_,_,_,first,_,_,repo,attempt,_,job}:
+    case S.Evidence{source,+kind,id,_,run,_,_,_,_,_,_,first,_,_,repo,attempt,_,job,_}:
       +action = Bool.or(String.eq(kind,"github_actions_job"),String.eq(kind,"github_actions_attempt"))
       +step = String.eq(kind,"github_actions_step")
       +job_key = key(repo,key(run,key(attempt,job)))
@@ -65,7 +80,7 @@ def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<
     case []: table
     case +item <> rest:
       match item:
-        case S.Evidence{source,+kind,+id,_,_,_,_,_,stamp,seen,revision,_,_,_,_,_,_,_}:
+        case S.Evidence{source,+kind,+id,_,_,_,_,_,stamp,seen,revision,_,_,_,_,_,_,_,_}:
           +identity = entity(item)
           +valid = Bool.and(Bool.not(Bool.or(String.is_empty(id),String.is_empty(kind))),
             Bool.and(Nat.is_le(stamp,limit),Nat.is_le(seen,observed)))
@@ -98,7 +113,7 @@ def selected(items: List<&2, Receipt>, +rows: List<&2, S.Evidence>,
     +conflicts: Nat, +lifecycle_disputed: Bool, +ci_disputed: Bool, +ownership_disputed: Bool) -> Indexed:
   match items:
     case []: Indexed{rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed}
-    case Current{row} <> rest: selected(rest,row <> rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
+    case Current{row,input} <> rest: selected(rest,with_input(row,input) <> rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
     case Conflict{_,+kind,_} <> rest: selected(rest,rows,Nat.add(conflicts,1n),
       Bool.or(lifecycle_disputed,lifecycle_kind(kind)),Bool.or(ci_disputed,ci_kind(kind)),Bool.or(ownership_disputed,ownership_kind(kind)))
     case Missing{} <> rest: selected(rest,rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
@@ -114,7 +129,7 @@ def classified(rows: List<&2, S.Evidence>, +kind: String, +matches: List<&2,S.Ev
     case []: List.reverse(&2,S.Evidence,matches)
     case +row <> rest:
       match row:
-        case S.Evidence{_,label,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+        case S.Evidence{_,label,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
           classified(rest,kind,Bool.pick(List<&2,S.Evidence>,String.eq(label,kind),row <> matches,matches))
 
 def classifiers(rows: List<&2, S.Evidence>, kind: String) -> List<&2, S.Evidence>:
@@ -131,7 +146,7 @@ def batches(rows: List<&2, S.Evidence>, +table: Map<&2, Batch>) -> Map<&2, Batch
     case []: table
     case +row <> rest:
       match row:
-        case S.Evidence{_,+kind,_,+id,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+        case S.Evidence{_,+kind,_,+id,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
           +valid = Bool.and(Bool.not(String.is_empty(id)),Bool.or(String.eq(kind,"run"),String.eq(kind,"operation")))
           batches(rest,Bool.pick(Map<&2,Batch>,valid,
             collect(Map.get(Batch,Batch{id,[],[]},table,id),id,kind,row),table))
@@ -162,7 +177,7 @@ def thread_before(a: S.Thread,b: S.Thread) -> Bool:
 def clock_gaps(runs: List<&2, S.Evidence>, +lo: Nat, +hi: Nat) -> Nat:
   match runs:
     case []: 0n
-    case S.Evidence{_,_,_,_,_,_,_,_,+stamp,_,_,r,+s,e,_,_,_,_} <> rest:
+    case S.Evidence{_,_,_,_,_,_,_,_,+stamp,_,_,r,+s,e,_,_,_,_,_} <> rest:
       +unknown = Bool.or(Bool.not(S.valid(r,s)),Bool.not(S.valid(s,e)))
       +in_window = Bool.and(Nat.is_ge(stamp,lo),Nat.is_lt(stamp,hi))
       Nat.add(Bool.pick(Nat,Bool.and(unknown,in_window),1n,0n),clock_gaps(rest,lo,hi))
