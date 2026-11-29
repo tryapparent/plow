@@ -26,10 +26,20 @@ overview_query plow-overview 11 overview-share-day 63 "" now-24h |
   jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
 overview_query plow-overview 12 overview-runtime | jq -e '
   .Category == ["CI","CI","Command execution","Provider run","Tool activity"]
-  and .Path == ["Job execution","Job queue","Commands","Run time","Tool call"]
+  and .Path == ["Job execution","Job queue","24-hour total","Run time","Tool call"]
   and .Runtime == [36,7,48,12,15] and ._color == [2,2,1,0,3]
   and .Intervals == [2,2,6,3,3] and ._category[2] == "436f6d6d616e6420657865637574696f6e"
 ' > /dev/null
+overview_query plow-overview 14 overview-command-breakdown | jq -e '
+  .Rank == [1,2,3,4]
+  and .Category == ["Compound shell invocation","GitHub Actions operation","Git inspection","File inspection"]
+  and .Runtime == [54000,26000,8000,3000] and .Executions == [2,1,1,1]
+  and .Threads == ["2 / 10","1 / 10","1 / 10","1 / 10"]
+  and .Coverage == ["Partial","Partial","Partial","Partial"]
+  and ._selection[0] == "41:Compound shell invocation"
+' > /dev/null
+overview_query plow-overview 14 overview-command-breakdown-before-ranking 56 |
+  jq -e 'length == 0' > /dev/null
 overview_query plow-overview 13 overview-threads | jq -e '
   .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown","fixture-b","fixture-missing"]
   and .Thread == ["Fixture thread","Fixture thread","Fixture thread · Ongoing","Fixture thread without a phase · Status unknown","Fixture thread · Ongoing","Fixture thread missing a start · Timing unknown"]
