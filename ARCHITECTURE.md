@@ -9,7 +9,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`extract/readers/`](extract/readers/README.md), and the telemetry services in [`platform/legacy/`](platform/legacy/README.md) |
 | `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](transform/cli/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | [PostgreSQL publication and read interface](load/README.md) |
-| `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [runtime ranking candidate](dashboard/README.md), [legacy Grafana views](dashboard/legacy/README.md), [Grafana SDK datasource](dashboard/datasource/README.md), and [`dashboard/access/`](dashboard/access/README.md) |
+| `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [Overview, Runtime ranking, and Plow health](dashboard/README.md) and [protected Grafana access](dashboard/access/README.md) |
 | `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
 | `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Restate and ETL Compose assembly](platform/README.md), [legacy Compose](platform/legacy/compose.yaml), and [`platform/verification/`](platform/verification/) |
 
@@ -24,10 +24,9 @@ Codex rollouts, T3 evidence, GitHub CI → Alloy → Loki
 Live Codex OTLP spans                 → Alloy → Tempo
 Host and collector metrics            → Alloy → Mimir
 
-Grafana / Grafana MCP → Plow datasource → bounded evidence reads → Bend2 → results
+Grafana / Grafana MCP → PostgreSQL published views
+Plow health           → Loki collector reports
 ```
-
-The [Activity dashboard](dashboard/legacy/README.md#activity) shows run, tool, and CI timing. The [historical run policy](transform/cli/README.md) pairs Codex tool requests and results and preserves missing or ambiguous endpoints. The optional Activity refresh publishes prepared summaries to Loki. The [Most-read files panel](dashboard/legacy/README.md#activity) uses structured T3 provider-log evidence when the local receiver is configured. The [Codex trace view](dashboard/legacy/traces.md) reads native OTLP spans from Tempo.
 
 ## Target ETL data flow
 
@@ -48,7 +47,7 @@ Sources → Extract / Alloy → Loki evidence
                            Dashboard
 ```
 
-The Restate handler uses a bounded Loki reference and retries if the acknowledged evidence is temporarily unavailable. The [Extract readback interface](extract/README.md#evidence-readback) supplies exact references, and a replayable scan reconciles missed triggers. Tree-sitter supplies syntax facts when needed. Bend2 decides which actions and clocks the evidence supports. Tempo supplies native trace detail, and Mimir can supply context when the execution host is verified.
+The Restate handler uses a bounded Loki reference and retries if the acknowledged evidence is temporarily unavailable. The [Extract readback interface](extract/README.md#evidence-readback) supplies exact references, and a replayable scan reconciles missed triggers. Tree-sitter supplies syntax facts when needed. Bend2 decides which actions and clocks the evidence supports. Alloy also sends native traces to Tempo and host metrics to Mimir.
 
 Load publishes a snapshot with its source cutoff, coverage, and policy revision in one transaction. Stable execution identities make repeated publication safe. Refresh rolling snapshots when new evidence arrives and as records age out. Grafana reads the prepared ranking and opens execution evidence through source references.
 
