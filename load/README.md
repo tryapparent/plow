@@ -64,7 +64,7 @@ Run `node load/postgres/publish.ts publish-thread-traces` with Transform's versi
 
 Use `plow_read.thread_trace_publication` for the window, cutoff, publication clock and collection coverage. Use `plow_read.thread_trace_threads` for the count of unknown timings per scoped thread key. Read overlapping intervals and parent IDs from `plow_read.thread_trace_spans`, keyed by `thread_key` and `id`. PostgreSQL readers see one complete publication throughout a single query.
 
-Prepared spans can include `toolName` (up to 128 UTF-8 bytes) and `toolInput` (up to 2,048 UTF-8 bytes). Extract and Transform supply the safe tool details. The read view exposes `tool_name` and `tool_input` as text. Existing publications and spans with missing details read as empty strings in the new columns. Apply the additive migration with `migrate.sh --schema-only` before updating the worker and Dashboard reader.
+The read view exposes a structured `classification` field (128 UTF-8 bytes) when supplied by Transform. Prepared spans can include `toolName` (up to 128 UTF-8 bytes) and `toolInput` (up to 2,048 UTF-8 bytes). Extract and Transform supply the safe tool details. The read view exposes `tool_name` and `tool_input` as text. Existing publications and spans with missing details read as empty strings in the new columns. Apply the additive migration with `migrate.sh --schema-only` before updating the worker and Dashboard reader.
 
 ## Candidate and migrations
 

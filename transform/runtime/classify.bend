@@ -191,27 +191,34 @@ def process_io(+input: String, fallback: String) -> String:
   Bool.pick(String, String.eq(input, "write_stdin (empty input)"), "Wait for process output",
     Bool.pick(String, String.eq(input, "write_stdin (input redacted)"), "Write to process input", fallback))
 
-def exec_call(+input: String, +fallback: String) -> String:
-  Bool.pick(String, String.starts_with(input, "exec_command: "),
-    shell_call(String.drop(input, 14n), "Shell command"), process_io(input, fallback))
+type CodexLabel is Data:
+  CodexLabel{name: String, classification: String}
 
-def codex_label(shell: Bool, stdin: Bool, wrapper: Bool, +input: String, +fallback: String) -> String:
+def call_label(+classification: String, fallback: String) -> CodexLabel:
+  CodexLabel{Wire.prefer(classification,fallback),classification}
+
+def exec_call(+input: String, fallback: String) -> CodexLabel:
+  Bool.pick(CodexLabel, String.starts_with(input, "exec_command: "),
+    call_label(shell_call(String.drop(input, 14n), ""), "Shell command"),
+    call_label(process_io(input, ""), fallback))
+
+def codex_label(shell: Bool, stdin: Bool, wrapper: Bool, +input: String, leaf: String, +fallback: String) -> CodexLabel:
   match shell stdin wrapper:
-    case True{} _ _: shell_call(input, "Shell command")
-    case _ True{} _: process_io(input, "Process input/output")
+    case True{} _ _: call_label(shell_call(input, ""), "Shell command")
+    case _ True{} _: call_label(process_io(input, ""), "Process input/output")
     case _ _ True{}: exec_call(input, fallback)
-    case _ _ _: fallback
+    case _ _ _: call_label(tool_category("",leaf), fallback)
 
 def tool_leaf(+tool: String) -> String:
   Bool.pick(String, String.starts_with(tool, "functions."), String.drop(tool, 10n),
     Bool.pick(String, String.starts_with(tool, "unified_exec."), String.drop(tool, 13n), tool))
 
-def codex_call(+tool: String, input: String) -> String:
+def codex_call(+tool: String, input: String) -> CodexLabel:
   +leaf = tool_leaf(tool)
   +shell = Bool.or(String.eq(leaf, "exec_command"), String.eq(leaf, "shell_command"))
   +stdin = String.eq(leaf, "write_stdin")
   +wrapper = String.eq(leaf, "exec")
-  codex_label(shell, stdin, wrapper, input, Wire.prefer(tool_category("", leaf), Wire.prefer(tool, "Codex tool call")))
+  codex_label(shell, stdin, wrapper, input, leaf, Wire.prefer(tool, "Codex tool call"))
 
 def receipt_category(tool: String, actions: List<&2, Wire.Value>) -> String:
   tool_category(action_categories(actions), tool)

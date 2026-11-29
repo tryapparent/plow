@@ -44,7 +44,8 @@ SELECT publication.window_start_ms, publication.cutoff_ms, publication.partial, 
        coalesce((SELECT jsonb_agg(to_jsonb(span)) FROM (
            SELECT source_span.id, parent, name, source, evidence_id AS "evidenceId", status, start_ms AS start, end_ms AS "end", url,
                   coalesce(to_jsonb(source_span)->>'tool_name', '') AS "toolName",
-                  coalesce(to_jsonb(source_span)->>'tool_input', '') AS "toolInput"
+                  coalesce(to_jsonb(source_span)->>'tool_input', '') AS "toolInput",
+                  coalesce(to_jsonb(source_span)->>'classification', '') AS classification
            FROM visible
            JOIN plow_read.thread_trace_spans AS source_span ON source_span.thread_key = $1 AND source_span.id = visible.id
            LIMIT 1001
