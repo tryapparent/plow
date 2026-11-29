@@ -15,12 +15,20 @@ test("compiled overview publishes per-thread work share and observed active life
   const dir = mkdtempSync(parent ? join(parent, "overview-") : "/tmp/apparent-dev-plow-overview-test-");
   try {
     execFileSync(process.execPath, [cli, "--compile-overview", dir], { timeout: 90_000 });
-    const overview = (evidence: unknown[], partial = false) => execFileSync(process.execPath, [cli], {
-      input: JSON.stringify({ mode: "transform-overview-v1", cutoffMs: cutoff, partial, evidence }),
-      env: { ...process.env, PLOW_OVERVIEW_MODULE: join(dir, "overview-v1.mjs") },
-      encoding: "utf8",
-      timeout: 30_000,
-    });
+    const overview = (evidence: unknown[], partial = false) => {
+      const input = JSON.stringify({ mode: "transform-overview-v1", cutoffMs: cutoff, partial, evidence });
+      const output = execFileSync(process.execPath, [cli], {
+        input, encoding: "utf8", timeout: 30_000,
+        env: { ...process.env, PLOW_OVERVIEW_MODULE: join(dir, "overview-v1.mjs") },
+      });
+      const binary = process.env.PLOW_TRANSFORM_BINARY;
+      if (!binary) return output;
+      const native = execFileSync(binary, ["+RTS", "--threads", "2", "-RTS"], {
+        input, encoding: "utf8", timeout: 30_000,
+      });
+      assert.deepEqual(JSON.parse(native), JSON.parse(output));
+      return native;
+    };
     const receipt = (source: string, record: { eventId: string; timestampMs: number; [key: string]: unknown }) => ({
       reference: { version: 1, labels: { plow_source: source }, timestampNs: String(record.timestampMs) + "000000",
         lineSha256: createHash("sha256").update(JSON.stringify(record)).digest("hex") }, record,
