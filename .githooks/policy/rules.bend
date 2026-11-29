@@ -71,10 +71,9 @@ def node_inputs() -> List<&2, String>:
   ["package.json", "package-lock.json", "tooling/bend.ts", "tooling/verification.bend", "tooling/verify.ts", "tooling/check-boundaries.ts"]
 
 def grafana_inputs() -> List<&2, String>:
-  ["dashboard/access/gateway.mjs", "transform/cli/main.ts", "transform/enablement/policy.sh",
-    "transform/runtime/classify.bend", "transform/runtime/json.bend", "tooling/bend.ts", ".dockerignore",
-    "public/assets/youngserif.woff2", "public/assets/source-serif-4.woff2", "public/assets/youngserif-ofl.txt",
-    "public/assets/source-serif-4-ofl.txt", "public/assets/field.jpg"]
+  [".dockerignore", "transform/cli/main.ts", "transform/enablement/policy.sh", "tooling/bend.ts",
+    "platform/legacy/tempo.yaml", "public/assets/plow-cream.png", "public/assets/youngserif.woff2",
+    "public/assets/youngserif-ofl.txt", "public/assets/field.jpg"]
 
 def stream_inputs(scope: String) -> List<&2, String>:
   match scope:
@@ -83,14 +82,16 @@ def stream_inputs(scope: String) -> List<&2, String>:
       node_inputs())
     case "transform": node_inputs()
     case "load": ["package.json"]
-    case "dashboard": grafana_inputs()
+    case "dashboard": List.append(&2, String,
+      ["platform/legacy/compose.yaml", "platform/legacy/loki.yaml", "extract/alloy/", "load/enablement/deploy/compose.yaml"],
+      grafana_inputs())
     case "platform": List.append(&2, String,
       ["infra/", "verify/", "compose.yaml", "extract/alloy/", "extract/handoff.ts", "extract/loki.ts", "extract/syntax.ts",
         "extract/harness/wire.ts", "extract/readers/Dockerfile", "extract/readers/fixture.ts", "extract/readers/capture.bend",
         "extract/readers/history.bend", "extract/readers/project.bend", "extract/readers/turn.bend", "extract/readers/t3/history.ts",
         "extract/readers/t3/read.ts", "extract/readers/t3/observations.ts", "extract/readers/thread.bend",
         "transform/runtime/", "transform/overview/", "load/postgres/migrations/", "load/postgres/publish.ts",
-        "load/enablement/deploy/", "dashboard/deploy/", "dashboard/dashboards/", "dashboard/datasource/", "dashboard/legacy/",
+        "load/enablement/deploy/", "dashboard/deploy/", "dashboard/dashboards/", "dashboard/access/gateway.mjs",
         "dashboard/enablement/verify.sh", "dashboard/enablement/grafana-mcp.ts"],
       List.append(&2, String, node_inputs(), grafana_inputs()))
     case "public": [".gitattributes"]
