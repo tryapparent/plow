@@ -7,7 +7,7 @@ project="plow-access-${job,,}"
 export PLOW_ACCESS_IMAGE="$project:local"
 export PLOW_TAILNET_ORIGIN=https://candidate.example.ts.net:19480
 compose() {
-  docker compose -p "$project" -f infra/lgtm/compose.yaml -f infra/access/compose.yaml "$@"
+  docker compose -p "$project" -f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml "$@"
 }
 cleanup() {
   status=$?
@@ -27,10 +27,10 @@ compose build grafana-mcp
 compose up -d --build --wait --wait-timeout 120
 first=$(compose ps -q grafana)
 [[ -z $(docker inspect --format '{{range .NetworkSettings.Ports}}{{if .}}{{.}}{{end}}{{end}}' "$first") ]]
-node --test infra/access/access.test.mjs
+node --test dashboard/access/access.test.mjs
 compose up -d --no-build --wait --wait-timeout 120
 [[ "$first" == "$(compose ps -q grafana)" ]]
-PLOW_ACCESS_REAPPLY=1 node --test infra/access/access.test.mjs
+PLOW_ACCESS_REAPPLY=1 node --test dashboard/access/access.test.mjs
 printf 'Candidate startup and reapply retained the Grafana container, Viewer and fixture query.\n'
 
 export PLOW_MCP_TOKEN_FILE="$PLOW_LGTM_WORKDIR/mcp/token"
@@ -53,5 +53,5 @@ grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"
 bash dashboard/enablement/verify.sh --mcp-probe "$PLOW_LGTM_WORKDIR/query.json" \
   "$PLOW_LGTM_WORKDIR/direct.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact \
-  -p "$project" -f infra/lgtm/compose.yaml -f infra/access/compose.yaml
+  -p "$project" -f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml
 rm -- "$PLOW_MCP_TOKEN_FILE"

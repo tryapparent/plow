@@ -1,4 +1,4 @@
 /.plow/
 /.barnacles/
 /node_modules/
-/infra/access/node_modules/
+/dashboard/access/node_modules/

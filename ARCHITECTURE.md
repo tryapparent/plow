@@ -9,7 +9,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`extract/readers/`](extract/readers/README.md), and the telemetry services in [`infra/lgtm/`](infra/lgtm/README.md) |
 | `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](analyze/policy/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | [PostgreSQL publication and read interface](load/README.md) |
-| `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [runtime ranking candidate](dashboard/README.md), [legacy Grafana views](dashboard/legacy/README.md), [Grafana SDK datasource](dashboard/datasource/README.md), and [`infra/access/`](infra/access/README.md) |
+| `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [runtime ranking candidate](dashboard/README.md), [legacy Grafana views](dashboard/legacy/README.md), [Grafana SDK datasource](dashboard/datasource/README.md), and [`dashboard/access/`](dashboard/access/README.md) |
 | `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
 | `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Restate and ETL Compose assembly](platform/README.md), [legacy root Compose](compose.yaml), and [`platform/verification/`](platform/verification/) |
 

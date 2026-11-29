@@ -24,7 +24,7 @@ Include [etl.compose.yaml](deploy/etl.compose.yaml) in the loopback assembly alo
 
 Both password files must be readable by the candidate container. Grafana loads the reader password from a mounted file and stores it in the provisioned datasource's secure settings. Give the database login the Load reader role and view grants only. Grafana requires sign-in. Use Viewer access for dashboard readers. Source receipts are for authorized, private use.
 
-The existing [Activity, historical runs and trace provision](legacy/README.md), [backend datasource](datasource/README.md), and [access gateway](../infra/access/README.md) remain on their existing rollout during the staged migration.
+The existing [Activity, historical runs and trace provision](legacy/README.md), [backend datasource](datasource/README.md), and [access gateway](access/README.md) remain on their existing rollout during the staged migration.
 
 ## Grafana MCP
 
