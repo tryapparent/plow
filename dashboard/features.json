@@ -2,6 +2,13 @@
   "stream": "Dashboard",
   "features": [
     {
+      "id": "plow-theme",
+      "name": "Plow dashboard theme",
+      "entryPoint": "Open Overview with the Plow theme selected.",
+      "expectedResult": "Dashboard cards use Deep brown on the Ink canvas.",
+      "verification": "dashboard/enablement/verification.json"
+    },
+    {
       "id": "protected-delivery",
       "name": "Automatic protected Dashboard delivery",
       "entryPoint": "Merge a Dashboard change and let the Clanker delivery timer run once the Dashboard CI job on main passes.",

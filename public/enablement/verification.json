@@ -10,6 +10,12 @@
       "verifies": "Repeatable packaging, deployment from the packaged owner Compose file, the homepage, brand page, public assets, and reapplication with the same container and port."
     },
     {
+      "name": "Brand palette swatch",
+      "command": "See public/enablement/README.md for packaging and serving the site on an isolated loopback port.",
+      "requires": ["Packaged loopback site", "Web browser"],
+      "verifies": "Open /brand/#color at desktop and phone widths. Confirm the Deep brown swatch computes to #241A12 and is labeled Dark dashboard cards. Check that Ink identifies the dark dashboard canvas."
+    },
+    {
       "name": "Public delivery",
       "command": "PLOW_SITE_VERIFY_ORIGIN=https://plow.tryapparent.com bash public/enablement/verify.sh",
       "requires": ["The loopback check prerequisites", "HTTPS access to the public hostname"],
