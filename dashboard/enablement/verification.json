@@ -1,6 +1,12 @@
 {
   "recipes": [
     {
+      "name": "Verified protected Dashboard delivery",
+      "command": "systemctl --user start plow-dashboard-delivery.service",
+      "evidence": "The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open the provisioned Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged.",
+      "fixture": "dashboard/README.md#protected-deployment"
+    },
+    {
       "name": "Runtime ranking and source evidence on loopback",
       "command": "bash dashboard/enablement/verify.sh",
       "evidence": "Provisioned Grafana routes and Viewer and Grafana MCP frame parity against synthetic PostgreSQL rows, including rank order, coverage, cutoff, an empty publication, pinned source identity and Compose reapply.",

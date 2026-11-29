@@ -1,0 +1,91 @@
+set -euo pipefail
+umask 077
+
+: "${PLOW_LGTM_WORKDIR:?Set the existing Grafana runtime directory}"
+: "${PLOW_GRAFANA_SOURCE:?Set the canonical Plow checkout}"
+[[ $(stat -c '%u:%a' "$PLOW_LGTM_WORKDIR") == "$(id -u):700" ]]
+[[ $(git -C "$PLOW_GRAFANA_SOURCE" remote get-url origin) =~ ^(git@github\.com:|https://github\.com/)tryapparent/plow(\.git)?$ ]]
+case "${1:-}" in
+  ""|--check) ;;
+  *) exit 2 ;;
+esac
+
+exec 8>"$PLOW_LGTM_WORKDIR/dashboard-delivery.lock"
+flock -n 8 || exit 0
+git -C "$PLOW_GRAFANA_SOURCE" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
+main=$(git -C "$PLOW_GRAFANA_SOURCE" rev-parse refs/remotes/origin/main)
+runs=$(gh run list --repo tryapparent/plow --workflow repository-policy.yml --event push \
+  --branch main --status completed --limit 20 --json databaseId,headSha)
+revision=
+while IFS=$'\t' read -r run candidate; do
+  [[ $run =~ ^[0-9]+$ && $candidate =~ ^[0-9a-f]{40}$ ]] || exit 1
+  git -C "$PLOW_GRAFANA_SOURCE" merge-base --is-ancestor "$candidate" "$main" || continue
+  jobs=$(gh run view "$run" --repo tryapparent/plow --json jobs)
+  if jq -e 'any(.jobs[]; .name == "dashboard / dashboard" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+    revision=$candidate
+    break
+  fi
+done < <(jq -r '.[] | [.databaseId,.headSha] | @tsv' <<< "$runs")
+[[ -n $revision ]] || { printf '%s\n' 'No verified Dashboard release found.'; exit 0; }
+
+image="plow-grafana-greenfield:${revision:0:12}"
+printf 'Dashboard %.40s passed https://github.com/tryapparent/plow/actions/runs/%s\n' "$revision" "$run"
+[[ ${1:-} != --check ]] || exit 0
+
+: "${PLOW_TAILNET_VIEWER:?Set the existing Tailscale Viewer}"
+: "${PLOW_TAILNET_ORIGIN:?Set the existing protected origin}"
+[[ $PLOW_TAILNET_ORIGIN =~ ^https://[a-zA-Z0-9.-]+:([0-9]+)$ ]]
+export PLOW_TAILNET_HTTPS_PORT="${BASH_REMATCH[1]}"
+export PLOW_GRAFANA_PORT=0 PLOW_ACCESS_IMAGE="$image"
+
+current=$(docker inspect --format '{{.Config.Image}}' plow-grafana-grafana-1)
+if [[ $current != "$image" ]]; then
+  [[ $current =~ ^plow-grafana-greenfield:([0-9a-f]{12})$ ]]
+  installed=$(git -C "$PLOW_GRAFANA_SOURCE" rev-parse --verify "${BASH_REMATCH[1]}^{commit}")
+  if ! git -C "$PLOW_GRAFANA_SOURCE" merge-base --is-ancestor "$installed" "$revision"; then
+    printf 'Protected Grafana already uses a newer or different release %.40s\n' "$installed"
+    exit 0
+  fi
+fi
+
+receipt="$PLOW_LGTM_WORKDIR/dashboard-delivered"
+health=$(docker inspect --format '{{.State.Health.Status}}' plow-grafana-grafana-1)
+if [[ $current == "$image" && $health == healthy && -f $receipt && $(<"$receipt") == "$revision" ]]; then exit 0; fi
+
+[[ $(docker inspect --format '{{.State.Health.Status}}' plow-load-postgres-1) == healthy ]] || {
+  printf '%s\n' 'Load PostgreSQL must be healthy before protected Dashboard deployment.' >&2
+  exit 1
+}
+
+if [[ $current != "$image" || $health != healthy ]]; then
+  releases="$PLOW_LGTM_WORKDIR/releases"
+  release="$releases/$revision"
+  mkdir -p "$releases"
+  if [[ ! -d $release ]]; then
+    staging=$(mktemp -d "$releases/.dashboard-XXXXXX")
+    trap 'rm -rf -- "$staging"' EXIT
+    git -C "$PLOW_GRAFANA_SOURCE" archive "$revision" | tar -xp -C "$staging"
+    mv -T "$staging" "$release"
+    trap - EXIT
+  fi
+  "$HOME/.local/bin/t3-build" -- bash "$release/platform/enablement/deploy/legacy.sh" --access
+fi
+
+viewer() {
+  curl -fsS --max-time 10 --unix-socket "$PLOW_LGTM_WORKDIR/access-tailnet.sock" \
+    -H "X-Forwarded-Host: ${PLOW_TAILNET_ORIGIN#https://}" \
+    -H "Tailscale-User-Login: $PLOW_TAILNET_VIEWER" "$@"
+}
+viewer http://localhost/app/api/user | jq -e '.isGrafanaAdmin == false' >/dev/null
+viewer http://localhost/app/api/user/orgs | jq -e 'length == 1 and .[0].role == "Viewer"' >/dev/null
+viewer http://localhost/app/api/dashboards/uid/plow-overview |
+  jq -e '.meta.provisioned and .dashboard.uid == "plow-overview"' >/dev/null
+viewer -H 'Content-Type: application/json' --data-binary \
+  '{"from":"now-24h","to":"now","queries":[{"refId":"A","datasource":{"uid":"plow-runtime-postgres","type":"postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT EXISTS (SELECT 1 FROM plow_read.latest_overview) AS published"}]}' \
+  http://localhost/app/api/ds/query | jq -e '.results.A.status == 200 and .results.A.frames[0].data.values == [[true]]' >/dev/null
+
+temporary=$(mktemp "$receipt.XXXXXX")
+trap 'rm -f -- "$temporary"' EXIT
+printf '%s\n' "$revision" >"$temporary"
+mv -fT "$temporary" "$receipt"
+printf 'Delivered Dashboard %.40s and verified the Viewer publication query.\n' "$revision"

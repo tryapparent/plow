@@ -1,0 +1,12 @@
+[Unit]
+Description=Deploy the verified Plow Dashboard release
+After=docker.service plow-access.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/plow-access/runtime.env
+Environment=PLOW_GRAFANA_SOURCE=%h/Projects/github.com/tryapparent/plow
+Environment=PLOW_TAILNET_SUDO=true
+ExecStart=/bin/bash %h/.local/share/plow-dashboard-delivery/release.sh
+TimeoutStartSec=20min
+UMask=0077
