@@ -18,6 +18,15 @@ jq -e '
   and any(.dashboard.links[]; .title == "Activity" and .keepTime)
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
+  and (.dashboard.panels as $panels |
+    ($panels[] | select(.id == 13)) as $timeline |
+    ($panels[] | select(.id == 15)) as $share |
+    $share.datasource.uid == "-- Dashboard --" and $share.targets[0].panelId == $timeline.id
+    and $share.targets[0].withTransforms == false
+    and $share.options.xField == "Phase" and $share.options.colorByField == "Phase"
+    and ($timeline.fieldConfig.defaults.mappings ==
+      ($share.fieldConfig.overrides[] | select(.matcher.options == "Phase") |
+        .properties[] | select(.id == "mappings") | .value)))
 ' "$job/plow-overview.json" > /dev/null
 jq -e '.meta.provisioned and .meta.folderTitle == "Drill-downs"' "$job/plow-runtime-breakdown.json" > /dev/null
 
@@ -50,7 +59,20 @@ overview_query plow-overview 13 overview-threads | jq -e '
   and .Phase == ["admission","provider","provider",null,"waiting_for_approval",null]
   and (.time[1] > .timeend[0]) and (.time[4] < .timeend[4])
   and .time[3] == .timeend[3] and .time[5] == .timeend[5]
+  and .Minutes[0:4] == [5,11,7,null] and .Minutes[5] == null
+  and (.Minutes[4] > 0 and .Minutes[4] < 1)
+  and (.Share[1] + .Share[2] > 0.75 and .Share[1] + .Share[2] < 0.79)
+  and (.Share | map(select(. != null)) | add | . > 0.999999 and . < 1.000001)
+  and .Share[3] == null and .Share[5] == null
 ' > /dev/null
+clip_start=$(jq -er '.results.A.frames[0].data.values[0][1] + 60000' "$job/overview-threads.json")
+overview_query plow-overview 13 overview-threads-clipped 63 "" "$clip_start" |
+  jq -e '
+    .Phase == ["provider","provider",null,"waiting_for_approval",null]
+    and (.Minutes[0] > 9.99 and .Minutes[0] < 10.01)
+    and .Minutes[1:3] == [7,null]
+    and (.Share | map(select(. != null)) | add | . > 0.999999 and . < 1.000001)
+  ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
   .Operation == ["Command execution","verify · Job execution","Tool call","Provider run","verify · Job queue","Unmeasured operation"]
   and .Runtime == [2880000,2160000,900000,720000,420000,null] and .Intervals == [6,2,3,3,2,1]
