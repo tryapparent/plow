@@ -136,23 +136,23 @@
                   "steps": [
                     {
                       "value": null,
-                      "color": "#B0C98A"
+                      "color": "semi-dark-green"
                     },
                     {
                       "value": 1,
-                      "color": "#E1B16B"
+                      "color": "purple"
                     },
                     {
                       "value": 2,
-                      "color": "#A4C8DF"
+                      "color": "blue"
                     },
                     {
                       "value": 3,
-                      "color": "#BFAED3"
+                      "color": "text"
                     },
                     {
                       "value": 4,
-                      "color": "#C7B7A5"
+                      "color": "text"
                     }
                   ]
                 }
@@ -170,7 +170,7 @@
                 "value": [
                   {
                     "title": "Zoom into category",
-                    "url": "/d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}&var-category=${__data.fields[\"_category\"]}",
+                    "url": "d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}&var-category=${__data.fields[\"_category\"]}",
                     "targetBlank": false
                   }
                 ]

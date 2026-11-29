@@ -152,7 +152,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT category AS \"Category\", operation AS \"Operation\", runtime_ms AS \"Runtime\", execution_count AS \"Intervals\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n  AND (category, operation) <> ('Outside runs', 'Between recorded runs')\nORDER BY runtime_ms DESC NULLS LAST, category, operation"
+          "rawSql": "SELECT category AS \"Category\", operation AS \"Operation\", runtime_ms AS \"Runtime\", execution_count AS \"Intervals\",\n       snapshot_id::text AS \"_snapshot\", encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n  AND (category, operation) <> ('Outside runs', 'Between recorded runs')\nORDER BY runtime_ms DESC NULLS LAST, category, operation"
         }
       ],
       "description": "Measured runtime and interval counts from the selected overview publication.",
@@ -171,6 +171,41 @@
               {
                 "id": "unit",
                 "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byNames",
+              "options": {
+                "names": [
+                  "_snapshot",
+                  "_category"
+                ]
+              }
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Category"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Zoom into category",
+                    "targetBlank": false,
+                    "url": "d/plow-runtime-breakdown/runtime-breakdown?var-overview=${__data.fields[\"_snapshot\"]}&var-category=${__data.fields[\"_category\"]}"
+                  }
+                ]
               }
             ]
           }
