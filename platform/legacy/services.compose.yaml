@@ -5,7 +5,7 @@ x-capture: &capture
   image: ${PLOW_CAPTURE_IMAGE:-plow-capture:local}
   build:
     context: ../..
-    dockerfile: extract/readers/Dockerfile
+    dockerfile: extract/enablement/Dockerfile
     target: capture
   restart: ${PLOW_LGTM_RESTART:-no}
 
