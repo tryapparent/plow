@@ -45,8 +45,8 @@ def label(found: Map<&2,P.TextClaim> & P.TextClaim, partial: Bool) -> String:
 
 def append(+name: String, source: String, id: String, thread: String, +req: Nat,
     prior: Nat, valid: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  +span = S.Evidence{source,"t3_inter_run",id,thread,"","",name,"",req,0n,0n,0n,prior,req,"","","",""}
-  Bool.pick(List<&2,S.Evidence>,Bool.and(valid,W.named(name)),span <> out,out)
+  Bool.pick(List<&2,S.Evidence>,Bool.and(valid,W.named(name)),
+    S.Evidence{source,"t3_inter_run",id,thread,"","",name,"",req,0n,0n,0n,prior,req,"","","",""} <> out,out)
 
 def collect(rows: List<&2,S.Evidence>, +events: Map<&2,P.TextClaim>, +owner: String, +busy_until: Nat, +open: Bool,
     +partial: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
