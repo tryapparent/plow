@@ -65,6 +65,12 @@ Run `bash dashboard/enablement/verify.sh` to seed synthetic overview publication
 
 ### Protected deployment
 
+Dashboard delivery runs on Clanker through the user-level `plow-dashboard-delivery.timer`. It selects the most recent completed push to `main` with a passing Dashboard job from the last 20 completed repository-policy runs. Other streams keep their own checks and release schedules. The controller uses Platform’s existing Compose assembly to build and deploy just the protected Grafana service. It retains releases by full Git SHA and leaves the existing Grafana volume in place.
+
+From a verified release, run `bash dashboard/enablement/install-delivery.sh` to install or refresh the controller and timer. It uses the canonical Plow checkout, the host’s GitHub CLI and Git credentials, the existing `~/.config/plow-access/runtime.env`, and the existing Tailscale operator access. PostgreSQL and the prepared overview publication must be available. The controller records the delivered SHA in `dashboard-delivered` in the Grafana runtime directory after the protected Viewer can read Overview and query its publication. Reapplying that release with healthy Grafana is a no-op.
+
+Use `systemctl --user start plow-dashboard-delivery.service` for an immediate check and `journalctl --user -u plow-dashboard-delivery.service` for the selected CI run and delivery result. To pause delivery before a rollback, disable the timer. Reapply the retained release with its original image tag and the existing runtime inputs.
+
 Run `bash platform/enablement/deploy/legacy.sh --access` from the landed release with `PLOW_PG_READER_FILE` set to the existing private reader credential file. The [Compose overlay](deploy/overview.compose.yaml) joins the existing Load network and updates the protected Grafana service. The release stages a container-readable copy inside the owner-only runtime directory. Reapply when Load rotates the credential.
 
 The authenticated `/app/` route opens Overview. Verify it, Runtime ranking and Plow health as the existing Viewer. Keep the pinned previous release for rollback.
