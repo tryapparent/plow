@@ -66,35 +66,69 @@ import { setTimeout as delay } from "node:timers/promises";
 import { read } from "./extract/loki.ts";
 const cutoffMs = Number(process.argv[2]);
 const endpoint = { origin: process.env.PLOW_ETL_LOKI_ORIGIN, tenant: process.env.PLOW_ETL_LOKI_TENANT };
-const window = { startNs: String(BigInt(cutoffMs - 30_000) * 1_000_000n), endNs: String(BigInt(cutoffMs) * 1_000_000n) };
-let pair = false;
+const ns = ms => String(BigInt(ms) * 1_000_000n);
+const window = { startNs: ns(cutoffMs - 30_000), endNs: ns(cutoffMs) };
+let request;
+let result;
 for (let attempt = 0; attempt < 60; attempt++) {
   const { evidence } = await read(window, endpoint);
-  const rows = evidence.filter(({ record }) => record.callId === "fixture-call");
-  if (rows.some(({ record }) => record.kind === "function_call") &&
-      rows.some(({ record }) => record.kind === "function_call_output")) {
-    pair = true;
-    break;
-  }
+  const rows = evidence.map(({ record }) => record).filter(record => record.callId === "fixture-call");
+  request = rows.find(record => record.kind === "function_call");
+  result = rows.find(record => record.kind === "function_call_output");
+  if (request && result) break;
   await delay(2_000);
 }
-assert.ok(pair, "Codex tool call and result reached Loki");
-const response = await fetch("http://restate:8080/PlowEtl/roll", {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cutoffMs }),
-  signal: AbortSignal.timeout(45_000),
+assert.ok(request && result, "Codex tool call and result reached Loki");
+assert.equal(request.toolName, "exec_command");
+assert.equal(request.toolInput, "cargo test [arguments omitted]");
+assert.ok(!Object.hasOwn(result, "toolName") && !Object.hasOwn(result, "toolInput"));
+assert.ok(!JSON.stringify([request, result]).includes("PRIVATE_FIXTURE"), "private input and output stayed out of Loki");
+
+const sessionId = request.sessionId;
+const startedMs = request.timestampMs - 1_000;
+const completedMs = result.timestampMs + 1_000;
+const run = { kind: "t3_activity_run", eventId: "fixture:host-run", threadKey: "fixture:host-thread",
+  timestampMs: completedMs, run: { id: "host-run", sessionId, status: "completed",
+    requestedMs: startedMs - 500, startedMs, completedMs } };
+const legacy = { callId: "legacy-call", sessionId };
+const previousRequest = { ...legacy, kind: "function_call", eventId: "legacy-request", timestampMs: startedMs + 50 };
+const previousResult = { ...legacy, kind: "function_call_output", eventId: "legacy-result", timestampMs: startedMs + 550 };
+const stream = (source, records) => ({ stream: { plow_source: source },
+  values: records.map(row => [ns(row.timestampMs), JSON.stringify(row)]) });
+const admitted = await fetch(new URL("/loki/api/v1/push", endpoint.origin), {
+  method: "POST", headers: { "Content-Type": "application/json", "X-Scope-OrgID": endpoint.tenant },
+  body: JSON.stringify({ streams: [stream("t3_history", [run]), stream("codex_history", [previousRequest, previousResult])] }),
+  signal: AbortSignal.timeout(10_000),
 });
-assert.ok(response.ok, "Restate published the ranking");
+assert.ok(admitted.ok, "Loki admitted a session binding and timing-only legacy evidence");
+for (const service of ["PlowEtl", "PlowThreadTraces"]) {
+  const response = await fetch(`http://restate:8080/${service}/roll`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cutoffMs }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  assert.ok(response.ok, `${service} failed to publish with HTTP ${response.status}`);
+  await response.body?.cancel();
+}
 JS
 
 rank="SELECT EXISTS (SELECT FROM plow_read.invocations WHERE source='codex_history' AND invocation_id='fixture-call' AND duration_ms=2000)"
+trace="SELECT EXISTS (SELECT FROM plow_read.thread_trace_spans
+  WHERE thread_key='fixture:host-thread' AND evidence_id='fixture-call' AND parent='run:host-run'
+    AND source='codex_history' AND name='Rust test' AND end_ms-start_ms=2000
+    AND tool_name='exec_command' AND tool_input='cargo test [arguments omitted]')
+  AND EXISTS (SELECT FROM plow_read.thread_trace_spans
+  WHERE thread_key='fixture:host-thread' AND evidence_id='legacy-call' AND parent='run:host-run'
+    AND source='codex_history' AND name='Codex tool call' AND end_ms-start_ms=500
+    AND tool_name='' AND tool_input='')"
 await_sql "$rank"
+await_sql "$trace"
 jq -c --arg cutoff "$cutoff" '
   {from: ($cutoff|tonumber| .-3600000|tostring), to:$cutoff,
    queries:[.dashboard.panels[].targets[]|select(.datasource.uid=="plow-runtime-postgres")][0:1]}
 ' "$job/dashboard.json" > "$job/query.json"
 grafana_api ds/query --json @"$job/query.json" > "$job/grafana.json"
 jq -e 'any(.results[].frames[]; (.schema.fields | map(.name) | index("Measured")) as $measured |
-  $measured != null and .data.values[$measured] == [1])' "$job/grafana.json"
+  $measured != null and .data.values[$measured] == [2])' "$job/grafana.json"
 
 compose --profile codex up -d --wait --wait-timeout 180
 grafana=$(compose port grafana 3000)
@@ -105,6 +139,7 @@ if [[ $(grafana_password) != "$password" ]]; then
 fi
 grafana_api user | jq -e '.login == "admin"'
 await_sql "$rank"
+await_sql "$trace"
 compose exec -T plow-etl node --input-type=module -e '
   const response = await fetch("http://restate:9070/deployments", { signal: AbortSignal.timeout(5000) });
   const { deployments } = await response.json();
