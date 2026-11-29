@@ -28,6 +28,13 @@
       "entryPoint": "Submit a transform-v1 request through the documented analysis CLI.",
       "expectedResult": "Get the top three measured runtime categories for the supplied 24-hour window, with coverage and estimated rankings reported separately.",
       "verification": "transform/README.md#run-or-package-the-policy"
+    },
+    {
+      "id": "github-ci-step-timing",
+      "name": "GitHub Actions step timing",
+      "entryPoint": "Query Activity or a Transform v1 snapshot with GitHub step evidence.",
+      "expectedResult": "Linked CI steps carry their source clocks and recognized command categories. Agent invocation totals remain separate.",
+      "verification": "transform/enablement/verification.json"
     }
   ]
 }

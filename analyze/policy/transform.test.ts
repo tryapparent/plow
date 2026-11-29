@@ -81,7 +81,10 @@ test("compiled Transform publishes a replay-stable runtime snapshot", () => {
         kind, eventId: kind, sessionId: "native", callId: "wrapper", timestampMs: from + 100 + index * 90000,
       })),
     ];
-    const evidence = [...normalized, ...native];
+    const github = reference("github_history", "step", { kind: "github_actions_step", eventId: "step",
+      repository: "fixture/repo", runId: "7", attempt: "1", headSha: "a".repeat(40), jobId: "733", stepNumber: 2,
+      program: "cargo", action: "build", timestampMs: from + 2900, startedMs: from + 100, completedMs: from + 2900 });
+    const evidence = [...normalized, ...native, github];
     const output = transform(evidence);
     const report = JSON.parse(output);
     assert.equal(report.version, 1);
@@ -118,6 +121,9 @@ test("compiled Transform publishes a replay-stable runtime snapshot", () => {
     assert.equal(execution("missing").category, "File inspection");
     assert.equal(execution("wrapper").clockKind, "tool_envelope");
     assert.equal(execution("envelope").clockKind, "tool_envelope");
+    const step = report.executions.find((row: { clockKind: string }) => row.clockKind === "ci_step");
+    assert.equal(step.durationMs, 2800);
+    assert.equal(step.category, "Rust build");
     assert.equal(execution("wrapper").threadId, "canonical-thread");
     assert.equal(execution("push").threadId, "canonical-thread");
     assert.equal(transform([...evidence, ...evidence].reverse()), output);
@@ -125,4 +131,23 @@ test("compiled Transform publishes a replay-stable runtime snapshot", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Activity attaches a measured step to its exact CI attempt and links the runner log", () => {
+  const now = Date.now();
+  const sha = "a".repeat(40);
+  const ci = { repository: "fixture/repo", runId: "7", attempt: "1", headSha: sha, timestampMs: now - 1000 };
+  const step = { ...ci, eventId: "step", kind: "github_actions_step", jobId: "733", stepNumber: 2,
+    program: "cargo", action: "build", startedMs: now - 5000, completedMs: now - 1000 };
+  const body = { view: "activity", range: "24h", operation: "all", to: now, partial: false, records: {
+    t3_history: [{ kind: "t3_ci_link", eventId: "link", threadId: "fixture-thread", ...ci }].map(row => JSON.stringify(row)),
+    github_history: [{ ...ci, eventId: "attempt", kind: "github_actions_attempt" },
+      step, { ...step, eventId: "other", headSha: "b".repeat(40), stepNumber: 3 }, step].map(row => JSON.stringify(row)),
+  } };
+  const report = JSON.parse(execFileSync(process.execPath, [cli], {
+    input: JSON.stringify(body), encoding: "utf8", timeout: 30_000,
+  }));
+  assert.equal(report.ci.length, 1);
+  assert.deepEqual(report.ci[0].spans, [{ a: now - 5000, b: now - 1000, n: "Rust build",
+    u: "https://github.com/fixture/repo/actions/runs/7/job/733#step:2:1" }]);
 });

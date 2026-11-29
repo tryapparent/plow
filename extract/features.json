@@ -28,6 +28,13 @@
       "entryPoint": "Submit a bounded recent or historical window with extract/handoff.ts.",
       "expectedResult": "An acknowledged Loki record can be read by reference and submitted again with the same admission key.",
       "verification": "extract/enablement/verification.json"
+    },
+    {
+      "id": "github-workflow-steps",
+      "name": "GitHub workflow step evidence",
+      "entryPoint": "Run the configured GitHub collector and inspect a completed attempt with a job inventory.",
+      "expectedResult": "One bounded archive download supplies matched shell facts alongside GitHub step clocks. Raw runner text stays out of Loki.",
+      "verification": "extract/enablement/verification.json"
     }
   ]
 }

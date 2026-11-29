@@ -89,6 +89,26 @@ def provider_receipt(+row: W.Value, +syntax: W.Value, +ref: Reference, +kind: St
         Some{ref}, anchor, start, end, None{}, "invocation",
         C.receipt_category("", W.rows(W.at(item, "commandActions"))), C.syntax(syntax)), Invalid{})
 
+def step_number(number: Maybe<&2,Nat>) -> String:
+  match number:
+    case Some{value}: Nat.show(value)
+    case None{}: ""
+
+def github_step(+row: W.Value, ref: Reference) -> Row:
+  +repo = W.field(row,"repository")
+  +run = W.field(row,"runId")
+  +attempt = W.field(row,"attempt")
+  +sha = W.field(row,"headSha")
+  +job = W.field(row,"jobId")
+  +number = W.clock(row,"stepNumber")
+  +id = W.field(row,"eventId")
+  +start = W.clock(row,"startedMs")
+  +end = W.clock(row,"completedMs")
+  +session = String.concat([W.key_part(repo),W.key_part(run),W.key_part(attempt),sha])
+  make("github_history",session,W.key(job,step_number(number)),"",id,"step",Some{ref},
+    W.fallback(W.clock(row,"timestampMs"),W.clock(row,"observedMs")),start,end,None{},"ci_step",
+    C.category(W.field(row,"program"),W.field(row,"action")),C.Syntax{"",[]})
+
 def native_kind(source: String, kind: String, method: String, +row: W.Value, +syntax: W.Value, +ref: Reference) -> Row:
   match source kind method:
     case "codex_history" "function_call" _: codex_event(row, "start", ref, W.clock(row, "timestampMs"))
@@ -101,6 +121,7 @@ def native_kind(source: String, kind: String, method: String, +row: W.Value, +sy
     case "t3" _ _: Ignore{}
     case "t3_history" _ _: Ignore{}
     case "t3_file_actions" _ _: Ignore{}
+    case "github_history" "github_actions_step" _: github_step(row,ref)
     case "github_history" _ _: Ignore{}
     case _ _ _: Invalid{}
 

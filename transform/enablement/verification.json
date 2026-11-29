@@ -2,5 +2,9 @@
   "name": "Transform policy and runtime ranking",
   "command": "bash transform/enablement/verify.sh",
   "requires": ["Node 22.18 or later", "npm ci --ignore-scripts", "pinned Bend2 compiler bundle or its download endpoints"],
-  "evidence": ["Legacy analysis CLI responses", "compiled Transform v1 reports", "pairing, coverage and timing with synthetic source evidence"]
+  "evidence": ["Legacy analysis CLI responses", "compiled Transform v1 reports", "pairing, coverage and timing with synthetic source evidence"],
+  "workflowSteps": {
+    "command": "node --test analyze/policy/transform.test.ts",
+    "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category. Activity links the exact attempt and ignores a conflicting SHA."
+  }
 }
