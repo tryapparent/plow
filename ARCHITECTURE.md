@@ -6,7 +6,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 
 | Root | Responsibility | Current implementation paths on main |
 | --- | --- | --- |
-| `extract/` | Alloy collection and routing, Loki source evidence, Codex/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`extract/readers/`](extract/readers/README.md), and the telemetry services in [`platform/legacy/`](platform/legacy/README.md) |
+| `extract/` | Alloy collection and routing, Loki source evidence, harness/T3/GitHub adapters, and syntax decoding | [`extract/`](extract/README.md), established readers in [`extract/readers/`](extract/readers/README.md), and the telemetry services in [`platform/legacy/`](platform/legacy/README.md) |
 | `transform/` | Bend2 evidence identity, pairing, classification, coverage, and runtime ranking | [`transform/`](transform/README.md) and the [existing analysis CLI](transform/cli/README.md) |
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | [PostgreSQL publication and read interface](load/README.md) |
 | `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [Overview, Runtime ranking, and Plow health](dashboard/README.md) and [protected Grafana access](dashboard/access/README.md) |
@@ -20,7 +20,7 @@ Git hooks and CI use the same changed-path policy to select the owner verificati
 ## Current data flow
 
 ```text
-Codex rollouts, T3 evidence, GitHub CI → Alloy → Loki
+Harness receipts, T3 evidence, GitHub CI → Alloy → Loki
 Live Codex OTLP spans                 → Alloy → Tempo
 Host and collector metrics            → Alloy → Mimir
 
