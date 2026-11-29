@@ -28,6 +28,13 @@
       "entryPoint": "Read the latest thread trace publication through plow_read.",
       "expectedResult": "Grafana can read one coherent set of intervals, source clocks, ancestry and available safe tool details and classifications per scoped thread key. Replaying the same publication returns its original receipt.",
       "verification": "load/enablement/verification.json"
+    },
+    {
+      "id": "pr-cycle-time-publication",
+      "name": "Prepared PR cycle time percentiles",
+      "entryPoint": "Publish a prepared PR cycle time snapshot with the Load CLI.",
+      "expectedResult": "Read the latest coherent daily percentiles and sample counts through plow_read, with source cutoff and partial evidence. Replays and older cutoffs leave newer data intact.",
+      "verification": "platform/enablement/verification.json"
     }
   ]
 }

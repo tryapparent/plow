@@ -28,7 +28,7 @@ Grafana / Grafana MCP → PostgreSQL published views
 Plow health           → Loki collector reports
 ```
 
-Restate publishes linked T3, Codex, and GitHub Actions intervals to PostgreSQL. Thread Details reads the prepared intervals for one scoped thread. The Grafana datasource encodes those intervals as OTLP for the native Tempo panel.
+Restate publishes linked T3, Codex, and GitHub Actions intervals to PostgreSQL. A separate hourly invocation reads GitHub merge evidence and publishes daily PR cycle time percentiles and sample counts. Thread Details reads the prepared intervals for one scoped thread. The Grafana datasource encodes those intervals as OTLP for the native Tempo panel.
 
 ## Target ETL data flow
 

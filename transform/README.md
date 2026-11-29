@@ -78,3 +78,7 @@ The fixed 24-hour window ends at `cutoffMs`. Include the bounded lookback used t
 - A fresh poll marker distinguishes observed coverage with no active threads from missing lifecycle coverage. The latest marker per scope contributes its partial flag. Conflicting latest receipts contribute coverage gaps and leave unresolved threads out of the roster.
 
 Run the compiled CLI integration check in [verification.json](enablement/verification.json) with synthetic evidence.
+
+## PR cycle time
+
+The `transform-pr-cycle-time-v1` mode takes `windowStartMs`, `cutoffMs`, `evidence` and `partial`. It uses the UTC day containing the cutoff and the preceding 27 UTC days. Merge timestamps use the half-open interval from the window start to the cutoff. Duration is merge time minus open time, including draft and review elapsed time. Use the GitHub repository and PR number as identity. Identical clocks count once. Missing, reversed, or conflicting clocks leave the result partial and contribute no duration. Percentiles use nearest rank, the value at rank ⌈p × n⌉ in ascending order for percentile fraction p and n samples. An empty day emits zero samples and null percentiles.

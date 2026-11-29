@@ -58,3 +58,9 @@ Apply the thread trace schema migration before updating the worker. Registration
 For Codex tool metadata, apply the Load migration before rebuilding the worker and restarting the existing collector from the landed release. Verify `tool_name` and `tool_input` on a newly published Codex span in `plow_read.thread_trace_spans`. Calls collected before the upgrade have timing-only evidence unless the source is replayed.
 
 The worker sends each UTC hour to the JavaScript build of the Bend2 thread trace policy through a pipe. The policy retains the indexes needed to pair calls and attach T3 and CI evidence across hour boundaries. It emits one prepared snapshot when all hours have arrived. The worker image compiles and includes this policy at build time.
+
+## Scheduled PR cycle time
+
+The existing worker registers an independent listener on internal port 9083 and serves `POST /PlowCycleTime/cycleTime` with a millisecond `cutoffMs`. Its hourly schedule reads the current UTC merge day and the preceding 27 days in four bounded Loki reads. Extract reads only merged PR records. Native Bend2 calculates cycle time and percentiles across the combined evidence. Load publishes the prepared report in one transaction for Grafana.
+
+Apply the additive Load migration before updating the existing ETL worker. Re-run the worker registration command to register the schedule and start hourly publication. Read the cutoff and daily merge counts from `plow_read.pr_cycle_time` before verifying the Grafana chart.

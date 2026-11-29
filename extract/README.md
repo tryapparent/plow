@@ -101,3 +101,5 @@ The [Extract verification](enablement/verification.json) starts pinned Alloy and
 Collectors publish progress using the [collector status spool contract](alloy/collection-status.md).
 
 The legacy Platform stack assembles the Extract-owned [Alloy service](enablement/deploy/alloy.compose.yaml) and, when enabled, the [GitHub collector service](readers/github/enablement/legacy.compose.yaml).
+
+`readPullRequestMerges` reads a half-open Loki range of merged `github_pr` receipts for cycle time. The collector anchors these receipts at merge time. Extract returns the standard evidence envelopes with a partial flag when its bounded scan could not return the whole range.

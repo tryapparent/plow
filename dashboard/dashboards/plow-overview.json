@@ -3,6 +3,12 @@
   "links": [
     {
       "type": "link",
+      "title": "PR cycle time",
+      "url": "d/plow-pr-cycle-time/pr-cycle-time",
+      "keepTime": false
+    },
+    {
+      "type": "link",
       "title": "Runtime ranking",
       "url": "d/plow-runtime-ranking/runtime-ranking",
       "keepTime": false

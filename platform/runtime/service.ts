@@ -1,8 +1,9 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readOverview, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { publish, publishThreadTraces, transform, transformThreadTraces } from "./stages.ts";
+import { read, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { publish, publishThreadTraces, transform, transformPullRequestCycleTime, transformThreadTraces } from "./stages.ts";
 
 const intervalMs = 5 * 60 * 1000;
+const hourMs = 60 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
 const threadWindowMs = 2 * dayMs;
 const threadLookbackMs = 3 * 60 * 60 * 1000;
@@ -81,6 +82,26 @@ const overview = restate.service({
   },
 });
 
+const cycleTime = restate.service({
+  name: "PlowCycleTime",
+  handlers: {
+    async cycleTime(ctx: restate.Context, input: { cutoffMs: number }) {
+      const cutoff = milliseconds(input?.cutoffMs);
+      const start = Math.floor(cutoff / dayMs) * dayMs - 27 * dayMs;
+      if (start < 0) throw new restate.TerminalError("Cutoff precedes the PR cycle time window", { errorCode: 400 });
+      const prepared = await ctx.run("prepare-pr-cycle-time", async () => {
+        const windows = [0, 7, 14, 21].map(days => {
+          const from = start + days * dayMs;
+          return range(ns(from), ns(Math.min(from + 7 * dayMs, cutoff)));
+        });
+        const slices = await Promise.all(windows.map(window => readPullRequestMerges(window, endpoint)));
+        return transformPullRequestCycleTime(start, cutoff, slices);
+      }, retry);
+      return ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
+    },
+  },
+});
+
 const threadTraces = restate.service({
   name: "PlowThreadTraces",
   options: { inactivityTimeout: 4 * 60 * 1000 },
@@ -128,6 +149,10 @@ const overviewSchedule = rollingSchedule("PlowOverviewSchedule", (ctx, cutoffMs)
   ctx.serviceSendClient(overview).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
 });
 
+const cycleTimeSchedule = rollingSchedule("PlowCycleTimeSchedule", (ctx, cutoffMs) => {
+  ctx.serviceSendClient(cycleTime).cycleTime({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `cycle-v1-${cutoffMs}` }));
+}, hourMs);
+
 const threadTraceSchedule = rollingSchedule("PlowThreadTraceSchedule", (ctx, cutoffMs) => {
   ctx.serviceSendClient(threadTraces).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
 }, 3 * intervalMs);
@@ -136,4 +161,5 @@ await Promise.all([
   restate.serve({ port: 9080, services: [etl, schedule] }),
   restate.serve({ port: 9081, services: [overview, overviewSchedule] }),
   restate.serve({ port: 9082, services: [threadTraces, threadTraceSchedule] }),
+  restate.serve({ port: 9083, services: [cycleTime, cycleTimeSchedule] }),
 ]);

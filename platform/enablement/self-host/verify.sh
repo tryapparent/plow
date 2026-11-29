@@ -52,7 +52,8 @@ await_sql() {
 }
 scheduled="SELECT EXISTS (SELECT FROM plow_read.latest_snapshot)
   AND EXISTS (SELECT FROM plow_read.latest_overview)
-  AND EXISTS (SELECT FROM plow_read.thread_trace_publication)"
+  AND EXISTS (SELECT FROM plow_read.thread_trace_publication)
+  AND (SELECT count(*) FROM plow_read.pr_cycle_time) = 28"
 await_sql "$scheduled"
 
 compose --profile codex up -d --wait --wait-timeout 180 codex-live
@@ -135,6 +136,20 @@ grafana_api ds/query --json @"$job/query.json" > "$job/grafana.json"
 jq -e 'any(.results[].frames[]; (.schema.fields | map(.name) | index("Measured")) as $measured |
   $measured != null and .data.values[$measured] == [2])' "$job/grafana.json"
 
+deployment_ids() {
+  compose exec -T plow-etl node --input-type=module -e '
+    import assert from "node:assert/strict";
+    const response = await fetch("http://restate:9070/deployments", { signal: AbortSignal.timeout(5000) });
+    assert.ok(response.ok);
+    const { deployments } = await response.json();
+    const ids = deployments.map(deployment => deployment.id).sort();
+    assert.equal(ids.length, 4, "Expected four Restate deployments");
+    assert.equal(new Set(ids).size, ids.length, "Expected distinct deployment IDs");
+    assert.ok(ids.every(id => typeof id === "string" && id.length > 0));
+    process.stdout.write(JSON.stringify(ids));
+  '
+}
+before_deployments=$(deployment_ids)
 compose --profile codex up -d --no-build --wait --wait-timeout 180
 grafana=$(compose port grafana 3000)
 [[ $grafana == 127.0.0.1:* ]]
@@ -145,9 +160,6 @@ fi
 grafana_api user | jq -e '.login == "admin"'
 await_sql "$rank"
 await_sql "$trace"
-compose exec -T plow-etl node --input-type=module -e '
-  const response = await fetch("http://restate:9070/deployments", { signal: AbortSignal.timeout(5000) });
-  const { deployments } = await response.json();
-  if (deployments.length !== 3) throw Error("Expected three Restate deployments after reapply");
-'
+await_sql "$scheduled"
+[[ $(deployment_ids) == "$before_deployments" ]]
 printf 'Self-host verification passed. Evidence: %s\n' "$job"
