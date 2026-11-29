@@ -99,7 +99,7 @@ async function threadTrace(module: string, request?: Record<string, unknown>) {
   process.stdout.write(JSON.stringify(policy.trace_finish(state), serialize) + "\n");
 }
 
-type CompileMode = "--compile-thread-trace" | "--compile-transform" | "--compile-overview";
+type CompileMode = "--compile-pr-cycle-time" | "--compile-thread-trace" | "--compile-transform" | "--compile-overview";
 
 async function compile(directory: string, mode: CompileMode) {
   const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
@@ -108,6 +108,8 @@ async function compile(directory: string, mode: CompileMode) {
       return buildPolicies(directory, [[new URL("../activity.bend", import.meta.url), "thread-trace.mjs"]]);
     case "--compile-overview":
       return buildPolicies(directory, [[new URL("../overview/overview-v1.bend", import.meta.url), "overview-v1.mjs"]]);
+    case "--compile-pr-cycle-time":
+      return buildPolicies(directory, [[new URL("../overview/pr-cycle-time.bend", import.meta.url), "pr-cycle-time.mjs"]]);
     case "--compile-transform":
       return buildPolicies(directory, [[new URL("../runtime/transform-v1.bend", import.meta.url), "transform-v1.mjs"]]);
   }
@@ -127,11 +129,13 @@ function wire(value: unknown, depth = 0): object {
     ({ $: "Field", key, value: wire(item, depth + 1) }))) };
 }
 
-async function etl(request: Record<string, unknown>, module: string, entry: "transform_v1" | "overview_v1") {
+async function etl(request: Record<string, unknown>, module: string, entry: "transform_v1" | "overview_v1" | "cycle_time_v1") {
   if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
   const { default: policy } = await import(pathToFileURL(module).href);
   const rows = bendList(request.evidence.map(row => ({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) })));
-  const report = policy[entry](String(nat(request.cutoffMs)), request.partial === true, rows);
+  const args = [String(nat(request.cutoffMs)), request.partial === true, rows];
+  if (entry === "cycle_time_v1") args.unshift(String(nat(request.windowStartMs)));
+  const report = policy[entry](...args);
   if (report.$ === "Rejected") throw Error("Invalid Transform cutoff");
   process.stdout.write(JSON.stringify(report, serialize) + "\n");
 }
@@ -163,7 +167,7 @@ async function main() {
     await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), "transform"]], undefined, true);
     return;
   }
-  if ((mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
+  if ((mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
     await compile(directory, mode);
     return;
   }
@@ -173,10 +177,12 @@ async function main() {
   if (mode !== undefined) throw Error("Expected a compile command with an output directory or a JSON request on stdin");
   const request = object(JSON.parse(readFileSync(0, "utf8")), "request");
   const trace = request.mode === "transform-thread-traces";
-  if (!trace && request.mode !== "transform-v1" && request.mode !== "transform-overview-v1") {
-    throw Error("Expected transform-v1, transform-overview-v1 or transform-thread-traces mode");
+  const cycle = request.mode === "transform-pr-cycle-time-v1";
+  if (!trace && !cycle && request.mode !== "transform-v1" && request.mode !== "transform-overview-v1") {
+    throw Error("Expected a supported Transform mode");
   }
   const overview = request.mode === "transform-overview-v1";
+  if (cycle) return withPolicy("--compile-pr-cycle-time", undefined, module => etl(request, module, "cycle_time_v1"));
   const configured = trace ? process.env.PLOW_THREAD_TRACE_MODULE : overview ? process.env.PLOW_OVERVIEW_MODULE : process.env.PLOW_TRANSFORM_MODULE;
   const compileMode = trace ? "--compile-thread-trace" : overview ? "--compile-overview" : "--compile-transform";
   return withPolicy(compileMode, configured, module => trace

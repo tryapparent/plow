@@ -35,6 +35,13 @@
       "entryPoint": "Publish prepared intervals for scoped T3 threads from the bounded evidence scan.",
       "expectedResult": "Measured T3 commands nest beneath the corresponding Codex call when same-run command evidence supports a unique match. Reviewed Bash plans show classified command parts as explicitly estimated sequential or parallel child intervals. Codex and T3 preserve their source clocks. Ambiguous commands stay under the agent run. Linked GitHub Actions intervals and observed inter-run triggers remain visible.",
       "verification": "dashboard/enablement/verification.json"
+    },
+    {
+      "id": "pr-cycle-time",
+      "name": "Pull request cycle time percentiles",
+      "entryPoint": "Submit transform-pr-cycle-time-v1 with the observed merge receipts for the requested window.",
+      "expectedResult": "See one result per UTC day with nearest-rank p50, p90 and p95. Repeated PR evidence counts once, and unverifiable durations are absent.",
+      "verification": "platform/enablement/verification.json"
     }
   ]
 }
