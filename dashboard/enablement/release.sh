@@ -50,24 +50,35 @@ fi
 
 receipt="$PLOW_LGTM_WORKDIR/dashboard-delivered"
 health=$(docker inspect --format '{{.State.Health.Status}}' plow-grafana-grafana-1)
-if [[ $current == "$image" && $health == healthy && -f $receipt && $(<"$receipt") == "$revision" ]]; then exit 0; fi
 
-[[ $(docker inspect --format '{{.State.Health.Status}}' plow-load-postgres-1) == healthy ]] || {
-  printf '%s\n' 'Load PostgreSQL must be healthy before protected Dashboard deployment.' >&2
-  exit 1
-}
+releases="$PLOW_LGTM_WORKDIR/releases"
+release="$releases/$revision"
+if [[ ! -d $release ]]; then
+  mkdir -p "$releases"
+  staging=$(mktemp -d "$releases/.dashboard-XXXXXX")
+  trap 'rm -rf -- "$staging"' EXIT
+  git -C "$PLOW_GRAFANA_SOURCE" archive "$revision" | tar -xp -C "$staging"
+  mv -T "$staging" "$release"
+  trap - EXIT
+fi
+
+recovery="$release/platform/enablement/deploy/recover-dashboard.py"
+restored=
+if [[ -f $recovery ]]; then
+  restored=$(PLOW_LGTM_RESTART=unless-stopped python3 "$recovery" dependencies "$release") || {
+    if [[ -n $restored ]]; then printf '%s\n' "$restored"; fi
+    exit 1
+  }
+  if [[ -n $restored ]]; then printf '%s\n' "$restored"; fi
+else
+  [[ $(docker inspect --format '{{.State.Health.Status}}' plow-load-postgres-1) == healthy ]] || {
+    printf '%s\n' 'Load PostgreSQL must be healthy before protected Dashboard deployment.' >&2
+    exit 1
+  }
+fi
+if [[ -z $restored && $current == "$image" && $health == healthy && -f $receipt && $(<"$receipt") == "$revision" ]]; then exit 0; fi
 
 if [[ $current != "$image" || $health != healthy ]]; then
-  releases="$PLOW_LGTM_WORKDIR/releases"
-  release="$releases/$revision"
-  mkdir -p "$releases"
-  if [[ ! -d $release ]]; then
-    staging=$(mktemp -d "$releases/.dashboard-XXXXXX")
-    trap 'rm -rf -- "$staging"' EXIT
-    git -C "$PLOW_GRAFANA_SOURCE" archive "$revision" | tar -xp -C "$staging"
-    mv -T "$staging" "$release"
-    trap - EXIT
-  fi
   "$HOME/.local/bin/t3-build" -- bash "$release/platform/enablement/deploy/legacy.sh" --access
 fi
 
