@@ -128,11 +128,11 @@ services:
     pull_policy: build
     build:
       context: .
-      dockerfile: extract/readers/Dockerfile
+      dockerfile: extract/enablement/Dockerfile
       target: capture
     profiles: [codex]
     restart: unless-stopped
-    command: [node, extract/readers/fixture.ts, --capture, live]
+    command: [node, extract/harness/codex/read.ts, live]
     environment:
       PLOW_CAPTURE_SCOPE: ${PLOW_CODEX_SCOPE:-codex-local}
       PLOW_CAPTURE_STATE: /state
