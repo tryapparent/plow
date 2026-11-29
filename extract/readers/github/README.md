@@ -48,6 +48,10 @@ Records omit PR content, actors, commit messages, ref names, raw job names, runn
 
 Health uses `/spool/health/github-<alias>-<unique>.jsonl` with `kind=collector_health`, `schemaVersion=1`, `collector=github`, configured `scope`, `lane=live|backfill` and `status=working|idle|retrying|blocked|complete`. Both lanes emit after each cycle, including rate-limit backoff and after backfill catches up. `observedMs` is the heartbeat clock. `lastSuccessMs` is the latest successful source checkpoint in that lane. `newestSourceMs` and `oldestScannedMs` preserve known source clocks and scan bounds. `scannedUnits`, `eligibleUnits` and `ingestedRecords` stay null because these lanes mix pages, windows and attempts and the producer cannot see Loki acknowledgements.
 
+## Standalone Compose
+
+Use the [GitHub profile in the standalone stack](../../../platform/self-host/README.md#connect-github) to share its spool and keep checkpoints in a named volume. The collector image packages the verified compiler for runtime use.
+
 ## Compose deployment
 
 The [Compose overlay](../../../platform/legacy/github.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.
