@@ -72,11 +72,11 @@ case "$github" in
 esac
 compose=(docker compose -p "$project" -f platform/legacy/compose.yaml)
 if [[ $mode == --access ]]; then
-  compose+=(-f dashboard/access/compose.yaml)
+  compose+=(-f dashboard/access/enablement/compose.yaml)
   export PLOW_GRAFANA_IMAGE="${PLOW_ACCESS_IMAGE:-plow-grafana-greenfield:local}"
 fi
 if [[ $mode != --github-only ]]; then
-  compose+=(-f dashboard/deploy/overview.compose.yaml)
+  compose+=(-f dashboard/enablement/deploy/overview.compose.yaml)
 fi
 umask 077
 if [[ $github == true ]]; then

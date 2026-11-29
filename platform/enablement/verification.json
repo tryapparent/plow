@@ -24,7 +24,7 @@
     "load/postgres/migrations/",
     "load/postgres/publish.ts",
     "load/enablement/deploy/",
-    "dashboard/deploy/",
+    "dashboard/enablement/deploy/",
     "dashboard/dashboards/",
     "dashboard/access/",
     "dashboard/datasource/",
