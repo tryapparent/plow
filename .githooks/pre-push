@@ -5,4 +5,4 @@ if ! command -v node >/dev/null; then
   printf '%s\n' 'pre-push: install Node 22.18+ and run npm ci --ignore-scripts.' >&2
   exit 1
 fi
-exec node .githooks/snapshot.ts --push "$1"
+exec node platform/enablement/git/snapshot.ts --push "$1"
