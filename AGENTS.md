@@ -61,6 +61,8 @@ Read the owning stream’s `features.json` before changing or verifying a featur
 
 ## Bend2 is the implementation language
 
+Write Bend2 as pure, typed transformations, with I/O at the edges and ownership arranged so independent branches can work on their own data. Use explicit parallel calls to split heavy work into roughly balanced chunks, compile to the native backend to run those chunks across CPU cores, and combine the results deterministically. For Plow’s traces, decode compact records, resolve shared ownership and conflicts, then pair independent groups in parallel while preserving the same output.
+
 - Implement in Bend2 wherever possible. This includes pairing, correlation, filtering, classification, validation of evidence, state updates, selection and ranking, attribution, and metric calculations. Apply this rule to new code and migrate the complete decision when changing existing behavior.
 - Keep host code to external I/O, foreign-format decoding and encoding, compiler wiring, and the Grafana SDK. Make domain decisions in Bend2.
 - Use another language only when Bend2 cannot implement the requirement. Record the specific limitation beside the owning code. Git hooks warn when changed implementation files use another language.
