@@ -4,7 +4,7 @@ The [Extract interface](../README.md) documents the Alloy-owned routing and the 
 
 The fixture projector reads the two files in [fixtures](fixtures/) and writes normalized, newline-delimited JSON to a private candidate spool. The TypeScript host decodes JSON and ISO timestamps, calls the compiled policy, and writes files. The [Codex Bend2 projection](../harness/codex/rollout.bend) checks identifiers and clocks, binds Codex events to the observed session, and constructs a fresh allowlisted JSON body. Filename, working directory, prompt, tool name, arguments, and output stay out of the spool.
 
-Codex event IDs are the session plus the original one-based line number. Replaying the same retained input preserves each ID. The fixture assumes one append-only rollout per session and makes no identity claim for rewritten or forked files. It omits malformed or unbound events and rejects conflicting session metadata before writing the spool. The T3 fixture declares the native session binding directly.
+Codex event IDs are the session plus the original one-based line number. Replaying the same retained input preserves each ID. A valid session metadata record binds the following segment to its native session. The fixture omits malformed or unbound events and rejects invalid session metadata. Rewriting previously read records can change their identities. The T3 fixture declares the native session binding directly.
 
 Alloy reads the spool with file positions and an OTLP sending queue on its named data volume. Its [River configuration](../alloy/config.txt) maps normalized clocks onto OTLP timestamps and adds observation time and identifiers as metadata. The T3 record is indexed at run completion. The low-cardinality resource attribute `plow_source` becomes a Loki stream label. High-cardinality identifiers stay in the JSON and in structured metadata. The tracked file uses a text extension for repository syntax checking and is mounted as `config.alloy`.
 
@@ -204,7 +204,7 @@ supported compressed equivalent. Set `PLOW_CAPTURE_STATE` to a separate private
 directory, retain the authorized source alias in `PLOW_CAPTURE_SCOPE`, and
 set `PLOW_CAPTURE_SPOOL` to an isolated candidate spool. Run
 `node extract/readers/fixture.ts --capture backfill --once`. Each invocation
-processes up to 8 MiB of that file and resumes from its dedicated checkpoint.
+normally processes up to 8 MiB of that file and resumes from its dedicated checkpoint. When the next record crosses that window, it can process one record up to 64 MiB before checkpointing and continuing with the following records. A record beyond that bound reports `record_limit`.
 Use the same replay checkpoint for any remaining chunks. Replay preserves
 the existing event and call identities and clocks while adding the optional
 request metadata. The production collector checkpoint is independent.

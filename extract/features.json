@@ -5,7 +5,7 @@
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack, or use the standalone Compose github profile for GitHub.",
-      "expectedResult": "Source records appear in Loki with identities and available clocks. Codex requests retain validated tool names and reviewed command arguments when available. T3 live and backfill stage an unchanged history revision once per capture scope. GitHub health reports cumulative staged records per repository and lane through retries and restarts.",
+      "expectedResult": "Source records appear in Loki with identities and available clocks. Codex requests retain validated tool names and reviewed command arguments across session boundaries and oversized records within the collector limit. T3 live and backfill stage an unchanged history revision once per capture scope. GitHub health reports cumulative staged records per repository and lane through retries and restarts.",
       "verification": "extract/enablement/verification.json"
     },
     {
