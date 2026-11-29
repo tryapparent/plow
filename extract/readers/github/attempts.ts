@@ -67,8 +67,9 @@ export type Progress = {
   outcome(blocked: string, gap: string, active: boolean, done: boolean, history: boolean): string;
   coverage(repo: string, lane: string, status: string, gap: string, lo: number, hi: number, remaining: number,
     page: number, pending: number, run: string, attempt: number): Projected;
+  count_staged(lanes: List<boolean>, live: number, backfill: number): { live: number; backfill: number };
   health(scope: string, history: boolean, status: string, gap: string, observed: number,
-    success: number, newest: number, oldest: number): string;
+    success: number, newest: number, oldest: number, staged: number): string;
   clock_min(old: number, value: number): number;
   clock_max(old: number, value: number): number;
   job_first(old: number, value: number): number;

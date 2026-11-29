@@ -48,11 +48,13 @@ export function publishHealth(root: string, scope: string, lines: string[]) {
   atomic(join(root, "github-" + scope + "-" + randomUUID() + ".jsonl"), lines.join("\n") + "\n", true);
 }
 
-type Batch = { keys: string[]; content: string };
-type EvidenceSpool = { root: string; staged: string; outbox: string };
+type Counts = { live: number; backfill: number };
+type Batch = { keys: string[]; content: string; totals?: { repositoryKey: string; counts: Counts } };
+type EvidenceSpool = { root: string; staged: string; counts: string; outbox: string };
 
 export function evidenceSpool(state: string, root: string) {
-  const layout = { root: directory(root), staged: directory(join(state, "staged")), outbox: join(state, "outbox.json") };
+  const layout = { root: directory(root), staged: directory(join(state, "staged")),
+    counts: directory(join(state, "counts")), outbox: join(state, "outbox.json") };
   flush(layout);
   return layout;
 }
@@ -67,14 +69,26 @@ function flush(spool: EvidenceSpool) {
     if (!existsSync(marker)) closeSync(openSync(marker, "wx", 0o600));
   }
   syncDirectory(spool.staged);
+  if (pending.totals) {
+    atomic(join(spool.counts, pending.totals.repositoryKey), JSON.stringify(pending.totals.counts));
+  }
   unlinkSync(spool.outbox);
   syncDirectory(dirname(spool.outbox));
 }
 
-export function publishEvidence(spool: EvidenceSpool, variants: Map<string, () => string>) {
+export function stagedCounts(spool: EvidenceSpool, repository: string) {
+  return readState<Counts>(join(spool.counts, digest(repository)), () => ({ live: 0, backfill: 0 }));
+}
+
+export function publishEvidence(spool: EvidenceSpool, repository: string,
+  variants: Map<string, { backfill: boolean; render: () => string }>,
+  advance: (counts: Counts, lanes: boolean[]) => Counts) {
   const fresh = [...variants].filter(([key]) => !existsSync(join(spool.staged, key)));
   if (!fresh.length) return;
-  const batch: Batch = { keys: fresh.map(([key]) => key), content: fresh.map(([, render]) => render()).join("\n") + "\n" };
+  const counts = advance(stagedCounts(spool, repository), fresh.map(([, variant]) => variant.backfill));
+  const batch: Batch = { keys: fresh.map(([key]) => key),
+    content: fresh.map(([, variant]) => variant.render()).join("\n") + "\n",
+    totals: { repositoryKey: digest(repository), counts } };
   atomic(spool.outbox, JSON.stringify(batch));
   flush(spool);
 }

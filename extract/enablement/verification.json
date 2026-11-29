@@ -10,6 +10,7 @@
   "evidence": [
     "Codex, T3 and GitHub reader integration suites",
     "T3 history deduplication across worker restarts and lanes, publication recovery, and retention of conflicting evidence",
+    "GitHub live and backfill staging totals sum to the records written per repository and remain accurate after rate limits, restart and outbox replay",
     "Alloy/Loki startup and reapply",
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",

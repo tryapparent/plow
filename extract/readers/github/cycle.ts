@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { collectAttempt } from "./attempts.ts";
+import { collectAttempt, list } from "./attempts.ts";
 import type { Evidence, List, Projected, Progress, Read, Run, StepPolicy } from "./attempts.ts";
 import { SourceError } from "./http.ts";
 import { begin, cursor, pullPage, runPage, startPage } from "./inventory.ts";
 import type { Cursor } from "./inventory.ts";
-import { atomic, digest, publishEvidence } from "./store.ts";
+import { atomic, digest, publishEvidence, stagedCounts } from "./store.ts";
 
 export const lanes = ["pulls_live", "actions_live", "pulls_backfill", "actions_backfill", "attempts"] as const;
 type Lane = typeof lanes[number];
@@ -27,7 +27,8 @@ export function emptyRepo(): Repository {
 }
 
 export type Context = { read: Read; evidence: Evidence; progress: Progress; repo: string; state: Repository;
-  now: number; floor: number; jobNames: List<string>; steps?: () => Promise<StepPolicy>; receipts: string; records: Projected[]; confirmed: string[] };
+  now: number; floor: number; jobNames: List<string>; steps?: () => Promise<StepPolicy>; receipts: string;
+  records: { record: Projected; backfill: boolean }[]; confirmed: string[] };
 
 function laneOutcome(context: Context, lane: Inventory) {
   const current = context.state.cursors[lane];
@@ -42,9 +43,10 @@ function laneOutcome(context: Context, lane: Inventory) {
 function coverage(context: Context, lane: Inventory, snapshot: Cursor, run?: Run, status?: string, gap?: string) {
   const result = laneOutcome(context, lane);
   const current = context.state.cursors[lane];
-  context.records.push(context.progress.coverage(context.repo, lane, status ?? result.status, gap ?? result.gap,
+  const record = context.progress.coverage(context.repo, lane, status ?? result.status, gap ?? result.gap,
     actions(lane) ? snapshot.lo : 0, actions(lane) ? snapshot.hi : 0, actions(lane) ? current.hi : 0,
-    snapshot.page, result.pending, run?.run ?? "", run?.attempt ?? 0));
+    snapshot.page, result.pending, run?.run ?? "", run?.attempt ?? 0);
+  context.records.push({ record, backfill: history(lane) });
 }
 
 function success(context: Context, lane: Inventory, current: Cursor) {
@@ -55,7 +57,7 @@ async function pullStep(context: Context, lane: Inventory, current: Cursor) {
   const { progress, repo, now } = context;
   const backfill = history(lane);
   const result = await pullPage(context.read, repo, current, backfill, context.evidence, progress);
-  context.records.push(...result.projected);
+  for (const record of result.projected) context.records.push({ record, backfill });
   success(context, lane, { ...current, page: result.page,
     newest: progress.clock_max(current.newest, result.newest), oldest: progress.clock_min(current.oldest, result.oldest) });
   const next = context.state.cursors[lane];
@@ -136,7 +138,8 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
   }
   try {
     const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.steps);
-    context.records.push(...result.records);
+    const backfill = history(sources[0]);
+    for (const record of result.records) context.records.push({ record, backfill });
     for (const origin of sources) state.cursors[origin].success = now;
     if (!result.logsPending && !progress.retain(result.terminal, result.complete, true)) {
       delete state.pending[key];
@@ -214,17 +217,20 @@ export function errorResult(context: Context, lane: Lane, error: SourceError) {
 }
 
 export function stage(context: Context, spool: Parameters<typeof publishEvidence>[0], observed: number) {
-  const variants = new Map<string, () => string>();
-  for (const record of context.records) {
+  const variants = new Map<string, { backfill: boolean; render: () => string }>();
+  for (const { record, backfill } of context.records) {
     const revision = digest(record.body);
     const key = digest(record.key + ":" + revision);
-    variants.set(key, () => context.evidence.finish(record.key, revision, record.body, observed));
+    variants.set(key, { backfill, render: () => context.evidence.finish(record.key, revision, record.body, observed) });
   }
-  publishEvidence(spool, variants);
+  publishEvidence(spool, context.repo, variants,
+    (counts, lanes) => context.progress.count_staged(list(lanes), counts.live, counts.backfill));
   for (const receipt of context.confirmed) atomic(receipt, "terminal\n", true);
 }
 
-export function healthLines(context: Context, target: Target, observed: number, transportGap: string) {
+export function healthLines(context: Context, target: Target, spool: Parameters<typeof stagedCounts>[0],
+  observed: number, transportGap: string) {
+  const counts = stagedCounts(spool, context.repo);
   return [false, true].map(backfill => {
     const keys = backfill ? ["pulls_backfill", "actions_backfill"] as const : ["pulls_live", "actions_live"] as const;
     const [pull, action] = keys.map(key => laneOutcome(context, key));
@@ -238,6 +244,6 @@ export function healthLines(context: Context, target: Target, observed: number, 
     return progress.health(target.scope, backfill, status, gap, observed,
       progress.clock_max(watermark[0].success, watermark[1].success),
       progress.clock_max(watermark[0].newest, watermark[1].newest),
-      progress.clock_min(watermark[0].oldest, watermark[1].oldest));
+      progress.clock_min(watermark[0].oldest, watermark[1].oldest), backfill ? counts.backfill : counts.live);
   });
 }

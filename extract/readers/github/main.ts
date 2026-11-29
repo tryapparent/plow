@@ -167,10 +167,11 @@ async function main() {
         const transportGap = !readers.has(target.repository) ? "access_denied"
           : progress.ready(nowSeconds(), state.repositories[target.repository].throttle ?? 0) ? "" : "rate_limited";
         const context = contextFor(target, unavailable);
-        context.records.push(progress.coverage(target.repository, "actions_retention", "limited", "retention_unknown", context.floor,
-          0, 0, 0, 0, "", 0));
+        const record = progress.coverage(target.repository, "actions_retention", "limited", "retention_unknown",
+          context.floor, 0, 0, 0, 0, "", 0);
+        context.records.push({ record, backfill: true });
         stage(context, spool, observed);
-        publishHealth(health, target.scope, healthLines(context, target, observed, transportGap));
+        publishHealth(health, target.scope, healthLines(context, target, spool, observed, transportGap));
       }
       if (once && readers.size === 0) throw Error("No GitHub credential available");
       if (!once && !signal.signal.aborted) await delay(15_000, undefined, { signal: signal.signal }).catch(() => {});

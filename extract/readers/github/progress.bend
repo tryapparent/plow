@@ -142,8 +142,19 @@ def coverage(repo: String, +lane: String, status: String, +gap: String, lo: U32,
     Evidence.number("pendingAttempts", U32.to_nat(pending)), Evidence.optional("runId", run),
     Evidence.optional("attempt", Evidence.choose(U32.is_gt(attempt, 0), Nat.show(U32.to_nat(attempt))))])
 
+type StageCounts is Data:
+  Staged{live: Nat, backfill: Nat}
+
+def count_staged(lanes: List<&2, Bool>, live: Nat, backfill: Nat) -> StageCounts:
+  match lanes:
+    case []: Staged{live, backfill}
+    case history <> rest:
+      match history:
+        case True{}: count_staged(rest, live, Nat.add(backfill, 1n))
+        case False{}: count_staged(rest, Nat.add(live, 1n), backfill)
+
 def health(scope: String, history: Bool, status: String, gap: String, observed: Nat,
-    success: U32, newest: U32, oldest: U32) -> String:
+    success: U32, newest: U32, oldest: U32, staged: Nat) -> String:
   Evidence.render([
     Evidence.clock("observedMs", observed), Evidence.string("kind", "collector_health"), Evidence.number("schemaVersion", 1n),
     Evidence.string("collector", "github"), Evidence.string("scope", scope),
@@ -151,7 +162,7 @@ def health(scope: String, history: Bool, status: String, gap: String, observed: 
     Evidence.optional("gapCode", gap),
     Evidence.clock("lastSuccessMs", ms(success)), Evidence.clock("newestSourceMs", ms(newest)),
     Evidence.clock("oldestScannedMs", ms(oldest)), Evidence.clock("scannedUnits", 0n),
-    Evidence.clock("eligibleUnits", 0n), Evidence.clock("ingestedRecords", 0n)])
+    Evidence.clock("eligibleUnits", 0n), Evidence.number("ingestedRecords", staged)])
 
 
 def clock_min(+old: U32, +value: U32) -> U32:
