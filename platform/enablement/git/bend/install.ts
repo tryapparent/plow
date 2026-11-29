@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { installCompiler } from "../../platform/enablement/bend/compiler.ts";
+import { installCompiler } from "../../bend/compiler.ts";
 
 await installCompiler();
 execFileSync("git", ["config", "--local", "extensions.worktreeConfig", "true"]);

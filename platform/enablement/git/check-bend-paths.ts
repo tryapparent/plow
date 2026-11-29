@@ -10,7 +10,7 @@ export type HookRules = {
     path: string, status: string): "skip" | "unsupported" | "compare" | "fresh";
   comments_allowed(before: BendList, after: BendList): boolean;
   push_base(localOid: string, remoteRef: string, remoteOid: string): "skip" | "missing" | "main" | "remote";
-  push_scopes(paths: BendList): BendList;
+  verification_required(scope: string, paths: BendList, inputs: BendList): boolean;
   snapshot_mode(mode: string, kind: string, path: string): number;
 };
 

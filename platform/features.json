@@ -2,10 +2,24 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "repository-verification",
+      "name": "Repository checks and affected stream verification",
+      "entryPoint": "Run npm run hooks:install, then use git commit or git push. GitHub Actions runs the shared checks and selected owner workflows.",
+      "expectedResult": "The repository checks enforce the same standards across owners. Push and CI use each stream's committed verification inputs to select its checks.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "standalone-self-host",
       "name": "Standalone Plow installation",
       "entryPoint": "From a clean checkout on Linux, run docker compose up -d --wait.",
       "expectedResult": "Sign in to loopback Grafana using the generated credential. The ranking, overview and thread trace publication schedules start automatically, and the optional Codex profile supplies evidence for runtime ranking.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "standalone-github",
+      "name": "GitHub collection in standalone Plow",
+      "entryPoint": "Configure repository aliases and credential files, then run docker compose --profile github up -d --wait.",
+      "expectedResult": "The requested repositories supply GitHub evidence and collector health through the standalone spool and Alloy. The root stack starts without GitHub credentials when the profile is disabled.",
       "verification": "platform/enablement/verification.json"
     },
     {

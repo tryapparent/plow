@@ -50,6 +50,10 @@ Health uses `/spool/health/github-<alias>-<unique>.jsonl` with `kind=collector_h
 
 The existing `ingestedRecords` field carries the cumulative number of PR and Actions evidence records staged in the local spool per repository and lane. It starts at zero when counting is enabled on an existing checkpoint. Actions attempts and their jobs and steps count toward the first associated discovery lane, including on retries. Coverage records are excluded, as they are for Codex and T3. The outbox publishes absolute totals alongside the batch, so recovery preserves the counts even when a batch is replayed. Keep the `counts` directory with the other durable state.
 
+## Standalone Compose
+
+Use the [GitHub profile in the standalone stack](../../../platform/self-host/README.md#connect-github) to share its spool and keep checkpoints in a named volume. The collector image packages the verified compiler for runtime use.
+
 ## Compose deployment
 
 The [Compose overlay](../../../platform/legacy/github.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.

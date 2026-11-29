@@ -1,4 +1,7 @@
 {
+  "inputs": [
+    ".gitattributes"
+  ],
   "checks": [
     {
       "name": "Public site package and loopback origin",

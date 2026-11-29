@@ -15,7 +15,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 
 Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. The repository-root `compose.yaml` runs the standalone stack with [automatic initialization and a persistent spool](platform/self-host/README.md). Use `docker compose -f platform/legacy/compose.yaml` for the legacy stack. Retain the pinned release directory and its entry point for rollback.
 
-Git hooks and CI use the same changed-path policy to select the owner verification entry points. Changes to published stage interfaces, shared deployment inputs, or assembly wiring also select the affected consumers or Platform's end-to-end check. [Verification routing](.githooks/README.md#push-hook)
+Platform owns the shared repository checks and changed-path planner used by Git hooks and CI. Each stream declares the cross-stream inputs to its verifier in its own `enablement/verification.json`. Changes to declared stage interfaces, deployment inputs, and assembly wiring select their consumers. [Verification routing](platform/enablement/git/README.md#push-hook)
 
 ## Current data flow
 

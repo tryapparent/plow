@@ -8,13 +8,13 @@ def default_suites() -> List<&2, String>:
   ["hooks", "extract", "transform"]
 
 def owner_directories() -> List<&2, String>:
-  ["extract", "transform", ".githooks", "load", "platform"]
+  ["extract", "transform", "load", "platform"]
 
 def select_scope(+scope: String, +rest: Suites) -> Suites:
   match rest:
     case Invalid{}: Invalid{}
     case Selected{+directories}:
-      Bool.pick(Suites, String.eq(scope, "hooks"), Selected{".githooks" <> directories},
+      Bool.pick(Suites, String.eq(scope, "hooks"), Selected{"platform/enablement/git" <> directories},
         Bool.pick(Suites, Bool.or(String.eq(scope, "extract"), String.eq(scope, "collect")),
           Selected{"extract" <> directories},
           Bool.pick(Suites, Bool.or(String.eq(scope, "transform"), String.eq(scope, "analyze")), Selected{"transform" <> directories}, Invalid{})))
@@ -40,7 +40,7 @@ def owner_grammar(+extension: String) -> String:
 
 def local_import(+owner: String, +target: String, target_owner: String) -> Bool:
   Bool.or(String.eq(owner, target_owner),
-    Bool.or(Bool.and(String.eq(target, "platform/enablement/bend/compiler.ts"), Bool.or(String.eq(owner, ".githooks"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "transform")))),
+    Bool.or(Bool.and(String.eq(target, "platform/enablement/bend/compiler.ts"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "transform"))),
       Bool.and(String.eq(target, "extract/loki.ts"), String.eq(owner, "platform"))))
 
 def disallowed_specifier(+value: String) -> Bool:
