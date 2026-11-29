@@ -48,7 +48,9 @@ await_sql() {
   done
   return 1
 }
-scheduled="SELECT EXISTS (SELECT FROM plow_read.latest_snapshot) AND EXISTS (SELECT FROM plow_read.latest_overview)"
+scheduled="SELECT EXISTS (SELECT FROM plow_read.latest_snapshot)
+  AND EXISTS (SELECT FROM plow_read.latest_overview)
+  AND EXISTS (SELECT FROM plow_read.thread_trace_publication)"
 await_sql "$scheduled"
 
 compose --profile codex up -d --wait --wait-timeout 180 codex-live
@@ -106,6 +108,6 @@ await_sql "$rank"
 compose exec -T plow-etl node --input-type=module -e '
   const response = await fetch("http://restate:9070/deployments", { signal: AbortSignal.timeout(5000) });
   const { deployments } = await response.json();
-  if (deployments.length !== 2) process.exit(1);
+  if (deployments.length !== 3) throw Error("Expected three Restate deployments after reapply");
 '
 printf 'Self-host verification passed. Evidence: %s\n' "$job"
