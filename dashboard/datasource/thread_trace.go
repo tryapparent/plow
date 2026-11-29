@@ -120,7 +120,7 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 			traceAttribute("plow.evidence.unknown_timing", strconv.Itoa(report.Unknown)),
 		},
 	}
-	t3Spans, ciSpans, codexSpans := []*trace.Span{root}, []*trace.Span{}, []*trace.Span{}
+	t3Spans, ciSpans, codexSpans, estimatedSpans := []*trace.Span{root}, []*trace.Span{}, []*trace.Span{}, []*trace.Span{}
 	for _, row := range report.Spans {
 		parent := parentIDs[row.Parent]
 		if parent == nil {
@@ -152,6 +152,8 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 			ciSpans = append(ciSpans, span)
 		case "codex_history":
 			codexSpans = append(codexSpans, span)
+		case "transform":
+			estimatedSpans = append(estimatedSpans, span)
 		default:
 			t3Spans = append(t3Spans, span)
 		}
@@ -164,6 +166,9 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 	}
 	if len(codexSpans) != 0 {
 		envelope.ResourceSpans = append(envelope.ResourceSpans, threadTraceResource("Codex", codexSpans))
+	}
+	if len(estimatedSpans) != 0 {
+		envelope.ResourceSpans = append(envelope.ResourceSpans, threadTraceResource("Transform", estimatedSpans))
 	}
 	content, err := proto.Marshal(envelope)
 	if err != nil {

@@ -9,12 +9,27 @@ const step = { ...ci, kind: 'github_actions_step', eventId: 'step', jobId: '733'
   startedMs: start + 31_000, completedMs: start + 60_000, timestampMs: start + 60_000, conclusion: 'failure' };
 const op = { kind: 'operation', eventId: 'command-a', threadId: thread, t3RunId: 'fixture-run',
   operation: 'command_execution', startedMs: start + 14_000, completedMs: start + 55_000, timestampMs: start + 55_000 };
+const linked = { ...op, eventId: 'command-linked', startedMs: start + 14_000, completedMs: start + 19_000,
+  timestampMs: start + 19_000 };
+const digest = 'a'.repeat(64);
+const ambiguous = 'b'.repeat(64);
 const t3 = [
   { kind: 't3_activity_run', eventId: 'fixture:fixture-run', threadKey: thread, timestampMs: start + 70_000,
     run: { id: 'fixture-run', threadId: 'thread-selected', sessionId: 'fixture-session', status: 'completed',
       requestedMs: start + 1_000, startedMs: start + 7_000, completedMs: start + 70_000 } },
   op, { ...op, toolInput: `/bin/bash -lc "nl -ba extract/alloy/config.txt | sed -n '238,270p'"` },
+  linked, { ...linked, toolInput: '/bin/bash -lc "cargo test"' },
   { ...op, eventId: 'command-b', startedMs: start + 20_000, completedMs: start + 48_000, timestampMs: start + 48_000 },
+  { ...op, eventId: 'command-ambiguous', startedMs: start + 38_000, completedMs: start + 42_000,
+    timestampMs: start + 42_000, toolInput: 'cargo build', commandMatch: ambiguous },
+  { ...op, eventId: 'command-digest', startedMs: start + 48_000, completedMs: start + 56_000,
+    timestampMs: start + 56_000, toolInput: 'cargo check', commandMatch: digest },
+  { ...op, eventId: 'command-sequential', startedMs: start + 16_000, completedMs: start + 24_000,
+    timestampMs: start + 24_000, toolInput: 'cargo test; cargo build' },
+  { ...op, eventId: 'command-parallel', startedMs: start + 25_000, completedMs: start + 29_000,
+    timestampMs: start + 29_000, toolInput: "rg -n foo extract/a.ts | sed -n '1,2p'" },
+  { ...op, eventId: 'command-conditional', startedMs: start + 57_000, completedMs: start + 61_000,
+    timestampMs: start + 61_000, toolInput: 'git status && git diff' },
   { ...op, eventId: 'command-incomplete', completedMs: null, timestampMs: start + 14_000 },
   { ...op, eventId: 'command-unrelated', threadId: 'fixture:other-thread' },
   { kind: 't3_pr_link', eventId: 'link', repository: ci.repository, prNumber: '78', threadId: thread,
@@ -51,9 +66,13 @@ const codexCall = (callId, requested, completed, metadata = {}, sessionId = 'fix
 const localCall = codexCall('call-local', 12_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo test' });
 const [legacyLocalCall] = codexCall('call-local', 12_000, 30_000);
 const codex = [legacyLocalCall, ...localCall,
+  ...codexCall('call-mismatch', 11_000, 31_000, { toolName: 'exec_command', toolInput: 'cargo fmt' }),
   ...codexCall('call-wait', 32_000, 32_513, { toolName: 'exec', toolInput: 'write_stdin (empty input)' }),
   ...codexCall('call-named', 33_000, 34_000, { toolName: 'fixture_tool' }),
   ...codexCall('call-legacy', 35_000, 36_000),
+  ...codexCall('call-ambiguous-a', 37_000, 45_000, { toolName: 'exec_command', toolInput: 'cargo build', commandMatch: ambiguous }),
+  ...codexCall('call-ambiguous-b', 37_000, 45_000, { toolName: 'exec_command', toolInput: 'cargo build', commandMatch: ambiguous }),
+  ...codexCall('call-digest', 46_000, 51_000, { toolName: 'exec_command', commandMatch: digest }),
   ...codexCall('call-unlinked', 12_000, 30_000, {}, 'different-session'),
 ];
 const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId: 'thread-title',
