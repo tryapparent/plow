@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { array, capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, wireList, type WireList as List } from "../fixture.ts";
-import { buildPolicy, loadPolicy } from "../../../tooling/bend.ts";
+import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { archived, bindings, list, missing, ms, object, read, repair, source, sourceURL, SourceError, text, timestamp,
   type Binding, type HistoryPolicy } from "./history.ts";
 import { stageThreadObservations, type ThreadObservationPolicy } from "./observations.ts";
