@@ -5,16 +5,22 @@ type Fields = Record<string, unknown>;
 type NestedCall = { name: string; values: Fields; commands?: string[] };
 type NestedCalls = (input: unknown) => NestedCall | undefined;
 
-type CodexToolInput = {
+type ShellDetails = {
+  $: "ShellDetails";
+  words: WireList<string>;
+  exact: string;
+  inspected: WireList<WireList<string>>;
+  inspectionInput: string;
+};
+
+export type ToolDetails = {
+  $: "ToolDetails";
   name: string;
   nested: string;
-  command: string[];
-  exact: string;
+  shell: WireList<ShellDetails>;
   stdin: string;
   commandMatch: string;
 };
-
-export type ToolDetails = Omit<CodexToolInput, "command"> & { $: "ToolDetails"; command: WireList<string> };
 const maxInputLength = 16_384;
 const object = (value: unknown): Fields | undefined =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? value as Fields : undefined;
@@ -27,13 +33,12 @@ export function decode(line: string) {
   }
 }
 
-export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", command: { $: "Nil" }, exact: "", stdin: "", commandMatch: "" };
+export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", shell: wireList([]), stdin: "", commandMatch: "" };
 
 export function toolDetails(payload: Fields, match: (command?: string) => string = () => "",
     calls?: NestedCalls): ToolDetails {
   if (payload.type !== "function_call" && payload.type !== "custom_tool_call") return noToolDetails;
-  const { command, ...details } = codexToolInput(payload, match, calls);
-  return { $: "ToolDetails", ...details, command: wireList(command) };
+  return codexToolInput(payload, match, calls);
 }
 
 function argumentsOf(value: unknown): Fields | undefined {
@@ -100,8 +105,16 @@ export function inspectionFacts(input: unknown, script = bashCommand(input)) {
   return { exact: input, script, commands: wireList(segments.map(wireList)) };
 }
 
+function shellDetails(input: string): ShellDetails {
+  const script = bashCommand(input);
+  const { command, exact } = shellFacts(script);
+  const inspection = inspectionFacts(input, script);
+  return { $: "ShellDetails", words: wireList(command), exact,
+    inspected: inspection?.commands ?? wireList([]), inspectionInput: inspection?.exact ?? "" };
+}
+
 function codexToolInput(payload: Fields, match: (command?: string) => string,
-    calls?: NestedCalls): CodexToolInput {
+    calls?: NestedCalls): ToolDetails {
   const name = typeof payload.name === "string" && payload.name.length <= 128 ? payload.name : "";
   const wrapper = name === "exec" || name === "functions.exec";
   const nested = payload.type === "custom_tool_call" ? (calls ?? nestedCall)(payload.input) : undefined;
@@ -111,9 +124,10 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
   const shell = wrapper ? nested?.name === "exec_command" : /^(?:functions\.|unified_exec\.)?(?:exec_command|shell_command)$/.test(name);
   const commands = wrapper && nested?.commands ? nested.commands : shell && typeof command === "string" ? [command] : [];
   return {
+    $: "ToolDetails",
     name,
     nested: nested?.name ?? "",
-    ...shellFacts(command),
+    shell: wireList(commands.map(shellDetails)),
     stdin: typeof chars !== "string" ? "" : chars.length === 0 ? "empty" : "nonempty",
     commandMatch: [...new Set(commands.map(match).filter(Boolean))].sort().join(","),
   };

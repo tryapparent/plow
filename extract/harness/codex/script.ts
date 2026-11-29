@@ -98,7 +98,7 @@ export async function loadNestedCalls() {
           if (count === 1 && values) found = { name, values };
           if (name === "exec_command" && typeof values?.cmd === "string") commands.push(values.cmd);
         }
-        pending.push(...node.namedChildren);
+        pending.push(...node.namedChildren.reverse());
       }
       return count > 1 ? { name: "", values: {}, commands } : found;
     } finally {

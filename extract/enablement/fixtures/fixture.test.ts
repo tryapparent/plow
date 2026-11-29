@@ -120,8 +120,15 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
       event.payload = { type: "custom_tool_call", name: "exec", call_id: "fixture-incomplete",
         input: '// @exec: {"yield_time_ms":1000}\nconst result = await tools.exec_command({cmd:`/home/fixture/.local/bin/t3-build -- npm ci --ignore-scripts`,yield_time_ms:1000}); text(result.output);\n' };
       const multi = { ...event, payload: { ...event.payload, call_id: "fixture-multi",
-        input: 'await Promise.all([tools.exec_command({cmd:"cargo test"}), tools.exec_command({cmd:"cargo build"})]);' } };
-      return [JSON.stringify(event), JSON.stringify(multi)];
+        input: `await Promise.all([
+          tools.exec_command({cmd:"nl -ba extract/fixture.txt | sed -n '1,2p'"}),
+          tools.exec_command({cmd:"cat extract/secret-PRIVATE_FIXTURE | head -n 2"})
+        ]);` } };
+      const result = { ...multi, timestamp: "2025-06-03T12:00:04.037Z",
+        payload: { type: "custom_tool_call_output", call_id: "fixture-multi", output: "PRIVATE_FIXTURE" } };
+      const single = { ...event, payload: { ...event.payload, call_id: "fixture-single",
+        input: `text(await tools.exec_command({cmd:"nl -ba extract/fixture.txt | sed -n '1,2p'"}));` } };
+      return [event, multi, result, single].map(row => JSON.stringify(row));
     }
     return JSON.stringify(event);
   }).join("\n") + "\n";
@@ -148,8 +155,8 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   writeFileSync(active, fixture("codex.jsonl"));
   capture("backfill");
   const projected = rows("codex").filter(row => row.sessionId);
-  assert.equal(new Set(projected.map(row => row.eventId)).size, 10);
-  assert.equal(projected.filter(row => row.sessionId === "zstd-synthetic-session").length, 4);
+  assert.equal(new Set(projected.map(row => row.eventId)).size, 12);
+  assert.equal(projected.filter(row => row.sessionId === "zstd-synthetic-session").length, 6);
   const custom = projected.find(row => row.sessionId === "zstd-synthetic-session" && row.callId === "fixture-call" && row.kind === "function_call");
   assert.equal(custom?.toolName, "exec");
   assert.equal(custom?.toolInput, "write_stdin (empty input)");
@@ -158,9 +165,13 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   assert.equal(nestedCommand?.toolInput,
     "exec_command: /home/fixture/.local/bin/t3-build -- npm ci --ignore-scripts");
   assert.match(nestedCommand.commandMatch, /^[a-f0-9]{64}$/);
-  const multi = projected.find(row => row.callId === "fixture-multi");
+  const multi = projected.find(row => row.callId === "fixture-multi" && row.kind === "function_call");
   assert.match(multi?.commandMatch, /^[a-f0-9]{64},[a-f0-9]{64}$/);
-  assert.equal(multi.toolInput, undefined);
+  assert.equal(multi.toolInput, "exec_commands:\nnl -ba extract/fixture.txt | sed -n '1,2p'\n[input redacted]");
+  const multiResult = projected.find(row => row.callId === "fixture-multi" && row.kind === "function_call_output");
+  assert.equal(multiResult.timestampMs - multi.timestampMs, 37);
+  const single = projected.find(row => row.callId === "fixture-single");
+  assert.equal(single.toolInput, "exec_command: nl -ba extract/fixture.txt | sed -n '1,2p'");
   assert.equal(new Set(projected.filter(row => row.eventId === firstRow.eventId).map(row => row.commandMatch)).size, 1);
   assert.ok(projected.filter(row => row.kind === "function_call_output").every(row => !row.toolName && !row.toolInput));
   assert.doesNotMatch(JSON.stringify(projected), /PRIVATE_FIXTURE/);

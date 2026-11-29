@@ -28,7 +28,7 @@
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",
     "Plain and compressed Codex backfill resumes through a record larger than 8 MiB and attributes tool records to their session segment across restart and replay",
-    "Live and retained Codex capture preserve request tool names, empty process waits, and reviewed command arguments in static wrappers, including the build runner and npm install switches. One literal shell request keeps the same matching fingerprint on replay. Private arguments and results stay out of collected evidence.",
+    "Live and retained Codex capture preserve request tool names, empty process waits, and reviewed command arguments in static wrappers, including the build runner and npm install switches. A 37 ms exec retains a reviewed pipeline preview and redacts a private sibling command. A single wrapped pipeline also retains its reviewed preview. One literal shell request keeps the same matching fingerprint on replay. Private arguments and results stay out of collected evidence.",
     "original clocks and source labels",
     "Claude Code retained, Pi session and Antigravity live receipts pass through Alloy, Loki and compiled Transform. Check native identities, usage, content omissions, available clocks and replay.",
     "retained-history replay",
