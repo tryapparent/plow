@@ -10,9 +10,9 @@
   ],
   "recipes": [
     {
-      "name": "Plow dashboard card color",
+      "name": "Plow dashboard card and field banner colors",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "Open Overview in an isolated Grafana build with the Plow theme selected at 1440 and 1024 pixels wide. Inspect a standard panel and its surrounding canvas in browser developer tools. The panel background is Deep brown (#241A12) and the canvas is Ink (#1A130D). Tab to a dashboard control and check that its focus remains visible. Switch to Light and confirm the panel and canvas use Grafana's light colors.",
+      "evidence": "Open Overview in an isolated Grafana build with the Plow theme selected at 1440 and 1024 pixels wide. Inspect the field banner, Provider run share panel and surrounding canvas. The banner has no outline and fades from Deep brown (#241A12), matching the panel background. The canvas is Ink (#1A130D). Tab to a dashboard control and check that its focus remains visible. Switch to Light and confirm the panel and canvas use Grafana's light colors, with the cream wordmark and cutoff still legible on the dark banner.",
       "fixture": "dashboard/README.md#verify-the-overview"
     },
     {
