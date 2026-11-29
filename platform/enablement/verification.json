@@ -3,7 +3,7 @@
     {
       "name": "Standalone self-host installation",
       "command": "bash platform/self-host/verify.sh",
-      "checks": ["fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking and overview publication", "synthetic Codex rollout through the collector and Grafana", "reapply preserves credentials, published evidence and two Restate deployments"]
+      "checks": ["fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview and thread trace publication", "synthetic Codex rollout through the collector and Grafana", "reapply preserves credentials, published evidence and all three Restate deployments"]
     },
     {
       "name": "Telemetry stack on loopback",
