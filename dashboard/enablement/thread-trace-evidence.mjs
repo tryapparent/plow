@@ -43,11 +43,17 @@ const github = [attempt, job, step, step,
   { ...attempt, eventId: 'disputed-owner', runId: '93', prNumber: '83' },
   { ...step, eventId: 'disputed-owner-child', runId: '93', stepNumber: 5 },
   { ...job, eventId: 'other-job', attempt: '1', jobId: '734' }];
-const codex = [
-  {kind: 'function_call', eventId: 'codex-start', sessionId: 'fixture-session', callId: 'call-local', timestampMs: start + 12_000},
-  {kind: 'function_call_output', eventId: 'codex-end', sessionId: 'fixture-session', callId: 'call-local', timestampMs: start + 30_000},
-  {kind: 'function_call', eventId: 'unlinked-start', sessionId: 'different-session', callId: 'call-unlinked', timestampMs: start + 12_000},
-  {kind: 'function_call_output', eventId: 'unlinked-end', sessionId: 'different-session', callId: 'call-unlinked', timestampMs: start + 30_000},
+const codexCall = (callId, requested, completed, metadata = {}, sessionId = 'fixture-session') => [
+  { kind: 'function_call', eventId: callId + '-start', sessionId, callId, timestampMs: start + requested, ...metadata },
+  { kind: 'function_call_output', eventId: callId + '-end', sessionId, callId, timestampMs: start + completed },
+];
+const localCall = codexCall('call-local', 12_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo test' });
+const [legacyLocalCall] = codexCall('call-local', 12_000, 30_000);
+const codex = [legacyLocalCall, ...localCall,
+  ...codexCall('call-wait', 32_000, 32_513, { toolName: 'exec', toolInput: 'write_stdin (empty input)' }),
+  ...codexCall('call-named', 33_000, 34_000, { toolName: 'fixture_tool' }),
+  ...codexCall('call-legacy', 35_000, 36_000),
+  ...codexCall('call-unlinked', 12_000, 30_000, {}, 'different-session'),
 ];
 const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId: 'thread-title',
   threadKey: thread, title: 'Verify deploy workflow', observedMs: start + 105_000, timestampMs: start + 105_000, status: 'running',

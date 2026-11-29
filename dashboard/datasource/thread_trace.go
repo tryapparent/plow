@@ -23,6 +23,7 @@ import (
 
 type threadSpan struct {
 	ID, Parent, Name, Source, EvidenceID, Status, URL string
+	ToolName, ToolInput                               string
 	Start, End                                        int64
 }
 
@@ -135,6 +136,12 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		}
 		if row.URL != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.source.url", row.URL))
+		}
+		if row.ToolName != "" {
+			span.Attributes = append(span.Attributes, traceAttribute("plow.tool.name", row.ToolName))
+		}
+		if row.ToolInput != "" {
+			span.Attributes = append(span.Attributes, traceAttribute("plow.tool.input", row.ToolInput))
 		}
 		switch row.Status {
 		case "failure", "failed", "timed_out":
