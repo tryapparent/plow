@@ -105,17 +105,18 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
 
     write(compiler, readFileSync(join(cwd, compiler), "utf8") + "\n");
     pass("add", compiler);
-    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "dashboard", "platform"]);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "platform"]);
     pass("restore", "--staged", "--worktree", compiler);
 
     for (const [path, expected] of [
       ["extract/alloy/config.txt", ["extract", "platform"]],
-      ["load/enablement/deploy/compose.yaml", ["load", "platform"]],
+      ["load/enablement/deploy/postgres.compose.yaml", ["load", "platform"]],
       ["platform/legacy/loki.yaml", ["extract", "platform"]],
       ["platform/legacy/tempo.yaml", ["platform"]],
       ["dashboard/dashboards/plow-health.json", ["dashboard", "platform"]],
       ["dashboard/enablement/overview-proof.sh", ["dashboard"]],
-      ["transform/runtime/classify.bend", ["transform", "dashboard", "platform"]],
+      ["transform/thread-trace.bend", ["transform", "platform"]],
+      ["public/assets/plow-cream.png", ["dashboard", "platform", "public"]],
     ] as const) {
       mkdirSync(dirname(join(cwd, path)), { recursive: true });
       write(path, "");
