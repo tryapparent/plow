@@ -16,6 +16,13 @@
       "verification": "platform/enablement/verification.json"
     },
     {
+      "id": "standalone-t3",
+      "name": "T3 collection in standalone Plow",
+      "entryPoint": "Configure a T3 origin and private read token file, then run docker compose --profile t3 up -d --wait. Enable t3-backfill separately for retained history.",
+      "expectedResult": "The live worker publishes T3 thread observations and collector health via the shared spool. The root stack starts without a T3 token when both profiles are disabled.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "loopback-stack",
       "name": "Loopback evidence stack",
       "entryPoint": "Run bash platform/enablement/legacy.sh from the repository root.",
