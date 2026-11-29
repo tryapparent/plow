@@ -177,11 +177,13 @@ def codex_calls(rows: List<&2,P.Call>, +owners: Map<&2,Session>, +from: Nat, +to
     case []: out
     case call <> rest: codex_calls(rest,owners,from,to,codex_call(call,owners,from,to,out))
 
-def codex_input(input: V.Input, owners: Map<&2,Session>, +from: Nat, +to: Nat, table: Map<&2,ThreadTrace>) -> Timelines:
+def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
   match input:
-    case V.Input{rows,index,_,_,_,_}:
-      +calls = V.pair_rows(rows,index,from,to,Map.new(&2,P.Call))
-      codex_calls(Map.values(&2,P.Call,calls),owners,from,to,Timelines{table,0n})
+    case V.Input{rows,index,_,_,_,_}: P.calls(rows,index,from,to)
+
+def prepare_codex(native: List<&2,W.InputRow>, +from: Nat, +to: Nat) -> List<&2,P.Call>:
+  pair_codex(V.index_rows(native,from,to,
+    V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}),from,to)
 
 def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,ThreadTrace>) -> List<&2,ThreadTrace>:
   match rows:
@@ -194,10 +196,8 @@ def report(result: Timelines, from: Nat, to: Nat, partial: Bool, ci_partial: Boo
     case Timelines{table,unlinked}:
       Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),[])}
 
-def publication(prepared: PreparedRows, native: List<&2,W.InputRow>, +from: Nat, +to: Nat) -> Publication:
+def publication(prepared: PreparedRows, calls: List<&2,P.Call>, +from: Nat, +to: Nat) -> Publication:
   match prepared:
     case PreparedRows{runs,rows,partial,ci_partial}:
-      +input = V.index_rows(native,from,to,
-        V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()})
-      +result = codex_input(input,sessions(runs,Map.new(&2,Session)),from,to,collect(rows,from,to,Map.new(&2,ThreadTrace)))
+      +result = codex_calls(calls,sessions(runs,Map.new(&2,Session)),from,to,Timelines{collect(rows,from,to,Map.new(&2,ThreadTrace)),0n})
       report(result,from,to,partial,ci_partial)

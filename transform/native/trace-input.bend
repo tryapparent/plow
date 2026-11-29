@@ -1,4 +1,7 @@
 import Base
+import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
+import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as Json
+import ./input.bend as Input
 import ../activity.bend as A
 import ../activity-spans.bend as S
 import ../runtime/json.bend as W
@@ -75,20 +78,37 @@ def record(+source: String, +row: W.Value) -> S.Evidence:
     field(W.at(row,"repository")),W.text(text_id(W.at(row,"attempt"))),
     field(W.at(row,"headSha")),W.text(text_id(W.at(row,"jobId")))}
 
-def split(rows: List<&2,W.InputRow>, +records: List<&2,S.Evidence>, +codex: List<&2,W.InputRow>) -> (List<&2,S.Evidence> & List<&2,W.InputRow>):
-  match rows:
-    case []: (List.reverse(&2,S.Evidence,records),List.reverse(&2,W.InputRow,codex))
-    case W.InputRow{encoded,+row} <> rest:
-      +source = field(W.at(W.at(W.at(row,"reference"),"labels"),"plow_source"))
-      +is_codex = String.eq(source,"codex_history")
-      split(rest,Bool.pick(List<&2,S.Evidence>,is_codex,records,record(source,W.at(row,"record")) <> records),
-        Bool.pick(List<&2,W.InputRow>,is_codex,W.InputRow{encoded,row} <> codex,codex))
+type Rows is Data:
+  Rows{records: List<&2,S.Evidence>, codex: List<&2,W.InputRow>}
 
-def publish(parts: List<&2,S.Evidence> & List<&2,W.InputRow>, +doc: W.Value) -> T.Publication:
+def codex_record(+record: Json.Json) -> W.Value:
+  W.ObjectValue{[
+    Input.selected_field(record,"kind"),Input.selected_field(record,"sessionId"),
+    Input.selected_field(record,"callId"),Input.selected_field(record,"eventId"),
+    Input.selected_field(record,"timestampMs"),Input.selected_field(record,"toolName"),
+    Input.selected_field(record,"toolInput")]}
+
+def add_row(source: String, ref: W.Value, raw: Json.Json, rows: Rows) -> Rows:
+  match source rows:
+    case "codex_history" Rows{records,codex}:
+      Rows{records,W.InputRow{"",W.ObjectValue{[W.Field{"reference",ref},W.Field{"record",codex_record(raw)}]}} <> codex}
+    case source Rows{records,codex}:
+      Rows{record(source,Input.wire(33n,raw)) <> records,codex}
+
+def append_row(+row: Json.Json, rows: Rows) -> Rows:
+  +ref = Input.wire(33n,J.get(row,"reference"))
+  add_row(field(W.at(W.at(ref,"labels"),"plow_source")),ref,J.get(row,"record"),rows)
+
+def split(rows: Json.Json, collected: Rows) -> Rows:
+  match rows:
+    case Json.JCons{row,rest}: split(rest,append_row(row,collected))
+    case _: collected
+
+def publish(parts: Rows, +doc: W.Value) -> T.Publication:
   match parts:
-    case (records,codex):
-      A.thread_traces(records,codex,I.clock(doc,"windowStartMs"),I.clock(doc,"cutoffMs"),I.clock(doc,"observedMs"),
+    case Rows{records,codex}:
+      A.thread_traces(List.reverse(&2,S.Evidence,records),List.reverse(&2,W.InputRow,codex),I.clock(doc,"windowStartMs"),I.clock(doc,"cutoffMs"),I.clock(doc,"observedMs"),
         W.flag(doc,"partial"),W.flag(doc,"t3Partial"),W.flag(doc,"ciPartial"))
 
-def run(doc: W.Value, rows: List<&2,W.InputRow>) -> T.Publication:
-  publish(split(rows,[],[]),doc)
+def run(doc: W.Value, rows: Json.Json) -> T.Publication:
+  publish(split(rows,Rows{[],[]}),doc)
