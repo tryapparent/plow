@@ -90,3 +90,7 @@ The tracked `unless-stopped` policy restarts PostgreSQL after an unexpected proc
 For a restart-policy-only update on a running instance, read `services.postgres.restart` from the new release's `docker compose config --format json` and apply that value with `docker update --restart` to the existing project container. Read back the policy, health and volume. This updates the policy without replacing the running container. A later Compose reapply from a different release path can replace the container because the migration bind mount changes. Schedule that reapply with the usual maintenance window and preserve the named volume and secret files.
 
 The isolated verification suite asks the PostgreSQL process to exit without issuing a Docker stop. It checks that Docker restarts the same container and that the read-only views and original publication receipt still match afterward.
+
+## PR cycle time
+
+`publish-pr-cycle-time` accepts the prepared Bend2 report. PostgreSQL publishes the 28 days atomically through `plow_read.pr_cycle_time`. Each row supplies a UTC day, measured merge count, nullable p50, p90 and p95 in milliseconds, the source cutoff and a scan partial flag. Older cutoffs leave the latest report intact. Repeating a cutoff with different contents fails visibly.
