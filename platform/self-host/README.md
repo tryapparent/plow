@@ -12,12 +12,34 @@ After Codex has created its sessions directory, reapply with the Codex profile:
 docker compose --profile codex up -d --wait
 ```
 
-The collector reads `$HOME/.codex/sessions` through a read-only mount. Set `PLOW_CODEX_SESSIONS` to an absolute path if your sessions are elsewhere. Use the same profile and source path on subsequent reapplications. Start a new Codex session that runs a tool, then check **Source coverage → Measured** in **Runtime ranking** after the next publication. Codex session files supply tool-call timing. Command categories require additional command evidence. The live collector follows new or updated session files. Overview's T3 and GitHub panels need their respective data sources.
+The collector reads `$HOME/.codex/sessions` through a read-only mount. Set `PLOW_CODEX_SESSIONS` to an absolute path if your sessions are elsewhere. Use the same profile and source path on subsequent reapplications. Start a new Codex session that runs a tool, then check **Source coverage → Measured** in **Runtime ranking** after the next publication. Codex session files supply tool-call timing. Command categories require additional command evidence. The live collector follows new or updated session files. Overview’s T3 and GitHub panels use their respective data sources.
+
+## Connect GitHub
+
+Create a fine-grained token for each repository with **Actions: read** and **Pull requests: read**. Choose an expiration and store each token by itself in a private file named `github-read-<alias>`. Use file mode `0600` or `0400` and directory mode `0700`. The collector runs as UID 0 inside its container. With rootless Docker, the Docker daemon user owns the directory and files. With standard rootful Docker, root owns them.
+
+Set these values in the checkout’s `.env` file or in the environment you use to run Compose. For `demo=your-org/your-repo`, the file is `github-read-demo` inside the credentials directory.
+
+```dotenv
+PLOW_GITHUB_REPOSITORIES=demo=your-org/your-repo
+PLOW_GITHUB_CREDENTIAL_DIR=/absolute/private/path/plow-github
+PLOW_GITHUB_ACTIONS_SINCE=2026-11-01T00:00:00Z
+```
+
+The Actions history floor must be a past UTC timestamp. Use comma-separated alias mappings for additional repositories. Keep the aliases and existing history floors stable. The credentials directory is mounted read-only. To rotate a token, atomically replace its file with the same ownership and mode. The collector reads it again on the next cycle. You can supply an externally refreshed GitHub App installation token through the same file.
+
+```sh
+docker compose --profile github up -d --wait
+```
+
+Enable both sources with `docker compose --profile codex --profile github up -d --wait` if needed. Open **Plow health** in Grafana and look for GitHub’s live and backfill lanes with a successful read. The collector also stages projected workflow step evidence when workflow logs are available. Set `PLOW_GITHUB_WORKFLOW_LOGS=0` to skip fetching workflow log archives. See the [collector guide](../../extract/readers/github/README.md) for coverage and rotation details.
 
 ## Stop, resume and upgrade
 
-Use `docker compose stop` to stop the stack, then `docker compose up -d --wait` to resume. Include `--profile codex` in both commands if you enabled capture. To upgrade, check out the target release and reapply `up` with the same project and configuration. Back up the project's named volumes together, including the four credentials volumes. Removing the volumes deletes the credentials, capture checkpoints and stored data.
+Use `docker compose stop` to stop the stack, then `docker compose up -d --wait` to resume. Include each enabled profile in both commands. To upgrade, check out the target release and reapply `up` with the same project and configuration. Back up the project's named volumes together, including the four credentials volumes. Removing the volumes deletes the credentials, capture checkpoints and stored data.
 
 The startup jobs use shell for filesystem and process I/O. A credential job creates four independent random passwords, with one named volume per credential. The database owns its schema initialization through the tracked SQL migrations. Compose waits for migration before starting the worker, and waits for Restate registration before starting Grafana. The scheduled publications run every five minutes. The [hosted Access deployment](../../dashboard/access/README.md) has its own configuration.
 
 Run `bash platform/self-host/verify.sh` to check a fresh isolated Compose project, Grafana sign-in, scheduled publication, Codex collection and reapplication.
+
+Run `bash platform/self-host/verify-github.sh` to check GitHub profile startup and evidence delivery to Loki using a synthetic API.

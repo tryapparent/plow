@@ -9,6 +9,13 @@
       "verification": "platform/enablement/verification.json"
     },
     {
+      "id": "standalone-github",
+      "name": "GitHub collection in standalone Plow",
+      "entryPoint": "Configure repository aliases and credential files, then run docker compose --profile github up -d --wait.",
+      "expectedResult": "The requested repositories supply GitHub evidence and collector health through the standalone spool and Alloy. The root stack starts without GitHub credentials when the profile is disabled.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "loopback-stack",
       "name": "Loopback evidence stack",
       "entryPoint": "Run bash platform/enablement/legacy.sh from the repository root.",
