@@ -12,6 +12,7 @@ const threadObservations = "t3_thread_observation";
 const observationSelection = '{plow_source="' + threadObservations + '"}';
 const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
 const activitySelection = '{plow_source="t3_history"} | json overview_kind="kind" | overview_kind=~"t3_activity_run|operation" or __error__!=""';
+const ciJobSelection = '{plow_source="github_history"} | json overview_kind="kind" | overview_kind="github_actions_job" or __error__!=""';
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const overviewPageLimit = 512;
@@ -173,10 +174,11 @@ export function read(input: EvidenceWindow, endpoint: LokiEndpoint) {
 }
 
 export function readOverview(input: Window & { threadObservationStartNs: string }, endpoint: LokiEndpoint) {
-  return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit);
+  return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit, ciJobSelection);
 }
 
-async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, historySelection: string, historyPageLimit = pageLimit) {
+async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, historySelection: string,
+    historyPageLimit = pageLimit, additionalSelection?: string) {
   const [start, end] = interval(input);
   const reference = input.reference;
   if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
@@ -190,13 +192,15 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
     [observationStart] = interval({ startNs: input.threadObservationStartNs, endNs: input.endNs });
   }
   const selector = input.includeThreadObservations && observationStart === undefined ? overviewSelection : historySelection;
-  const [result, observations] = await Promise.all([
+  const [result, observations, additional] = await Promise.all([
     scan(endpoint, start, end, selector, historyPageLimit),
     observationStart === undefined ? undefined : scan(endpoint, observationStart, end, observationSelection),
+    additionalSelection === undefined ? undefined : scan(endpoint, start, end, additionalSelection, historyPageLimit),
   ]);
-  if (observations) {
-    for (const [key, entry] of observations.entries) result.entries.set(key, entry);
-    result.partial ||= observations.partial;
+  for (const source of [observations, additional]) {
+    if (source === undefined) continue;
+    for (const [key, entry] of source.entries) result.entries.set(key, entry);
+    result.partial ||= source.partial;
   }
   let referenceFound: boolean | undefined;
   if (reference) {

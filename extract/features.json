@@ -40,7 +40,7 @@
       "id": "overview-evidence",
       "name": "Bounded Overview evidence read",
       "entryPoint": "Run the scheduled Plow Overview publication from Platform.",
-      "expectedResult": "T3 activity and thread observations reach Transform within their own scan budgets. Unrelated records do not make Overview coverage partial.",
+      "expectedResult": "T3 activity, GitHub job timing and thread observations reach Transform within separate scan budgets. Unrelated records do not make Overview coverage partial.",
       "verification": "platform/enablement/verification.json"
     },
     {
