@@ -146,7 +146,7 @@ def prepare_trace_rows(indexed: Indexed, partial: Bool, t3_partial: Bool, +ci_pa
       +ci = Bool.pick(List<&2,S.Evidence>,ci_gap,[],CI.join(ci_rows,links,attempts))
       +runs = classifiers(rows,"run")
       +triggers = S.concat(~S.Evidence,[classifiers(rows,"t3_human_input"),classifiers(rows,"t3_notification")])
-      +gaps = Bool.pick(List<&2,S.Evidence>,t3_gap,[],Life.intervals(runs,triggers))
+      +gaps = Life.intervals(runs,triggers,t3_gap)
       +local = S.concat(~S.Evidence,[runs,classifiers(rows,"operation"),triggers,gaps])
       Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,ci]),incomplete,ci_gap}
 
