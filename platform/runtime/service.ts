@@ -1,5 +1,5 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, validReference } from "../../extract/loki.ts";
+import { read, readOverview, validReference } from "../../extract/loki.ts";
 import { publish, transform } from "./stages.ts";
 
 const intervalMs = 5 * 60 * 1000;
@@ -71,8 +71,7 @@ const overview = restate.service({
       if (cutoff < dayMs) throw new restate.TerminalError("Cutoff precedes the overview window", { errorCode: 400 });
       const window = range(ns(Math.max(0, cutoff - dayMs - overviewLookbackMs)), ns(cutoff + 1));
       const prepared = await ctx.run("prepare-overview", async () => {
-        const evidence = await read({ ...window, includeThreadObservations: true,
-          threadObservationStartNs: String(ns(cutoff - intervalMs)) }, endpoint);
+        const evidence = await readOverview({ ...window, threadObservationStartNs: String(ns(cutoff - intervalMs)) }, endpoint);
         return transform(cutoff, evidence, "transform-overview-v1");
       }, retry);
       return ctx.run("publish-overview", () => publish("publish-overview", prepared), retry);
