@@ -5,6 +5,10 @@ import 0x419ec39802735c4664960ab4b9d962e5/json.bend as J
 
 import ./tool.bend as T
 
+def wrapped_shell_input(command: List<&2,String>, +exact: String, wrapper: String) -> String:
+  +projected = T.shell_input(command,exact)
+  Bool.pick(String,Bool.and(Bool.not(String.is_empty(exact)),String.eq(projected,exact)),wrapper,projected)
+
 def clock_value(parsed: Maybe<&2,Nat>) -> Nat:
   match parsed:
     case Some{at}: at

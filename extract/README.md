@@ -80,6 +80,8 @@ Extract stores source-native receipts. [Transform](../transform/README.md) owns 
 
 ## Bash syntax facts
 
+T3 history preserves reviewed command input beside the existing clocks. This includes bounded, literal Bash source-inspection pipelines when every command and argument passes the projection. Other compound commands and unreviewed arguments stay in the private source.
+
 In a private loopback candidate with a read-only provider log mount, `PLOW_T3_RETAIN_COMMAND=true` carries the command string already present in the Codex provider frame into the local Loki record. The default keeps the existing projection with structured command actions. The opt-in may retain secrets embedded in shell text. Keep the data on the private candidate. Reapplying the collector keeps file positions, so a changed projection does not backfill previously consumed files.
 
 [The syntax decoder](syntax.ts) uses the pinned Tree-sitter Bash grammar. Its preorder node list includes named nodes and grammar tokens. Parent indexes are zero-based with `-1` at the root. Start and exclusive end offsets are UTF-16 code-unit offsets into the original string. Leaf text is copied as observed. A parse error is preserved in `hasError`. If the source text is absent or exceeds the parser's input or node limits, syntax is absent. Syntax describes how Bash grammar parses the observed command. It supplies no evidence about the actual shell, which branches ran, or per-command durations.

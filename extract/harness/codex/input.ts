@@ -70,19 +70,42 @@ function shellWords(value: unknown) {
   return words ? words.slice(1).filter((word): word is string => word !== undefined) : [];
 }
 
+export function shellFacts(value: unknown) {
+  const command = shellWords(value);
+  const joined = command.join(" ");
+  const exact = typeof value === "string" && value.length <= maxInputLength &&
+    value.trim().replace(/[ \t]+/g, " ") === joined ? joined : "";
+  return { command, exact };
+}
+
+export function inspectionFacts(input: unknown) {
+  if (typeof input !== "string" || input.length > 768 || /[$`\r\n]/.test(input)) return undefined;
+  const wrapper = /^\/bin\/bash -lc "((?:[^"\\]|\\\\)*)"$/.exec(input);
+  if (!wrapper) return undefined;
+  const script = wrapper[1].replace(/\\\\/g, "\\");
+  const tokens = script.match(/'[^']*'|[|;]|[a-zA-Z0-9_.\/+*-]+|[ \t]+/g);
+  if (!tokens || tokens.join("") !== script) return undefined;
+  const segments: string[][] = [[]];
+  for (const token of tokens) {
+    if (/^[ \t]+$/.test(token)) continue;
+    if (token.startsWith("'") && (!/^'[A-Za-z0-9_ .|()^?+*,\\-]+'$/.test(token) ||
+        /[A-Za-z0-9]{21,}/.test(token))) return undefined;
+    if (token === "|" || token === ";") segments.push([]);
+    else segments[segments.length - 1].push(token);
+  }
+  if (segments.length > 12 || segments.some(part => !part.length || part.length > 12)) return undefined;
+  return { exact: input, script, commands: wireList(segments.map(wireList)) };
+}
+
 function codexToolInput(payload: Fields): CodexToolInput {
   const name = typeof payload.name === "string" && payload.name.length <= 128 ? payload.name : "";
   const nested = payload.type === "custom_tool_call" ? nestedCall(payload.input) : undefined;
   const values = nested?.values ?? argumentsOf(payload.arguments);
-  const shell = values?.cmd ?? values?.command;
-  const command = shellWords(shell);
-  const joined = command.join(" ");
   const chars = values?.chars;
   return {
     name,
     nested: nested?.name ?? "",
-    command,
-    exact: typeof shell === "string" && shell.length <= maxInputLength && shell.trim().replace(/[ \t]+/g, " ") === joined ? joined : "",
+    ...shellFacts(values?.cmd ?? values?.command),
     stdin: typeof chars !== "string" ? "" : chars.length === 0 ? "empty" : "nonempty",
   };
 }

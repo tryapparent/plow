@@ -8,9 +8,12 @@ import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg }
 
 import { decode, noToolDetails, toolDetails, type ToolDetails } from "./input.ts";
 
-type CodexPolicy = { codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string };
+type CodexPolicy = {
+  codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string;
+  wrapped_shell_input(command: ToolDetails["command"], exact: string, wrapper: string): string;
+};
 
-async function codexPolicy(scratch: string) {
+export async function codexPolicy(scratch: string) {
   const path = process.env.PLOW_CODEX_MODULE ?? await buildPolicy(scratch, new URL("./receipt.bend", import.meta.url), "codex.mjs");
   return loadPolicy<CodexPolicy>(path);
 }

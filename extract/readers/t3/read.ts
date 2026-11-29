@@ -7,6 +7,8 @@ import { archived, bindings, list, missing, ms, object, read, repair, source, so
   type Binding, type HistoryPolicy } from "./history.ts";
 import { stageThreadObservations, type ThreadObservationPolicy } from "./observations.ts";
 import { historyReceipts } from "./receipts.ts";
+import { inspectionFacts, shellFacts } from "../../harness/codex/input.ts";
+import { codexPolicy } from "../../harness/codex/read.ts";
 
 type Run = { $: "T3Run"; owner: string; id: string; started: string; completed: string; provider: string };
 type Policy = { t3_run(thread: string, requested: string, refs: List<Binding>, runs: List<Run>): string };
@@ -35,8 +37,9 @@ type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & Threa
 };
 
 type Page = { lines: string[]; next: string; oldest: number; runHistoryGap: boolean; runRefs: string[] };
+type Inspection = { shell_inspection(commands: List<List<string>>, exact: string): string };
 
-function page(policy: Capture, scope: string, thread: string, input: Record<string, unknown>, cursor: string, observed: number): Page {
+function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPolicy>>, inspection: Inspection, scope: string, thread: string, input: Record<string, unknown>, cursor: string, observed: number): Page {
   const next = cursor ? input.nextCursor : input.historyCursor;
   if ((next !== null && (typeof next !== "string" || next.length > 4096)) ||
       typeof input.hasMoreHistory !== "boolean" || !policy.page(cursor, text(next), input.hasMoreHistory) ||
@@ -83,9 +86,14 @@ function page(policy: Capture, scope: string, thread: string, input: Record<stri
       if (id) runRefs.push(id);
     }
     const native = object(item.nativeItemRef ?? {});
+    const sourceInput = item.type === "command_execution" ? item.input : undefined;
+    const compound = inspectionFacts(sourceInput);
+    const { command, exact } = shellFacts(compound?.script ?? sourceInput);
+    const preview = (compound && inspection.shell_inspection(compound.commands, compound.exact))
+      || commandPolicy.wrapped_shell_input(wireList(command), exact, compound?.exact ?? exact);
     const line = policy.operation(scope, thread, text(item.id), owner === text(item.threadId) ? owner : "", visibility,
       text(item.runId), text(item.type), text(native.driver), text(native.strength), ms(item.startedAt),
-      ms(item.completedAt), ms(item.updatedAt), receipt);
+      ms(item.completedAt), ms(item.updatedAt), receipt, preview);
     if (owner === thread && visibility === "local") observe(timestamp(item.startedAt) || timestamp(item.updatedAt));
     if (line) lines.push(line);
     const trigger = policy.run_trigger(scope, thread, text(item.id), text(item.threadId), visibility === "local" && owner === thread ? "local" : "",
@@ -107,6 +115,9 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
   if (!stateDir || !spool || (lane !== "live" && !backfill)) throw Error("Configure T3 capture state and spool");
   mkdirSync(stateDir, { recursive: true, mode: 0o700 });
   const policy = await capturePolicy(stateDir) as Capture;
+  const commandPolicy = await codexPolicy(stateDir);
+  const inspection = await loadPolicy<Inspection>(process.env.PLOW_INSPECTION_MODULE ?? await buildPolicy(stateDir,
+    new URL("../../harness/codex/inspection.bend", import.meta.url), "inspection.mjs"));
   const statePath = join(stateDir, "t3-" + scope + "-" + lane + ".json");
   const state = resume<State>(statePath, { last: 0, oldest: 0, count: 0, marks: {} });
   const receipts = historyReceipts(join(stateDir, "t3-" + scope + "-receipts.sqlite"), join(spool, "t3"), scope);
@@ -158,7 +169,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
         const revision = targets.get(thread)!;
         const cursor = backfill && !needsTriggers(old, revision) ? old?.cursor ?? "" : "";
         try {
-          const result = page(policy, scope, thread, await read(origin, token, thread, cursor), cursor, observed);
+          const result = page(policy, commandPolicy, inspection, scope, thread, await read(origin, token, thread, cursor), cursor, observed);
           if (cursor && result.next && old?.previous.includes(result.next)) throw Error("incomplete_projection");
           if (cursor && result.next && (old?.previous.length ?? 0) >= 10_000) throw Error("bounded_inventory");
           const headRuns = cursor ? old?.headRuns : result.runRefs;
