@@ -35,6 +35,13 @@
       "entryPoint": "Query Activity or a Transform v1 snapshot with GitHub step evidence.",
       "expectedResult": "Linked CI steps carry their source clocks and recognized command categories. Agent invocation totals remain separate.",
       "verification": "transform/enablement/verification.json"
+    },
+    {
+      "id": "agent-activity-overview",
+      "name": "Agent work share and active thread phases",
+      "entryPoint": "Publish a Transform overview snapshot from bounded T3 activity and thread observations.",
+      "expectedResult": "Read a historical work-share point, measured category and operation time, and current thread lifecycle with observed phase clocks.",
+      "verification": "transform/enablement/verification.json"
     }
   ]
 }

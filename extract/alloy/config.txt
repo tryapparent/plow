@@ -55,6 +55,22 @@ otelcol.receiver.filelog "t3_history" {
   }
 }
 
+otelcol.receiver.filelog "t3_thread_observation" {
+  include           = ["/spool/t3-observations/*.jsonl"]
+  fingerprint_size = "128B"
+  include_file_name = false
+  start_at          = "beginning"
+  storage           = otelcol.storage.file.positions.handler
+  resource          = { "plow_source" = "t3_thread_observation" }
+  retry_on_failure {
+    enabled          = true
+    max_elapsed_time = "0s"
+  }
+  output {
+    logs = [otelcol.processor.transform.transport.input]
+  }
+}
+
 otelcol.receiver.filelog "t3_file_actions" {
   include           = ["/run/plow/t3-provider/events.*.log", "/run/plow/t3-provider/events.*.log.[0-9]*"]
   fingerprint_size  = "256B"
