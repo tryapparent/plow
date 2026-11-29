@@ -84,6 +84,8 @@ export async function loadNestedCalls() {
     try {
       if (tree.rootNode.hasError) return undefined;
       let found: { name: string; values: Fields } | undefined;
+      const commands: string[] = [];
+      let count = 0;
       let scanned = 0;
       const pending = [tree.rootNode];
       while (pending.length > 0) {
@@ -91,13 +93,14 @@ export async function loadNestedCalls() {
         if (++scanned > 4_096) return undefined;
         const name = shellCall(node);
         if (name) {
+          if (++count > 8) return undefined;
           const values = argumentsOf(node);
-          if (found || !values) return undefined;
-          found = { name, values };
+          if (count === 1 && values) found = { name, values };
+          if (name === "exec_command" && typeof values?.cmd === "string") commands.push(values.cmd);
         }
         pending.push(...node.namedChildren);
       }
-      return found;
+      return count > 1 ? { name: "", values: {}, commands } : found;
     } finally {
       tree.delete();
     }
