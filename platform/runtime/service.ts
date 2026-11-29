@@ -83,6 +83,7 @@ const overview = restate.service({
 
 const threadTraces = restate.service({
   name: "PlowThreadTraces",
+  options: { inactivityTimeout: 4 * 60 * 1000 },
   handlers: {
     async roll(ctx: restate.Context, input: { cutoffMs: number }) {
       const cutoff = milliseconds(input?.cutoffMs);
