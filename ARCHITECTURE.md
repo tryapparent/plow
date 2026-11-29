@@ -11,7 +11,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | `load/` | PostgreSQL writes, migrations, and transactional publication of execution records and snapshots | [PostgreSQL publication and read interface](load/README.md) |
 | `dashboard/` | Grafana views, datasources, provisioning, access, and drill-down | [Overview, Runtime ranking, and Plow health](dashboard/README.md) and [protected Grafana access](dashboard/access/README.md) |
 | `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
-| `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Restate and ETL Compose assembly](platform/README.md), [legacy Compose](platform/legacy/compose.yaml), and [`platform/verification/`](platform/verification/) |
+| `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Restate and ETL Compose assembly](platform/README.md), [legacy Compose](platform/legacy/compose.yaml), and [`platform/enablement/verification/`](platform/enablement/verification/) |
 
 Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. The repository-root `compose.yaml` runs the standalone stack with [automatic initialization and a persistent spool](platform/self-host/README.md). Use `docker compose -f platform/legacy/compose.yaml` for the legacy stack. Retain the pinned release directory and its entry point for rollback.
 

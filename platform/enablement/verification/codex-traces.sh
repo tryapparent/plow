@@ -1,7 +1,7 @@
 set -euo pipefail
 umask 077
 
-cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../../.."
 legacy=$(realpath -- "${1:?Pass the verified legacy Collector release source directory}")
 [[ -r "$legacy/collector/codex/otelcol.yaml" && -r "$legacy/collector/codex/otel.ts" ]]
 

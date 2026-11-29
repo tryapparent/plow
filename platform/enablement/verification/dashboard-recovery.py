@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 
-HELPER = Path(__file__).resolve().parents[1] / "enablement/deploy/recover-dashboard.py"
+HELPER = Path(__file__).resolve().parents[1] / "deploy/recover-dashboard.py"
 ERROR = "OCI runtime create failed: runc create failed: container with given ID already exists"
 
 
