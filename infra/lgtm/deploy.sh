@@ -71,10 +71,16 @@ case "$github" in
   *) printf '%s\n' 'Set PLOW_GITHUB_ENABLED to true or false.' >&2; exit 2 ;;
 esac
 compose=(docker compose -p "$project")
+home=activity
 if [[ $mode == --access ]]; then
   compose+=(-f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml)
   export PLOW_GRAFANA_IMAGE="${PLOW_ACCESS_IMAGE:-plow-grafana-greenfield:local}"
   if [[ ${PLOW_OVERVIEW_ENABLED:-false} == true ]]; then
+    case ${PLOW_OVERVIEW_HOME_PAGE:-/d/plow-activity/activity} in
+      /d/plow-activity/activity) ;;
+      /d/plow-overview/plow-overview) home=overview ;;
+      *) printf '%s\n' 'Choose the Activity or Plow overview home dashboard.' >&2; exit 2 ;;
+    esac
     compose+=(-f dashboard/deploy/overview.compose.yaml)
   fi
 elif [[ $github == true ]]; then
@@ -151,6 +157,8 @@ fi
 
 if [[ $mode == --access ]]; then
   [[ $(stat -c '%u:%a' "$PLOW_LGTM_WORKDIR") == "$(id -u):700" ]]
+  exec 8>"$PLOW_LGTM_WORKDIR/grafana-access-release.lock"
+  flock -x 8
   [[ ! -L "$PLOW_LGTM_WORKDIR/access-grafana" ]]
   mkdir -p "$PLOW_LGTM_WORKDIR/access-grafana"
   chmod 0777 "$PLOW_LGTM_WORKDIR/access-grafana"
@@ -212,7 +220,18 @@ admin "$backend/api/users/$viewer_id/orgs" | jq -e 'length == 1 and .[0].role ==
   fi
 ) 9>"$PLOW_LGTM_WORKDIR/grafana-star-defaults.lock"
 serve_target="$legacy_target"
-if [[ $mode == --access ]]; then serve_target="$access_target"; fi
+if [[ $mode == --access ]]; then
+  admin "$backend/api/dashboards/uid/plow-$home" |
+    jq -e --arg uid "plow-$home" '.dashboard.uid == $uid and .meta.provisioned' > /dev/null
+  (
+    home_file="$PLOW_LGTM_WORKDIR/grafana-home"
+    staged=$(mktemp "$PLOW_LGTM_WORKDIR/.grafana-home.XXXXXX")
+    trap 'rm -f -- "$staged"' EXIT
+    printf '%s\n' "$home" > "$staged"
+    if ! cmp -s "$staged" "$home_file"; then mv -fT "$staged" "$home_file"; fi
+  )
+  serve_target="$access_target"
+fi
 if [[ ${PLOW_TAILNET_SUDO:-false} == true ]]; then
   sudo -n tailscale serve --bg --https="$PLOW_TAILNET_HTTPS_PORT" "$serve_target"
 else
