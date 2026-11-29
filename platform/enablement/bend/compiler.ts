@@ -189,7 +189,7 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
         "--stack-size=4096", "--experimental-transform-types", "--input-type=module", "-e", compile, fileURLToPath(source), artifact,
       ], {
         cwd: scratch,
-        timeout: 60_000,
+        timeout: native ? 180_000 : 60_000,
         stdio: "inherit",
         env: {
           ...process.env,
