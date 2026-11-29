@@ -100,8 +100,8 @@ const codex = [
   {kind: 'function_call_output', eventId: 'unlinked-end', sessionId: 'different-session', callId: 'call-unlinked', timestampMs: start + 30_000},
 ];
 const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId: 'thread-title',
-  threadKey: thread, title: 'Verify deploy workflow', observedMs: start + 105_000, timestampMs: start + 105_000, status: 'completed',
-  latestRunId: 'fixture-run', latestRunCompletedMs: start + 70_000 }];
+  threadKey: thread, title: 'Verify deploy workflow', observedMs: start + 105_000, timestampMs: start + 105_000, status: 'running',
+  activeRunId: 'fixture-follow-up', activityRunStatus: 'running', activityRunStartedMs: start + 103_000 }];
 const stream = (source, rows) => ({stream: {plow_source: source},
   values: rows.sort((a,b) => a.timestampMs - b.timestampMs).map(row => [String(BigInt(row.timestampMs) * 1000000n), JSON.stringify(row)])});
 console.log(JSON.stringify({streams: [stream('t3_history', t3), stream('github_history', github), stream('codex_history', codex),
@@ -123,6 +123,7 @@ db() {
     exec psql -X -wAt -h 127.0.0.1 -d plow -U plow_dashboard -c "$1"
   ' _ "$1"
 }
+[[ $(db "SELECT title FROM plow_read.overview_active_threads WHERE thread_key = 'fixture:thread-selected'") == 'Verify deploy workflow' ]]
 [[ $(db "SELECT unlinked_codex FROM plow_read.thread_trace_publication") == 1 ]]
 [[ $(db "SELECT count(DISTINCT source) FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:thread-selected'") == 3 ]]
 [[ $(db "SELECT parent FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-local'") == run:fixture-run ]]
