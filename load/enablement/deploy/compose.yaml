@@ -1,20 +1,4 @@
-services:
-  postgres:
-    extends:
-      file: postgres.compose.yaml
-      service: postgres
-    secrets:
-      - plow_pg_admin
-      - plow_pg_writer
-      - plow_pg_reader
-    volumes:
-      - ../../postgres/migrations:/plow/migrations:ro
-volumes:
-  plow_pg_data:
-secrets:
-  plow_pg_admin:
-    file: ${PLOW_PG_ADMIN_FILE:?Set PLOW_PG_ADMIN_FILE to the PostgreSQL administrator password file}
-  plow_pg_writer:
-    file: ${PLOW_PG_WRITER_FILE:?Set PLOW_PG_WRITER_FILE to the Load writer password file}
-  plow_pg_reader:
-    file: ${PLOW_PG_READER_FILE:?Set PLOW_PG_READER_FILE to the Dashboard reader password file}
+include:
+  - path:
+      - postgres.compose.yaml
+      - postgres-secrets.compose.yaml
