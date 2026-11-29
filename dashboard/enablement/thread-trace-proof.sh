@@ -113,7 +113,8 @@ jq -e --argjson start "$start" '
   and ($step.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/job/733#step:2:1"))))
   and (one("Thread ").attributes | any(.key == "plow.evidence.unknown_timing" and .value.stringValue == "1"))
   and (one("Thread ").attributes | any(.key == "plow.ci.partial" and .value.stringValue == "true"))
-  and ($spans | all(.name | test("CI step [34]|CI attempt 1|734|#81|#92") | not))
+  and one("CI step 4").parentSpanId == (first($spans[] | select(.name | endswith("#735"))).spanId)
+  and ($spans | all(.name | test("CI step [35]|CI attempt 1|734|#81|#92|#93") | not))
 ' "$job/tempo.json" > /dev/null
 
 jq -n --arg id "$id" '{from:"0",to:"0",queries:[{

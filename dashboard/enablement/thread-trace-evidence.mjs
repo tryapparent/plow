@@ -37,7 +37,11 @@ const github = [attempt, job, step, step,
   { ...attempt, eventId: 'shared-attempt', runId: '81', prNumber: '83' },
   { ...attempt, eventId: 'disputed', runId: '92' },
   { ...attempt, eventId: 'disputed', runId: '92', executionStartedMs: start + 21_000 },
-  { ...step, eventId: 'disputed-child', runId: '92', stepNumber: 4 },
+  { ...job, eventId: 'disputed-attempt-job', runId: '92', jobId: '735' },
+  { ...step, eventId: 'disputed-child', runId: '92', jobId: '735', stepNumber: 4 },
+  { ...attempt, eventId: 'disputed-owner', runId: '93' },
+  { ...attempt, eventId: 'disputed-owner', runId: '93', prNumber: '83' },
+  { ...step, eventId: 'disputed-owner-child', runId: '93', stepNumber: 5 },
   { ...job, eventId: 'other-job', attempt: '1', jobId: '734' }];
 const codex = [
   {kind: 'function_call', eventId: 'codex-start', sessionId: 'fixture-session', callId: 'call-local', timestampMs: start + 12_000},
