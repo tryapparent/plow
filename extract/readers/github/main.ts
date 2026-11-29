@@ -74,7 +74,7 @@ async function main() {
     if (stepsEnabled !== "0" && stepsEnabled !== "1") throw Error("Set PLOW_GITHUB_WORKFLOW_LOGS to 0 or 1");
     let stepPolicy: Promise<StepPolicy> | undefined;
     const collectSteps = stepsEnabled === "1" ? () => stepPolicy ??= buildPolicies(scratch, [
-      [new URL("../../github/evidence.bend", import.meta.url), "steps.mjs"],
+      [new URL("./logs/step.bend", import.meta.url), "steps.mjs"],
     ]).then(([module]) => loadPolicy<StepPolicy>(module)) : undefined;
     const configured = targets(evidence);
     const floors = actionFloors(configured);
