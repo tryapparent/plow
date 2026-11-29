@@ -132,7 +132,7 @@
               "Value #A": "Report age",
               "Value #B": "Status",
               "Value #C": "Last read",
-              "Value #D": "Records ingested"
+              "Value #D": "Records staged"
             }
           }
         }
@@ -329,7 +329,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Records ingested"
+              "options": "Records staged"
             },
             "properties": [
               {
@@ -349,7 +349,7 @@
           }
         ]
       },
-      "description": "Latest report in the selected time range for each collector, scope and lane. An absent lane has no observed report in that range."
+      "description": "Latest report in the selected time range for each collector, scope and lane. Records staged is the cumulative count written to the local spool. An absent lane has no report in that range."
     },
     {
       "id": 17,

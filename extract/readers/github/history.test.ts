@@ -7,40 +7,11 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { test } from "node:test";
 import { promisify } from "node:util";
+import { base, day, iso, job, merge, pr, recent, repo, run, secret, sha, unrelated, veryOld } from "./fixtures/history.ts";
 
 const execute = promisify(execFile);
 const cli = join(import.meta.dirname, "main.ts");
-const base = Date.parse("2026-07-10T18:00:00Z");
-const day = 86_400_000;
-const iso = (value: number) => new Date(value).toISOString().replace(".000Z", "Z");
-const sha = "a".repeat(40);
-const merge = "b".repeat(40);
 const old = base - 9 * day;
-const recent = base - 600_000;
-const veryOld = base - 24 * day;
-const secret = "fixture-secret";
-const unrelated = "Synthetic Private Person";
-const repo = "example/demo";
-
-function pr(number: number, updated: number, opened = updated - 1000) {
-  const merged = number === 101;
-  return { number, body: unrelated, user: { login: secret }, state: merged ? "closed" : "open",
-    head: { sha }, base: { repo: { full_name: "Example/Demo" } }, merge_commit_sha: merge,
-    created_at: iso(opened), updated_at: iso(updated), merged_at: merged ? iso(updated - 100) : null };
-}
-
-function run(runId: number, attempt: number, at: number, status: string, conclusion: string | null) {
-  return { id: runId, run_attempt: attempt, head_sha: sha, created_at: iso(at), run_started_at: iso(at + 4000),
-    updated_at: iso(at + 50_000), workflow_id: 4, status, conclusion, actor: { login: unrelated }, repository: { id: 40 },
-    pull_requests: [{ number: 101, base: { repo: { id: 40 } } }] };
-}
-
-function job(runId: number, attempt: number, at: number, status: string, conclusion: string | null) {
-  return { id: runId * 100 + attempt, run_id: runId, run_attempt: attempt, head_sha: sha, runner_id: 4,
-    name: attempt === 2 ? unrelated : "build", status, conclusion, created_at: iso(at + 6000),
-    started_at: iso(at + 9000), completed_at: status === "completed" ? iso(at + 48_000) : null,
-    runner_name: unrelated, steps: [{ name: secret }], log_url: "/private/path" };
-}
 
 function records(root: string) {
   return readdirSync(root).filter(name => name.endsWith(".jsonl")).flatMap(name =>
@@ -147,6 +118,9 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   const evidence = (kind?: string) => records(githubSpool).filter(row => kind ? row.kind === kind : row.kind !== "github_coverage");
   const state = (repository = repo) => JSON.parse(readFileSync(checkpoint, "utf8")).repositories[repository];
   const healthAt = (at: number) => records(healthSpool).filter(row => row.observedMs === at);
+  const countsAt = (at: number, scope = "fixture") => Object.fromEntries(healthAt(at)
+    .filter(row => row.scope === scope).map(row => [row.lane, row.ingestedRecords]));
+  const staged = (repository = repo) => evidence().filter(row => row.repository === repository).length;
   await cycle(base, 5);
   const first = state();
   assert.equal(first.cursors.pulls_backfill.page, 1);
@@ -155,6 +129,9 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   assert(evidence("github_actions_attempt").some(row => row.runId === "5" && row.status === "in_progress"));
   assert(first.pending["5:1"]);
   assert(healthAt(base).some(row => row.lane === "backfill" && row.status === "working"));
+  const firstCounts = countsAt(base);
+  assert(firstCounts.live > 0 && firstCounts.backfill > 0);
+  assert.equal(firstCounts.live + firstCounts.backfill, staged());
 
   phase = 1;
   limited = true;
@@ -164,6 +141,7 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   limited = false;
   await cycle(base + 120_000, 50);
   assert.equal(requests, afterLimit);
+  assert.deepEqual(countsAt(base + 120_000), countsAt(base + 90_000));
   failTransient = true;
   await cycle(base + 240_000, 60);
   const coverage = () => evidence("github_coverage");
@@ -194,6 +172,8 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   assert.equal(state().cursors.actions_live.watermark, Math.floor((base + 360_000) / 1000) - 15);
 
   const beforeReplay = evidence().map(row => row.eventId).sort();
+  const beforeReplayCounts = countsAt(base + 360_000);
+  assert.equal(beforeReplayCounts.live + beforeReplayCounts.backfill, staged());
   const hash = (value: string) => createHash("sha256").update(value).digest("hex");
   const batch = readdirSync(githubSpool).find(file => file.endsWith(".jsonl"))!;
   const content = readFileSync(join(githubSpool, batch), "utf8");
@@ -203,10 +183,13 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   });
   assert.equal(batch, hash(keys.join(":")) + ".jsonl");
   rmSync(join(root, "state", "staged", keys[0]));
-  writeFileSync(join(root, "state", "outbox.json"), JSON.stringify({ content, keys }), { mode: 0o600 });
+  writeFileSync(join(root, "state", "outbox.json"), JSON.stringify({
+    content, keys, totals: { repositoryKey: hash(repo), counts: beforeReplayCounts },
+  }), { mode: 0o600 });
 
   await cycle(base + 480_000, 100);
   assert.deepEqual(evidence().map(row => row.eventId).sort(), beforeReplay);
+  assert.deepEqual(countsAt(base + 480_000), beforeReplayCounts);
   assert.equal(new Set(beforeReplay).size, beforeReplay.length);
   const serialized = JSON.stringify([records(githubSpool), records(healthSpool)]);
   for (const value of [secret, unrelated, "/private/path", root, "log_url", "runner_name", "actor", "pull_requests"]) {
@@ -243,6 +226,11 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   await cycle(at, 45, expanded);
   assert.equal(healthAt(at).filter(row => row.scope === "fixture" && row.gapCode === "access_denied").length, 2);
   assert.equal(healthAt(at).filter(row => row.scope === "other" && row.lastSuccessMs === at).length, 2);
+  assert.deepEqual(countsAt(at, "other"), { live: 0, backfill: 0 });
+  for (const [scope, repository] of [["fixture", repo], ["other", "example/other"]]) {
+    const counts = countsAt(at, scope);
+    assert.equal(counts.live + counts.backfill, staged(repository));
+  }
   assert.equal(state().floor, (veryOld - day) / 1000);
   assert.equal(state("example/other").floor, (veryOld - 2 * day) / 1000);
   await assert.rejects(cycle(at + 1000, 45, { ...expanded, PLOW_GITHUB_ACTIONS_SINCE_BY_ALIAS: "" }), /GitHub collector failed/);

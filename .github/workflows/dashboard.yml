@@ -13,5 +13,3 @@ jobs:
         with:
           node-version: '22'
       - run: bash dashboard/enablement/verify.sh
-      - run: npm ci --prefix dashboard/access --ignore-scripts
-      - run: bash dashboard/access/check.sh

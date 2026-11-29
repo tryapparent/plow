@@ -21,6 +21,11 @@
       "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate ranking and overview publication", "Grafana datasource query", "read-only provider share, CI minutes by collected job name, and active thread with complete coverage despite a saturated batch of unrelated T3 records", "independent scheduled ranking, overview and thread trace cutoffs", "Restate container replacement preserves all three registered deployments"]
     },
     {
+      "name": "Grafana on the assembled loopback stack",
+      "command": "bash platform/enablement/grafana.sh",
+      "checks": ["protected Viewer and read-only MCP socket", "collector health and PostgreSQL queries", "dashboard retirement and Compose reapply", "Thread Details trace replay and native Tempo readback"]
+    },
+    {
       "name": "Private Restate dashboard",
       "command": "bash platform/enablement/deploy/restate.sh",
       "checks": ["reapply preserves the journal volume", "approved Tailscale login can load the dashboard and read a query result", "missing and unexpected login are denied", "administrative writes are denied"]
@@ -28,7 +33,7 @@
     {
       "name": "Production publication",
       "command": "docker compose -p plow-etl-production -f platform/production.compose.yaml run --rm --no-deps plow-etl-register",
-      "checks": ["Restate reports ranking, overview and thread traces registered at separate endpoints", "an acknowledged source reference receives an admission receipt", "the plow_dashboard reader sees ranking, overview and thread trace publications from the active schedules"]
+      "checks": ["Restate reports ranking, overview and thread traces registered at separate endpoints", "an acknowledged source reference receives an admission receipt", "the plow_dashboard reader sees ranking, overview and thread trace publications from the active schedules", "a full thread trace window above 192 MiB reaches the compiled policy and advances the PostgreSQL cutoff"]
     }
   ]
 }
