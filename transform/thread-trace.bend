@@ -34,7 +34,7 @@ def within(+a: Nat, +b: Nat, +lo: Nat, hi: Nat) -> Bool:
 
 def add(+span: Link.Span, from: Nat, to: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match span:
-    case Link.Span{_,_,_,_,_,_,a,b,_,_,_,_}:
+    case Link.Span{_,_,_,_,_,_,a,b,_,_,_,_,_}:
       Bool.pick(List<&2,Link.Span>,within(a,b,from,to),span <> tail,tail)
 
 def t3_key(run: String) -> String:
@@ -50,7 +50,7 @@ def command_operation(command: S.ToolEvidence, source: String, +id: String, run:
     status: String, +s: Nat, +e: Nat, input: String, lo: Nat, hi: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match command:
     case S.ToolEvidence{fingerprint,syntax}:
-      +measured : Link.Span = Link.Span{String.append("operation:",id),t3_key(run),name,source,id,status,s,e,"","",input,fingerprint}
+      +measured : Link.Span = Link.Span{String.append("operation:",id),t3_key(run),name,source,id,status,s,e,"","",input,fingerprint,""}
       Bool.pick(List<&2,Link.Span>,Bool.and(named(name),within(s,e,lo,hi)),Command.command(syntax,measured,tail),tail)
 
 def project_kind(kind: String, +source: String, +id: String, +run: String, session: String, group: String,
@@ -58,31 +58,31 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
     input: String, command: S.ToolEvidence, +lo: Nat, +hi: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match kind:
     case "run":
-      +wait = add(Link.Span{String.append("admission:",id),"","T3 admission wait",source,id,"",first,s,"","","",""},lo,hi,tail)
-      +active = add(Link.Span{t3_key(run),"","Agent run",source,id,status,s,e,"","","",""},lo,hi,wait)
+      +wait = add(Link.Span{String.append("admission:",id),"","T3 admission wait",source,id,"",first,s,"","","","",""},lo,hi,tail)
+      +active = add(Link.Span{t3_key(run),"","Agent run",source,id,status,s,e,"","","","",""},lo,hi,wait)
       Bool.pick(List<&2,Link.Span>,Life.terminal(status),
-        add(Link.Span{String.append("end:",id),"","Agent run ended",source,id,status,e,e,"","","",""},lo,hi,active),active)
+        add(Link.Span{String.append("end:",id),"","Agent run ended",source,id,status,e,e,"","","","",""},lo,hi,active),active)
     case "t3_human_input":
-      add(Link.Span{String.append("input:",id),"","Human input",source,id,status,s,s,"","","",""},lo,hi,tail)
+      add(Link.Span{String.append("input:",id),"","Human input",source,id,status,s,s,"","","","",""},lo,hi,tail)
     case "t3_notification":
-      add(Link.Span{String.append("notification:",id),"","T3 notification",source,id,status,s,s,"","","",""},lo,hi,tail)
+      add(Link.Span{String.append("notification:",id),"","T3 notification",source,id,status,s,s,"","","","",""},lo,hi,tail)
     case "t3_inter_run":
-      add(Link.Span{String.append("gap:",id),"",group,source,id,status,s,e,"","","",""},lo,hi,tail)
+      add(Link.Span{String.append("gap:",id),"",group,source,id,status,s,e,"","","","",""},lo,hi,tail)
     case "operation":
       command_operation(command,source,id,run,S.safe_operation(group),status,s,e,input,lo,hi,tail)
     case "github_actions_attempt":
       +key = ci_key(repo,run,attempt,sha)
       +url = String.concat([ci_url(repo,run),"/attempts/",attempt])
-      +wait = add(Link.Span{String.append("queue:",key),"","CI attempt queue",source,id,"",first,s,url,"","",""},lo,hi,tail)
+      +wait = add(Link.Span{String.append("queue:",key),"","CI attempt queue",source,id,"",first,s,url,"","","",""},lo,hi,tail)
       +name = String.concat(["CI attempt ",attempt," · ",repo," #",run])
-      add(Link.Span{key,"",name,source,id,status,s,e,url,"","",""},lo,hi,wait)
+      add(Link.Span{key,"",name,source,id,status,s,e,url,"","","",""},lo,hi,wait)
     case "github_actions_job":
       +parent = ci_key(repo,run,attempt,sha)
       +key = String.concat([parent,"/job/",job])
       +url = String.concat([ci_url(repo,run),"/job/",job])
-      +wait = add(Link.Span{String.append("queue:",key),parent,"CI job queue",source,id,"",first,s,url,"","",""},lo,hi,tail)
+      +wait = add(Link.Span{String.append("queue:",key),parent,"CI job queue",source,id,"",first,s,url,"","","",""},lo,hi,tail)
       +name = String.concat(["CI job · ",group," #",job])
-      add(Link.Span{key,parent,name,source,id,status,s,e,url,"","",""},lo,hi,wait)
+      add(Link.Span{key,parent,name,source,id,status,s,e,url,"","","",""},lo,hi,wait)
     case "github_actions_step":
       +parent = String.concat([ci_key(repo,run,attempt,sha),"/job/",job])
       +step = Nat.show(first)
@@ -91,7 +91,7 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       +base = String.append("CI step ",step)
       +category = C.category(session,group)
       +name = Bool.pick(String,named(category),String.concat([base," · ",category]),base)
-      add(Link.Span{key,parent,name,source,id,status,s,e,url,"","",""},lo,hi,tail)
+      add(Link.Span{key,parent,name,source,id,status,s,e,url,"","","",category},lo,hi,tail)
     case _: tail
 
 def project(row: S.Evidence, lo: Nat, hi: Nat, tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
@@ -157,7 +157,7 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +tool = P.text_value(name_claim)
       +input = Bool.pick(String,named(tool),P.text_value(input_claim),"")
       +label = C.codex_call(tool,input)
-      +placed = add(Link.Span{id,parent_for(rows,a,b,P.Absent{}),label,"codex_history",invocation,"",a,b,"",tool,input,P.fingerprint_value(match_claim)},from,to,spans)
+      +placed = add(Link.Span{id,parent_for(rows,a,b,P.Absent{}),label,"codex_history",invocation,"",a,b,"",tool,input,P.fingerprint_value(match_claim),C.codex_classification(tool,input)},from,to,spans)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,V.increment(unknown,Nat.is_gt(a,b))})
     case _ _ _ Tuple{table, ThreadTrace{_,spans,unknown}}:
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Nat.add(unknown,1n)})

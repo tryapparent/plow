@@ -45,7 +45,7 @@
     {
       "name": "Linked and classified commands in the prepared waterfall",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "expectedResult": "Hourly streaming and the one-shot CLI return identical publications for evidence spanning two UTC hours. A stream without completion emits no publication. An unambiguous Codex request parents each associated T3 execution even when fingerprint-linked execution outlives the call. Ambiguous candidates stay siblings. Recognized command categories appear on measured simple commands and estimated children. Sequences divide the parent interval evenly and pipelines overlap within their stage. Replay preserves one span per measured execution."
+      "expectedResult": "Hourly streaming and the one-shot CLI return identical publications for evidence spanning two UTC hours. A stream without completion emits no publication. An unambiguous Codex request parents each associated T3 execution even when fingerprint-linked execution outlives the call. Ambiguous candidates stay siblings. Structured command categories appear on measured simple commands and estimated children. Sequences divide the parent interval evenly and pipelines overlap within their stage. Replay preserves one span per measured execution."
     }
   ]
 }

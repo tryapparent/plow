@@ -7,7 +7,7 @@ import ../thread-command-links.bend as Link
 
 def span(value: Link.Span) -> V.Json:
   match value:
-    case Link.Span{id,parent,name,source,evidenceId,status,start,end,url,tool_name,tool_input,_}:
+    case Link.Span{id,parent,name,source,evidenceId,status,start,end,url,tool_name,tool_input,_,classification}:
       J.obj([
         ("id",J.str(id)),
         ("parent",J.str(parent)),
@@ -19,7 +19,8 @@ def span(value: Link.Span) -> V.Json:
         ("end",O.number(end)),
         ("url",J.str(url)),
         ("toolName",J.str(tool_name)),
-        ("toolInput",J.str(tool_input))])
+        ("toolInput",J.str(tool_input)),
+        ("classification",J.str(classification))])
 
 def thread_trace(value: T.ThreadTrace) -> V.Json:
   match value:

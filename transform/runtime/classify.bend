@@ -213,6 +213,19 @@ def codex_call(+tool: String, input: String) -> String:
   +wrapper = String.eq(leaf, "exec")
   codex_label(shell, stdin, wrapper, input, Wire.prefer(tool_category("", leaf), Wire.prefer(tool, "Codex tool call")))
 
+def codex_category(tool: String, +input: String) -> String:
+  match tool:
+    case "exec_command": shell_call(input, "")
+    case "shell_command": shell_call(input, "")
+    case "write_stdin": process_io(input, "")
+    case "exec":
+      Bool.pick(String, String.starts_with(input, "exec_command: "),
+        shell_call(String.drop(input, 14n), ""), process_io(input, ""))
+    case other: tool_category("", other)
+
+def codex_classification(tool: String, input: String) -> String:
+  codex_category(tool_leaf(tool), input)
+
 def receipt_category(tool: String, actions: List<&2, Wire.Value>) -> String:
   tool_category(action_categories(actions), tool)
 
