@@ -19,9 +19,10 @@
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "unit": "dtdurationsms",
+          "unit": "dtdurationms",
           "custom": {
             "axisLabel": "Elapsed time",
+          "axisWidth": 92,
             "drawStyle": "line",
             "lineWidth": 2,
             "pointSize": 5,
@@ -98,7 +99,7 @@
         ]
       },
       "gridPos": {
-        "h": 12,
+        "h": 11,
         "w": 24,
         "x": 0,
         "y": 0
@@ -149,6 +150,7 @@
           },
           "custom": {
             "axisLabel": "Pull requests",
+          "axisWidth": 92,
             "drawStyle": "bars",
             "lineWidth": 0,
             "fillOpacity": 62,
@@ -158,10 +160,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 6,
+        "h": 5,
         "w": 24,
         "x": 0,
-        "y": 12
+        "y": 11
       },
       "id": 2,
       "options": {
