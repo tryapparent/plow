@@ -1,5 +1,6 @@
 name: plow
 include:
   - path:
-      - alloy.compose.yaml
+      - ../../extract/enablement/deploy/alloy.compose.yaml
       - services.compose.yaml
+    project_directory: .

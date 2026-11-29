@@ -4,6 +4,8 @@
     "verify/",
     "compose.yaml",
     "extract/alloy/",
+    "extract/enablement/deploy/",
+    "extract/readers/github/enablement/legacy.compose.yaml",
     "extract/handoff.ts",
     "extract/loki.ts",
     "extract/syntax.ts",
