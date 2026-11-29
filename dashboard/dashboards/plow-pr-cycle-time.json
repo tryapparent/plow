@@ -1,0 +1,208 @@
+{
+  "editable": false,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "link",
+      "title": "Plow overview",
+      "url": "d/plow-overview/plow-overview",
+      "keepTime": false
+    }
+  ],
+  "panels": [
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Elapsed time from PR creation to merge, grouped by UTC merge day. p50, p90 and p95 use nearest rank. A day with zero measured merges has no percentile.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "dtdurationsms",
+          "custom": {
+            "axisLabel": "Elapsed time",
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFF4DF"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p90"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#92A5D5"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    4
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#C685C6"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    2,
+                    4
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "asc",
+          "hideZeros": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day_utc AS time, p50_ms::double precision AS \"p50\", p90_ms::double precision AS \"p90\",\n       p95_ms::double precision AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "title": "Open to merge",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Unique merged PRs with usable clocks across configured GitHub repositories. The current UTC day is in progress. Older source evidence can be incomplete.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
+          },
+          "custom": {
+            "axisLabel": "Pull requests",
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 62,
+            "barAlignment": 0
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "id": 2,
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "asc",
+          "hideZeros": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day_utc AS time, merged_count AS value,\n       CASE WHEN partial THEN 'Merged PRs (partial evidence)' ELSE 'Merged PRs' END AS metric\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "title": "Daily merge count",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "1h",
+  "schemaVersion": 42,
+  "tags": [
+    "plow"
+  ],
+  "time": {
+    "from": "now-28d",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "title": "PR cycle time",
+  "uid": "plow-pr-cycle-time"
+}
