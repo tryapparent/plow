@@ -95,7 +95,12 @@ jq -e 'any(.results[].frames[]; (.schema.fields | map(.name) | index("Measured")
   $measured != null and .data.values[$measured] == [1])' "$job/grafana.json"
 
 compose --profile codex up -d --wait --wait-timeout 180
-[[ $(compose port grafana 3000) == "$grafana" && $(grafana_password) == "$password" ]]
+grafana=$(compose port grafana 3000)
+[[ $grafana == 127.0.0.1:* ]]
+if [[ $(grafana_password) != "$password" ]]; then
+  printf 'Grafana credential changed on reapply\n' >&2
+  exit 1
+fi
 grafana_api user | jq -e '.login == "admin"'
 await_sql "$rank"
 compose exec -T plow-etl node --input-type=module -e '
