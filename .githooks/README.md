@@ -12,7 +12,7 @@ Each commit may touch only one top-level directory. Root-level files form their 
 
 The directory-width guard allows at most ten immediate files and ten immediate subdirectories per affected first-party directory. It checks the staged or outgoing Git tree, including affected parent directories whose immediate entries changed. Docs and extensionless files count. Symlinks count as files and submodules count as directories. Dependency and cache trees are excluded. The root has separate slots for actual `.github` and `.githooks` directories, and GitHub's immediate `.github/workflows` directory is exempt. The push hook repeats the check against the outgoing commit.
 
-The guard adapts [Apparent's staged directory-width policy](https://github.com/tryapparent/apparent/blob/204f0dadccc55253290e1100a1ee271bfef5a361/enablement/directory-width/check.py). The [donor MIT notice](../LICENSE) covers the adaptation.
+The guard adapts [Apparent's staged directory-width policy](https://github.com/tryapparent/apparent/blob/204f0dadccc55253290e1100a1ee271bfef5a361/enablement/directory-width/check.py). The [upstream MIT notice](../APPARENT-LICENSE) covers the adaptation.
 
 Commit, push, and hosted checks warn about new or modified non-Bend2 files. Markdown and `LICENSE` files are exempt from the warning. Implement in Bend2 wherever possible. When another language is required, record the concrete limitation beside the owning code.
 
@@ -22,7 +22,7 @@ The source token check adapts [Apparent's source budget](https://github.com/trya
 
 The cap covers Bend2, JS and TS variants, Rust, Python, Swift, shell, SQL, Dockerfiles, CSS, HTML, C-family and Metal source, files beginning with a shebang, and unrecognized `.lock` and `.lockb` files. The directory exclusions are shared with the directory-width check. Recognized dependency lockfiles are exempt by exact basename. Source in tests and fixtures counts.
 
-Run the focused tests with `npm run test:hooks`. The hook adapts Apparent's staged snapshot and comment comparison approach. The [donor MIT notice](../LICENSE) covers adapted code.
+Run the focused tests with `npm run test:hooks`. The hook adapts Apparent's staged snapshot and comment comparison approach. The [upstream MIT notice](../APPARENT-LICENSE) covers adapted code.
 
 ## Push hook
 
