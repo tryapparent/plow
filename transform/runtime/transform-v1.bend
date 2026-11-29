@@ -83,11 +83,6 @@ def index_rows(rows: List<&2, W.InputRow>, +from: Nat, +to: Nat, +input: Input) 
     case []: input
     case W.InputRow{encoded, row} <> rest: index_rows(rest, from, to, include(input, E.decode(row), from, to, encoded))
 
-def pair_rows(events: List<&2, E.InvocationEvent>, +index: Map<&2, P.TextClaim>, +from: Nat, +to: Nat, +calls: Map<&2, P.Call>) -> Map<&2, P.Call>:
-  match events:
-    case []: calls
-    case +row <> rest: pair_rows(rest, index, from, to, P.pair(calls, row, P.conflict(index, row), from, to))
-
 def visible(call: P.Call, from: Nat, to: Nat) -> Bool:
   match call:
     case P.Call{_, _, _, _, _, start, end, _, _, observed, _, _, _}:
@@ -155,8 +150,8 @@ def result(output: Output, +from: Nat, +to: Nat, +partial: Bool, +invalid: Nat, 
 def summarize(input: Input, +from: Nat, +to: Nat, partial: Bool) -> Report:
   match input:
     case Input{rows, index, bindings, active, invalid, unplaced}:
-      +calls = pair_rows(rows, index, from, to, Map.new(&2, P.Call))
-      +output = collect(Map.values(&2, P.Call, calls), bindings, from, to,
+      +calls = P.calls(rows, index, from, to)
+      +output = collect(calls, bindings, from, to,
         Output{[], R.totals(), R.totals(), active, 0n, 0n, 0n, 0n, 0n})
       result(output, from, to, partial, Set.size(invalid), Set.size(unplaced))
 

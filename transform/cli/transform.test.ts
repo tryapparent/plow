@@ -136,6 +136,19 @@ test("compiled Transform publishes a replay-stable runtime snapshot", () => {
     assert.equal(execution("push").threadId, "canonical-thread");
     assert.equal(transform([...evidence, ...evidence].reverse()), output);
     assert.equal(JSON.parse(transform([], true)).coverage.partial, true);
+
+    const grouped = Array.from({ length: 80 }, (_, index) => {
+      const invocation = `batch-${index}`;
+      const eventId = index === 0 || index === 79 ? "shared-start" : `${invocation}-start`;
+      return [start(invocation, from + index, "parallel-thread", { eventId }),
+        end(invocation, from + index + 100, "parallel-thread")];
+    }).flat();
+    const groupedOutput = transform(grouped);
+    const executions = JSON.parse(groupedOutput).executions;
+    assert.equal(executions.length, 80);
+    assert.equal(executions.filter((item: { timingStatus: string }) => item.timingStatus === "conflicting_event_id").length, 2);
+    assert.equal(executions.filter((item: { durationMs: number }) => item.durationMs === 100).length, 78);
+    assert.equal(transform([...grouped, ...grouped].reverse()), groupedOutput);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

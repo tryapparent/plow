@@ -19,24 +19,26 @@ def report(value: V.Json) -> IO(Unit):
     case V.JNull{}: IO.die(Unit,1,"Invalid Transform cutoff")
     case _: IO.print(J.print(value))
 
-def trace(valid: Bool, doc: W.Value, rows: List<&2,W.InputRow>) -> IO(Unit):
+def trace(valid: Bool, doc: W.Value, rows: V.Json) -> IO(Unit):
   match valid:
     case False{}: IO.die(Unit,1,"Expected a bounded thread evidence window")
     case True{}: report(TO.publication(TI.run(doc,rows)))
 
-def transform(mode: String, +doc: W.Value, rows: List<&2,W.InputRow>) -> IO(Unit):
+def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
   match mode:
-    case "transform-v1": report(R.report(Ranking.transform_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),rows)))
-    case "transform-overview-v1": report(O.report(Overview.overview_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),rows)))
+    case "transform-v1":
+      report(R.report(Ranking.transform_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),
+        I.rows(True{},J.items(V.JArr{items})))))
+    case "transform-overview-v1":
+      report(O.report(Overview.overview_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),
+        I.rows(False{},J.items(V.JArr{items})))))
     case "transform-thread-traces":
-      trace(Nat.is_lt(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs")),doc,rows)
+      trace(Nat.is_lt(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs")),doc,items)
     case _: IO.die(Unit,1,"Expected a Transform mode")
 
 def request(evidence: V.Json, doc: W.Value) -> IO(Unit):
   match evidence doc:
-    case V.JArr{_} +doc:
-      +mode = W.field(doc,"mode")
-      transform(mode,doc,I.rows(String.eq(mode,"transform-v1"),J.items(evidence)))
+    case V.JArr{items} +doc: dispatch(W.field(doc,"mode"),doc,items)
     case _ _: IO.die(Unit,1,"Expected an evidence array")
 
 def run(parsed: Maybe<&2,V.Json>) -> IO(Unit):

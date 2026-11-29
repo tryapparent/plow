@@ -17,7 +17,8 @@
       ],
       "evidence": [
         "Compiled ranking and overview reports",
-        "Pairing, coverage and timing with synthetic source evidence"
+        "Pairing, coverage and timing with synthetic source evidence",
+        "More than 64 independent invocations preserve order and shared event-ID conflicts across duplicated replay"
       ]
     },
     {
