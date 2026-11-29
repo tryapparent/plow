@@ -21,6 +21,13 @@
       "entryPoint": "Publish a prepared overview with the Load CLI and read it through plow_read.",
       "expectedResult": "Grafana can read versioned provider-share history, operation time with reviewed CI job names, and active thread phases at a coherent cutoff while earlier overview and ranking reads stay available.",
       "verification": "load/enablement/verification.json"
+    },
+    {
+      "id": "thread-trace-publication",
+      "name": "Prepared thread intervals",
+      "entryPoint": "Read the latest thread trace publication through plow_read.",
+      "expectedResult": "Grafana can read one coherent set of intervals, source clocks and ancestry per scoped thread key. Replaying the same publication returns its original receipt.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }

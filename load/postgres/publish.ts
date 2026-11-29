@@ -5,9 +5,10 @@ const writer = new Map([
   ["upsert", "upsert_executions"],
   ["publish", "publish_snapshot"],
   ["publish-overview", "publish_overview"],
+  ["publish-thread-traces", "publish_thread_traces"],
 ]).get(process.argv[2]);
 if (!writer) {
-  console.error("Usage: node load/postgres/publish.ts upsert|publish|publish-overview < prepared.json");
+  console.error("Usage: node load/postgres/publish.ts upsert|publish|publish-overview|publish-thread-traces < prepared.json");
   process.exit(2);
 }
 
