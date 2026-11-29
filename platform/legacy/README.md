@@ -6,35 +6,9 @@ From the repository root, run the end-to-end fixture check with Docker Compose, 
 bash platform/enablement/legacy.sh
 ```
 
-The check creates a private temporary workspace and a unique Compose project, validates Alloy, loads the two redacted sources via Loki OTLP, queries the packaged Grafana data source, verifies a redacted OTLP span in Tempo and a host metric in Mimir, reapplies Compose, and recreates Alloy before replaying one event. It compares the exact Grafana query response with the same request from Grafana MCP using a short-lived Viewer service account. It checks the OTLP receipt counter to verify the saved file positions, and compares the normalized evidence before and after replay. It removes the test containers and volumes and prints the path to the private API responses.
+The check starts an isolated Compose project, validates Alloy, checks evidence in Loki, checks traces in Tempo and host metrics in Mimir, and verifies replay after recreating Alloy. It removes the candidate services and volumes and prints the private evidence path.
 
-To keep a candidate for inspection, start a fresh project with a fixed name of your choice.
-
-```sh
-export PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-lgtm-XXXXXX)
-project_id=${PLOW_LGTM_WORKDIR##*-}
-compose() { docker compose -f platform/legacy/compose.yaml -p "plow-lgtm-${project_id,,}" "$@"; }
-
-node --experimental-transform-types extract/readers/fixture.ts "$PLOW_LGTM_WORKDIR"
-openssl rand -hex 24 > "$PLOW_LGTM_WORKDIR/grafana-password"
-chmod 444 "$PLOW_LGTM_WORKDIR/grafana-password"
-
-compose up -d --build --wait --wait-timeout 90
-compose port grafana 3000
-compose port loki 3100
-```
-
-Grafana, Loki, Tempo, Mimir and the Alloy OTLP receiver get dynamic IPv4 loopback ports. Alloy reaches Loki’s OTLP endpoint over the Compose network and sends the tenant header `X-Scope-OrgID: plow-fixture`. The header selects a tenant and local network isolation limits direct access. Grafana uses a generated password for its local `admin` account. The secret file is readable inside the Grafana container and lives under the private job directory on the host.
-
-Grafana's database, Loki's filesystem and WAL, Tempo blocks, Mimir data, and Alloy's file offsets and pending OTLP queue use separate named volumes. Reapply the same project with the same spool and volume names. Stop it with `compose down` to retain the volumes.
-
-For **Most-read files**, set `PLOW_T3_PROVIDER_LOGS` to the local T3 provider log directory before starting this separate loopback project. Open Activity and select a time range that overlaps the logs. The receiver backfills matching retained files and then follows new records. The fixture check verifies the Alloy-to-Grafana path and compares the same ranking through Grafana MCP. [File action capture](../../extract/readers/README.md#local-t3-file-actions)
-
-Loki uses TSDB schema v13 and native OTLP ingestion. This fixture stack admits old source timestamps and queries the ingesters across the historical time range. The single-binary filesystem configuration needs both `querier.query_ingesters_within: 0s` and `ingester.query_store_max_look_back_period: -1ns` for immediate queries against old unflushed entries. The test uses one narrow source window. Plan a separate bounded backfill policy before using real inputs. [Loki ingestion limits](https://grafana.com/docs/loki/latest/configure/loki-limits/)
-
-## Plugin and Grafana MCP
-
-The Grafana image builds the [data source plugin](../../dashboard/datasource/) and compiles the Bend2 rule before the stack starts. The image allows this single unsigned plugin for the loopback candidate. Open the [run breakdown dashboard](../../dashboard/legacy/) using the displayed Grafana port.
+For Grafana, use the [dashboard candidate checks](../../dashboard/README.md#verification). The existing telemetry deployment uses its own named volumes and keeps its Loki, Tempo, Mimir and Alloy ports on IPv4 loopback.
 
 ## Managed Grafana MCP
 
@@ -42,10 +16,10 @@ Run the opt-in Compose service as a local stdio MCP server under an authorized c
 
 1. In the existing Grafana organization, create a dedicated service account with the Viewer role and a short-lived token. Save it in a mode-0700 directory outside the release. Set the file to mode 0444 so the unprivileged container can read the single-file bind mount when Docker is rootless. The private directory controls host access. Set `PLOW_MCP_TOKEN_FILE` to the absolute file path and `PLOW_LGTM_WORKDIR` to the deployed stack's runtime directory in the MCP client's launch environment.
 2. From the pinned release directory, run `docker compose -p plow-grafana -f platform/legacy/compose.yaml build grafana-mcp`. Configure the client's working directory to that release, command to `docker`, and arguments to `compose -p plow-grafana -f platform/legacy/compose.yaml run --rm --no-deps -T grafana-mcp`. Once Grafana uses the [Access socket](../../dashboard/access/README.md), add `-f dashboard/access/compose.yaml` before `run`. Include the existing `PLOW_TAILNET_ORIGIN` for the Access overlay.
-3. Call `grafana_api_request` with GET `/api/search` to find a dashboard and GET `/api/dashboards/uid/<uid>` to read its provisioned panel targets. Use POST `/api/ds/query` with the same targets, resolved variables, and absolute time range as the corresponding Grafana panel. Compare the frames for a known run. The pinned Grafana MCP v2.3.0 uses this API tool because the Plow data source is outside its native `run_panel_query` allowlist.
+3. Call `grafana_api_request` with GET `/api/search` to find a dashboard and GET `/api/dashboards/uid/<uid>` to read its provisioned panel targets. Use POST `/api/ds/query` with the same targets, resolved variables, and absolute time range as the corresponding Grafana panel. Compare the frames for a known publication.
 4. To rotate the credential, replace the private token file, restart the MCP client session, verify a known query, and revoke the previous token. To roll back, remove the client registration and revoke its Viewer token. This leaves Cloudflare and the Grafana deployment in place.
 
-The local bridge allows only dashboard search, dashboard reads, and the query endpoint. It supplies the service account token to Grafana and discards tool-supplied HTTP headers. Keep the deployed data sources read-only. The socket variant runs with an isolated network namespace and a read-only bind of Grafana's socket directory. Run `GOMAXPROCS=2 bash platform/enablement/legacy.sh` for the private deployment proof and `GOMAXPROCS=2 bash dashboard/access/check.sh` for the socket proof. Each uses the deployed Compose entry point with a synthetic Viewer token, checks rejected writes and admin access, and compares the same provisioned panel query via Grafana and MCP.
+The local bridge allows only dashboard search, dashboard reads, and the query endpoint. It supplies the service account token to Grafana and discards tool-supplied HTTP headers. Keep the deployed data sources read-only. The socket variant runs with an isolated network namespace and a read-only bind of Grafana's socket directory. Run `bash dashboard/access/check.sh` to check the protected socket with a synthetic Viewer.
 
 ## Private Clanker deployment
 
@@ -57,62 +31,17 @@ export PLOW_TAILNET_VIEWER=viewer@example.invalid
 export PLOW_TAILNET_HTTPS_PORT=19480
 export PLOW_GRAFANA_PORT=19481
 export PLOW_TAILNET_SUDO=true
+export PLOW_PG_READER_FILE=/private/plow/postgresql-reader
 bash platform/enablement/deploy/legacy.sh
 ```
 
 The deployment publishes Grafana on the configured loopback port in the `plow-grafana` Compose project. Its dedicated Tailscale Serve HTTPS endpoint forwards the authenticated tailnet identity to Grafana. Grafana admits only preprovisioned identities. The script creates or confirms the requested Viewer and leaves the random bootstrap administrator credential in the private runtime directory. Choose ports unused by other services. It keeps Loki, Tempo, Mimir, and Alloy on loopback. Follow the returned URL from a device signed in as the Viewer.
 
-Reapply with the same runtime directory and environment to retain the volumes and the Viewer. To stop serving just this endpoint, use `tailscale serve --https="$PLOW_TAILNET_HTTPS_PORT" off`. To stop the Compose project while preserving telemetry, run `docker compose -f platform/legacy/compose.yaml -p plow-grafana stop` from the deployed release directory with the same runtime environment. Verify Grafana's authenticated `/api/user` returns the intended read-only identity and query the imported run with its original time range.
+Reapply with the same runtime directory and environment to retain the volumes and the Viewer. To stop serving just this endpoint, use `tailscale serve --https="$PLOW_TAILNET_HTTPS_PORT" off`. To stop the Compose project while preserving telemetry, run `docker compose -f platform/legacy/compose.yaml -p plow-grafana stop` from the deployed release directory with the same runtime environment. Verify Grafana's authenticated `/api/user` returns the intended read-only identity and open Overview and check the current publication.
 
 Deployment seeds the three overview dashboards in the Viewer’s **Starred** menu through Grafana’s user API. It saves a per-user completion marker under `PLOW_LGTM_WORKDIR` after all three requests succeed. A failed seed can be retried on deploy, and reapplying after a successful seed preserves changes the Viewer makes to the list. Keep the markers with the Grafana volumes when restoring a deployment.
 
 The [GitHub collector deployment](../../extract/readers/github/README.md#compose-deployment) runs continuous polling and historical backfill in one worker. Set `PLOW_GITHUB_CREDENTIAL_LAYOUT=per-alias` and provision a separate repository-scoped credential file for each configured alias. Existing single-repository deployments can keep the default legacy layout. Use `bash platform/enablement/deploy/legacy.sh --github-only` for worker-only activation or set `PLOW_GITHUB_ENABLED=true` to include it when reapplying the whole stack.
-
-### Optional Activity summaries
-
-Use the same release, Compose files, project name, and environment as the existing stack. The examples assume a `compose` shell function with those options. The worker runs the producer and the compiled Bend2 policy from the local Grafana image. When using a custom tag with the Access overlay, give `PLOW_GRAFANA_IMAGE` and `PLOW_ACCESS_IMAGE` the same value. The `deploy.sh --access` entry point binds both services to the Access image tag.
-
-Start the worker with the reader still in its default mode. Build the Grafana image once before starting the worker from the same release.
-
-```sh
-export PLOW_ACTIVITY_SUMMARIES=0
-compose build grafana
-compose --profile activity-refresh up -d --no-deps --wait --wait-timeout 240 activity-refresh
-```
-
-The worker waits for Loki readiness and immediately runs the producer to seed both current UTC-minute presets. Seed after raw collection is available. An empty or incomplete source can produce a summary with missing coverage. The worker reads the existing `plow-fixture` tenant and writes only to `plow-activity`; both use the stack's internal Loki endpoint. It has no host port or Grafana credentials. Health requires a successful refresh during this container start and within the last eight minutes.
-
-Check both summary periods in the summary tenant before enabling the reader. For the loopback stack, get the mapped address with `compose port loki 3100` and set `PLOW_LOKI_LOOPBACK` to its HTTP origin. Inspect only the summary clocks and coverage in the response.
-
-```sh
-(
-  set -eu
-  for period in 24h 7d; do
-    response=$(curl -fsSG -H 'X-Scope-OrgID: plow-activity' \
-      --data-urlencode "query={plow_source=\"activity_summary\",period=\"$period\"}" \
-      --data-urlencode 'limit=1' "$PLOW_LOKI_LOOPBACK/loki/api/v1/query_range")
-    jq -e '[.data.result[].values[][1] | fromjson |
-      {period, cutoffMs, publishedMs, sourceCutoff: .report.cutoff, partial: .report.partial}] |
-      first // error("missing Activity summary")' <<< "$response"
-  done
-) && {
-  export PLOW_ACTIVITY_SUMMARIES=1
-  compose up -d --no-deps --wait grafana
-}
-```
-
-Verify both Activity presets as an authenticated Viewer. The four overview views use the summary stream, and the detail and run links continue to read raw evidence. Persist `PLOW_ACTIVITY_SUMMARIES=1` and add `activity-refresh` to the existing `COMPOSE_PROFILES` in the deployment environment so a full reapply updates both services together.
-
-Each cycle waits five minutes after its attempt completes. A per-project volume lock serializes scheduled and manual invocations. Successful cycles are silent. Failed cycles leave preceding summaries in Loki and report the producer error in `compose --profile activity-refresh logs activity-refresh`. The container retries on the next cycle. Its health expires if no complete refresh succeeds in time. Grafana displays source freshness separately from worker health.
-
-To inspect the producer options or rebuild a historical UTC-minute cutoff, use the packaged entry point. Retry exit status 75 after the scheduled attempt releases the lock.
-
-```sh
-compose --profile activity-refresh run --rm --no-deps -T activity-refresh --help
-compose --profile activity-refresh run --rm --no-deps -T activity-refresh --cutoff-ms "$cutoff_ms"
-```
-
-To disable summary reads, set `PLOW_ACTIVITY_SUMMARIES=0` in the deployment environment and run `compose up -d --no-deps --wait grafana`. To stop publishing, also remove the profile from that environment and explicitly run `compose --profile activity-refresh stop activity-refresh`. Both actions retain the Loki history. To resume, seed with the worker and check both periods again before enabling the reader.
 
 ### Host and capture aliases
 
@@ -126,9 +55,9 @@ Set these independent mappings in the same private Compose environment used for 
 
 Host aliases use 1–64 ASCII letters, digits, underscores or hyphens and start with a letter or digit. The host scrape drops samples with an invalid alias. The Compose binds refer to the machine running the Docker daemon. On Clanker, verify the daemon host, compare the CPU counters and RAM total with that host's procfs, and check fresh samples under the configured alias. `PLOW_HOST_PROCFS` points Alloy at the directory holding those two files and is set by Compose.
 
-Capture scope identifies an input. T3 may report remote work, and Codex archives may have been copied from elsewhere. Equal aliases or overlapping timestamps cannot establish the execution host. Run context requires a verified source and execution host plus a UTC run window covered by that host's samples. Plow currently displays the host series separately. Keep private alias values and any source attestations outside Git.
+Capture scope identifies an input. T3 may report remote work, and Codex archives may have been copied from elsewhere. Equal aliases or overlapping timestamps cannot establish the execution host. Run context requires a verified source and execution host plus a UTC run window covered by that host's samples. Query the host series in Mimir. Keep private alias values and any source attestations outside Git.
 
-New samples carry `plow_host_source="host-proc"`. Existing samples remain queryable in Mimir under their original labels. The host charts require the explicit procfs source, so they start when the new scrape first writes samples. The existing Mimir writer and Loki and Tempo routing continue unchanged.
+New samples carry `plow_host_source="host-proc"`. Existing samples remain queryable in Mimir under their original labels.  The existing Mimir writer and Loki and Tempo routing continue unchanged.
 
 ### Optional Codex trace fan-out
 
@@ -149,7 +78,7 @@ docker compose -f platform/legacy/compose.yaml -p plow-grafana run --rm --no-dep
 
 The overlay preserves the original `otlp_http` exporter in the traces pipeline. Check the pinned base exporter list before changing the base version. At the authorized cutover, stop the standalone Collector, retain its configuration for rollback, then start the tracked service with `docker compose -f platform/legacy/compose.yaml -p plow-grafana up -d --no-deps codex-trace-fanout`. Only one Collector can bind the original port. The evidence receiver stays running. Check a fresh authenticated Codex export in both sinks and compare the exact span identity and clocks. Reapply the same command on future releases, or persist `COMPOSE_PROFILES=codex-trace-fanout` with these inputs in the deployment environment after adoption. To roll back, remove the profile from that environment, stop the Compose service with `docker compose -f platform/legacy/compose.yaml -p plow-grafana --profile codex-trace-fanout stop codex-trace-fanout`, and restart the original Collector on its existing port.
 
-See the [Codex trace guide](../../dashboard/legacy/traces.md) for the Viewer routes, receipt metric and coverage limits.
+Verify both outputs with `bash platform/verification/codex-traces.sh /path/to/verified/legacy/release/source`.
 
 ### Historical Codex trace discovery
 
@@ -161,7 +90,7 @@ Slack applies to the whole Tempo instance. It changes how late or future clocks 
 
 The inspected legacy replay source was the receiver's allowlisted SQLite span and event projection. The inspected storage locations had no retained native OTLP export. Replay preserves the available native IDs and nanosecond clocks and labels the result `plow.replay.coverage=partial`. Completeness of individual traces and coverage across the historical period remain unknown. An empty historical search alone cannot establish source absence.
 
-For an isolated Tempo 2.10.2 standalone check, use a fresh writable local backend and bind query and OTLP HTTP to distinct IPv4 loopback ports. Replay a synthetic trace about 27 hours old through the SQLite replay CLI. Verify the native span identities, parent and clocks by exact lookup. On this disposable instance, force the block cut and wait for the block to appear in the backend blocklist. Compare the matching historical window with an adjacent window and the recent window. Send a separate recent span through OTLP and confirm recent search and both exact lookups. The search expression matches the default Codex traces dashboard filter.
+For an isolated Tempo 2.10.2 standalone check, use a fresh writable local backend and bind query and OTLP HTTP to distinct IPv4 loopback ports. Replay a synthetic trace about 27 hours old through the SQLite replay CLI. Verify the native span identities, parent and clocks by exact lookup. On this disposable instance, force the block cut and wait for the block to appear in the backend blocklist. Compare the matching historical window with an adjacent window and the recent window. Send a separate recent span through OTLP and confirm recent search and both exact lookups.
 
 ```sh
 curl -fsS -X POST "$tempo_query/flush"
@@ -174,9 +103,4 @@ curl -fsS "$tempo_query/api/v2/traces/$trace_id"
 
 In the standalone check, the 27-hour trace appeared in its historical window after one backend block was indexed with the original seconds in its metadata. The 2-minute default indexed the 27-hour fixture with block times at the WAL cut and returned an empty historical search. With 48-hour slack, the 47-hour probe was discoverable and the 49-hour probe was available by exact ID with an empty historical search. The test used a two-second blocklist poll to exercise the normal indexing path sooner.
 
-[Collection Health](../../dashboard/legacy/collection-health.md) uses a separate Loki tenant for allowlisted progress reports and the existing Mimir data source for Alloy self-metrics.
-Activity reads evidence in bounded windows up to eight days. The single-node
-candidate splits Loki range reads by day. Hourly query splitting multiplied
-each panel's source reads into hundreds of subqueries and delayed short
-run-detail reads during range changes. The query split is independent of the
-hourly event streams used for late historical inserts.
+[Plow health](../../dashboard/README.md#plow-health) reads allowlisted collector reports from a separate Loki tenant.

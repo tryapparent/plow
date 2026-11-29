@@ -1,9 +1,9 @@
 {
   "recipes": [
     {
-      "name": "Legacy telemetry stack from Platform",
+      "name": "Telemetry stack on loopback",
       "command": "bash platform/enablement/legacy.sh",
-      "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Grafana and Grafana MCP return the same synthetic evidence", "Tempo and Mimir readback"]
+      "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo and Mimir readback"]
     },
     {
       "name": "Loopback ETL candidate",
