@@ -199,7 +199,7 @@ async function activitySummary(request: Record<string, unknown>, module: string)
 type CompileMode = "--compile" | "--compile-transform" | "--compile-overview";
 
 async function compile(directory: string, mode: CompileMode) {
-  const { buildPolicies } = await import("../../tooling/bend.ts");
+  const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
   switch (mode) {
     case "--compile-overview":
       return buildPolicies(directory, [[new URL("../overview/overview-v1.bend", import.meta.url), "overview-v1.mjs"]]);

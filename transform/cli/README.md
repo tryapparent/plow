@@ -56,7 +56,7 @@ Build the module into an existing private build directory with `node transform/c
 
 ## Prototype dependencies
 
-The CLI compiles the Bend2 source into an ephemeral JavaScript module using the repository's `tooling/bend.ts`. That helper needs the pinned compiler and Base library. Use a provisioned bundle selected by `PLOW_BEND_BUNDLE` or the checkout's Git compiler cache. With neither, the helper downloads the integrity-pinned bundle. A standalone greenfield package must retain or replace the compiler helper and pinned bundle, and supply a supported Node runtime for this CLI. The policy has no imports from the existing collector, SQLite evidence pipeline, or React dashboard.
+The CLI compiles the Bend2 source into an ephemeral JavaScript module using the repository's `platform/enablement/bend/compiler.ts`. That helper needs the pinned compiler and Base library. Use a provisioned bundle selected by `PLOW_BEND_BUNDLE` or the checkout's Git compiler cache. With neither, the helper downloads the integrity-pinned bundle. A standalone greenfield package must retain or replace the compiler helper and pinned bundle, and supply a supported Node runtime for this CLI. The policy has no imports from the existing collector, SQLite evidence pipeline, or React dashboard.
 
 The Node host provides the CLI JSON codec, compiler wiring and synthetic integration suites. Run `node --test transform/cli/transform.test.ts` to build the v1 module and check the packaged CLI with overlapping, replayed, incomplete and disputed synthetic evidence.
 
