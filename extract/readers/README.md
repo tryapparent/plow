@@ -27,7 +27,7 @@ PLOW_T3_ORIGIN=https://t3.example.invalid PLOW_T3_READ_TOKEN_FILE=/private/t3-re
   node extract/readers/t3/read.ts THREAD_ID RUN_ID
 ```
 
-`node --test extract/readers/t3/read.test.ts` exercises the CLI and authentication against a synthetic HTTP origin.
+`node --test extract/readers/t3/run.test.ts` exercises the CLI and authentication against a synthetic HTTP origin.
 
 ## Continuous capture and retained history
 
@@ -135,6 +135,16 @@ accept `--capture live` or `--capture backfill` and a final `--once` for a singl
 cycle. Set `PLOW_CAPTURE_STATE`, `PLOW_CAPTURE_SPOOL` and `PLOW_CAPTURE_SCOPE`
 for direct invocation, as well as `PLOW_CODEX_ROOTS` (colon-delimited) or the
 T3 origin and token file inputs.
+
+T3 live and backfill share a per-scope SQLite receipt database on the capture
+state volume. It compares projected history bodies without the collector's
+`observedMs` clock. A new source revision or a conflicting body at the same
+revision retains its own receipt. The database saves a pending batch before
+writing the immutable spool file and commits the digest receipts before the
+worker advances its cursor. After an interruption, either lane can finish
+staging the same batch with its original observation clock. Keep the database
+with the spool and checkpoints. Coverage and current thread polls remain
+periodic. Existing history in Loki remains available.
 
 T3 uses the active shell, the archived shell RPC, bounded thread heads, and
 opaque `history?view=activity` cursors. Head records preserve T3 request,

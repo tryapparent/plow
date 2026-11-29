@@ -5,7 +5,7 @@
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack.",
-      "expectedResult": "Existing source records appear in Loki with their identities, available clocks and source metadata.",
+      "expectedResult": "Source records appear in Loki with their identities and available clocks. T3 live and backfill stage an unchanged history revision once per capture scope.",
       "verification": "extract/enablement/verification.json"
     },
     {
