@@ -170,17 +170,19 @@ bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 compose run --rm --no-deps plow-etl-register
 compose run --rm --no-deps plow-etl-register
 curl -fsS --max-time 10 "http://$admin/deployments" |
-  jq -e '.deployments | map(.id) | sort | select(length == 3 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
+  jq -e '.deployments | map(.id) | sort | select(length == 4 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
   postgres "SELECT cutoff_ms FROM plow_load.snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
     > "$job/scheduled-cutoff.txt"
   postgres "SELECT cutoff_ms FROM plow_load.overview_snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
     > "$job/scheduled-overview.txt"
   postgres "SELECT cutoff_ms FROM plow_read.thread_trace_publication WHERE cutoff_ms % 900000 = 0"     > "$job/scheduled-threads.txt"
-  if [[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt ]]; then break; fi
+  postgres "SELECT cutoff_ms FROM plow_load.pr_cycle_time WHERE cutoff_ms % 3600000 = 0" > "$job/scheduled-pr-cycle-time.txt"
+  if [[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt ]]; then break; fi
   sleep 1
 done
-[[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt ]]
+[[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt ]]
+source platform/enablement/verification/pr-cycle-time.sh
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
 admin=$(compose port restate 9070)
 [[ $admin == 127.0.0.1:* ]]
@@ -190,4 +192,5 @@ diff -u "$job/registered-deployments.json" "$job/recovered-deployments.json"
 curl -fsS --max-time 5 "http://$admin/services/PlowEtl" >/dev/null
 curl -fsS --max-time 5 "http://$admin/services/PlowOverview" >/dev/null
 curl -fsS --max-time 5 "http://$admin/services/PlowThreadTraces" >/dev/null
+curl -fsS --max-time 5 "http://$admin/services/PlowCycleTime" >/dev/null
 printf 'ETL candidate evidence: %s\n' "$job"
