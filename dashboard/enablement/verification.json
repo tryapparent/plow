@@ -10,6 +10,12 @@
   ],
   "recipes": [
     {
+      "name": "Plow dashboard card color",
+      "command": "bash dashboard/enablement/verify.sh",
+      "evidence": "Open Overview in an isolated Grafana build with the Plow theme selected at 1440 and 1024 pixels wide. Inspect a standard panel and its surrounding canvas in browser developer tools. The panel background is Deep brown (#241A12) and the canvas is Ink (#1A130D). Tab to a dashboard control and check that its focus remains visible. Switch to Light and confirm the panel and canvas use Grafana's light colors.",
+      "fixture": "dashboard/README.md#verify-the-overview"
+    },
+    {
       "name": "Verified protected Dashboard delivery",
       "command": "systemctl --user start plow-dashboard-delivery.service",
       "evidence": "The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open the provisioned Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged. The controller checks dependency state before skipping a delivered release.",
