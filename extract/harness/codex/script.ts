@@ -1,0 +1,105 @@
+import { createRequire } from "node:module";
+import { Language, Parser, type Node } from "web-tree-sitter";
+
+type Fields = Record<string, unknown>;
+const require = createRequire(import.meta.url);
+let javascript: Promise<Parser> | undefined;
+
+async function load() {
+  await Parser.init();
+  const grammar = await Language.load(require.resolve("@repomix/tree-sitter-wasms/out/tree-sitter-javascript.wasm"));
+  const parser = new Parser();
+  parser.setLanguage(grammar);
+  return parser;
+}
+
+function literal(node: Node | null): string | undefined {
+  if (!node || (node.type !== "string" && node.type !== "template_string") ||
+      node.namedChildren.some(child => child.type === "template_substitution")) return undefined;
+  const raw = node.text.slice(1, -1);
+  const text = node.type === "template_string" ? raw.replace(/\r\n?/g, "\n") : raw;
+  const escaped = /\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(\r\n?|[\s\S]))/g;
+  let valid = true;
+  const decoded = text.replace(escaped, (full, point, unicode, hex, short, offset: number) => {
+    if (point || unicode || hex) {
+      const value = Number.parseInt(point ?? unicode ?? hex, 16);
+      if (value <= 0x10ffff) return String.fromCodePoint(value);
+      valid = false;
+      return "";
+    }
+    switch (short) {
+      case "\r\n":
+      case "\r":
+      case "\n": return "";
+      case "n": return "\n";
+      case "r": return "\r";
+      case "t": return "\t";
+      case "b": return "\b";
+      case "f": return "\f";
+      case "v": return "\v";
+      case "0":
+        if (!/\d/.test(text[offset + full.length] ?? "")) return "\0";
+        break;
+      case "x":
+      case "u": break;
+      default:
+        if (!/[1-9]/.test(short)) return short;
+    }
+    valid = false;
+    return "";
+  });
+  return valid ? decoded : undefined;
+}
+
+function shellCall(node: Node) {
+  if (node.type !== "call_expression") return "";
+  const callee = node.childForFieldName("function");
+  if (callee?.type !== "member_expression" || callee.childForFieldName("object")?.text !== "tools") return "";
+  const name = callee.childForFieldName("property")?.text;
+  return name === "exec_command" || name === "write_stdin" ? name : "";
+}
+
+function argumentsOf(node: Node): Fields | undefined {
+  const args = node.childForFieldName("arguments")?.namedChildren.filter(child => child.type !== "comment");
+  if (args?.length !== 1 || args[0].type !== "object") return undefined;
+  const values: Fields = Object.create(null);
+  for (const item of args[0].namedChildren) {
+    if (item.type === "comment") continue;
+    if (item.type !== "pair") return undefined;
+    const key = item.childForFieldName("key");
+    const name = key?.type === "property_identifier" ? key.text : literal(key);
+    if (!name || Object.hasOwn(values, name)) return undefined;
+    values[name] = literal(item.childForFieldName("value"));
+  }
+  return values;
+}
+
+export async function loadNestedCalls() {
+  javascript ??= load();
+  const parser = await javascript;
+  return (input: unknown) => {
+    if (typeof input !== "string" || input.length > 16_384) return undefined;
+    const tree = parser.parse(input);
+    if (!tree) return undefined;
+    try {
+      if (tree.rootNode.hasError) return undefined;
+      let found: { name: string; values: Fields } | undefined;
+      let scanned = 0;
+      const pending = [tree.rootNode];
+      while (pending.length > 0) {
+        const node = pending.pop()!;
+        if (++scanned > 4_096) return undefined;
+        const name = shellCall(node);
+        if (name) {
+          const values = argumentsOf(node);
+          if (found || !values) return undefined;
+          found = { name, values };
+        }
+        pending.push(...node.namedChildren);
+      }
+      return found;
+    } finally {
+      tree.delete();
+    }
+  };
+}

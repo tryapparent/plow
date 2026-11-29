@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { bashSyntax, type BashSyntax } from "./syntax.ts";
+import { bashSyntax, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
 export type LokiEndpoint = { origin: string; tenant: string };
 export type Window = { startNs: string; endNs: string };
@@ -189,17 +189,17 @@ export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoin
   }
 }
 
-async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, splits = 2):
+async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 2):
     Promise<{ evidence: Evidence[]; partial: boolean }> {
   try {
-    return await readEvidence(input, endpoint, selector, overviewPageLimit);
+    return await readEvidence(input, endpoint, selector, overviewPageLimit, undefined, commandSyntax);
   } catch (error) {
     if (splits === 0 || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
     const [start, end] = interval(input);
     if (end - start < 2n) throw error;
     const middle = String(start + (end - start) / 2n);
-    const first = await readTraceSource({ startNs: input.startNs, endNs: middle }, endpoint, selector, splits - 1);
-    const second = await readTraceSource({ startNs: middle, endNs: input.endNs }, endpoint, selector, splits - 1);
+    const first = await readTraceSource({ startNs: input.startNs, endNs: middle }, endpoint, selector, commandSyntax, splits - 1);
+    const second = await readTraceSource({ startNs: middle, endNs: input.endNs }, endpoint, selector, commandSyntax, splits - 1);
     return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial };
   }
 }
@@ -207,7 +207,7 @@ async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: 
 async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
   const activity = await readTraceSource(input, endpoint, traceActivitySelection);
   const commands = await readTraceSource(input, endpoint,
-    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind="operation" or __error__!=""');
+    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind="operation" or __error__!=""', true);
   const links = await readTraceSource(input, endpoint,
     '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""');
   const github = await readTraceSource(input, endpoint,
@@ -217,7 +217,7 @@ async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
   const ciPartial = links.partial || github.partial;
   return {
     evidence: [activity, commands, links, github, codex].flatMap(({ evidence }) =>
-      evidence.map(({ reference, record }) => ({ reference, record }))),
+      evidence.map(({ reference, record, syntax }) => ({ reference, record, syntax }))),
     partial: activity.partial || commands.partial || ciPartial || codex.partial,
     t3Partial: activity.partial,
     ciPartial,
@@ -225,7 +225,7 @@ async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
 }
 
 async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, historySelection: string,
-    historyPageLimit = pageLimit, additionalSelection?: string) {
+    historyPageLimit = pageLimit, additionalSelection?: string, commandSyntax = false) {
   const [start, end] = interval(input);
   const reference = input.reference;
   if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
@@ -282,10 +282,18 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
       result.partial = true;
     }
     const row: Evidence = { reference, record, metadata };
-    if (reference.labels.plow_source === "t3_file_actions" && object(record.item) && typeof record.item.command === "string") {
+    const providerInput = reference.labels.plow_source === "t3_file_actions" && object(record.item) ? record.item.command : undefined;
+    const reviewedInput = commandSyntax && reference.labels.plow_source === "t3_history" && record.kind === "operation" &&
+      record.operation === "command_execution" ? record.toolInput : undefined;
+    const command = reviewedInput ?? providerInput;
+    if (typeof command === "string") {
       if (syntaxNodes < 100_000) {
-        row.syntax = await bashSyntax(record.item.command);
+        row.syntax = typeof reviewedInput === "string" ? await reviewedCommandSyntax(command) : await bashSyntax(command);
         syntaxNodes += row.syntax?.nodes.length ?? 0;
+        if (syntaxNodes > 100_000) {
+          row.syntax = undefined;
+          result.partial = true;
+        }
       } else {
         result.partial = true;
       }
