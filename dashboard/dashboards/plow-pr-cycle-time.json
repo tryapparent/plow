@@ -120,7 +120,7 @@
           "refId": "A"
         }
       ],
-      "title": "Open to merge",
+      "title": "PR Cycle Time (opened -> merged)",
       "type": "timeseries"
     },
     {
