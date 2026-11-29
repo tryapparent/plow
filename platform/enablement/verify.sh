@@ -124,7 +124,8 @@ compose up -d --wait --wait-timeout 120 loki postgres grafana-etl plow-etl
 bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 compose run --rm --no-deps plow-etl-register
 compose run --rm --no-deps plow-etl-register
-curl -fsS --max-time 10 "http://$admin/deployments" | jq -e '.deployments | length == 1' > "$job/registered-deployments.json"
+curl -fsS --max-time 10 "http://$admin/deployments" |
+  jq -e '.deployments | map(.id) | select(length == 1 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
   postgres "SELECT cutoff_ms FROM plow_load.snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
     > "$job/scheduled-cutoff.txt"
@@ -132,4 +133,11 @@ for ((attempt=0; attempt<30; attempt++)); do
   sleep 1
 done
 [[ -s $job/scheduled-cutoff.txt ]]
+compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
+admin=$(compose port restate 9070)
+[[ $admin == 127.0.0.1:* ]]
+curl -fsS --max-time 5 --retry 15 --retry-all-errors --retry-delay 1 "http://$admin/deployments" |
+  jq -e '.deployments | map(.id)' > "$job/recovered-deployments.json"
+diff -u "$job/registered-deployments.json" "$job/recovered-deployments.json"
+curl -fsS --max-time 5 "http://$admin/services/PlowEtl" >/dev/null
 printf 'ETL candidate evidence: %s\n' "$job"
