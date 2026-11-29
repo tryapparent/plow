@@ -6,14 +6,14 @@
       "name": "Historical run breakdown",
       "entryPoint": "Select a run and its original time range in Historical Runs.",
       "expectedResult": "Tool intervals, findings and coverage describe the evidence available for that run. Missing clocks remain unknown.",
-      "verification": "analyze/policy/README.md"
+      "verification": "transform/cli/README.md"
     },
     {
       "id": "activity-analysis",
       "name": "Activity timing and attribution",
       "entryPoint": "Select Last 24h or Last 7 days in Activity.",
       "expectedResult": "Timings distinguish provider activity, tools and linked CI, with coverage and timing gaps visible.",
-      "verification": "analyze/policy/README.md"
+      "verification": "transform/cli/README.md"
     },
     {
       "id": "file-read-ranking",

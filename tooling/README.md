@@ -34,7 +34,7 @@ The push hook reads the installed compiler bundle and sources locked Node depend
 
 ## Policy and host interfaces
 
-GitHub Actions runs shared repository checks in `repository-policy.yml`. Extract, Transform, Load, Dashboard, Platform, and Public each have an independent workflow named after its owning directory. Extract and Transform run the `extract` and `analyze` suites during migration.
+GitHub Actions runs shared repository checks in `repository-policy.yml`. Extract, Transform, Load, Dashboard, Platform, and Public each have an independent workflow named after its owning directory. Extract and Transform run the `extract` and `transform` suites. The `analyze` selector also routes to Transform.
 
 - [Rules](../.githooks/policy/rules.bend) handles Git object IDs, allowable comment counts, push scope selection, and snapshot entry admission. [Paths](../.githooks/policy/paths.bend) computes the staged commit's top-level scopes, identifies non-Bend paths for warnings, and applies source token coverage and allowances. The [path host](../.githooks/check-bend-paths.ts) reads the Git diff and blobs and passes tokenizer counts to Bend2.
 - [Directory width](../.githooks/policy/width.bend) limits affected directories from the committed or staged tree. [Syntax](../.githooks/policy/syntax.bend) selects grammars and recognizes lexical comment cases. The [syntax host](../.githooks/comment-syntax.ts) manages the installed Tree-sitter WASM, YAML, Markdown, and HTML parser APIs and passes parser facts to Bend2.

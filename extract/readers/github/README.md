@@ -103,4 +103,4 @@ The Node adapter handles HTTPS, UTF-8 and ZIP decompression. The [Extract Bend2 
 
 The existing Grafana Linked CI timeline shows matching steps and links to the original runner log, subject to GitHub access and retention. Transform v1 also carries each source step as a `ci_step` execution. CI step time stays outside the agent invocation ranking.
 
-Run `node --test extract/readers/github/logs/workflow.test.ts analyze/policy/transform.test.ts` for the synthetic collector, replay, coverage and drill-down checks.
+Run `node --test extract/readers/github/logs/workflow.test.ts transform/cli/transform.test.ts` for the synthetic collector, replay, coverage and drill-down checks.
