@@ -39,15 +39,17 @@ const timing = {
 };
 const mixed = { ...timing, id: "new", evidenceId: "fixture-new", toolName: "exec_command", toolInput: "cargo test", classification: "Rust test" };
 
-function batch(cutoffMs: number, spans: unknown[]) {
+function batch(cutoffMs: number, spans: unknown[], criticalPath?: unknown[]) {
   return {
     version: 1, windowStartMs: cutoffMs - 172800000, cutoffMs, partial: false, ciPartial: false, unlinkedCodex: 0,
-    threads: [{ threadKey: "fixture:trace", unknown: 0, spans }],
+    threads: [{ threadKey: "fixture:trace", unknown: 0, spans, criticalPath }],
   };
 }
 
 const metadata = `SELECT json_agg(json_build_array(id, tool_name, tool_input, classification) ORDER BY id)
   FROM plow_read.thread_trace_spans`;
+const path = `SELECT coalesce(json_agg(json_build_array(classification, start_ms, end_ms) ORDER BY start_ms), '[]')
+  FROM plow_read.thread_critical_path`;
 const previous = batch(cutoff, [timing]);
 const previousReceipt = receipt(previous);
 for (let attempt = 0; attempt < 2; attempt++) {
@@ -56,10 +58,14 @@ for (let attempt = 0; attempt < 2; attempt++) {
   });
   assert.deepEqual(JSON.parse(read(metadata)), [["old", "", "", ""]]);
   assert.deepEqual(receipt(previous), previousReceipt);
+  assert.deepEqual(JSON.parse(read(path)), []);
 }
 
-const update = batch(cutoff + 1, [timing, mixed]);
+const interval = { classification: "Rust test", start: mixed.start, end: mixed.end };
+const update = batch(cutoff + 1, [timing, mixed], [interval]);
 const current = receipt(update);
+const currentPath = [[interval.classification, interval.start, interval.end]];
+assert.deepEqual(JSON.parse(read(path)), currentPath);
 const currentDetails = [["new", "exec_command", "cargo test", "Rust test"], ["old", "", "", ""]];
 assert.deepEqual(JSON.parse(read(metadata)), currentDetails);
 assert.deepEqual(receipt(previous), current);
@@ -67,6 +73,7 @@ assert.deepEqual(receipt(update), current);
 
 for (const [invalid, state] of [
   [batch(cutoff + 1, [mixed]), /23505/],
+  [batch(cutoff + 2, [mixed], [{ ...interval, end: interval.start }]), /23514/],
   [batch(cutoff + 2, [{ ...mixed, toolInput: { cmd: "cargo test" } }]), /23502/],
   [batch(cutoff + 2, [{ ...mixed, toolInput: "é".repeat(1025) }]), /23514/],
   [batch(cutoff + 2, [{ ...mixed, classification: [] }]), /23502/],
@@ -77,5 +84,9 @@ for (const [invalid, state] of [
   assert.match(result.stderr, state);
   assert.deepEqual(JSON.parse(read(metadata)), currentDetails);
   assert.deepEqual(receipt(update), current);
+  assert.deepEqual(JSON.parse(read(path)), currentPath);
 }
-console.log("Verified thread trace tool metadata migration and replay");
+const replacement = batch(cutoff + 2, [timing], [{ ...interval, classification: "unlabeled" }]);
+assert.deepEqual(receipt(replacement), receipt(replacement));
+assert.deepEqual(JSON.parse(read(path)), [["unlabeled", interval.start, interval.end]]);
+console.log("Verified thread trace metadata, critical-path replacement, and replay");
