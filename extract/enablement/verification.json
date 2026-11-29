@@ -2,7 +2,6 @@
   "inputs": [
     "compose.yaml",
     "platform/legacy/compose.yaml",
-    "platform/legacy/alloy.compose.yaml",
     "platform/legacy/services.compose.yaml",
     "platform/legacy/telemetry.compose.yaml",
     "platform/legacy/loki.yaml",

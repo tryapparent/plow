@@ -98,7 +98,7 @@ if [[ $github == true ]]; then
     *) printf '%s\n' 'Set PLOW_GITHUB_CREDENTIAL_LAYOUT to legacy or per-alias.' >&2; exit 2 ;;
   esac
   export PLOW_GITHUB_SOURCE="$PWD"
-  compose+=(-f platform/legacy/github.compose.yaml)
+  compose+=(-f extract/readers/github/enablement/legacy.compose.yaml)
   mkdir -p -m 0700 "$PLOW_LGTM_WORKDIR/github-state" "$PLOW_LGTM_WORKDIR/spool"
 fi
 if [[ $mode == --github-only ]]; then

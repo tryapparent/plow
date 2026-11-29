@@ -56,7 +56,7 @@ Use the [GitHub profile in the standalone stack](../../../platform/self-host/REA
 
 ## Compose deployment
 
-The [Compose overlay](../../../platform/legacy/github.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.
+The [Compose overlay](../../../extract/readers/github/enablement/legacy.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.
 
 ```sh
 export PLOW_LGTM_WORKDIR=/private/plow/runtime
@@ -82,10 +82,10 @@ After startup, verify a fresh GitHub `live` and `backfill` heartbeat for each co
 To roll back the worker, unset the enable flag for subsequent full deployments and stop just the service from the release directory with the same inputs.
 
 ```sh
-docker compose -p plow-grafana -f platform/legacy/compose.yaml -f platform/legacy/github.compose.yaml stop github-collector
+docker compose -p plow-grafana -f platform/legacy/compose.yaml -f extract/readers/github/enablement/legacy.compose.yaml stop github-collector
 ```
 
-Retain `github-state`, the shared spool and Alloy storage for resume. Use the same overlay and `docker compose -f platform/legacy/compose.yaml -f platform/legacy/github.compose.yaml run --rm --no-deps github-collector --once` for a bounded run against an isolated state and spool.
+Retain `github-state`, the shared spool and Alloy storage for resume. Use the same overlay and `docker compose -f platform/legacy/compose.yaml -f extract/readers/github/enablement/legacy.compose.yaml run --rm --no-deps github-collector --once` for a bounded run against an isolated state and spool.
 
 The [common Alloy configuration](../../alloy/config.txt) reads the GitHub spool and indexes records by source time when present, partitioned by UTC hour for late-arriving history. Records without a source anchor use Alloy’s observation time. Both producer clocks remain in each record. A separate receiver sends health reports to the [Plow health dashboard](../../../dashboard/README.md#plow-health). [Alloy filelog settings](https://grafana.com/docs/alloy/latest/reference/components/otelcol/otelcol.receiver.filelog/) · [Loki ordering limits](https://grafana.com/docs/loki/latest/configure/)
 
