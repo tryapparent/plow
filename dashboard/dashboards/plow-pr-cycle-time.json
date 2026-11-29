@@ -19,7 +19,8 @@
       "fieldConfig": {
         "defaults": {
           "min": 0,
-          "unit": "dtdurationms",
+          "unit": "ms",
+        "decimals": 1,
           "custom": {
             "axisLabel": "Elapsed time",
           "axisWidth": 92,
