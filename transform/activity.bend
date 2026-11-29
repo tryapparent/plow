@@ -57,7 +57,7 @@ def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<
             update(Map.get(Receipt,Missing{},table,identity),identity,item,revision,kind),table))
 
 type Indexed is Data:
-  Indexed{rows: List<&2, S.Evidence>, disputed: Bool, lifecycleDisputed: Bool, ciDisputed: Bool}
+  Indexed{rows: List<&2, S.Evidence>, conflicts: Nat, lifecycleDisputed: Bool, ciDisputed: Bool}
 
 def lifecycle_kind(kind: String) -> Bool:
   match kind:
@@ -76,13 +76,13 @@ def ci_kind(kind: String) -> Bool:
     case _: False{}
 
 def selected(items: List<&2, Receipt>, +rows: List<&2, S.Evidence>,
-    +disputed: Bool, +lifecycle_disputed: Bool, +ci_disputed: Bool) -> Indexed:
+    +conflicts: Nat, +lifecycle_disputed: Bool, +ci_disputed: Bool) -> Indexed:
   match items:
-    case []: Indexed{rows,disputed,lifecycle_disputed,ci_disputed}
-    case Current{row} <> rest: selected(rest,row <> rows,disputed,lifecycle_disputed,ci_disputed)
-    case Conflict{_,+kind} <> rest: selected(rest,rows,True{},
+    case []: Indexed{rows,conflicts,lifecycle_disputed,ci_disputed}
+    case Current{row} <> rest: selected(rest,row <> rows,conflicts,lifecycle_disputed,ci_disputed)
+    case Conflict{_,+kind} <> rest: selected(rest,rows,Nat.add(conflicts,1n),
       Bool.or(lifecycle_disputed,lifecycle_kind(kind)),Bool.or(ci_disputed,ci_kind(kind)))
-    case Missing{} <> rest: selected(rest,rows,disputed,lifecycle_disputed,ci_disputed)
+    case Missing{} <> rest: selected(rest,rows,conflicts,lifecycle_disputed,ci_disputed)
 
 def classified(rows: List<&2, S.Evidence>, +kind: String, +matches: List<&2,S.Evidence>) -> List<&2, S.Evidence>:
   match rows:
@@ -136,8 +136,8 @@ def clock_gaps(runs: List<&2, S.Evidence>, +lo: Nat, +hi: Nat) -> Nat:
 
 def prepare_trace_rows(indexed: Indexed, partial: Bool, t3_partial: Bool, +ci_partial: Bool) -> Trace.PreparedRows:
   match indexed:
-    case Indexed{+rows,disputed,lifecycle_disputed,ci_disputed}:
-      +incomplete = Bool.or(partial,disputed)
+    case Indexed{+rows,conflicts,lifecycle_disputed,ci_disputed}:
+      +incomplete = Bool.or(partial,Nat.is_gt(conflicts,0n))
       +ci_gap = Bool.or(ci_partial,ci_disputed)
       +t3_gap = Bool.or(t3_partial,lifecycle_disputed)
       +attempts = classifiers(rows,"github_actions_attempt")
@@ -152,5 +152,5 @@ def prepare_trace_rows(indexed: Indexed, partial: Bool, t3_partial: Bool, +ci_pa
 
 def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, +to: Nat, observed: Nat,
     partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:
-  +indexed = selected(Map.values(&2,Receipt,index(records,to,observed,Map.new(&2,Receipt))),[],False{},False{},False{})
+  +indexed = selected(Map.values(&2,Receipt,index(records,to,observed,Map.new(&2,Receipt))),[],0n,False{},False{})
   Trace.publication(prepare_trace_rows(indexed,partial,t3_partial,ci_partial),native,from,to)
