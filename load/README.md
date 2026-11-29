@@ -41,9 +41,9 @@ ORDER BY r.rank;
 
 ## Overview publication
 
-Run `node load/postgres/publish.ts publish-overview` with Transform's prepared v1 overview on stdin. It supplies `version`, `windowStartMs`, `cutoffMs`, `coverage`, `workShare`, `operations`, and `activeThreads`. Load assigns its own overview snapshot ID and publication clock, then writes all rows in one PostgreSQL transaction. PostgreSQL owns transaction isolation, durable identity and grants. Transform owns work-share calculation, category totals, coverage and phase attribution.
+Run `node load/postgres/publish.ts publish-overview` with Transform's prepared version 1 or 2 overview on stdin. It supplies `version`, `windowStartMs`, `cutoffMs`, `coverage`, `workShare`, `operations`, and `activeThreads`. Load assigns its own overview snapshot ID and publication clock, then writes all rows in one PostgreSQL transaction. PostgreSQL owns transaction isolation, durable identity and grants. Transform owns work-share calculation, category totals, coverage and phase attribution.
 
-`workShare` supplies `ratio`, `measuredThreadCount`, `denominatorMs`, `measuredMs`, `gapMs`, and `buckets`. The ratio is the prepared mean of provider run time divided by provider run time plus admission wait across measured threads, expressed as a fraction from 0 to 1. Use the source cutoff as the point timestamp. Unmeasured ratios and unknown time totals are null. Bucket rows supply `bucket` and `runtimeMs`. Operation rows supply `category`, `operation`, `runtimeMs`, and `executionCount`. Active threads supply `threadKey`, nullable `title`, `status`, `observedAtMs`, and `phases` with `phase`, nullable `startMs`, and nullable `endMs`.
+`workShare` supplies `ratio`, `measuredThreadCount`, `denominatorMs`, `measuredMs`, `gapMs`, and `buckets`. Both versions express a per-thread mean as a fraction from 0 to 1. Version 2 uses provider run time outside observed tools in the numerator and measured run and admission time in the denominator. Version 1 uses all measured provider time in its numerator. Use the source cutoff as the point timestamp. Unmeasured ratios and unknown time totals are null. Bucket rows supply `bucket` and `runtimeMs`. Operation rows supply `category`, `operation`, `runtimeMs`, and `executionCount`. Active threads supply `threadKey`, nullable `title`, `status`, `observedAtMs`, and `phases` with `phase`, nullable `startMs`, and nullable `endMs`.
 
 The overview receipt uses `snapshotId` and `publishedAt`. A matching replay at `(cutoffMs, version)` returns the original receipt. A conflicting payload at that key fails with SQLSTATE `23505`. Overview and ranking snapshots have independent IDs and preserve their existing read paths. The Dashboard reader can query these views.
 
@@ -56,7 +56,7 @@ The overview receipt uses `snapshotId` and `publishedAt`. A matching replay at `
 | `plow_read.overview_active_threads` | `snapshot_id`, `thread_key`, `title`, `status`, `observed_at` |
 | `plow_read.overview_thread_phases` | `snapshot_id`, `thread_key`, `phase_index` (one-based), `phase`, `phase_start`, `phase_end` |
 
-Join detail views by `snapshot_id`, and use `thread_key` to join thread and phase rows. The observation and phase times are `timestamptz`. Keep the selected overview ID stable across panels or later drill-down reads. Plot `work_share_ratio` from `overview_snapshots` by `cutoff_ms` for historical points.
+Join detail views by `snapshot_id`, and use `thread_key` to join thread and phase rows. The observation and phase times are `timestamptz`. Keep the selected overview ID stable across panels or later drill-down reads. Plot `work_share_ratio` from `overview_snapshots` by `cutoff_ms` within a single version. Versions can coexist at a cutoff and replay independently.
 
 ## Candidate and migrations
 
