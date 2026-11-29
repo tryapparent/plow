@@ -13,13 +13,19 @@
       "name": "Brand palette swatch",
       "command": "See public/enablement/README.md for packaging and serving the site on an isolated loopback port.",
       "requires": ["Packaged loopback site", "Web browser"],
-      "verifies": "Open /brand/#color at desktop and phone widths. Confirm the Deep brown swatch computes to #241A12 and is labeled Dark dashboard cards. Check that Ink identifies the dark dashboard canvas."
+      "verifies": "Open /brand/#color at desktop and phone widths. Confirm Ink computes to #1A130D and identifies the dark dashboard canvas and cards."
     },
     {
       "name": "Public delivery",
       "command": "PLOW_SITE_VERIFY_ORIGIN=https://plow.tryapparent.com bash public/enablement/verify.sh",
       "requires": ["The loopback check prerequisites", "HTTPS access to the public hostname"],
       "verifies": "The live homepage, brand page and public assets match the checked-out revision's package by status, media type and bytes."
+    },
+    {
+      "name": "Visual brand guide palette",
+      "command": "Open /brand/ and use the Data visualization link at desktop and narrow widths.",
+      "requires": ["A browser and the candidate public site"],
+      "verifies": "The dark dashboard example shows the five summary colors and seven subtype swatches with the names and hex values in public/brand.md. The Package tile retains its orchid fill and shows the Failed label in Original Cream with Ink text and outline and an inset Signal Red side rule. Check that the evidence gap has an empty interior and a dashed Original Cream outline, with its label outside. The labels fit within the card and the section link works by keyboard."
     }
   ]
 }

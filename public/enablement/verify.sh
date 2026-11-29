@@ -49,6 +49,7 @@ compare_site() {
   local origin=$1 file mime
   compare_route "$origin" / "$site/index.html" text/html
   compare_route "$origin" /brand/ "$site/brand/index.html" text/html
+  compare_route "$origin" /brand/style.css "$site/brand/style.css" text/css
   for file in "$site/assets/"*; do
     case "$file" in
       *.jpg) mime=image/jpeg ;;
