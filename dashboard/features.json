@@ -54,7 +54,7 @@
       "id": "thread-details",
       "name": "Thread details in Tempo",
       "entryPoint": "Open a thread from Overview or search for its title in the Thread Details picker.",
-      "expectedResult": "See classified Codex calls and their matched T3 command executions in one native Tempo waterfall with linked GitHub Actions attempts, jobs and steps. Open the call for its retained request and the child execution for its observed input and timing. Supported compound commands show estimated component spans. Commands with uncertain links remain under their agent run, and zoomed views keep the parents of visible spans. Run endings and observed human or notification resumes appear in the same waterfall.",
+      "expectedResult": "Filter by structured classification and see classified Codex calls and their matched T3 command executions in one native Tempo waterfall with linked GitHub Actions attempts, jobs and steps. Open the call for its retained request and the child execution for its observed input and timing. Supported compound commands show estimated component spans. Commands with uncertain links remain under their agent run, and zoomed views keep the parents of visible spans. Run endings and observed human or notification resumes appear in the same waterfall.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

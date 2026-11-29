@@ -22,6 +22,7 @@ call("command-conditional").spanId as $conditional |
 ([.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | sort == ["Codex","GitHub Actions","T3","Transform"])
 and ($commands | length == 9)
 and (call("command-linked") | .name == "Command execution · Rust test" and .parentSpanId == $codex and timing(14000; 19000)
+  and attribute("plow.command.classification") == "Rust test"
   and attribute("plow.tool.name") == "cargo" and attribute("plow.tool.input") == $linked_input)
 and (call("command-a") | .parentSpanId == $run and .name == "Command execution"
   and timing(14000; 55000) and (attribute("plow.tool.input") | contains("nl -ba extract/alloy/config.txt | sed -n")))
@@ -34,26 +35,26 @@ and (call("call-digest") | timing(46000; 51000) and attribute("plow.tool.input")
 and (call("command-digest-second") | .parentSpanId == $digest_call and timing(49000; 50000)
   and .name == "Command execution · Rust build" and attribute("plow.tool.input") == "cargo build")
 and (mode(call("command-sequential").spanId; "estimated_sequential_even_split") | length == 2
-  and any(timing(16000; 20000) and attribute("plow.tool.name") == "cargo" and attribute("plow.tool.input") == "cargo test")
+  and any(attribute("plow.command.classification") == "Rust test" and timing(16000; 20000) and attribute("plow.tool.name") == "cargo" and attribute("plow.tool.input") == "cargo test")
   and any(timing(20000; 24000) and attribute("plow.tool.name") == "cargo" and attribute("plow.tool.input") == "cargo build"))
 and (mode(call("command-parallel").spanId; "estimated_parallel") | length == 2
-  and all(timing(25000; 29000))
+  and all(timing(25000; 29000) and attribute("plow.command.classification") == "File inspection")
   and any(attribute("plow.tool.name") == "rg" and attribute("plow.tool.input") == "rg -n foo extract/a.ts")
   and any(attribute("plow.tool.name") == "sed" and attribute("plow.tool.input") == $pipeline_tail))
 and (call("command-conditional") | .parentSpanId == $run and timing(57000; 61000)
   and attribute("plow.tool.input") == "git status && git diff")
 and all($spans[]; .parentSpanId != $conditional)
 and ([$spans[] | select(attribute("plow.source") == "codex_history")] | length == 8 and all(.parentSpanId == $run))
-and (call("call-local") | .name == "Rust test" and timing(12000; 30000)
+and (call("call-local") | attribute("plow.command.classification") == "Rust test" and .name == "Rust test" and timing(12000; 30000)
   and attribute("plow.tool.name") == "exec_command" and attribute("plow.tool.input") == "cargo test")
 and (call("call-wait") | .name == "Wait for process output" and timing(32000; 32513)
   and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == "write_stdin (empty input)")
 and (call("call-named") | .name == "fixture_tool" and attribute("plow.tool.name") == "fixture_tool"
   and attribute("plow.tool.input") == null)
-and (call("call-legacy") | .name == "Codex tool call" and attribute("plow.tool.name") == null
+and (call("call-legacy") | attribute("plow.command.classification") == null and .name == "Codex tool call" and attribute("plow.tool.name") == null
   and attribute("plow.tool.input") == null)
 and one("CI job · Test and build").parentSpanId == $attempt and $step.parentSpanId == $job
-and $step.name == "CI step 2 · Rust build"
+and ($step | .name == "CI step 2 · Rust build" and attribute("plow.command.classification") == "Rust build")
 and ($step.startTimeUnixNano | tonumber) == (($start+31000)*1000000)
 and ($step.endTimeUnixNano | tonumber) == (($start+60000)*1000000)
 and (one("Agent run ended").startTimeUnixNano == one("Agent run ended").endTimeUnixNano)
