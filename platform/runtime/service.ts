@@ -4,6 +4,7 @@ import { publish, transform } from "./stages.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
+const overviewLookbackMs = 60 * 60 * 1000;
 const nanosPerMilli = 1_000_000n;
 const retry = { initialRetryInterval: 1_000, maxRetryInterval: 30_000, maxRetryDuration: 5 * 60 * 1000 };
 const endpoint = {
@@ -62,26 +63,55 @@ const etl = restate.service({
   },
 });
 
-const schedule = restate.object({
-  name: "PlowEtlSchedule",
+const overview = restate.service({
+  name: "PlowOverview",
   handlers: {
-    async start(ctx: restate.ObjectContext) {
-      const running = await ctx.get<boolean>("running");
-      if (!running) {
-        ctx.genericSend({ service: "PlowEtlSchedule", method: "tick", key: ctx.key, parameter: {} });
-        ctx.set("running", true);
-      }
-    },
-    async tick(ctx: restate.ObjectContext) {
-      const now = await ctx.date.now();
-      const cutoffMs = Math.floor(now / intervalMs) * intervalMs;
-      ctx.serviceSendClient(etl).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
-      ctx.genericSend({
-        service: "PlowEtlSchedule", method: "tick", key: ctx.key, parameter: {},
-        delay: cutoffMs + intervalMs - now, idempotencyKey: `tick-v1-${cutoffMs + intervalMs}`,
-      });
+    async roll(ctx: restate.Context, input: { cutoffMs: number }) {
+      const cutoff = milliseconds(input?.cutoffMs);
+      if (cutoff < dayMs) throw new restate.TerminalError("Cutoff precedes the overview window", { errorCode: 400 });
+      const window = range(ns(Math.max(0, cutoff - dayMs - overviewLookbackMs)), ns(cutoff + 1));
+      const prepared = await ctx.run("prepare-overview", async () => {
+        const evidence = await read({ ...window, includeThreadObservations: true,
+          threadObservationStartNs: String(ns(cutoff - intervalMs)) }, endpoint);
+        return transform(cutoff, evidence, "transform-overview-v1");
+      }, retry);
+      return ctx.run("publish-overview", () => publish("publish-overview", prepared), retry);
     },
   },
 });
 
-await restate.serve({ services: [etl, schedule] });
+function rollingSchedule(name: string, send: (ctx: restate.ObjectContext, cutoffMs: number) => void) {
+  return restate.object({
+    name,
+    handlers: {
+      async start(ctx: restate.ObjectContext) {
+        const running = await ctx.get<boolean>("running");
+        if (!running) {
+          ctx.genericSend({ service: name, method: "tick", key: ctx.key, parameter: {} });
+          ctx.set("running", true);
+        }
+      },
+      async tick(ctx: restate.ObjectContext) {
+        const now = await ctx.date.now();
+        const cutoffMs = Math.floor(now / intervalMs) * intervalMs;
+        send(ctx, cutoffMs);
+        ctx.genericSend({
+          service: name, method: "tick", key: ctx.key, parameter: {},
+          delay: cutoffMs + intervalMs - now, idempotencyKey: `tick-v1-${cutoffMs + intervalMs}`,
+        });
+      },
+    },
+  });
+}
+
+const schedule = rollingSchedule("PlowEtlSchedule", (ctx, cutoffMs) => {
+  ctx.serviceSendClient(etl).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
+});
+const overviewSchedule = rollingSchedule("PlowOverviewSchedule", (ctx, cutoffMs) => {
+  ctx.serviceSendClient(overview).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
+});
+
+await Promise.all([
+  restate.serve({ port: 9080, services: [etl, schedule] }),
+  restate.serve({ port: 9081, services: [overview, overviewSchedule] }),
+]);

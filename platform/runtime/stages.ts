@@ -1,15 +1,7 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-type Prepared = {
-  version: 1;
-  cutoffMs: number;
-  executions: unknown[];
-  rankings: unknown[];
-  coverage: unknown;
-};
-
-function stage<T>(args: string[], payload: unknown, env = process.env): Promise<T> {
+function stage(args: string[], payload: unknown, env = process.env): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const child = execFile(process.execPath, args, {
       env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 120_000,
@@ -18,7 +10,7 @@ function stage<T>(args: string[], payload: unknown, env = process.env): Promise<
         reject(Error(`Stage process failed (${error.signal ?? error.code ?? "unknown"})`));
         return;
       }
-      try { resolve(JSON.parse(output) as T); }
+      try { resolve(JSON.parse(output)); }
       catch { reject(Error("Stage returned an invalid JSON receipt")); }
     });
     child.stdin?.on("error", reject);
@@ -26,16 +18,17 @@ function stage<T>(args: string[], payload: unknown, env = process.env): Promise<
   });
 }
 
-export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean }) {
-  return stage<Prepared>(["transform/cli/main.ts"], {
-    mode: "transform-v1",
+export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
+    mode: "transform-v1" | "transform-overview-v1" = "transform-v1") {
+  return stage(["transform/cli/main.ts"], {
+    mode,
     cutoffMs,
     evidence: result.evidence,
     partial: result.partial,
   });
 }
 
-export function publish(operation: "upsert" | "publish", prepared: Prepared) {
+export function publish(operation: "upsert" | "publish" | "publish-overview", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }

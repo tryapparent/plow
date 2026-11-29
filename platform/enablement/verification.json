@@ -3,7 +3,7 @@
     {
       "name": "Loopback ETL candidate",
       "command": "bash platform/enablement/verify.sh",
-      "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate publication", "Grafana datasource query", "scheduled rolling publication", "Restate container replacement preserves the registered deployment"]
+      "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate ranking and overview publication", "Grafana datasource query", "read-only overview ratio and active thread", "independent scheduled ranking and overview cutoffs", "Restate container replacement preserves both registered deployments"]
     },
     {
       "name": "Private Restate dashboard",
@@ -13,7 +13,7 @@
     {
       "name": "Production publication",
       "command": "docker compose -p plow-etl-production -f platform/production.compose.yaml run --rm --no-deps plow-etl-register",
-      "checks": ["Restate reports PlowEtl and PlowEtlSchedule registered", "an acknowledged source reference receives an admission receipt", "the plow_dashboard reader sees the latest snapshot and its ranking and invocation counts"]
+      "checks": ["Restate reports ranking and overview registered at separate endpoints", "an acknowledged source reference receives an admission receipt", "the plow_dashboard reader sees ranking and overview snapshots from the active schedules"]
     }
   ]
 }
