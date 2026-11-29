@@ -23,6 +23,13 @@
       "verification": "dashboard/README.md#verification"
     },
     {
+      "id": "runtime-breakdown-command-classifications",
+      "name": "Classified command runtime",
+      "entryPoint": "Open Runtime breakdown from Overview or zoom into Command execution.",
+      "expectedResult": "See the thread waterfall classifications with measured command and estimated part timings counted in separate columns for the covered portion of the selected snapshot.",
+      "verification": "dashboard/enablement/verification.json"
+    },
+    {
       "id": "runtime-ranking-mcp",
       "name": "Runtime ranking through Grafana MCP",
       "entryPoint": "Connect the managed Grafana MCP client to the ETL candidate and read the Runtime Ranking dashboard.",

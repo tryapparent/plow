@@ -88,3 +88,26 @@ INSERT INTO plow_read.overview_thread_phases VALUES
 
 GRANT SELECT ON plow_read.overview_snapshots, plow_read.latest_overview, plow_read.overview_operations,
   plow_read.overview_active_threads, plow_read.overview_thread_phases TO plow_reader;
+
+CREATE TABLE plow_read.thread_trace_publication (window_start_ms bigint, cutoff_ms bigint);
+CREATE TABLE plow_read.thread_trace_spans (
+  thread_key text, id text, parent text, name text, source text, status text,
+  start_ms bigint, end_ms bigint, tool_name text, classification text
+);
+
+INSERT INTO plow_read.thread_trace_publication
+SELECT cutoff_ms - 3600000, cutoff_ms - 100 FROM plow_read.overview_snapshots WHERE snapshot_id = 63;
+
+INSERT INTO plow_read.thread_trace_spans
+SELECT 'fixture-a', id, parent, name, source, status, cutoff_ms + start_delta, cutoff_ms + end_delta, tool, classification
+FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
+  ('operation:clip', 'run:a', 'Command execution', 't3_history', '', -20, 40, 'cargo', 'Rust test'),
+  ('operation:legacy', 'run:a', 'Command execution · Git inspection', 't3_history', '', -150, -50, 'git', ''),
+  ('operation:plan', 'run:a', 'Command execution', 't3_history', '', -80, -20, '', ''),
+  ('operation:plan/part/1', 'operation:plan', 'A generic display label', 'transform', 'estimated_parallel', -80, -20, 'rg', 'File inspection'),
+  ('operation:plan/part/2', 'operation:plan', 'File inspection · estimated', 'transform', 'estimated_parallel', -80, -20, 'sed', ''),
+  ('operation:empty', 'run:a', 'Command execution', 't3_history', '', -15, -10, '', ''),
+  ('operation:outside', 'run:a', 'Command execution · Rust test', 't3_history', '', 2, 10, 'cargo', '')
+) AS fixture(id,parent,name,source,status,start_delta,end_delta,tool,classification);
+
+GRANT SELECT ON plow_read.thread_trace_publication, plow_read.thread_trace_spans TO plow_reader;

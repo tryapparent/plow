@@ -91,6 +91,13 @@ overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-pinned 61 | jq -e '.Operation == ["Old operation"] and .Runtime == [1200000]' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-default "" | jq -e '.Operation[0] == "Command execution" and .Runtime[0] == 2880000' > /dev/null
+overview_query plow-runtime-breakdown 15 overview-command-classes 63 | jq -e '
+  .Classification == ["File inspection","Git inspection","Rust test","Unclassified"]
+  and .["Measured runtime"] == [null,100,20,5] and .["Estimated runtime"] == [120,null,null,null]
+  and .["Measured commands"] == [0,1,1,1] and .["Estimated parts"] == [2,0,0,0]
+' > /dev/null
+overview_query plow-runtime-breakdown 15 overview-command-classes-old 61 | jq -e 'length == 0' > /dev/null
+overview_query plow-runtime-breakdown 15 overview-command-classes-ci 63 4349 | jq -e 'length == 0' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-category 63 4349 | jq -e '.Path == ["verify · Job execution","verify · Job queue"] and .Runtime == [36,7]' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-excluded-category 63 4f7574736964652072756e73 |
   jq -e 'length == 0' > /dev/null
