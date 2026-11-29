@@ -19,9 +19,9 @@ services:
     volumes:
       - /proc/stat:/run/plow/host-proc/stat:ro
       - /proc/meminfo:/run/plow/host-proc/meminfo:ro
-      - ../../extract/alloy/config.txt:/etc/alloy/config.alloy:ro
-      - ../../extract/harness/codex/alloy.txt:/etc/alloy/codex.alloy:ro
-      - ../../extract/alloy/collection-health.txt:/etc/alloy/collection-health.alloy:ro
+      - ../../alloy/config.txt:/etc/alloy/config.alloy:ro
+      - ../../harness/codex/alloy.txt:/etc/alloy/codex.alloy:ro
+      - ../../alloy/collection-health.txt:/etc/alloy/collection-health.alloy:ro
       - type: bind
         source: ${PLOW_T3_PROVIDER_LOGS:-/dev/null}
         target: /run/plow/t3-provider
