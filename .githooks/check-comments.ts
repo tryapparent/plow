@@ -1,4 +1,4 @@
-import { withHookPolicy } from "../tooling/bend.ts";
+import { withHookPolicy } from "./bend/policy.ts";
 import { candidateTrees, git, gitFields, gitText, list, rulesFile, type HookRules } from "./check-bend-paths.ts";
 import { withCommentSyntax } from "./comment-syntax.ts";
 

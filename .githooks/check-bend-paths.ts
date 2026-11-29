@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import type { Tiktoken } from "js-tiktoken/lite";
-import { withHookPolicy } from "../tooling/bend.ts";
+import { withHookPolicy } from "./bend/policy.ts";
 
 type BendList = { $: "Nil" } | { $: "Con"; head: string; tail: BendList };
 export type HookRules = {
