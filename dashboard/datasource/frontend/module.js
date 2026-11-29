@@ -1,47 +1,16 @@
-System.register(['react', '@grafana/data', '@grafana/runtime', '@grafana/ui'], function (exports) {
-  let React;
+System.register(['@grafana/data', '@grafana/runtime'], function (exports) {
   let DataSourcePlugin;
   let DataSourceWithBackend;
   let getTemplateSrv;
   let getBackendSrv;
-  let InlineField;
-  let Input;
-
-  function QueryEditor({ query, onChange, onRunQuery }) {
-    const inputId = React.useId();
-    if (query.view === 'fileReads') return React.createElement('span', null, 'Most-read files');
-    if (query.activityView) return React.createElement('span', null, 'Activity · ' + query.activityView);
-    return React.createElement(
-      InlineField,
-      { label: 'Run ID', htmlFor: inputId, grow: true, required: true },
-      React.createElement(Input, {
-        id: inputId,
-        value: query.runId ?? '',
-        maxLength: 128,
-        required: true,
-        onChange: (event) => onChange({ ...query, runId: event.currentTarget.value }),
-        onKeyDown: (event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            onRunQuery();
-          }
-        },
-      })
-    );
-  }
 
   return {
     setters: [
-      (module) => { React = module; },
       (module) => { DataSourcePlugin = module.DataSourcePlugin; },
       (module) => {
         DataSourceWithBackend = module.DataSourceWithBackend;
         getTemplateSrv = module.getTemplateSrv;
         getBackendSrv = module.getBackendSrv;
-      },
-      (module) => {
-        InlineField = module.InlineField;
-        Input = module.Input;
       },
     ],
     execute() {
@@ -50,7 +19,7 @@ System.register(['react', '@grafana/data', '@grafana/runtime', '@grafana/ui'], f
           const empty = (text) => [{ text, value: '{ span.plow.unavailable = true }' }];
           const threadId = getTemplateSrv().replace(query, options?.scopedVars);
           if (!threadId || threadId === '$thread' || !options?.range) {
-            return empty('Open a thread from Overview or Activity, or enter its thread key.');
+            return empty('Open a thread from Overview, or enter its thread key.');
           }
           const { from, to } = options.range;
           try {
@@ -68,20 +37,9 @@ System.register(['react', '@grafana/data', '@grafana/runtime', '@grafana/ui'], f
             return empty(detail || 'The thread trace could not be loaded. Refresh to retry.');
           }
         }
-
-        applyTemplateVariables(query, scopedVars) {
-          if (query.view === 'fileReads') return query;
-          const template = getTemplateSrv();
-          if (query.activityView) return {
-            ...query,
-            range: template.replace(query.range ?? '', scopedVars),
-            operation: template.replace(query.operation ?? '', scopedVars),
-          };
-          return { ...query, runId: template.replace(query.runId ?? '', scopedVars), history: template.replace(query.history ?? '', scopedVars) };
-        }
       }
 
-      exports('plugin', new DataSourcePlugin(DataSource).setQueryEditor(QueryEditor));
+      exports('plugin', new DataSourcePlugin(DataSource));
     },
   };
 });

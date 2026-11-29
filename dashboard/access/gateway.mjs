@@ -6,7 +6,6 @@ import { pathToFileURL } from 'node:url'
 
 export const publicHost = 'plow.tryapparent.com'
 const app = '/app'
-const dashboard = '/app/d/plow-activity/activity'
 const overview = '/app/d/plow-overview/plow-overview'
 const live = '/app/api/live/ws'
 const upstreamHeaders = [
@@ -47,17 +46,7 @@ function responseHeaders(response, origin) {
   return headers
 }
 
-function homeDashboard(homeFile) {
-  if (!homeFile) return dashboard
-  try {
-    return readFileSync(homeFile, 'utf8').trim() === 'overview' ? overview : dashboard
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error
-    return dashboard
-  }
-}
-
-export function gateway({ origin, viewer, socketPath, homeFile, authenticate, privateRoute = false }) {
+export function gateway({ origin, viewer, socketPath, authenticate, privateRoute = false }) {
   const authority = new URL(origin).host
   async function route(incoming, respond, openSocket) {
     const { headers, method, url } = incoming
@@ -83,7 +72,7 @@ export function gateway({ origin, viewer, socketPath, homeFile, authenticate, pr
     if (openSocket && (path !== live || method !== 'GET' || headers.upgrade?.toLowerCase() !== 'websocket')) return respond(400)
     if (path === app) return respond(308, { location: origin + app + '/' + suffix })
     if (path === app + '/' && ['GET', 'HEAD'].includes(method)) {
-      return respond(302, { location: origin + homeDashboard(homeFile) + suffix })
+      return respond(302, { location: origin + overview + suffix })
     }
 
     const outgoing = Object.fromEntries(upstreamHeaders.filter(name => headers[name] !== undefined)
@@ -177,13 +166,12 @@ async function start() {
     throw Error('Gateway requires an owner-only runtime directory')
   }
   const socketPath = join(directory, 'access-grafana/grafana.sock')
-  const homeFile = join(directory, 'grafana-home')
   const publicGateway = gateway({
-    origin: 'https://' + publicHost, viewer, socketPath, homeFile,
+    origin: 'https://' + publicHost, viewer, socketPath,
     authenticate: headers => verify(headers['cf-access-jwt-assertion']),
   })
   const privateGateway = gateway({
-    origin: tailnet, viewer, socketPath, homeFile, privateRoute: true,
+    origin: tailnet, viewer, socketPath, privateRoute: true,
     authenticate: headers => headers['tailscale-user-login'] === viewer && Infinity,
   })
   for (const server of [publicGateway, privateGateway]) {

@@ -24,7 +24,7 @@ Include [etl.compose.yaml](deploy/etl.compose.yaml) in the loopback assembly alo
 
 Both password files must be readable by the candidate container. Grafana loads the reader password from a mounted file and stores it in the provisioned datasource's secure settings. Give the database login the Load reader role and view grants only. Grafana requires sign-in. Use Viewer access for dashboard readers. Source receipts are for authorized, private use.
 
-The existing [Activity, historical runs and trace provision](legacy/README.md), [backend datasource](datasource/README.md), and [access gateway](access/README.md) remain on their existing rollout during the staged migration.
+Use the [Access gateway](access/README.md) for the protected deployment.
 
 ## Grafana MCP
 
@@ -57,7 +57,7 @@ For renderer acceptance, open the candidate in Chromium at 1440×900 and 1024×7
 
 The **Command breakdown** table shows the published ranking directly on Overview, with runtime bars, execution counts, affected threads, and coverage. It reads the newest ranking at or before the overview cutoff. Select a category to open invocations pinned to that ranking. The table and ranked command tiles use the same prepared invocation runtimes. The Runtime breakdown table retains the disjoint overview command total.
 
-Use **Activity → Activity details → Linked CI timeline** for linked jobs and steps from Loki. Use **Runtime ranking** for prepared category counts and individual invocations from PostgreSQL. Its top three categories are ordered by measured runtime.
+Use **Runtime ranking** for prepared category counts and individual invocations from PostgreSQL. Its top three categories are ordered by measured runtime.
 
 ### Verify the overview
 
@@ -65,18 +65,22 @@ Run `bash dashboard/enablement/verify.sh` to seed synthetic overview publication
 
 ### Protected deployment
 
-Stage the landed overview image and SQL read views before serving the overview. Set `PLOW_OVERVIEW_ENABLED=true` when running the existing `bash platform/enablement/deploy/legacy.sh --access` release command. It applies the [overview Compose overlay](deploy/overview.compose.yaml) after the LGTM and Access layers and updates only the existing Grafana service. The image packages legacy and overview provisioning together, and the overlay joins the existing Load network. Run the command from the landed release with `PLOW_PG_READER_FILE` set to the private existing dashboard credential file. The release stages a container-readable copy inside the owner-only runtime directory. Reapply the release when Load rotates the credential. The overlay defaults to the legacy Activity home.
+Run `bash platform/enablement/deploy/legacy.sh --access` from the landed release with `PLOW_PG_READER_FILE` set to the existing private reader credential file. The [Compose overlay](deploy/overview.compose.yaml) joins the existing Load network and updates the protected Grafana service. The release stages a container-readable copy inside the owner-only runtime directory. Reapply when Load rotates the credential.
 
-Verify a successful publication through the same read-only user and authenticated Viewer route before switching `PLOW_OVERVIEW_HOME_PAGE` to `/d/plow-overview/plow-overview`. The release checks that Grafana provisioned the selected dashboard, then updates the protected gateway's home destination atomically. Reapply that same release with `PLOW_OVERVIEW_HOME_PAGE=/d/plow-activity/activity` to restore the previous home. Check the authenticated `/app/` redirect and the Activity dashboard through the existing private route after either change.
-
-Persist `PLOW_OVERVIEW_ENABLED`, `PLOW_OVERVIEW_HOME_PAGE`, and the `PLOW_PG_READER_FILE` reference in the existing private deployment environment for subsequent releases.
+The authenticated `/app/` route opens Overview. Verify it, Runtime ranking and Plow health as the existing Viewer. Keep the pinned previous release for rollback.
 
 ## Plow health
 
-Open **Plow health** from the overview in protected Grafana. **Extract · Source reports** shows the latest collector report per source scope and lane within the selected time range. Report age, last successful read and ingested records describe different things. An absent lane has no report in that range. Follow the panel link to Collection Health for scan progress, retries and exporter metrics.
+Open **Plow health** from the overview in protected Grafana. **Extract · Source reports** shows the latest collector report per source scope and lane within the selected time range. Report age, last successful read and ingested records describe different things. An absent lane has no report in that range.
 
 The source table takes the last sample per collector, scope and lane for each display column. Loki groups on the lane identity, so changing clocks and counts do not create new series. Grafana merges the four instant results on those shared keys and their common evaluation time. The health spool uses each report’s observation clock as its Loki timestamp. Status values map to numeric samples for Loki and back to display labels in Grafana. Optional clocks and counts use `-1` as an unknown display value so a newer report with missing fields replaces previously reported values and zero remains visible.
 
 **Transform → Load · Published outputs** shows when each prepared output cut off its inputs and when PostgreSQL stored it. A stale row can indicate a delay anywhere upstream. Compare the source reports before attributing it to a stage. Missing outputs appear as **No publication**. **Complete** and **Partial** reflect the reported coverage. **Unknown** means the publisher supplied no coverage flag.
 
-Run `bash dashboard/enablement/verify.sh` to check the prepared output table as a Viewer against recent, missing and stale synthetic publications. For source-side fixture verification, run the [Collection Health integration check](legacy/collection-health.md#verify). The standalone PostgreSQL candidate exercises the publication table. Use the protected assembly with the existing Loki collection-status datasource to verify both panels together.
+Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale publications as a Viewer. Run `bash dashboard/access/check.sh` to check the protected route with both datasources.
+
+## Thread Details
+
+Select a thread in **Active threads** on Overview and choose **Open thread waterfall**, or enter its scoped thread key on Thread Details. The native Tempo panel shows measured agent runs, commands, and linked CI attempts, jobs and steps. Use the time picker to choose a range of up to seven days. If a thread has no measured spans, check the key or widen the range.
+
+The dedicated Grafana Go datasource is the adapter for the Grafana SDK and Loki and Tempo I/O. Bend2 correlates and classifies the source evidence. Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise the provisioned Viewer query, replay and native Tempo readback with synthetic evidence.

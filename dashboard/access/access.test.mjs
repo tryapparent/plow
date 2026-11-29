@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createServer, request } from 'node:http'
 import { once } from 'node:events'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createRemoteJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
@@ -156,12 +156,11 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
     const spoof = { 'tailscale-user-login': caller, 'x-plow-viewer': 'admin', 'cf-access-authenticated-user-email': accessEmail,
       authorization: 'Basic ' + Buffer.from('admin:' + adminPass).toString('base64'), cookie: 'grafana_session=unused' }
     const verify = accessIdentity(keys, issuer, audience, accessEmail)
-    const homeFile = join(dir, 'grafana-home')
-    const open = await listen(t, gateway({ origin: publicOrigin, viewer: caller, socketPath, homeFile,
+    const open = await listen(t, gateway({ origin: publicOrigin, viewer: caller, socketPath,
       authenticate: headers => verify(headers['cf-access-jwt-assertion']),
     }))
     const privateSocket = join(dir, 'fixture-serve.sock')
-    const local = await listen(t, gateway({ origin: tailnet, viewer: caller, socketPath, homeFile, privateRoute: true,
+    const local = await listen(t, gateway({ origin: tailnet, viewer: caller, socketPath, privateRoute: true,
       authenticate: headers => headers['tailscale-user-login'] === caller && Infinity,
     }), privateSocket)
     const options = (jwt, origin = publicOrigin) => ({ ...open, headers: { ...spoof, host: publicHost, origin,
@@ -181,21 +180,17 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
     const tail = { ...local, headers: tailHeaders }
     assert.equal((await call({ ...local, headers: { ...tailHeaders, 'tailscale-user-login': 'stranger@example.invalid',
       'cf-access-jwt-assertion': token } }, '/app/api/user')).code, 401)
-    assert.equal((await call(tail, '/d/plow-run-breakdown/run-breakdown?orgId=1')).headers.location,
-      tailnet + '/app/d/plow-run-breakdown/run-breakdown?orgId=1')
+    assert.equal((await call(tail, '/d/plow-overview/plow-overview?orgId=1')).headers.location,
+      tailnet + '/app/d/plow-overview/plow-overview?orgId=1')
     for (const [origin, entry] of [[publicOrigin, options(token)], [tailnet, tail]]) {
       const canonical = await call(entry, '/app?from=now-1h')
       assert.equal(canonical.code, 308)
       assert.equal(canonical.headers.location, origin + '/app/?from=now-1h')
       const home = await call(entry, '/app/')
       assert.equal(home.code, 302)
-      assert.equal(home.headers.location, origin + '/app/d/plow-activity/activity')
-      await writeFile(homeFile, 'overview\n', { mode: 0o600 })
-      const switchedHome = await call(entry, '/app/?from=now-1h')
-      assert.equal(switchedHome.code, 302)
-      assert.equal(switchedHome.headers.location, origin + '/app/d/plow-overview/plow-overview?from=now-1h')
-      await writeFile(homeFile, 'activity\n', { mode: 0o600 })
-      assert.equal((await call(entry, '/app/')).headers.location, home.headers.location)
+      assert.equal(home.headers.location, origin + '/app/d/plow-overview/plow-overview')
+      const rangedHome = await call(entry, '/app/?from=now-1h')
+      assert.equal(rangedHome.headers.location, home.headers.location + '?from=now-1h')
       const dashboard = await call(entry, new URL(home.headers.location).pathname)
       assert.equal(dashboard.code, 200)
       const html = dashboard.body.toString()
@@ -213,24 +208,38 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
       const asset = await call(entry, '/app/public/build/plow-cream.png')
       assert.equal(asset.code, 200)
       assert.equal(asset.headers['content-type'], 'image/png')
-      assert.equal((await call(entry, '/app/public/plugins/plow-agent-observability-datasource/module.js')).code, 200)
       assert.equal(await websocket(entry), 101)
 
-      const provisioned = await call(entry, '/app/api/dashboards/uid/plow-run-breakdown')
-      const query = JSON.parse(provisioned.body).dashboard.panels.find(panel => panel.id === 1).targets[0]
-      const payload = JSON.stringify({ from: '1748951940000', to: '1748952060000', queries: [{ ...query, runId: 'fixture-run' }] })
+      const provisioned = await call(entry, '/app/api/dashboards/uid/plow-overview')
+      const query = JSON.parse(provisioned.body).dashboard.panels.find(panel => panel.id === 14).targets[0]
+      const payload = JSON.stringify({ from: 'now-24h', to: 'now', queries: [{ ...query, rawSql: query.rawSql.replace('${overview:sqlstring}', '63') }] })
       const post = { ...entry, headers: { ...entry.headers, 'content-type': 'application/json',
         'content-length': Buffer.byteLength(payload) } }
-      let covered = false
-      for (let attempt = 0; attempt < 12; attempt++) {
-        const response = await call(post, '/app/api/ds/query', payload)
-        assert.equal(response.code, 200)
-        const frames = JSON.parse(response.body).results.A.frames
-        covered = frames.some(frame => frame.schema.name === 'intervals' && frame.data.values[4].includes(2000))
-        if (covered) break
-        await new Promise(resolve => setTimeout(resolve, 1000))
+      const response = await call(post, '/app/api/ds/query', payload)
+      assert.equal(response.code, 200, response.body.toString())
+      const [frame] = JSON.parse(response.body).results.A.frames
+      assert.ok(frame.data.values.some(column => column.includes('Compound shell invocation')))
+
+      const health = await call(entry, '/app/api/dashboards/uid/plow-health')
+      const queries = JSON.parse(health.body).dashboard.panels
+        .find(panel => panel.datasource?.uid === 'plow-collection-status').targets
+        .map(query => ({ ...query, expr: query.expr.replace('$__range', '1h') }))
+      const healthPayload = JSON.stringify({ from: 'now-1h', to: 'now', queries })
+      const healthPost = { ...post, headers: { ...post.headers, 'content-length': Buffer.byteLength(healthPayload) } }
+      let results
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const response = await call(healthPost, '/app/api/ds/query', healthPayload)
+        assert.equal(response.code, 200, response.body.toString())
+        results = JSON.parse(response.body).results
+        if (results.B.frames.length === 2) break
+        await new Promise(resolve => setTimeout(resolve, 500))
       }
-      assert.equal(covered, true)
+      const samples = ref => Object.fromEntries(results[ref].frames.map(frame => [
+        frame.schema.fields[1].labels.lane, frame.data.values[1][0],
+      ]))
+      assert.deepEqual(samples('B'), { backfill: 2, live: 3 })
+      assert.equal(samples('C').live, -1)
+      assert.deepEqual(samples('D'), { backfill: 0, live: -1 })
     }
     assert.equal(await websocket(options()), 403)
     assert.equal((await call(options(token), '/brand/')).code, 404)

@@ -15,7 +15,7 @@ api "$origin/api/dashboards/uid/plow-runtime-breakdown" > "$job/plow-runtime-bre
 jq -e '
   .meta.provisioned and .dashboard.time == {from:"now-24h",to:"now"}
   and .dashboard.timepicker.hidden == false
-  and any(.dashboard.links[]; .title == "Activity" and .keepTime)
+  and any(.dashboard.links[]; .title == "Plow health")
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
   and (.dashboard.panels as $panels |

@@ -349,13 +349,7 @@
           }
         ]
       },
-      "description": "Latest report in the selected time range for each collector, scope and lane. An absent lane has no observed report in that range. Open Collection Health for progress, retry history and exporter metrics.",
-      "links": [
-        {
-          "title": "Collection Health details",
-          "url": "d/plow-collection-health/collection-health"
-        }
-      ]
+      "description": "Latest report in the selected time range for each collector, scope and lane. An absent lane has no observed report in that range."
     },
     {
       "id": 16,

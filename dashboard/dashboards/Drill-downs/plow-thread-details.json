@@ -13,14 +13,8 @@
   "links": [
     {
       "type": "link",
-      "title": "Activity",
-      "url": "d/plow-activity/activity",
-      "keepTime": true
-    },
-    {
-      "type": "link",
-      "title": "Codex traces",
-      "url": "d/plow-codex-traces/plow-codex-traces",
+      "title": "Plow overview",
+      "url": "d/plow-overview/plow-overview",
       "keepTime": true
     }
   ],
@@ -30,7 +24,7 @@
         "name": "thread",
         "label": "Thread key",
         "type": "textbox",
-        "description": "Open a thread from Activity or enter its scoped thread key. Select a range of up to seven days.",
+        "description": "Open a thread from Overview or enter its scoped thread key. Select a range of up to seven days.",
         "query": "",
         "current": {
           "text": "",
@@ -43,14 +37,14 @@
         "hide": 2,
         "skipUrlSync": true,
         "datasource": {
-          "type": "plow-agent-observability-datasource",
-          "uid": "plow-agent-observability"
+          "type": "plow-thread-trace-datasource",
+          "uid": "plow-thread-trace"
         },
         "refresh": 2,
         "query": "$thread",
         "definition": "$thread",
         "current": {
-          "text": "Open a thread from Overview or Activity, or enter its thread key.",
+          "text": "Open a thread from Overview, or enter its thread key.",
           "value": "{ span.plow.unavailable = true }"
         },
         "options": []
