@@ -1,17 +1,34 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-deploy_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+deploy_dir="$(cd "$(dirname "$0")" && pwd)"
 schema_only=false
-if [[ ${1:-} == --schema-only ]]; then
+if [ "${1:-}" = --schema-only ]; then
   schema_only=true
   shift
 fi
-if (( $# == 0 )); then
+local_mode=false
+if [ "${1:-}" = --local ]; then
+  local_mode=true
+  shift
+fi
+if [ "$#" -eq 0 ]; then
   set -- -f "$deploy_dir/compose.yaml"
 fi
 
-{
+psql_command='  PGPASSWORD="$(cat "${PLOW_PG_ADMIN_FILE:-/run/secrets/plow_pg_admin}")"
+  export PGPASSWORD
+  if [ "$1" = false ]; then
+    PLOW_WRITER_PASSWORD="$(cat "${PLOW_PG_WRITER_FILE:-/run/secrets/plow_pg_writer}")"
+    PLOW_READER_PASSWORD="$(cat "${PLOW_PG_READER_FILE:-/run/secrets/plow_pg_reader}")"
+    test -n "$PLOW_WRITER_PASSWORD"
+    test -n "$PLOW_READER_PASSWORD"
+    export PLOW_WRITER_PASSWORD PLOW_READER_PASSWORD
+  fi
+  exec psql -X -qAtw -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -h "${PGHOST:-127.0.0.1}" -U postgres -d plow
+'
+
+emit_sql() {
   cat <<'SQL'
 BEGIN;
 SET LOCAL client_min_messages = warning;
@@ -31,7 +48,7 @@ SQL
     cat "$path" || exit 1
     printf '\nINSERT INTO plow_migrations.applied VALUES (\047%s\047);\n\\endif\n' "$name"
   done
-  if [[ $schema_only == false ]]; then
+  if [ "$schema_only" = false ]; then
     cat <<'SQL'
 \getenv writer_password PLOW_WRITER_PASSWORD
 \getenv reader_password PLOW_READER_PASSWORD
@@ -42,15 +59,10 @@ GRANT CONNECT ON DATABASE plow TO plow_writer, plow_reader;
 SQL
   fi
   printf 'COMMIT;\n'
-} | docker compose "$@" exec -T postgres sh -eu -c '
-  PGPASSWORD="$(cat /run/secrets/plow_pg_admin)"
-  export PGPASSWORD
-  if [ "$1" = false ]; then
-    PLOW_WRITER_PASSWORD="$(cat /run/secrets/plow_pg_writer)"
-    PLOW_READER_PASSWORD="$(cat /run/secrets/plow_pg_reader)"
-    test -n "$PLOW_WRITER_PASSWORD"
-    test -n "$PLOW_READER_PASSWORD"
-    export PLOW_WRITER_PASSWORD PLOW_READER_PASSWORD
-  fi
-  exec psql -X -qAtw -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -h 127.0.0.1 -U postgres -d plow
-' migrate "$schema_only"
+}
+
+if [ "$local_mode" = true ]; then
+  emit_sql | sh -eu -c "$psql_command" migrate "$schema_only"
+else
+  emit_sql | docker compose "$@" exec -T postgres sh -eu -c "$psql_command" migrate "$schema_only"
+fi

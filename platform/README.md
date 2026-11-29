@@ -1,5 +1,7 @@
 # Plow ETL platform
 
+For a persistent standalone installation, use the repository-root Compose entry point in the [self-hosting guide](self-host/README.md).
+
 The candidate is an opt-in Compose project for validating the handoff from acknowledged Loki evidence to PostgreSQL and Grafana. It uses its own project name and volumes. Published candidate ports bind to loopback. The existing Clanker Compose project continues to serve the legacy entry points during the migration.
 
 ## Stage interfaces

@@ -19,7 +19,7 @@
 
 **See where your coding agents spend time waiting.** Plow brings run, tool, and CI timing into Grafana so you can follow a slowdown back to the evidence.
 
-[Website](https://plow.tryapparent.com/) · [Try the local demo](#try-the-local-demo)
+[Website](https://plow.tryapparent.com/) · [Self-host Plow](#self-host-plow) · [Try the local demo](#try-the-local-demo)
 
 ## What you can see
 
@@ -28,6 +28,22 @@
 - **Plow health.** Check collector reports and the freshness and coverage of published snapshots.
 
 [Dashboard guide](dashboard/README.md) · [Set up extraction for your own runs](extract/agent-setup.md)
+
+## Self-host Plow
+
+Clone the repository on a Linux host with Docker and Docker Compose 2.24.4 or newer. From the checkout root, run:
+
+```sh
+docker compose up -d --wait
+```
+
+Open <http://localhost:3000> and sign in as `admin`. Read the generated initial password with:
+
+```sh
+docker compose exec grafana cat /credentials/grafana-admin/password
+```
+
+The first start builds the Plow images, initializes PostgreSQL, and starts the ranking and overview schedules. Connect a source to populate the dashboards. See the [self-hosting guide](platform/self-host/README.md) for Codex setup and persistence.
 
 ## Try the local demo
 

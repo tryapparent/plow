@@ -2,6 +2,13 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "standalone-self-host",
+      "name": "Standalone Plow installation",
+      "entryPoint": "From a clean checkout on Linux, run docker compose up -d --wait.",
+      "expectedResult": "Sign in to loopback Grafana using the generated credential. Both publication schedules start automatically, and the optional Codex profile supplies evidence for runtime ranking.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "loopback-stack",
       "name": "Loopback evidence stack",
       "entryPoint": "Run bash platform/enablement/legacy.sh from the repository root.",

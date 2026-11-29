@@ -28,9 +28,10 @@ services:
     environment: *go_fixture
   postgres:
     extends:
-      file: "$PWD/load/enablement/deploy/compose.yaml"
+      file: "$PWD/load/enablement/deploy/postgres.compose.yaml"
       service: postgres
     volumes: !reset []
+    secrets: [plow_pg_admin, plow_pg_writer, plow_pg_reader]
     networks: [plow_overview_storage]
 networks:
   plow_overview_storage:
