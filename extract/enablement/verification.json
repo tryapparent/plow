@@ -14,7 +14,7 @@
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",
     "original clocks and source labels",
-    "Claude Code retained tool and cache usage receipts and Antigravity live headless receipts",
+    "Claude Code retained, Pi session and Antigravity live receipts pass through Alloy, Loki and compiled Transform. Check native identities, usage, content omissions, available clocks and replay.",
     "retained-history replay",
     "late arrivals and unknown clocks",
     "malformed and saturated readback",

@@ -1,4 +1,4 @@
-import { clock, count, object, text, type HarnessRecord } from "./wire.ts";
+import { clock, count, object, text, type HarnessRecord } from "../wire.ts";
 
 type SourceRecord = Record<string, unknown>;
 

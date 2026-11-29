@@ -1,5 +1,4 @@
 import Base
-import 0x29d6f1ff259add9ea6c8f213fda12377/sha256.bend as Sha
 import ./project.bend as P
 import ./turn.bend as T
 import ./history.bend as H
@@ -164,23 +163,6 @@ def coverage(+scope: String, collector: String, lane: String, state: String, +ob
   row : J.Val = J.Obj{[str("kind",collector),str("eventId",id),str("status",status(state)),
     ms(at),num("observedMs",at),num("oldestSourceMs",value(oldest)),num("cutoffMs",value(cutoff))]}
   Bool.pick(String,P.token(scope),P.render(row),"")
-
-def codex_kind(kind: String) -> String:
-  match kind:
-    case "function_call": "function_call"
-    case "function_call_output": "function_call_output"
-    case "custom_tool_call": "function_call"
-    case "custom_tool_call_output": "function_call_output"
-    case _: ""
-
-def codex(wire_kind: String,+session: String,+call: String,clock: String) -> String:
-  +kind = codex_kind(wire_kind)
-  +at = value(clock)
-  +key = String.concat([session,":",call,":",kind,":",Nat.show(at)])
-  +valid = Bool.and(P.token(session),Bool.and(P.token(call),Nat.is_gt(at,0n)))
-  +type_valid = Bool.or(String.eq(kind,"function_call"),String.eq(kind,"function_call_output"))
-  row : J.Val = J.Obj{[str("kind",kind),str("eventId",String.append("codex:",Sha.hex_of_text(key))),str("sessionId",session),str("callId",call),ms(at)]}
-  Bool.pick(String,Bool.and(valid,type_valid),P.render(row),"")
 
 type Target is Data:
   Target{id: String, updated: Nat}

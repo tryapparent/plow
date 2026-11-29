@@ -36,5 +36,5 @@ loki=$(compose port loki 3100)
 [[ "$loki" == 127.0.0.1:* ]]
 PLOW_LOKI_ORIGIN="http://$loki" node --test extract/loki.test.ts extract/harness/import.integration.ts
 compose build codex-backfill
-compose run --rm -T --no-deps codex-backfill node extract/readers/fixture.ts --capture backfill --once < /dev/null
+compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
 [[ -n $(find "$PLOW_LGTM_WORKDIR/spool/codex" -name 'fixture-packaged-backfill-v2-*.jsonl' -print -quit) ]]

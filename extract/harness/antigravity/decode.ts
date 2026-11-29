@@ -1,4 +1,4 @@
-import { count, object, text, type HarnessRecord } from "./wire.ts";
+import { count, object, text, type HarnessRecord } from "../wire.ts";
 
 function stepUsage(value: unknown) {
   const counters = object(value);
@@ -25,6 +25,7 @@ export function decodeAntigravity(record: Record<string, unknown>): HarnessRecor
       sessionId,
       timestampMs: null,
       model: text(object(record.init)?.model),
+      agent: text(object(record.init)?.agent),
     }];
   }
 
@@ -34,6 +35,12 @@ export function decodeAntigravity(record: Record<string, unknown>): HarnessRecor
     const sessionId = text(step.conversation_id);
     if (!sessionId) return [];
     const tool = object(step.tool_info);
+    const subagents = object(step.subagent_info)?.subagents;
+    const children = Array.isArray(subagents) ? subagents.flatMap(value => {
+      const child = object(value);
+      const conversationId = text(child?.conversation_id);
+      return conversationId ? [{ conversationId, typeName: text(child?.type_name), role: text(child?.role) }] : [];
+    }) : undefined;
     return [{
       kind: "antigravity_step",
       sessionId,
@@ -44,6 +51,7 @@ export function decodeAntigravity(record: Record<string, unknown>): HarnessRecor
       toolName: text(step.tool_name) ?? text(tool?.name),
       toolErrorType: text(object(tool?.error)?.type),
       durationSeconds: durationSeconds(step.duration_seconds),
+      subagents: children,
       usage: stepUsage(step.usage),
     }];
   }

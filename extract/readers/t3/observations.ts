@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { publish } from "../fixture.ts";
+import { publish } from "../spool.ts";
 import { ms, text } from "./history.ts";
 
 export type ThreadObservationPolicy = {

@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { isAbsolute, join } from "node:path";
-import { publish, scopeArg } from "../readers/fixture.ts";
-import { decodeAntigravity } from "./antigravity.ts";
-import { decodeClaude } from "./claude.ts";
+import { publish, scopeArg } from "../readers/spool.ts";
+import { decodeAntigravity } from "./antigravity/decode.ts";
+import { decodeClaude } from "./claude-code/decode.ts";
+import { piSession } from "./pi/decode.ts";
 import { object } from "./wire.ts";
 
 const sources = {
-  "claude-code": { directory: "claude-code", decode: decodeClaude },
-  antigravity: { directory: "antigravity", decode: decodeAntigravity },
+  "claude-code": { directory: "claude-code", decoder: () => decodeClaude },
+  pi: { directory: "pi", decoder: piSession },
+  antigravity: { directory: "antigravity", decoder: () => decodeAntigravity },
 };
 
 const maxLineBytes = 2 * 1024 * 1024;
@@ -43,9 +45,10 @@ async function run() {
   const [name, spool, ...rest] = process.argv.slice(2);
   const source = Object.hasOwn(sources, name) ? sources[name as keyof typeof sources] : undefined;
   if (!source || !spool || !isAbsolute(spool) || rest.length) {
-    throw Error("Usage: PLOW_CAPTURE_SCOPE=ALIAS node extract/harness/import.ts claude-code|antigravity ABSOLUTE_SPOOL < events.jsonl");
+    throw Error("Usage: PLOW_CAPTURE_SCOPE=ALIAS node extract/harness/import.ts claude-code|antigravity|pi ABSOLUTE_SPOOL < events.jsonl");
   }
   const sourceScope = scopeArg(process.env.PLOW_CAPTURE_SCOPE);
+  const decode = source.decoder();
   let rows = 0;
   let invalid = 0;
   for await (const line of lines(process.stdin)) {
@@ -55,7 +58,12 @@ async function run() {
       invalid++;
       continue;
     }
-    const records = source.decode(input).map(record => {
+    const decoded = decode(input);
+    if (!decoded) {
+      invalid++;
+      continue;
+    }
+    const records = decoded.map(record => {
       const scoped = { ...record, sourceScope };
       const eventId = createHash("sha256").update(JSON.stringify(scoped)).digest("hex");
       return JSON.stringify({ ...scoped, eventId });

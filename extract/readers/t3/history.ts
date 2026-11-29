@@ -1,4 +1,4 @@
-import { array, wireList, type WireList as List } from "../fixture.ts";
+import { array, wireList, type WireList as List } from "../spool.ts";
 
 export type Binding = { $: "T3Binding"; owner: string; driver: string; native_driver: string; strength: string; session: string; reference: string };
 
