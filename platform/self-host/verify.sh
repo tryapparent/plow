@@ -27,7 +27,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-compose up -d --wait --wait-timeout 180
+compose build plow-etl
+compose build grafana
+compose up -d --no-build --wait --wait-timeout 180
 grafana=$(compose port grafana 3000)
 [[ $grafana == 127.0.0.1:* ]]
 grafana_password() { compose exec -T grafana cat /credentials/grafana-admin/password; }
@@ -133,7 +135,7 @@ grafana_api ds/query --json @"$job/query.json" > "$job/grafana.json"
 jq -e 'any(.results[].frames[]; (.schema.fields | map(.name) | index("Measured")) as $measured |
   $measured != null and .data.values[$measured] == [2])' "$job/grafana.json"
 
-compose --profile codex up -d --wait --wait-timeout 180
+compose --profile codex up -d --no-build --wait --wait-timeout 180
 grafana=$(compose port grafana 3000)
 [[ $grafana == 127.0.0.1:* ]]
 if [[ $(grafana_password) != "$password" ]]; then

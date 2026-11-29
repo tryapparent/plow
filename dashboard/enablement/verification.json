@@ -4,14 +4,22 @@
     "public/assets/plow-cream.png",
     "public/assets/youngserif.woff2",
     "public/assets/youngserif-ofl.txt",
-    "public/assets/field.jpg"
+    "public/assets/field.jpg",
+    "platform/enablement/deploy/recover-dashboard.py",
+    "platform/verification/dashboard-recovery.py"
   ],
   "recipes": [
     {
       "name": "Verified protected Dashboard delivery",
       "command": "systemctl --user start plow-dashboard-delivery.service",
-      "evidence": "The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open the provisioned Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged.",
+      "evidence": "The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open the provisioned Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged. The controller checks dependency state before skipping a delivered release.",
       "fixture": "dashboard/README.md#protected-deployment"
+    },
+    {
+      "name": "Dashboard recovery boundaries",
+      "command": "python3 platform/verification/dashboard-recovery.py",
+      "evidence": "Synthetic Docker state checks exact duplicate-ID recovery, operator stops, volume identity and repeat execution. Real loopback Unix sockets and kernel PID handles verify that active managed and unrecognized peers are preserved, a retired orphan receives graceful shutdown, and a socket without a listener is cleared. Docker and orphan identity data are fixture inputs.",
+      "requires": ["Linux 6.5 or newer", "Python 3.9 or newer"]
     },
     {
       "name": "Runtime ranking and source evidence on loopback",

@@ -40,7 +40,7 @@
       "id": "private-grafana",
       "name": "Private Grafana access",
       "entryPoint": "Open the provisioned Grafana endpoint from an authenticated viewer device.",
-      "expectedResult": "The intended Viewer can open Overview and query a publication.",
+      "expectedResult": "The intended Viewer can open Overview and query a publication. Protected delivery can recover the existing Compose services after a duplicate Docker ID failure and safely reconcile the Grafana Unix socket.",
       "verification": "platform/legacy/README.md#private-clanker-deployment"
     },
     {

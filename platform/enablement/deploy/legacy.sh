@@ -172,11 +172,19 @@ export PLOW_OVERVIEW_READER_FILE="$reader_dir/reader-password"
 PLOW_OVERVIEW_READER_REVISION=$(stat -c '%i:%Y' "$PLOW_OVERVIEW_READER_FILE")
 export PLOW_OVERVIEW_READER_REVISION
 "${compose[@]}" config --quiet
-deploy_scope=()
 if [[ $mode == --access ]]; then
-  deploy_scope=(--no-deps grafana)
+  recreate=()
+  existing=$("${compose[@]}" ps --all --quiet grafana)
+  if [[ -n $existing ]]; then
+    flag=$(python3 platform/enablement/deploy/recover-dashboard.py grafana-create "$existing")
+    if [[ -n $flag ]]; then recreate+=("$flag"); fi
+  fi
+  "${compose[@]}" up --no-start --no-deps --build "${recreate[@]}" grafana
+  python3 platform/enablement/deploy/recover-dashboard.py socket "$PLOW_LGTM_WORKDIR"
+  "${compose[@]}" up -d --no-build --wait --wait-timeout 120 --no-deps grafana
+else
+  "${compose[@]}" up -d --build --wait --wait-timeout 120
 fi
-"${compose[@]}" up -d --build --wait --wait-timeout 120 "${deploy_scope[@]}"
 admin() {
   curl -fsS --max-time 15 "${admin_socket[@]}" --netrc-file <(printf 'default login admin password %s\n' "$(cat "$PLOW_LGTM_WORKDIR/grafana-password")") "$@"
 }
