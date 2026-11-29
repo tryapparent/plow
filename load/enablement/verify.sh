@@ -11,12 +11,15 @@ export PLOW_PG_ADMIN_FILE="$job/admin"
 export PLOW_PG_WRITER_FILE="$job/writer"
 export PLOW_PG_READER_FILE="$job/reader"
 
+compose=(docker compose -f "$PLOW_LOAD_COMPOSE")
+"${compose[@]}" config -q
+if [[ ${1:-} == --push ]]; then exit 0; fi
+
 umask 077
 for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE"; do
   od -An -N24 -tx1 /dev/urandom | tr -d ' \n' > "$file"
 done
 
-compose=(docker compose -f "$PLOW_LOAD_COMPOSE")
 cleanup() {
   local result=$?
   trap - EXIT

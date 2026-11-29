@@ -9,6 +9,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      scopes: ${{ steps.plan.outputs.scopes }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -19,11 +21,39 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run hooks:install
-      - env:
+      - id: plan
+        env:
           PLOW_VERIFY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ "$PLOW_VERIFY_BASE" == 0000000000000000000000000000000000000000 ]]; then
             PLOW_VERIFY_BASE=$(git hash-object -t tree -w --stdin </dev/null)
           fi
           bash .githooks/pre-commit "$PLOW_VERIFY_BASE" "$GITHUB_SHA"
-      - run: npm run verify -- hooks
+          scopes=$(node .githooks/snapshot.ts --plan "$PLOW_VERIFY_BASE" "$GITHUB_SHA")
+          printf 'scopes=%s\n' "$scopes" >> "$GITHUB_OUTPUT"
+      - if: contains(fromJSON(steps.plan.outputs.scopes), 'hooks')
+        run: npm run test:hooks
+  extract:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.scopes), 'extract')
+    uses: ./.github/workflows/extract.yml
+  transform:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.scopes), 'transform')
+    uses: ./.github/workflows/transform.yml
+  load:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.scopes), 'load')
+    uses: ./.github/workflows/load.yml
+  dashboard:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.scopes), 'dashboard')
+    uses: ./.github/workflows/dashboard.yml
+  platform:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.scopes), 'platform')
+    uses: ./.github/workflows/platform.yml
+  public:
+    needs: verify
+    if: contains(fromJSON(needs.verify.outputs.scopes), 'public')
+    uses: ./.github/workflows/public.yml

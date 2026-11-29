@@ -1,6 +1,5 @@
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
-
 job=$(mktemp -d /tmp/apparent-dev-plow-etl-XXXXXX)
 suffix=${job##*-}
 project=plow-etl-${suffix,,}
@@ -9,6 +8,11 @@ export PLOW_ETL_GRAFANA_IMAGE="$project-grafana:local"
 export PLOW_PG_ADMIN_FILE="$job/pg-admin" PLOW_PG_WRITER_FILE="$job/pg-writer" PLOW_PG_READER_FILE="$job/pg-reader"
 export PLOW_ETL_GRAFANA_PASSWORD_FILE="$job/etl-grafana-password"
 export PLOW_ETL_LOKI_TENANT=plow-fixture
+compose() { docker compose -f platform/compose.yaml -p "$project" "$@"; }
+compose config -q
+if [[ ${1:-} == --push ]]; then exit 0; fi
+bash infra/lgtm/check.sh
+
 for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" \
   "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/grafana-password"; do
   openssl rand -hex 24 > "$file"
@@ -16,7 +20,6 @@ for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" 
 done
 mkdir "$job/spool"
 
-compose() { docker compose -f platform/compose.yaml -p "$project" "$@"; }
 cleanup() {
   status=$?
   if (( status != 0 )); then
@@ -29,7 +32,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-compose config -q
 compose up -d --wait --wait-timeout 120 loki postgres
 bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 compose up -d --build --wait --wait-timeout 120 grafana-etl plow-etl

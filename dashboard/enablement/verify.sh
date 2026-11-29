@@ -1,6 +1,10 @@
 set -euo pipefail
 
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+if [[ ${1:-} == --mcp-probe ]]; then
+  shift
+  exec node dashboard/enablement/grafana-mcp.ts "$@"
+fi
 root=$PWD
 job=$(mktemp -d /tmp/apparent-dev-plow-runtime-XXXXXX)
 suffix=${job##*-}
@@ -17,11 +21,6 @@ fi
 export PLOW_ETL_GRAFANA_PORT=0
 export PLOW_ETL_PG_HOST=postgres:5432 PLOW_ETL_PG_DATABASE=plow
 export PLOW_ETL_PG_USER=plow_dashboard PLOW_ETL_PG_SSLMODE=disable
-
-openssl rand -hex 24 > "$PLOW_PG_READER_FILE"
-openssl rand -hex 24 > "$PLOW_ETL_GRAFANA_PASSWORD_FILE"
-openssl rand -hex 24 > "$job/postgres-password"
-chmod 444 "$PLOW_PG_READER_FILE" "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/postgres-password"
 
 cat > "$job/compose.yaml" <<YAML
 include:
@@ -45,6 +44,16 @@ secrets:
 YAML
 
 compose() { docker compose -p "$project" -f "$job/compose.yaml" "$@"; }
+compose config -q
+if [[ ${1:-} == --push ]]; then
+  exec node --check dashboard/enablement/grafana-mcp.ts
+fi
+
+openssl rand -hex 24 > "$PLOW_PG_READER_FILE"
+openssl rand -hex 24 > "$PLOW_ETL_GRAFANA_PASSWORD_FILE"
+openssl rand -hex 24 > "$job/postgres-password"
+chmod 444 "$PLOW_PG_READER_FILE" "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/postgres-password"
+
 cleanup() {
   local status=$?
   if (( status != 0 )); then compose logs > "$job/compose.log" 2>&1 || true; fi
@@ -55,7 +64,6 @@ cleanup() {
 trap cleanup EXIT
 sql() { compose exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d plow "$@"; }
 
-compose config -q
 compose up -d --wait --wait-timeout 90 postgres
 sql < dashboard/fixtures/runtime.sql > "$job/seed.log"
 sql < dashboard/fixtures/overview.sql >> "$job/seed.log"
@@ -106,7 +114,7 @@ verify_mcp() {
   local view=$1
   local name=$2
   PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="plow-runtime-$view" \
-    node platform/verification/grafana-mcp.ts "$job/$name-request.json" "$job/$name-response.json" \
+    node dashboard/enablement/grafana-mcp.ts "$job/$name-request.json" "$job/$name-response.json" \
     "$job/$name-mcp.json" --ignore-query-stats -p "$project" -f "$job/compose.yaml"
 }
 

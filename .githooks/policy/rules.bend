@@ -59,28 +59,76 @@ def push_base(+local_oid: String, remote_ref: String, remote_oid: String) -> Str
     Bool.pick(String, String.eq(remote_ref, "refs/heads/main"),
       Bool.pick(String, all_zero(String.to_list(remote_oid)), "missing", "remote"), "main"))
 
-type Scopes is Data:
-  Scopes{collect: Bool, analyze: Bool, hooks: Bool}
+def matches_path(+path: String, +pattern: String) -> Bool:
+  Bool.pick(Bool, String.ends_with(pattern, "/"), String.starts_with(path, pattern), String.eq(path, pattern))
 
-def path_scopes(scopes: Scopes, +path: String) -> Scopes:
+def matches_any(+path: String, patterns: List<&2, String>) -> Bool:
+  match patterns:
+    case []: False{}
+    case pattern <> rest: Bool.or(matches_path(path, pattern), matches_any(path, rest))
+
+def node_inputs() -> List<&2, String>:
+  ["package.json", "package-lock.json", "tooling/bend.ts", "tooling/verification.bend", "tooling/verify.ts", "tooling/check-boundaries.ts"]
+
+def grafana_inputs() -> List<&2, String>:
+  ["dashboard/access/gateway.mjs", "transform/cli/main.ts", "transform/enablement/policy.sh",
+    "transform/runtime/classify.bend", "transform/runtime/json.bend", "tooling/bend.ts", ".dockerignore",
+    "public/assets/youngserif.woff2", "public/assets/source-serif-4.woff2", "public/assets/youngserif-ofl.txt",
+    "public/assets/source-serif-4-ofl.txt", "public/assets/field.jpg"]
+
+def stream_inputs(scope: String) -> List<&2, String>:
+  match scope:
+    case "extract": List.append(&2, String,
+      ["compose.yaml", "infra/lgtm/compose.yaml", "platform/legacy/telemetry.compose.yaml", "platform/legacy/loki.yaml", ".dockerignore"],
+      node_inputs())
+    case "transform": node_inputs()
+    case "load": ["package.json"]
+    case "dashboard": grafana_inputs()
+    case "platform": List.append(&2, String,
+      ["infra/", "verify/", "compose.yaml", "extract/alloy/", "extract/handoff.ts", "extract/loki.ts", "extract/syntax.ts",
+        "extract/harness/wire.ts", "extract/readers/Dockerfile", "extract/readers/fixture.ts", "extract/readers/capture.bend",
+        "extract/readers/history.bend", "extract/readers/project.bend", "extract/readers/turn.bend", "extract/readers/t3/history.ts",
+        "extract/readers/t3/read.ts", "extract/readers/t3/observations.ts", "extract/readers/thread.bend",
+        "transform/runtime/", "transform/overview/", "load/postgres/migrations/", "load/postgres/publish.ts",
+        "load/enablement/deploy/", "dashboard/deploy/", "dashboard/dashboards/", "dashboard/datasource/", "dashboard/legacy/",
+        "dashboard/enablement/verify.sh", "dashboard/enablement/grafana-mcp.ts"],
+      List.append(&2, String, node_inputs(), grafana_inputs()))
+    case "public": [".gitattributes"]
+    case _: []
+
+def legacy_policy(parts: List<&2, String>) -> Bool:
+  match parts:
+    case "transform" <> file <> []: String.ends_with(file, ".bend")
+    case _: False{}
+
+def scope_matches(scope: String, +path: String) -> Bool:
+  match scope:
+    case "hooks":
+      matches_any(path, [".githooks/", "tooling/", "package.json", "package-lock.json", ".github/workflows/verify.yml",
+        ".github/workflows/repository-policy.yml"])
+    case +other:
+      entry = String.concat([".github/workflows/", other, ".yml"])
+      owner = String.concat([other, "/"])
+      Bool.or(matches_any(path, entry <> owner <> stream_inputs(other)),
+        Bool.and(matches_any(other, ["dashboard", "platform"]), legacy_policy(String.split(path, '/'))))
+
+def scoped_path(scope: String, +path: String) -> Bool:
+  Bool.and(Bool.not(String.ends_with(path, ".md")), scope_matches(scope, path))
+
+def scope_has_path(+scope: String, paths: List<&2, String>) -> Bool:
+  match paths:
+    case []: False{}
+    case path <> rest: Bool.or(scoped_path(scope, path), scope_has_path(scope, rest))
+
+def select_scopes(+paths: List<&2, String>, scopes: List<&2, String>) -> List<&2, String>:
   match scopes:
-    case Scopes{+collect, +analyze, +hooks}:
-      Bool.pick(Scopes, Bool.or(String.ends_with(path, ".md"), String.eq(path, "LICENSE")),
-        Scopes{collect, analyze, hooks},
-        Bool.pick(Scopes, String.starts_with(path, ".githooks/"), Scopes{collect, analyze, True{}},
-          Bool.pick(Scopes, String.starts_with(path, "extract/"), Scopes{True{}, True{}, hooks},
-            Bool.pick(Scopes, String.starts_with(path, "analyze/"), Scopes{collect, True{}, hooks}, Scopes{True{}, True{}, True{}}))))
-
-def include_scope(name: String, include: Bool, +rest: List<&2, String>) -> List<&2, String>:
-  Bool.pick(List<&2, String>, include, name <> rest, rest)
-
-def scope_names(scopes: Scopes) -> List<&2, String>:
-  match scopes:
-    case Scopes{collect, analyze, hooks}:
-      include_scope("extract", collect, include_scope("analyze", analyze, include_scope("hooks", hooks, [])))
+    case []: []
+    case +scope <> rest:
+      +selected = select_scopes(paths, rest)
+      Bool.pick(List<&2, String>, scope_has_path(scope, paths), scope <> selected, selected)
 
 def push_scopes(paths: List<&2, String>) -> List<&2, String>:
-  scope_names(List.foldl(~&2, ~String, ~Scopes, ~(scopes => path => path_scopes(scopes, path)), paths, Scopes{False{}, False{}, False{}}))
+  select_scopes(paths, ["hooks", "extract", "transform", "load", "dashboard", "platform", "public"])
 
 def valid_component(+part: String) -> Bool:
   Bool.not(Bool.or(String.is_empty(part), Bool.or(String.eq(part, "."), String.eq(part, ".."))))

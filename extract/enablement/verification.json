@@ -8,6 +8,7 @@
     "pinned Bend2 compiler bundle or its download endpoints"
   ],
   "evidence": [
+    "Codex, T3 and GitHub reader integration suites",
     "Alloy/Loki startup and reapply",
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",

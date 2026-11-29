@@ -1,8 +1,6 @@
 name: platform
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -16,6 +14,4 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: bash infra/lgtm/check.sh
-      - if: ${{ hashFiles('platform/enablement/verify.sh') != '' }}
-        run: bash platform/enablement/verify.sh
+      - run: bash platform/enablement/verify.sh

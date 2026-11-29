@@ -13,6 +13,12 @@
       ]
     },
     {
+      "name": "Grafana MCP query parity",
+      "command": "bash dashboard/enablement/verify.sh --mcp-probe QUERY DIRECT_RESULT MCP_RESULT COMPARISON [COMPOSE_ARGS...]",
+      "evidence": "The provisioned Viewer query returns the same data frames through Grafana MCP and the direct API. Writes and privileged reads are denied.",
+      "requires": ["Node 22.18 or newer", "Stack candidate with the Grafana MCP Compose service"]
+    },
+    {
       "name": "Linked GitHub CI steps on loopback",
       "command": "bash infra/lgtm/check.sh",
       "evidence": "Run the synthetic exact-attempt fixture and inspect the provisioned Linked CI timeline for the measured step and its runner-log link.",

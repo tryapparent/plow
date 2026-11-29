@@ -51,7 +51,7 @@ grafana_admin "$api/dashboards/uid/plow-run-breakdown" | jq -ce '
 ' > "$PLOW_LGTM_WORKDIR/query.json"
 grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"
-node platform/verification/grafana-mcp.ts "$PLOW_LGTM_WORKDIR/query.json" \
+bash dashboard/enablement/verify.sh --mcp-probe "$PLOW_LGTM_WORKDIR/query.json" \
   "$PLOW_LGTM_WORKDIR/direct.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact \
   -p "$project" -f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml
 rm -- "$PLOW_MCP_TOKEN_FILE"

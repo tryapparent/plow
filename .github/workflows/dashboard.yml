@@ -1,8 +1,6 @@
 name: dashboard
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -14,5 +12,4 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - if: ${{ hashFiles('dashboard/enablement/verify.sh') != '' }}
-        run: bash dashboard/enablement/verify.sh
+      - run: bash dashboard/enablement/verify.sh
