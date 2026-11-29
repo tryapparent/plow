@@ -16,18 +16,15 @@
       "name": "Grafana MCP query parity",
       "command": "bash dashboard/enablement/verify.sh --mcp-probe QUERY DIRECT_RESULT MCP_RESULT COMPARISON [COMPOSE_ARGS...]",
       "evidence": "The provisioned Viewer query returns the same data frames through Grafana MCP and the direct API. Writes and privileged reads are denied.",
-      "requires": ["Node 22.18 or newer", "Stack candidate with the Grafana MCP Compose service"]
-    },
-    {
-      "name": "Linked GitHub CI steps on loopback",
-      "command": "bash platform/enablement/legacy.sh",
-      "evidence": "Run the synthetic exact-attempt fixture and inspect the provisioned Linked CI timeline for the measured step and its runner-log link.",
-      "fixture": "dashboard/legacy/README.md#github-actions-step-drill-down"
+      "requires": [
+        "Node 22.18 or newer",
+        "Stack candidate with the Grafana MCP Compose service"
+      ]
     },
     {
       "name": "Protected Viewer and MCP socket on loopback",
       "command": "npm ci --prefix dashboard/access --ignore-scripts && bash dashboard/access/check.sh",
-      "evidence": "Isolated Grafana Access and Tailscale authentication, denied claims, Viewer queries, overview home selection and restoration, and a read-only MCP socket query after Compose reapply.",
+      "evidence": "Isolated Grafana Access and Tailscale authentication, denied claims, Overview home and Viewer queries, retirement of old dashboards and datasources, and a read-only MCP socket query after Compose reapply.",
       "requires": [
         "Docker Compose v2.20 or newer",
         "Node.js 22",
@@ -39,7 +36,7 @@
     {
       "name": "Overview frames from prepared PostgreSQL data",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "The native time picker is visible and defaults to Last 24 hours. Select another range and check that provider-share history follows it. Compare Active thread phase share with the adjacent timeline in Plow and Light. Each phase uses the same color, and its percentage reflects the displayed band minutes summed across threads. Change to an absolute range that cuts through a band and check that the summary counts only the visible portion. A range with no timed phases has no bars. Activity and Runtime ranking links open CI step and invocation detail. Verify that the inline Command breakdown lists all rows in the latest eligible ranking and opens its pinned invocation list. Provisioned Grafana overview and detail dashboards return Viewer frames for historical provider run share with gaps and without version 1 points, CI and command tiles, pinned category zoom and operation table without time between recorded runs, stale cutoff, and active thread intervals with duplicate titles, unknown timing and status, and bands ending at the last observation for open phases. In Grafana, follow the CI tile and keyboard-accessible table link from the overview, then open Runtime source evidence under Drill-downs both directly and from an invocation.",
+      "evidence": "The native time picker is visible and defaults to Last 24 hours. Select another range and check that provider-share history follows it. Compare Active thread phase share with the adjacent timeline in Plow and Light. Each phase uses the same color, and its percentage reflects the displayed band minutes summed across threads. Change to an absolute range that cuts through a band and check that the summary counts only the visible portion. A range with no timed phases has no bars. Runtime ranking opens invocation detail. Verify that the inline Command breakdown lists all rows in the latest eligible ranking and opens its pinned invocation list. Provisioned Grafana overview and detail dashboards return Viewer frames for historical provider run share with gaps and without version 1 points, CI and command tiles, pinned category zoom and operation table without time between recorded runs, stale cutoff, and active thread intervals with duplicate titles, unknown timing and status, and bands ending at the last observation for open phases. In Grafana, follow the CI tile and keyboard-accessible table link from the overview, then open Runtime source evidence under Drill-downs both directly and from an invocation.",
       "fixture": "dashboard/README.md#verify-the-overview",
       "requires": [
         "Docker Compose v2.20 or newer",
@@ -52,7 +49,7 @@
     {
       "name": "Plow health from source reports and PostgreSQL publications",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "Viewer sees both output rows and the distinct cutoff, publication, freshness and coverage fields for recent, stale and missing fixtures. In protected Grafana, open Plow health from the overview, inspect the source lanes and follow the link for Collection Health details. Send more than 500 synthetic reports with changing clocks and counts for one lane, then report a newer status with missing values. The table shows a single row for the lane with the new status and unknown values, and still shows a real zero on another lane.",
+      "evidence": "The Viewer sees current, missing and stale publication states. The protected check queries the provisioned Loki panel and verifies the latest collector report for each lane, including unknown and zero values.",
       "fixture": "dashboard/README.md#plow-health"
     }
   ]

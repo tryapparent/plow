@@ -38,7 +38,7 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_USERS_AUTO_ASSIGN_ORG_ROLE: Viewer
       GF_USERS_DEFAULT_THEME: debug
-      GF_USERS_HOME_PAGE: /d/plow-runtime-ranking/runtime-ranking
+      GF_USERS_HOME_PAGE: /d/plow-overview/plow-overview
       GF_FEATURE_TOGGLES_ENABLE: extraThemes
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"

@@ -1,8 +1,7 @@
 services:
   grafana:
     environment:
-      GF_PATHS_PROVISIONING: /opt/plow/overview-provisioning
-      GF_USERS_HOME_PAGE: ${PLOW_OVERVIEW_HOME_PAGE:-/d/plow-activity/activity}
+      GF_PATHS_PROVISIONING: /opt/plow/provisioning
       PLOW_ETL_PG_HOST: ${PLOW_ETL_PG_HOST:-postgres:5432}
       PLOW_ETL_PG_DATABASE: ${PLOW_ETL_PG_DATABASE:-plow}
       PLOW_ETL_PG_USER: ${PLOW_ETL_PG_USER:-plow_dashboard}

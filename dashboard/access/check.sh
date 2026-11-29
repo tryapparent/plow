@@ -6,52 +6,161 @@ job=${PLOW_LGTM_WORKDIR##*-}
 project="plow-access-${job,,}"
 export PLOW_ACCESS_IMAGE="$project:local"
 export PLOW_TAILNET_ORIGIN=https://candidate.example.ts.net:19480
+export PLOW_ETL_STORAGE_NETWORK="$project-storage"
+export PLOW_PG_ADMIN_FILE="$PLOW_LGTM_WORKDIR/postgres-admin"
+export PLOW_PG_WRITER_FILE="$PLOW_LGTM_WORKDIR/postgres-writer"
+export PLOW_PG_READER_FILE="$PLOW_LGTM_WORKDIR/postgres-reader"
+export PLOW_OVERVIEW_READER_FILE="$PLOW_PG_READER_FILE"
+assembly=(-p "$project" -f platform/legacy/compose.yaml -f dashboard/access/compose.yaml
+  -f dashboard/deploy/overview.compose.yaml -f "$PLOW_LGTM_WORKDIR/storage.yaml")
+cat > "$PLOW_LGTM_WORKDIR/storage.yaml" <<YAML
+services:
+  grafana:
+    environment: &go_fixture
+      GOMAXPROCS: "2"
+  loki:
+    environment: *go_fixture
+  alloy:
+    environment: *go_fixture
+  tempo:
+    environment: *go_fixture
+  mimir:
+    environment: *go_fixture
+  postgres:
+    extends:
+      file: "$PWD/load/enablement/deploy/compose.yaml"
+      service: postgres
+    volumes: !reset []
+    networks: [plow_overview_storage]
+networks:
+  plow_overview_storage:
+    external: false
+secrets:
+  plow_pg_admin:
+    file: "$PLOW_PG_ADMIN_FILE"
+  plow_pg_writer:
+    file: "$PLOW_PG_WRITER_FILE"
+  plow_pg_reader:
+    file: "$PLOW_PG_READER_FILE"
+YAML
 compose() {
-  docker compose -p "$project" -f platform/legacy/compose.yaml -f dashboard/access/compose.yaml "$@"
+  docker compose "${assembly[@]}" "$@"
 }
 cleanup() {
   status=$?
-  rm -f "$PLOW_LGTM_WORKDIR/mcp/token"
+  rm -f "$PLOW_LGTM_WORKDIR/mcp/token" "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" "$PLOW_LGTM_WORKDIR/grafana-password"
+  if (( status != 0 )); then compose logs > "$PLOW_LGTM_WORKDIR/compose.log" 2>&1 || true; fi
   compose down --volumes > "$PLOW_LGTM_WORKDIR/cleanup.log" 2>&1
   printf 'Synthetic access check status %s. Evidence in %s\n' "$status" "$PLOW_LGTM_WORKDIR"
 }
 trap cleanup EXIT
 
-node --experimental-transform-types extract/readers/fixture.ts "$PLOW_LGTM_WORKDIR"
 mkdir -m 0777 "$PLOW_LGTM_WORKDIR/access-grafana"
-openssl rand -hex 24 > "$PLOW_LGTM_WORKDIR/grafana-password"
-chmod 444 "$PLOW_LGTM_WORKDIR/grafana-password"
+for file in "$PLOW_LGTM_WORKDIR/grafana-password" "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE"; do
+  openssl rand -hex 24 > "$file"
+  chmod 444 "$file"
+done
+
+api=http://localhost/app/api
+grafana_admin() {
+  curl -fsS --max-time 15 --unix-socket "$PLOW_LGTM_WORKDIR/access-grafana/grafana.sock" \
+    --netrc-file <(printf 'default login admin password %s\n' "$(cat "$PLOW_LGTM_WORKDIR/grafana-password")") "$@"
+}
+
+retired=(plow-activity plow-run-breakdown plow-collection-health plow-codex-traces plow-codex-trace)
+mkdir "$PLOW_LGTM_WORKDIR/retiring-dashboards"
+for uid in "${retired[@]}"; do
+  jq -nc --arg uid "$uid" '{uid:$uid,title:$uid,panels:[]}' > "$PLOW_LGTM_WORKDIR/retiring-dashboards/$uid.json"
+done
+cat > "$PLOW_LGTM_WORKDIR/retiring-provider.yaml" <<'YAML'
+apiVersion: 1
+providers:
+  - name: Plow
+    type: file
+    options:
+      path: /opt/plow/retiring-dashboards
+YAML
+cat > "$PLOW_LGTM_WORKDIR/retiring-datasources.yaml" <<'YAML'
+apiVersion: 1
+datasources:
+  - name: Plow Agent Observability
+    uid: plow-agent-observability
+    type: testdata
+  - name: Tempo
+    uid: plow-tempo
+    type: tempo
+  - name: Mimir
+    uid: plow-mimir
+    type: prometheus
+YAML
+cat > "$PLOW_LGTM_WORKDIR/retiring.yaml" <<YAML
+services:
+  grafana:
+    volumes:
+      - $PLOW_LGTM_WORKDIR/retiring-dashboards:/opt/plow/retiring-dashboards:ro
+      - $PLOW_LGTM_WORKDIR/retiring-provider.yaml:/opt/plow/provisioning/dashboards/old.yaml:ro
+      - $PLOW_LGTM_WORKDIR/retiring-datasources.yaml:/opt/plow/provisioning/datasources/retired.yaml:ro
+YAML
 
 compose config --quiet
+compose up -d --wait --wait-timeout 90 postgres
+sql() { compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d plow "$@"; }
+sql < dashboard/fixtures/runtime.sql > "$PLOW_LGTM_WORKDIR/seed.log"
+sql < dashboard/fixtures/overview.sql >> "$PLOW_LGTM_WORKDIR/seed.log"
+sql -c "ALTER ROLE plow_dashboard PASSWORD '$(cat "$PLOW_PG_READER_FILE")'" > /dev/null
 compose build grafana-mcp
-compose up -d --build --wait --wait-timeout 120
+compose -f "$PLOW_LGTM_WORKDIR/retiring.yaml" up -d --build --wait --wait-timeout 120 loki grafana
+for uid in "${retired[@]}"; do
+  grafana_admin "$api/dashboards/uid/$uid" | jq -e '.meta.provisioned' > /dev/null
+done
+for uid in plow-agent-observability plow-tempo plow-mimir; do
+  grafana_admin "$api/datasources/uid/$uid" > /dev/null
+done
+
+now=$(date +%s%3N)
+mkdir -p "$PLOW_LGTM_WORKDIR/spool/health"
+jq -nc --argjson now "$now" '
+  def report($lane; $observed; $status; $success; $count):
+    {kind:"collector_health",schemaVersion:1,collector:"t3",scope:"fixture",lane:$lane,
+     status:$status,observedMs:$observed,lastSuccessMs:$success,ingestedRecords:$count};
+  report("live"; $now-5000; "working"; $now-6000; 10),
+  report("live"; $now-4000; "retrying"; null; null),
+  report("backfill"; $now-3000; "idle"; $now-5000; 0)
+' > "$PLOW_LGTM_WORKDIR/spool/health/fixture.jsonl"
+compose up -d --no-build --wait --wait-timeout 120 alloy grafana
+assert_retired() {
+  local uid
+  for uid in "${retired[@]}"; do
+    [[ $(grafana_admin "$api/dashboards/uid/$uid" --no-fail -o /dev/null -w '%{http_code}') == 404 ]]
+  done
+  for uid in plow-agent-observability plow-tempo plow-mimir; do
+    [[ $(grafana_admin "$api/datasources/uid/$uid" --no-fail -o /dev/null -w '%{http_code}') == 404 ]]
+  done
+}
+assert_retired
 first=$(compose ps -q grafana)
 [[ -z $(docker inspect --format '{{range .NetworkSettings.Ports}}{{if .}}{{.}}{{end}}{{end}}' "$first") ]]
 node --test dashboard/access/access.test.mjs
-compose up -d --no-build --wait --wait-timeout 120
+compose up -d --no-build --wait --wait-timeout 120 alloy grafana
+assert_retired
 [[ "$first" == "$(compose ps -q grafana)" ]]
 PLOW_ACCESS_REAPPLY=1 node --test dashboard/access/access.test.mjs
 printf 'Candidate startup and reapply retained the Grafana container, Viewer and fixture query.\n'
 
 export PLOW_MCP_TOKEN_FILE="$PLOW_LGTM_WORKDIR/mcp/token"
 mkdir -m 0700 "$(dirname "$PLOW_MCP_TOKEN_FILE")"
-grafana_admin() {
-  curl -fsS --max-time 15 --unix-socket "$PLOW_LGTM_WORKDIR/access-grafana/grafana.sock" \
-    --netrc-file <(printf 'default login admin password %s\n' "$(cat "$PLOW_LGTM_WORKDIR/grafana-password")") "$@"
-}
-api=http://localhost/app/api
 account=$(grafana_admin "$api/serviceaccounts" -H 'Content-Type: application/json' \
   --data '{"name":"plow-fixture-mcp","role":"Viewer"}' | jq -er '.id | numbers')
 umask 077
 grafana_admin "$api/serviceaccounts/$account/tokens" -H 'Content-Type: application/json' \
   --data '{"name":"verification","secondsToLive":300}' | jq -er .key > "$PLOW_MCP_TOKEN_FILE"
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
-grafana_admin "$api/dashboards/uid/plow-run-breakdown" | jq -ce '
-  {from:"1748951940000",to:"1748952060000",queries:[(.dashboard.panels[] | select(.id == 1) | .targets[0] | .runId = "fixture-run")]}
+grafana_admin "$api/dashboards/uid/plow-overview" | jq -ce '
+  {from:"now-24h",to:"now",queries:[(.dashboard.panels[] | select(.id == 14) | .targets[0] | .rawSql |= sub("\\$\\{overview:sqlstring\\}"; "63"))]}
 ' > "$PLOW_LGTM_WORKDIR/query.json"
 grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"
 bash dashboard/enablement/verify.sh --mcp-probe "$PLOW_LGTM_WORKDIR/query.json" \
   "$PLOW_LGTM_WORKDIR/direct.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact \
-  -p "$project" -f platform/legacy/compose.yaml -f dashboard/access/compose.yaml
+  "${assembly[@]}"
 rm -- "$PLOW_MCP_TOKEN_FILE"

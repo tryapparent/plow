@@ -1,29 +1,9 @@
-FROM golang:1.26.5-bookworm@sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d0d6baa7f26acb4957dd AS plugin
-WORKDIR /src
-COPY dashboard/datasource/go.mod dashboard/datasource/go.sum ./
-RUN go mod download
-COPY dashboard/datasource/ ./
-ARG GOMAXPROCS=2
-RUN CGO_ENABLED=0 go test -mod=readonly ./...
-RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o "/out/gpx_plow_linux_$(go env GOARCH)" .
-RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags=-X=main.buildMode=activity-refresh -o /plow-activity-refresh .
-
 FROM caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d AS brand
 ADD --checksum=sha256:ed6f7e8b07fa6bc6922c3e6a41948408833bb0c60a2a867579437048718dc5d5 https://grafana.com/api/plugins/marcusolsson-dynamictext-panel/versions/6.3.1/download /tmp/business-text.zip
 ADD --checksum=sha256:eda36c920aa7ce98e52abe75274ba1774d6e9157382f925bf60c41b58cec7e55 https://grafana.com/api/plugins/marcusolsson-treemap-panel/versions/2.1.1/download /tmp/treemap.zip
 RUN unzip -q /tmp/business-text.zip -d /plugins
 RUN unzip -q /tmp/treemap.zip -d /plugins
-COPY public/assets/youngserif.woff2 public/assets/source-serif-4.woff2 public/assets/youngserif-ofl.txt public/assets/source-serif-4-ofl.txt public/assets/field.jpg /brand/
-FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS policy
-WORKDIR /src
-COPY tooling/bend.ts tooling/bend.ts
-COPY transform/cli/main.ts transform/cli/main.ts
-COPY transform/*.bend transform/
-COPY transform/runtime/classify.bend transform/runtime/json.bend transform/runtime/
-RUN mkdir -p /out /dashboards && node transform/cli/main.ts --compile /out
-COPY dashboard/legacy/dashboards/run-breakdown.json /src/dashboards.json
-RUN node -e 'const fs = require("node:fs"); for (const d of require("/src/dashboards.json")) fs.writeFileSync("/dashboards/" + d.uid + ".json", JSON.stringify(d))'
-
+COPY public/assets/youngserif.woff2 public/assets/youngserif-ofl.txt public/assets/field.jpg /brand/
 FROM grafana/mcp-grafana:2.3.0@sha256:c27248b5919d09d64ea273ca1b128b32902c6796f6e2dfcd11849d4f1363f9ed AS grafana-mcp-upstream
 
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS grafana-mcp
@@ -32,30 +12,18 @@ COPY dashboard/access/gateway.mjs /opt/plow/gateway.mjs
 ENTRYPOINT ["node", "/opt/plow/gateway.mjs", "mcp"]
 
 FROM grafana/grafana:12.3.0-ubuntu@sha256:cee936306135e1925ab21dffa16f8a411535d16ab086bef2309339a8e74d62df
-COPY --from=policy /usr/local/bin/node /usr/local/bin/node
-COPY --from=plugin /out/ /opt/plow/plugins/plow-agent-observability-datasource/
-COPY --from=plugin /plow-activity-refresh /usr/local/bin/plow-activity-refresh
-COPY dashboard/datasource/plugin.json dashboard/datasource/module.js /opt/plow/plugins/plow-agent-observability-datasource/
-COPY dashboard/legacy/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
+COPY public/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
 COPY --from=brand /plugins/ /opt/plow/plugins/
 COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
-COPY --from=policy /out/ /opt/plow/policy/
-COPY --from=policy /dashboards/ /opt/plow/dashboards/
-COPY dashboard/legacy/dashboards/codex-trace*.json dashboard/legacy/dashboards/collection-health.json /opt/plow/dashboards/
 COPY dashboard/dashboards/ /opt/plow/etl-dashboards/
-COPY dashboard/legacy/provisioning/ /opt/plow/overview-provisioning/
-COPY dashboard/deploy/dashboards.yaml /opt/plow/overview-provisioning/dashboards/plow-etl.yaml
-COPY dashboard/deploy/postgres.yaml /opt/plow/overview-provisioning/datasources/plow-etl.yaml
-COPY transform/cli/main.ts /opt/plow/policy/main.ts
-COPY --chmod=0755 transform/enablement/policy.sh /opt/plow/policy/analyze
-ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
-    PLOW_POLICY_COMMAND=/opt/plow/policy/analyze \
-    PLOW_POLICY_MODULE=/opt/plow/policy/run.mjs \
-    PLOW_ACTIVITY_MODULE=/opt/plow/policy/activity.mjs
+COPY dashboard/deploy/dashboards.yaml /opt/plow/provisioning/dashboards/plow-etl.yaml
+COPY dashboard/deploy/postgres.yaml /opt/plow/provisioning/datasources/plow-etl.yaml
+COPY dashboard/deploy/collection-status.yaml /opt/plow/provisioning/datasources/status.yaml
+COPY dashboard/deploy/retired-datasources.yaml /opt/plow/provisioning/datasources/retired.yaml
+ENV GF_PATHS_PLUGINS=/opt/plow/plugins
 
 USER root
-RUN command -v flock
-RUN node --input-type=module <<'JS'
+RUN --mount=type=bind,from=grafana-mcp,source=/usr/local/bin/node,target=/usr/local/bin/node node --input-type=module <<'JS'
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 
