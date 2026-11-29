@@ -39,7 +39,7 @@ export function projectRollout(policy: Projection, raw: string) {
     const step = policy.rollout(session, string(envelope.type), string(payload.type), string(payload.id),
       string(payload.call_id),
       millis(envelope.timestamp), index + 1, toolDetails(payload));
-    if (step.$ === "Rejected") throw Error("Invalid or conflicting Codex session identity");
+    if (step.$ === "Rejected") throw Error("Invalid Codex session identity");
     session = step.session;
     if (step.line) output.push(step.line);
   }
@@ -102,6 +102,19 @@ async function archiveBytes(file: number, offset: number, limit: number, zstd: b
   }
 }
 
+async function extendArchive(path: string, prior: ReturnType<typeof fstatSync>, offset: number, zstd: boolean) {
+  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const st = fstatSync(file);
+    if (!st.isFile() || st.dev !== prior.dev || st.ino !== prior.ino ||
+        st.size !== prior.size || st.mtimeMs !== prior.mtimeMs) throw Error("source_unavailable");
+  } catch (error) {
+    closeSync(file);
+    throw error;
+  }
+  return archiveBytes(file, offset, (64 << 20) + 1, zstd);
+}
+
 async function codexFile(path: string, previous: Mark | undefined, project: Projection, policy: CodexPolicy) {
   const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   let closeFile = true;
@@ -118,12 +131,21 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
         previous.anchor === anchor(file, previous.offset)) ? previous : undefined;
     const offset = prior?.offset ?? 0;
     closeFile = !compressed;
-    const chunk = compressed ? await archiveBytes(file, offset, 8 << 20, zstd) : {
-      data: readBytes(file, offset, 8 << 20), eof: st.size - offset < 8 << 20,
+    const read = (limit: number) => compressed ? archiveBytes(file, offset, limit, zstd) : {
+      data: readBytes(file, offset, limit), eof: st.size - offset <= limit,
     };
-    const { data, eof } = chunk;
-    const end = compressed && eof ? data.length - 1 : data.lastIndexOf(10);
-    if (end < 0 && !eof) throw Error("record_limit");
+    let { data, eof } = await read(8 << 20);
+    let end = compressed && eof ? data.length - 1 : data.lastIndexOf(10);
+    if (end < 0 && !eof) {
+      const extended = compressed
+        ? await extendArchive(path, st, offset, zstd)
+        : await read((64 << 20) + 1);
+      data = extended.data;
+      eof = extended.eof;
+      end = data.indexOf(10);
+      if (end < 0 && !eof) throw Error("record_limit");
+      if (end < 0 && compressed) end = data.length - 1;
+    }
     const lines: string[] = [];
     let oldest = 0;
     let newest = 0;
@@ -145,7 +167,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
       }
     }
     const next = offset + end + 1;
-    const done = compressed ? eof : next === st.size;
+    const done = compressed ? eof && end === data.length - 1 : next === st.size;
     return { lines, oldest, newest, done,
       mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done } };
   } finally {

@@ -32,14 +32,15 @@ test("projects only fixture evidence and preserves replay identity", () => {
   });
 });
 
-test("omits unattributed and malformed events and rejects conflicting session metadata", () => {
+test("omits unattributed events and applies valid session boundaries", () => {
   const [metadata, , call] = fixture("codex.jsonl").split("\n");
   const malformed = call.replace("fixture-call", "/private/path");
   const badClock = call.replace("2025-06-03T12:00:01.000Z", "invalid");
   const output = projectRollout(policy, [call, "{", metadata, badClock, malformed, call].join("\n"));
   assert.deepEqual(output.map(line => JSON.parse(line).eventId), ["fixture-session:6"]);
-  assert.throws(() => projectRollout(policy, [metadata, call, metadata.replace("fixture-session", "other")].join("\n")),
-    /Invalid or conflicting Codex session identity/);
+  const split = [metadata, call, metadata.replace("fixture-session", "other"), call].join("\n");
+  assert.deepEqual(projectRollout(policy, split).map(line => JSON.parse(line).sessionId), ["fixture-session", "other"]);
+  assert.throws(() => projectRollout(policy, metadata.replace("fixture-session", "/invalid")), /Invalid Codex session identity/);
 });
 
 test("rejects an unbound or reversed T3 run", () => {
@@ -156,5 +157,31 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   capture("backfill");
   assert.equal(rows("codex").filter(row => row.sessionId).length, events);
   assert.ok(rows("health").some(row => row.lane === "backfill" && row.status === "complete" && row.scannedUnits === 4 && row.scanProgress === "100.0%"));
+  const [metadata, , call, result] = fixture("codex.jsonl").split("\n");
+  const large = JSON.parse(result);
+  large.payload.output = "PRIVATE_FIXTURE_" + "x".repeat(9 << 20);
+  for (const [label, compressed] of [["plain", false], ["compressed", true]] as const) {
+    const raw = [
+      metadata.replace("fixture-session", label + "-parent"), call, JSON.stringify(large),
+      metadata.replace("fixture-session", label + "-child"),
+      call.replace("fixture-call", "following-call"), result.replace("fixture-call", "following-call"), "",
+    ].join("\n");
+    writeFileSync(join(root, "rollout-large-" + label + ".jsonl" + (compressed ? ".zst" : "")),
+      compressed ? zstdCompressSync(raw) : raw);
+  }
+  capture("backfill");
+  capture("backfill");
+  capture("backfill");
+  const recovered = rows("codex").filter(row => /^(plain|compressed)-(parent|child)$/.test(row.sessionId));
+  assert.equal(recovered.length, 8);
+  for (const label of ["plain", "compressed"]) {
+    for (const [segment, callId] of [["parent", "fixture-call"], ["child", "following-call"]]) {
+      const pair = recovered.filter(row => row.sessionId === label + "-" + segment && row.callId === callId);
+      assert.deepEqual(pair.map(row => row.kind).sort(), ["function_call", "function_call_output"]);
+    }
+  }
+  assert.doesNotMatch(JSON.stringify(recovered), /PRIVATE_FIXTURE_/);
+  capture("backfill");
+  assert.equal(rows("codex").filter(row => /^(plain|compressed)-(parent|child)$/.test(row.sessionId)).length, 8);
   assert.doesNotMatch(JSON.stringify(rows("health")), /retained|rollout-/);
 });

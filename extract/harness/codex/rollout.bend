@@ -24,7 +24,7 @@ def rollout(+session: String, envelope: String, kind: String, +metadata_id: Stri
     timestamp: String, ordinal: U32, details: T.ToolDetails) -> RolloutStep:
   match envelope:
     case "session_meta":
-      Bool.pick(RolloutStep, Bool.and(P.token(metadata_id), Bool.or(String.is_empty(session), String.eq(session, metadata_id))),
+      Bool.pick(RolloutStep, P.token(metadata_id),
         Step{metadata_id, ""}, Rejected{})
     case "response_item":
       match kind:
