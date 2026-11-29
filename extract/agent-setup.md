@@ -18,8 +18,8 @@ install -d -m 700 "$PLOW_LGTM_WORKDIR" "$PLOW_LGTM_WORKDIR/spool"
 export PLOW_CAPTURE_SPOOL="$PLOW_LGTM_WORKDIR/spool"
 export COMPOSE_PROJECT_NAME=plow-agent-local
 
-docker compose up -d --wait --wait-timeout 90 loki tempo mimir alloy
-export PLOW_LOKI_ORIGIN="http://$(docker compose port loki 3100)"
+docker compose -f platform/legacy/compose.yaml up -d --wait --wait-timeout 90 loki tempo mimir alloy
+export PLOW_LOKI_ORIGIN="http://$(docker compose -f platform/legacy/compose.yaml port loki 3100)"
 export PLOW_LOKI_TENANT=plow-fixture
 ```
 
@@ -36,10 +36,10 @@ Point the reader at the directory containing your Codex rollout files. Set `PLOW
 ```bash
 export PLOW_CODEX_SCOPE=codex-local
 export PLOW_CODEX_SESSIONS="$HOME/.codex/sessions"
-docker compose up -d --build --no-deps codex-live
+docker compose -f platform/legacy/compose.yaml up -d --build --no-deps codex-live
 
 # Optional retained history. Enable this worker after setting its input paths.
-docker compose up -d --no-deps codex-backfill
+docker compose -f platform/legacy/compose.yaml up -d --no-deps codex-backfill
 ```
 
 Query the `codex_history` source for tool-call and result receipts with their native IDs and available clocks. [Codex capture and retained history](readers/README.md#continuous-capture-and-retained-history)
@@ -52,10 +52,10 @@ Get the T3 orchestration origin and a read-scoped bearer file from the operator.
 export PLOW_T3_SCOPE=t3-local
 export PLOW_T3_ORIGIN=https://t3.example.invalid
 export PLOW_T3_READ_TOKEN_FILE=/absolute/private/path/t3-read-token
-docker compose up -d --build --no-deps t3-live
+docker compose -f platform/legacy/compose.yaml up -d --build --no-deps t3-live
 
 # Optional retained history from the same authorized API.
-docker compose up -d --no-deps t3-backfill
+docker compose -f platform/legacy/compose.yaml up -d --no-deps t3-backfill
 ```
 
 Query `t3_history` for run, operation, and PR receipts, and `t3_thread_observation` for current run facts from the stock T3 v2 shell. Current thread observations begin when live collection starts. [T3 capture and coverage](readers/README.md#continuous-capture-and-retained-history) · [Thread observation fields](README.md#t3-thread-observations)
@@ -106,4 +106,4 @@ curl -fsSG -H "X-Scope-OrgID: $PLOW_LOKI_TENANT" \
 
 For backfills, use bounds around the original event time. Records without a source clock may be indexed at collection time. If the query is empty, check the worker logs, confirm that the source has records in the selected interval, and verify that the producer and Alloy share the same spool. A file in the spool proves staging. A matching Loki response proves delivery. T3 coverage markers can describe an empty or partial poll, so inspect the record kind and coverage when verifying active-thread evidence. [Bounded readback and coverage](README.md#evidence-readback)
 
-Reapply with the same Compose project, runtime directory, and aliases so the saved checkpoints and Alloy positions survive. Stop your local stack with `docker compose stop` from the checkout using the same environment. For downstream dashboards and ETL replay, use the existing operator paths. [Grafana setup](../infra/lgtm/README.md) · [ETL handoff](README.md#submission-and-replay)
+Reapply with the same Compose project, runtime directory, and aliases so the saved checkpoints and Alloy positions survive. Stop your local stack with `docker compose -f platform/legacy/compose.yaml stop` from the checkout using the same environment. For downstream dashboards and ETL replay, use the existing operator paths. [Grafana setup](../platform/legacy/README.md) · [ETL handoff](README.md#submission-and-replay)

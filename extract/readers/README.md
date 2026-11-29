@@ -12,7 +12,7 @@ Run the focused projector test and the Compose fixture proof from the repository
 
 ```sh
 node --experimental-transform-types --test extract/readers/fixture.test.ts
-bash infra/lgtm/check.sh
+bash platform/enablement/legacy.sh
 ```
 
 The projector uses Node 22 and [the pinned compiler bootstrap](../../tooling/bend.ts), including its Bend Base, JSON and Bytes package pins. Keep or move that bootstrap and bundle when retiring the prototype tooling. The fixture path requires no SQLite, legacy collector, React dashboard, or custom MCP server. The fixture exercises the shape consumed by Alloy and Loki.
@@ -71,7 +71,7 @@ glob. Direct Compose runs also use the full glob by default. The selection
 only affects the `spool/t3/` history directory. Alloy keeps the same T3
 receiver identity, fingerprint size and storage, so known v2 offsets
 survive a reapply. The singleton `spool/t3.jsonl` reader remains available.
-Run `bash infra/lgtm/deploy.sh --verify-t3-v2 /path/to/spool/t3` for the
+Run `bash platform/enablement/deploy/legacy.sh --verify-t3-v2 /path/to/spool/t3` for the
 read-only audit. It exits with status 1 when exact coverage cannot be proven.
 
 Continuous T3 capture adds `run.codexTurnId` when the bounded projection
@@ -189,13 +189,13 @@ available. They carry no raw errors, source URLs, file paths or credentials.
 
 Run `node --test extract/readers/fixture.test.ts extract/readers/t3/read.test.ts` for source
 restart, active arrivals, cursor exhaustion, failure and archive replay.
-Run `bash infra/lgtm/check.sh` for a recent-first insert followed by an event
+Run `bash platform/enablement/legacy.sh` for a recent-first insert followed by an event
 from three days earlier, then verify that both exact event times are readable.
 
 ## Local T3 file actions
 
 Set `PLOW_T3_PROVIDER_LOGS` to an absolute path to the T3 provider log directory
-on the Docker host. Use a separate [loopback Compose project](../../infra/lgtm/README.md)
+on the Docker host. Use a separate [loopback Compose project](../../platform/legacy/README.md)
 with its own volumes. Leave the variable unset on shared deployments. The
 directory mounts read-only and Alloy uses its persistent file positions to
 read `events.*.log` and numbered rotations. The default mount exposes no logs.

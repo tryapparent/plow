@@ -50,7 +50,7 @@ Health uses `/spool/health/github-<alias>-<unique>.jsonl` with `kind=collector_h
 
 ## Compose deployment
 
-The [Compose overlay](../../../infra/lgtm/github.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.
+The [Compose overlay](../../../platform/legacy/github.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.
 
 ```sh
 export PLOW_LGTM_WORKDIR=/private/plow/runtime
@@ -60,7 +60,7 @@ export PLOW_GITHUB_COLLECTOR_USER=0:0
 export PLOW_GITHUB_REPOSITORIES=plow=tryapparent/plow,apparent=tryapparent/apparent
 export PLOW_GITHUB_CREDENTIAL_LAYOUT=per-alias
 export PLOW_GITHUB_ACTIONS_SINCE=2026-01-01T00:00:00Z
-bash infra/lgtm/deploy.sh --github-only
+bash platform/enablement/deploy/legacy.sh --github-only
 ```
 
 Provision `github-read-plow` and `github-read-apparent` separately in `PLOW_GITHUB_CREDENTIAL_DIR`, each scoped to its corresponding repository under the `tryapparent` resource owner. Grant read access to Pull requests and Actions, with the automatic Metadata read permission. Keep the directory private.
@@ -76,10 +76,10 @@ After startup, verify a fresh GitHub `live` and `backfill` heartbeat for each co
 To roll back the worker, unset the enable flag for subsequent full deployments and stop just the service from the release directory with the same inputs.
 
 ```sh
-docker compose -p plow-grafana -f compose.yaml -f infra/lgtm/github.compose.yaml stop github-collector
+docker compose -p plow-grafana -f platform/legacy/compose.yaml -f platform/legacy/github.compose.yaml stop github-collector
 ```
 
-Retain `github-state`, the shared spool and Alloy storage for resume. Use the same overlay and `docker compose run --rm --no-deps github-collector --once` for a bounded run against an isolated state and spool.
+Retain `github-state`, the shared spool and Alloy storage for resume. Use the same overlay and `docker compose -f platform/legacy/compose.yaml -f platform/legacy/github.compose.yaml run --rm --no-deps github-collector --once` for a bounded run against an isolated state and spool.
 
 The [common Alloy configuration](../../alloy/config.txt) reads the GitHub spool and indexes records by source time when present, partitioned by UTC hour for late-arriving history. Records without a source anchor use Alloy’s observation time. Both producer clocks remain in each record. A separate receiver sends health reports to the [Collection Health dashboard](../../../dashboard/legacy/collection-health.md). [Alloy filelog settings](https://grafana.com/docs/alloy/latest/reference/components/otelcol/otelcol.receiver.filelog/) · [Loki ordering limits](https://grafana.com/docs/loki/latest/configure/)
 

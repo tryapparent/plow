@@ -83,7 +83,7 @@ In a private loopback candidate with a read-only provider log mount, `PLOW_T3_RE
 ```sh
 npm ci --ignore-scripts
 bash extract/enablement/verify.sh
-bash infra/lgtm/check.sh
+bash platform/enablement/legacy.sh
 ```
 
 The [Extract verification](enablement/verification.json) starts pinned Alloy and Loki in a dedicated loopback Compose project and uses a synthetic HTTP implementation of the Restate ingress contract. It exercises the CLI, retained replay and duplicate admission keys, live arrivals, malformed rows, missing clocks, native identity, parser errors and pagination. The separate legacy check exercises the existing downstream Grafana entry point. Platform verifies Restate durability and the assembled ETL path.
