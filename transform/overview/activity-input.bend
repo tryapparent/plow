@@ -25,7 +25,7 @@ def operation(+row: W.Value) -> S.Evidence:
 def ci_job(+row: W.Value) -> S.Evidence:
   +observed = clock(row,"observedMs")
   S.Evidence{"github_history","github_actions_job",W.field(row,"eventId"),"",
-    W.field(row,"runId"),"","",W.field(row,"conclusion"),clock(row,"timestampMs"),observed,
+    W.field(row,"runId"),"",W.field(row,"jobName"),W.field(row,"conclusion"),clock(row,"timestampMs"),observed,
     observed,clock(row,"createdMs"),clock(row,"startedMs"),clock(row,"completedMs"),
     W.field(row,"repository"),W.field(row,"attempt"),W.field(row,"headSha"),W.field(row,"jobId")}
 
