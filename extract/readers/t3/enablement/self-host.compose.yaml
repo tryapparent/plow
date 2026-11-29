@@ -1,0 +1,38 @@
+x-t3-capture: &t3-capture
+  image: plow-self-host-capture:local
+  pull_policy: build
+  build:
+    context: .
+    dockerfile: extract/readers/Dockerfile
+    target: capture
+  restart: unless-stopped
+  network_mode: ${PLOW_T3_NETWORK_MODE:-bridge}
+  environment:
+    PLOW_CAPTURE_SCOPE: ${PLOW_T3_SCOPE:-t3-local}
+    PLOW_CAPTURE_STATE: /state
+    PLOW_CAPTURE_SPOOL: /spool
+    PLOW_T3_ORIGIN: ${PLOW_T3_ORIGIN:-}
+    PLOW_T3_READ_TOKEN_FILE: ${PLOW_T3_READ_TOKEN_FILE:+/run/plow-t3-bearer}
+  volumes:
+    - spool:/spool
+    - t3-state:/state
+    - type: bind
+      source: ${PLOW_T3_READ_TOKEN_FILE:-/dev/null}
+      target: /run/plow-t3-bearer
+      read_only: true
+      bind:
+        create_host_path: false
+
+services:
+  t3-live:
+    <<: *t3-capture
+    profiles: [t3]
+    command: [node, extract/readers/t3/read.ts, --capture, live]
+
+  t3-backfill:
+    <<: *t3-capture
+    profiles: [t3-backfill]
+    command: [node, extract/readers/t3/read.ts, --capture, backfill]
+
+volumes:
+  t3-state:

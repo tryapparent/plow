@@ -46,6 +46,8 @@ Query the `codex_history` source for tool-call and result receipts with their na
 
 ### T3 Code
 
+If you run the root Compose stack, use its [T3 profiles](../platform/self-host/README.md#connect-t3-code) to connect directly to the existing self-hosted spool.
+
 Get the T3 orchestration origin and a read-scoped bearer file from the operator. Use an HTTPS origin reachable from the container. For T3 on the same Linux Docker host's IPv4 loopback, set `PLOW_T3_NETWORK_MODE=host` and use its `http://127.0.0.1:PORT` origin. Keep the token file private and readable by the capture container.
 
 ```bash
