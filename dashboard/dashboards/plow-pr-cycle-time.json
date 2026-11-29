@@ -15,23 +15,87 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Elapsed time from PR creation to merge, grouped by UTC merge day. p50, p90 and p95 use nearest rank. A day with zero measured merges has no percentile.",
+      "description": "Elapsed time from PR creation to merge, grouped by UTC merge day. p50, p90 and p95 use nearest rank. A day with zero measured merges has no percentile. Background bars show daily merge counts on the right axis.",
       "fieldConfig": {
         "defaults": {
           "min": 0,
           "unit": "ms",
-        "decimals": 1,
+          "decimals": 1,
           "custom": {
             "axisLabel": "Elapsed time",
-          "axisWidth": 92,
+            "axisWidth": 92,
             "drawStyle": "line",
             "lineWidth": 2,
             "pointSize": 5,
             "showPoints": "always",
-            "spanNulls": false
+            "spanNulls": false,
+            "fillOpacity": 45
           }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Merged PRs( \\(partial evidence\\))?$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A3B395"
+                }
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Pull requests"
+              },
+              {
+                "id": "custom.axisWidth",
+                "value": 92
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 27
+              },
+              {
+                "id": "custom.barAlignment",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisGridShow",
+                "value": false
+              },
+              {
+                "id": "custom.barWidthFactor",
+                "value": 0.68
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -42,7 +106,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#FFF4DF"
+                  "fixedColor": "#6D7FAA"
                 }
               }
             ]
@@ -57,18 +121,12 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#92A5D5"
+                  "fixedColor": "#828BAF"
                 }
               },
               {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    8,
-                    4
-                  ]
-                }
+                "id": "custom.fillBelowTo",
+                "value": "p50"
               }
             ]
           },
@@ -82,25 +140,31 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#C685C6"
+                  "fixedColor": "#9196AE"
                 }
               },
               {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    2,
-                    4
-                  ]
-                }
+                "id": "custom.fillBelowTo",
+                "value": "p90"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.axisLabel",
+                "value": ""
               }
             ]
           }
         ]
       },
       "gridPos": {
-        "h": 11,
+        "h": 15,
         "w": 24,
         "x": 0,
         "y": 0
@@ -114,68 +178,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "asc",
-          "hideZeros": false
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "editorMode": "code",
-          "format": "time_series",
-          "rawQuery": true,
-          "rawSql": "SELECT day_utc AS time, p50_ms::double precision AS \"p50\", p90_ms::double precision AS \"p90\",\n       p95_ms::double precision AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
-          "refId": "A"
-        }
-      ],
-      "title": "Open to merge",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "description": "Unique merged PRs with usable clocks across configured GitHub repositories. The current UTC day is in progress. Older source evidence can be incomplete.",
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "decimals": 0,
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#A3B395"
-          },
-          "custom": {
-            "axisLabel": "Pull requests",
-          "axisWidth": 92,
-            "drawStyle": "bars",
-            "lineWidth": 0,
-            "fillOpacity": 62,
-            "barAlignment": 0
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 24,
-        "x": 0,
-        "y": 11
-      },
-      "id": 2,
-      "options": {
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "asc",
+          "sort": "none",
           "hideZeros": false
         }
       },
@@ -189,10 +192,21 @@
           "format": "time_series",
           "rawQuery": true,
           "rawSql": "SELECT day_utc AS time, merged_count AS value,\n       CASE WHEN partial THEN 'Merged PRs (partial evidence)' ELSE 'Merged PRs' END AS metric\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day_utc AS time, p50_ms::double precision AS \"p50\", p90_ms::double precision AS \"p90\",\n       p95_ms::double precision AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
           "refId": "A"
         }
       ],
-      "title": "Daily merge count",
+      "title": "PR Cycle Time (opened -> merged)",
       "type": "timeseries"
     }
   ],
