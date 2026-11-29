@@ -5,7 +5,7 @@
       "id": "plow-theme",
       "name": "Plow dashboard theme",
       "entryPoint": "Open Overview with the Plow theme selected.",
-      "expectedResult": "Dashboard cards and the surrounding canvas use Ink in the Plow theme. The theme picker offers Plow and Grafana Dark, and older Light or System choices render with Plow.",
+      "expectedResult": "Dashboard cards, the canvas, the top bar, and the sidebar use Ink in the Plow theme. The theme picker offers Plow and Grafana Dark, and older Light or System choices render with Plow.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

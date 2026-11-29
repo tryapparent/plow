@@ -58,7 +58,7 @@ const theme = {
   name: 'Plow',
   colors: {
     mode: 'dark',
-    background: { canvas: ink, primary: '#241A12', secondary: '#292521', elevated: '#322D28' },
+    background: { canvas: ink, primary: ink, secondary: '#292521', elevated: '#322D28' },
     text: { primary: cream, secondary: '#E1CDB8', disabled: '#B9A18B', link: focus, maxContrast: '#FFFFFF' },
     border: { weak: '#FFF4DF26', medium: '#FFF4DF40', strong: '#FFF4DF66' },
     primary: {

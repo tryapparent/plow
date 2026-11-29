@@ -32,7 +32,7 @@ Open the [visual brand guide](brand/) for examples and downloadable wordmarks.
 
 Ink labels reach 5.16:1 on Meadow. Meadow reaches 3.56:1 on White, 3.26:1 on Original Cream, and 3.94:1 on Wet Earth for graphical accents. Original Cream reaches 12.85:1 on Wet Earth and 1.09:1 on White. Use Ink or Wet Earth where a meaningful edge needs contrast on a light surface. Plow chart component choices are open.
 
-Plow supports the dark dashboard theme. Use Ink as the main background and for dashboard cards and headers. Use lighter Ink tones for navigation, Original Cream for text, and Meadow for primary actions.
+Plow supports the dark dashboard theme. Use Ink for the canvas, dashboard cards, and top and side navigation. Use Original Cream for text and Meadow for primary actions.
 
 ### Baltic Light dashboard palette
 
