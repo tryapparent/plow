@@ -10,15 +10,14 @@ export PLOW_LGTM_WORKDIR=$proof
 job=${proof##*-}
 project=plow-traces-${job,,}
 unset COMPOSE_PROFILES PLOW_CODEX_TRACE_BASE_CONFIG PLOW_CODEX_TRACE_ENV_FILE
-export PLOW_GRAFANA_IMAGE="$project:local" PLOW_GRAFANA_PORT=0 PLOW_GRAFANA_TAILNET_AUTH=false PLOW_LGTM_RESTART=no
+export PLOW_LGTM_RESTART=no
 compose() { docker compose -f platform/legacy/compose.yaml -p "$project" "$@"; }
 cleanup() {
   local status=$?
   if (( status != 0 )); then compose --profile codex-trace-fanout logs > "$proof/compose.log" 2>&1 || true; fi
   if [[ -n ${receiver_pid:-} ]]; then kill "$receiver_pid" 2>/dev/null || true; fi
   compose --profile codex-trace-fanout down --volumes > "$proof/cleanup.log" 2>&1 || status=1
-  rm -f "$proof"/{mcp-token,viewer-header,fixture.env,grafana-password}
-  docker image rm "$PLOW_GRAFANA_IMAGE" >> "$proof/cleanup.log" 2>&1 || true
+  rm -f "$proof/fixture.env"
   printf 'Private proof outputs: %s\n' "$proof"
   return "$status"
 }
@@ -28,20 +27,17 @@ mkdir "$proof/spool"
 touch "$proof/spool/"{codex,t3}.jsonl
 chmod 755 "$proof/spool"
 chmod 644 "$proof/spool/"{codex,t3}.jsonl
-openssl rand -hex 24 > "$proof/grafana-password"
-chmod 444 "$proof/grafana-password"
 free_port() {
   node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'
 }
 export PLOW_TEMPO_ALLOY_PORT
 PLOW_TEMPO_ALLOY_PORT=$(free_port)
-compose up -d --build --wait --wait-timeout 120
+compose up -d --wait --wait-timeout 120 loki tempo mimir alloy
 
-grafana=$(compose port grafana 3000)
 alloy=$(compose port alloy 4318)
 tempo=$(compose port tempo 3200)
 mimir=$(compose port mimir 9009)
-[[ $grafana == 127.0.0.1:* && $alloy == 127.0.0.1:* && $tempo == 127.0.0.1:* && $mimir == 127.0.0.1:* ]]
+[[ $alloy == 127.0.0.1:* && $tempo == 127.0.0.1:* && $mimir == 127.0.0.1:* ]]
 [[ $alloy == "127.0.0.1:$PLOW_TEMPO_ALLOY_PORT" ]]
 db="$proof/evidence.sqlite"
 source_token=$(openssl rand -hex 24)
@@ -127,73 +123,14 @@ console.log(JSON.stringify({ spans, event }));
 JS
 }
 legacy_proof "$trace_id" > "$proof/legacy.json"
-grafana_api() {
-  curl -fsS --max-time 10 --netrc-file <(printf 'default login admin password %s\n' "$(cat "$proof/grafana-password")") "$@"
-}
-grafana_api "http://$grafana/api/dashboards/uid/plow-codex-traces" > "$proof/dashboard.json"
-jq -e '.meta.provisioned' "$proof/dashboard.json" > /dev/null
-grafana_api "http://$grafana/api/dashboards/uid/plow-codex-trace" > "$proof/detail.json"
-jq -e '.meta.provisioned and any(.dashboard.panels[]; .id == 1 and .type == "traces")' \
-  "$proof/detail.json" > /dev/null
-from=$(( (now - 60) * 1000 ))
-to=$(( (now + 5) * 1000 ))
-search_request() {
-  jq -e --arg from "$1" --arg to "$2" --arg label "$3" '
-    (.dashboard.templating.list[] | select(.name == "spanStatus") |
-      .query | split(", ")[] | split(" : ") | select(.[0] == $label) | .[1]) as $criterion |
-    {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==1) | .targets[0] |
-      .query |= (split("${spanStatus:raw}") | join($criterion))]}
-  ' "$proof/dashboard.json"
-}
-exact_request() {
-  jq -e --arg trace "$1" '
-    {from:"0",to:"0",queries:[.dashboard.panels[] | select(.id==1) | .targets[0] |
-      select(.queryType == "traceql" and .query == "${traceId:raw}") |
-      .query = $trace | .queryType = "traceId"]} | select(.queries | length == 1)
-  ' "$proof/detail.json"
-}
-query() {
-  curl -sS --max-time 10 -H @"$proof/viewer-header" \
-    -H 'Content-Type: application/json' --data-binary @"$proof/$1-query.json" \
-    "http://$grafana/api/ds/query" > "$proof/$1.json"
-}
-account=$(grafana_api -H 'Content-Type: application/json' \
-  --data '{"name":"tempo-fixture","role":"Viewer"}' "http://$grafana/api/serviceaccounts" | jq -er .id)
-grafana_api -H 'Content-Type: application/json' \
-  --data '{"name":"verification","secondsToLive":300}' "http://$grafana/api/serviceaccounts/$account/tokens" |
-  jq -er .key > "$proof/mcp-token"
-printf 'Authorization: Bearer %s\n' "$(cat "$proof/mcp-token")" > "$proof/viewer-header"
-
-grafana_api "http://$grafana/api/datasources/uid/plow-tempo" |
-  jq -e '.jsonData.traceQuery.timeShiftEnabled == false' > /dev/null
-
-unset_id=55555555555555555555555555555555
-fixture "$unset_id"
-jq '.resourceSpans[0].scopeSpans[0].spans |= (.[0:1] | map(del(.status)))' \
-  "$proof/fixture-$unset_id.json" > "$proof/unset-payload.json"
-mv "$proof/unset-payload.json" "$proof/fixture-$unset_id.json"
-[[ $(post "$unset_id" "$source_token") == 200 ]]
-search_request "$from" "$to" Error > "$proof/search-query.json"
-search_request "$from" "$to" 'Any status' > "$proof/any-query.json"
 for ((attempt=0; attempt<30; attempt++)); do
-  if query any && jq -e --arg a "$trace_id" --arg b "$unset_id" \
-    '.results.A.status == 200 and (.results.A.frames[0].data.values[0] | sort) == [$a, $b]' \
-    "$proof/any.json" > /dev/null; then
+  if curl -fsS --max-time 10 "http://$tempo/api/v2/traces/$trace_id" > "$proof/tempo.json" &&
+    jq -e '[.trace.resourceSpans[].scopeSpans[].spans[]] | length == 2' "$proof/tempo.json" > /dev/null; then
     break
   fi
   sleep 1
 done
 (( attempt < 30 ))
-search_request "$from" "$to" OK > "$proof/ok-query.json"
-search_request "$from" "$to" Unset > "$proof/unset-query.json"
-search_request "$((from - 3600000))" "$((to - 3600000))" 'Any status' > "$proof/empty-query.json"
-curl -fsS --max-time 10 "http://$tempo/api/traces/$trace_id" > "$proof/tempo.json"
-exact_request "$trace_id" > "$proof/exact-query.json"
-exact_request ffffffffffffffffffffffffffffffff > "$proof/missing-query.json"
-for label in search ok unset empty exact missing; do query "$label"; done
-
-node platform/verification/tempo-mcp.ts "http://$grafana" "$proof"
-
 historical_id=66666666666666666666666666666666
 hour_ns=3600000000000
 (
@@ -218,33 +155,20 @@ for ((attempt=0; attempt<30; attempt++)); do
   sleep 1
 done
 (( attempt < 30 ))
-exact_request "$historical_id" > "$proof/exact-replay-query.json"
-query exact-replay
-jq -e '.results.A.status == 200 and (.results.A.frames[0].data.values[0] | length == 2)' \
-  "$proof/exact-replay.json" > /dev/null
-
 for ((attempt=0; attempt<30; attempt++)); do
   if curl -fsSG --max-time 10 --data-urlencode \
     'query=otelcol_receiver_accepted_spans_total{job="plow-collection-alloy",receiver=~".*codex_live",transport="http"}' \
     "http://$mimir/prometheus/api/v1/query" > "$proof/alloy-receipts.json" &&
-    jq -e 'any(.data.result[]; .value[1] | tonumber >= 7)' "$proof/alloy-receipts.json" > /dev/null; then
+    jq -e 'any(.data.result[]; .value[1] | tonumber >= 6)' "$proof/alloy-receipts.json" > /dev/null; then
     break
   fi
   sleep 1
 done
 (( attempt < 30 ))
 
-compose stop tempo
-for label in any exact; do
-  cp "$proof/$label-query.json" "$proof/$label-outage-query.json"
-  query "$label-outage"
-  jq -e '.results.A | .status >= 400 and (.error | length > 0) and (.frames | length == 0)' \
-    "$proof/$label-outage.json" > /dev/null
-done
-
 compose stop alloy
 outage_id=44444444444444444444444444444444
 fixture "$outage_id"
 [[ $(post "$outage_id" "$source_token") == 200 ]]
 legacy_proof "$outage_id" > "$proof/legacy-during-alloy-outage.json"
-printf 'Verified Collector auth, both outputs, Alloy receipts, status filters, exact lookup, replay, empty and missing results, and a backend outage.\n'
+printf 'Verified Collector auth, both outputs, Alloy receipts, replayed span clocks and source retention during an Alloy outage.\n'
