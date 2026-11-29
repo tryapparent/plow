@@ -18,7 +18,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-node extract/readers/fixture.ts "$PLOW_LGTM_WORKDIR"
+node extract/enablement/fixtures/fixture.ts "$PLOW_LGTM_WORKDIR"
 compose config -q
 compose run --rm --no-deps alloy validate --stability.level=public-preview /etc/alloy/config.alloy
 compose up -d --build --wait --wait-timeout 90 loki tempo mimir alloy

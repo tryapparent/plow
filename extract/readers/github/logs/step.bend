@@ -1,5 +1,5 @@
 import Base
-import ../readers/github/evidence.bend as E
+import ../evidence.bend as E
 
 def word(value: String) -> Bool:
   E.safe_atom(value, 256n, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.+/=:,")

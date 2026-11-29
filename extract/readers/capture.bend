@@ -1,8 +1,8 @@
 import Base
 import ./project.bend as P
-import ./turn.bend as T
-import ./history.bend as H
-import ./thread.bend as Thread
+import ./t3/policy/turn.bend as T
+import ./t3/policy/history.bend as H
+import ./t3/policy/thread.bend as Thread
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as J
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 

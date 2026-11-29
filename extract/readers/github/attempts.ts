@@ -1,4 +1,4 @@
-import { archiveSteps, shellBlock } from "../../github/archive.ts";
+import { archiveSteps, shellBlock } from "./logs/archive.ts";
 import { clock, count, id, object, rows, seconds, SourceError, text, u32 } from "./http.ts";
 import type { Reply, Row } from "./http.ts";
 

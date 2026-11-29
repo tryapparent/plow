@@ -12,7 +12,7 @@ PLOW_CAPTURE_IMAGE=${PLOW_CAPTURE_IMAGE,,}
 export PLOW_CODEX_SCOPE=fixture-packaged
 export PLOW_CODEX_SESSIONS="$PLOW_LGTM_WORKDIR/rollouts"
 mkdir "$PLOW_CODEX_SESSIONS"
-cp extract/readers/fixtures/codex.jsonl "$PLOW_CODEX_SESSIONS/rollout-fixture.jsonl"
+cp extract/enablement/fixtures/codex.jsonl "$PLOW_CODEX_SESSIONS/rollout-fixture.jsonl"
 mkdir "$PLOW_T3_PROVIDER_LOGS"
 job=${PLOW_LGTM_WORKDIR##*-}
 compose() { docker compose -f platform/legacy/compose.yaml -p "plow-extract-${job,,}" "$@"; }
@@ -26,7 +26,7 @@ cleanup() {
   docker image rm "$PLOW_CAPTURE_IMAGE" >> "$PLOW_LGTM_WORKDIR/cleanup.log" 2>&1 || true
 }
 trap cleanup EXIT
-node extract/readers/fixture.ts "$PLOW_LGTM_WORKDIR"
+node extract/enablement/fixtures/fixture.ts "$PLOW_LGTM_WORKDIR"
 compose config -q
 compose up --no-deps -d loki alloy
 before=$(compose ps -q loki alloy)
