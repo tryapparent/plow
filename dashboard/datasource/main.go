@@ -42,18 +42,21 @@ var (
 )
 
 type datasource struct {
-	loki          lokiClient
-	tempo         *url.URL
-	policy        string
-	activityCache activityCache
-	summaries     *activitySummaries
+	loki            lokiClient
+	tempo           *url.URL
+	tempoIngest     *url.URL
+	threadTraceGate chan struct{}
+	policy          string
+	activityCache   activityCache
+	summaries       *activitySummaries
 }
 
 func newDatasource(_ context.Context, settings backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
 	var config struct {
-		LokiURL    string `json:"lokiUrl"`
-		LokiTenant string `json:"lokiTenant"`
-		TempoURL   string `json:"tempoUrl"`
+		LokiURL        string `json:"lokiUrl"`
+		LokiTenant     string `json:"lokiTenant"`
+		TempoURL       string `json:"tempoUrl"`
+		TempoIngestURL string `json:"tempoIngestUrl"`
 	}
 	if err := json.Unmarshal(settings.JSONData, &config); err != nil {
 		return nil, errors.New("Invalid Plow datasource settings")
@@ -76,6 +79,15 @@ func newDatasource(_ context.Context, settings backend.DataSourceInstanceSetting
 		}
 		tempo = tempo.JoinPath("api", "search")
 	}
+	var tempoIngest *url.URL
+	if config.TempoIngestURL != "" {
+		tempoIngest, err = url.Parse(config.TempoIngestURL)
+		if err != nil || (tempoIngest.Scheme != "http" && tempoIngest.Scheme != "https") || tempoIngest.Hostname() == "" ||
+			tempoIngest.User != nil || tempoIngest.RawQuery != "" || tempoIngest.ForceQuery || tempoIngest.Fragment != "" {
+			return nil, errors.New("Configure tempoIngestUrl as an HTTP or HTTPS base URL")
+		}
+		tempoIngest = tempoIngest.JoinPath("v1", "traces")
+	}
 	token := settings.DecryptedSecureJSONData["lokiBearerToken"]
 	if len(token) > 4096 || strings.ContainsAny(token, "\r\n") {
 		return nil, errors.New("Invalid Loki bearer token setting")
@@ -97,9 +109,11 @@ func newDatasource(_ context.Context, settings backend.DataSourceInstanceSetting
 				},
 			},
 		},
-		tempo:         tempo,
-		policy:        policy,
-		activityCache: activityCache{gate: make(chan struct{}, 1)},
+		tempo:           tempo,
+		tempoIngest:     tempoIngest,
+		threadTraceGate: make(chan struct{}, 1),
+		policy:          policy,
+		activityCache:   activityCache{gate: make(chan struct{}, 1)},
 	}
 	if os.Getenv("PLOW_ACTIVITY_SUMMARIES") == "1" {
 		client := ds.loki
@@ -141,6 +155,7 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 		ActivityView string `json:"activityView"`
 		Range        string `json:"range"`
 		Operation    string `json:"operation"`
+		ThreadID     string `json:"threadId"`
 	}
 	if len(query.JSON) > 8<<10 || json.Unmarshal(query.JSON, &model) != nil {
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Invalid Plow query")
@@ -149,7 +164,7 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 	if model.History == "1" {
 		validID = len(model.RunID) <= 512 && historyID.MatchString(model.RunID)
 	}
-	if model.ActivityView == "" && model.View != "fileReads" && !validID {
+	if model.ActivityView == "" && model.View != "fileReads" && model.View != "threadTrace" && !validID {
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Enter a valid run ID")
 	}
 
@@ -158,6 +173,9 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Select a valid time range of at most 7 days")
 	}
 
+	if model.View == "threadTrace" {
+		return ds.threadDetail(ctx, window, model.ThreadID)
+	}
 	if model.View == "fileReads" {
 		return ds.fileReads(ctx, window)
 	}

@@ -42,6 +42,13 @@
       "entryPoint": "Publish a Transform overview snapshot from bounded T3 activity and version 2 stock shell observations.",
       "expectedResult": "Read provider run share, measured command and tool minutes and CI job phases by collected job name, and active threads with observed phase clocks.",
       "verification": "transform/enablement/verification.json"
+    },
+    {
+      "id": "thread-trace",
+      "name": "Waterfall for one thread",
+      "entryPoint": "Open Thread Details for a scoped T3 thread and select a time range.",
+      "expectedResult": "Measured runs, commands, and exactly linked GitHub Actions intervals retain their source clocks and ancestry without filling gaps in the evidence.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }
