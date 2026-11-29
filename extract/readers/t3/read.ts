@@ -6,6 +6,7 @@ import { buildPolicy, loadPolicy } from "../../../tooling/bend.ts";
 import { archived, bindings, list, missing, ms, object, read, repair, source, sourceURL, SourceError, text, timestamp,
   type Binding, type HistoryPolicy } from "./history.ts";
 import { stageThreadObservations, type ThreadObservationPolicy } from "./observations.ts";
+import { historyReceipts } from "./receipts.ts";
 
 type Run = { $: "T3Run"; owner: string; id: string; started: string; completed: string; provider: string };
 type Policy = { t3_run(thread: string, requested: string, refs: List<Binding>, runs: List<Run>): string };
@@ -104,6 +105,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
   const policy = await capturePolicy(stateDir) as Capture;
   const statePath = join(stateDir, "t3-" + scope + "-" + lane + ".json");
   const state = resume<State>(statePath, { last: 0, oldest: 0, count: 0, marks: {} });
+  const receipts = historyReceipts(join(stateDir, "t3-" + scope + "-receipts.sqlite"), join(spool, "t3"), scope);
   Object.setPrototypeOf(state.marks, null);
   do {
     const observed = Date.now();
@@ -113,6 +115,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
     let reason = "";
     let status = "retrying";
     try {
+      receipts.stage(lane, []);
       const token = readFileSync(tokenFile, "utf8").trim();
       const inventory = await Promise.allSettled([
         source(sourceURL("/api/orchestration/shell", origin), token, 64 << 20, "GET", 15_000)
@@ -158,7 +161,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
             const rows = await repair(policy, scope, thread, observed, missingRuns, since => read(origin, token, thread, since), headRuns);
             for (const row of rows) result.lines.push(row);
           }
-          publish(join(spool, "t3"), scope + "-" + lane, result.lines, 128);
+          const written = receipts.stage(lane, result.lines);
           const oldest = old?.oldest && result.oldest ? Math.min(old.oldest, result.oldest) : old?.oldest || result.oldest;
           state.marks[thread] = {
             revision: cursor && old ? old.revision : revision,
@@ -168,7 +171,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
             ...(backfill && result.next ? { headRuns, missingRuns } : {}),
           };
           if (oldest) state.oldest = Math.min(state.oldest || oldest, oldest);
-          state.count += result.lines.length;
+          state.count += written;
           state.lastRead = observed;
           scanned += Number(!state.marks[thread].cursor && state.marks[thread].revision === revision);
           checkpoint(statePath, state);

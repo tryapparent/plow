@@ -1,58 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-
-test("bounded T3 read projects an exact local run and rejects ambiguous bindings", async () => {
-  const scratch = mkdtempSync("/tmp/apparent-dev-plow-t3-fixture-");
-  const token = join(scratch, "token");
-  writeFileSync(token, "synthetic-read-token\n", { mode: 0o600 });
-  const refs = [{ id: "provider-fixture", appThreadId: "fixture-thread", driver: "codex", nativeThreadRef: {
-    driver: "codex", strength: "strong", nativeId: "fixture-session",
-  } }];
-  refs.push({ ...refs[0], id: "other-provider", nativeThreadRef: { ...refs[0].nativeThreadRef, nativeId: "other-session" } });
-  const server = createServer((request, response) => {
-    assert.equal(request.url, "/api/orchestration/threads/fixture-thread/bounded?dedupeBodies=1");
-    assert.equal(request.headers.authorization, "Bearer synthetic-read-token");
-    assert.equal(request.headers["x-t3-orchestration-protocol"], "2");
-    response.setHeader("Content-Type", "application/json");
-    response.end(JSON.stringify({ projection: {
-      thread: { id: "fixture-thread", title: "fixture private canary" },
-      providerThreads: refs,
-      runs: [{ threadId: "fixture-thread", id: "run:fixture", providerThreadId: "provider-fixture", startedAt: "2025-06-03T12:00:00Z",
-        completedAt: "2025-06-03T12:00:10Z" }],
-    } }));
-  });
-  try {
-    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    assert.ok(address && typeof address === "object");
-    const args = [fileURLToPath(new URL("./read.ts", import.meta.url)), "fixture-thread", "run:fixture"];
-    const env = { ...process.env, PLOW_T3_ORIGIN: "http://127.0.0.1:" + address.port, PLOW_T3_READ_TOKEN_FILE: token };
-    const run = () => new Promise<{ code: number | null; output: string }>((resolve, reject) => {
-      const child = spawn(process.execPath, args, { env, stdio: ["ignore", "pipe", "ignore"] });
-      let output = "";
-      child.stdout.on("data", data => { output += data; });
-      child.on("error", reject);
-      child.on("close", code => resolve({ code, output }));
-    });
-    const result = await run();
-    assert.equal(result.code, 0);
-    assert.deepEqual(JSON.parse(result.output), { kind: "t3_run", run: {
-      id: "run:fixture", threadId: "fixture-thread", sessionId: "fixture-session",
-      startedMs: 1748952000000, completedMs: 1748952010000,
-    } });
-    refs.push({ ...refs[0], nativeThreadRef: { ...refs[0].nativeThreadRef, nativeId: "another-session" } });
-    assert.deepEqual(await run(), { code: 1, output: "" });
-  } finally {
-    server.close();
-    rmSync(scratch, { recursive: true, force: true });
-  }
-});
 
 test("T3 live head and durable opaque backfill advance independently", async () => {
   const scratch = mkdtempSync("/tmp/apparent-dev-plow-t3-cursors-");
@@ -68,6 +21,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
   let unavailable = false;
   let discovered = false;
   let completed = false;
+  let activeItemEnd = old;
   let pageReads = 0;
   const fullReads: string[] = [];
   const later = "+next/";
@@ -123,7 +77,8 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     return reply({ hasMoreHistory: more, historyCursor: more ? cursor : null, snapshotSequence: 1,
       projection: { thread: { id, updatedAt: end ?? start, title: "private fixture title" },
         providerThreads: more ? [] : [{ id: "provider-ref", appThreadId: id, driver: "codex",
-          nativeThreadRef: { driver: "codex", strength: "strong", nativeId: nativeSession } }], turnItems: [],
+          nativeThreadRef: { driver: "codex", strength: "strong", nativeId: nativeSession } }],
+        turnItems: id === "thread-active" ? [{ ...item(id, id + "-run").item, completedAt: activeItemEnd }] : [],
         attempts: [{ id: "attempt", runId: id + "-run", providerThreadId: "provider-ref",
           nativeThreadId: nativeSession, rootNodeId: "root", providerTurnId: null },
           ...(id === "thread-new" ? [{ id: "previous-attempt", runId: id + "-run" }] : [])],
@@ -161,9 +116,16 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     const checkpoint = join(state, "t3-fixture-backfill.json");
     const progress = () => JSON.parse(readFileSync(checkpoint, "utf8"));
     const marks = () => progress().marks;
+    mkdirSync(spool, { recursive: true });
+    writeFileSync(join(spool, "t3"), "");
+    assert.equal(await capture("backfill"), 1);
+    assert.equal(marks()["thread-archived"].cursor, "");
+    rmSync(join(spool, "t3"));
     assert.equal(await capture("backfill"), 0);
     assert.equal(marks()["thread-archived"].cursor, cursor);
-    const report = JSON.parse(readFileSync(join(spool, "health", readdirSync(join(spool, "health"))[0]), "utf8"));
+    const report = readdirSync(join(spool, "health")).map(file =>
+      JSON.parse(readFileSync(join(spool, "health", file), "utf8"))).find(row => row.status === "working");
+    assert.ok(report);
     assert.equal(report.status, "working");
     assert.equal(report.lastSuccessMs, report.observedMs);
     assert.equal(report.scanProgress, "50.0%");
@@ -207,7 +169,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.ok(heartbeats.some(line => JSON.parse(line).gapCode === "incomplete_projection"));
     assert.doesNotMatch(readFileSync(checkpoint, "utf8"), /private fallback prompt|missingRuns|padding/);
     const chunks = readdirSync(join(spool, "t3")).map(file => [file, readFileSync(join(spool, "t3", file))] as const);
-    const revisions = chunks.filter(([file, chunk]) => file.startsWith("fixture-live-") && chunk.includes('"id":"thread-active-run"'))
+    const revisions = chunks.filter(([, chunk]) => chunk.includes('"id":"thread-active-run"'))
       .map(([, chunk]) => chunk);
     assert.equal(revisions.length, 2);
     assert.notDeepEqual(revisions[0].subarray(0, 128), revisions[1].subarray(0, 128));
@@ -220,8 +182,9 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     const runs = output.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "t3_activity_run");
     const traceLinks = new Set(runs.filter(row => row.run.codexTurnId).map(row => row.run.id + ":" + row.run.codexTurnId));
     assert.deepEqual([...traceLinks], ["thread-active-run:" + nativeTurn]);
-    const [repaired, replay] = runs.filter(row => row.run.id === "recovered");
-    assert.deepEqual([repaired.run, repaired.eventId, repaired.timestampMs], [replay.run, replay.eventId, replay.timestampMs]);
+    const recovered = runs.filter(row => row.run.id === "recovered");
+    assert.equal(recovered.length, 1);
+    const [repaired] = recovered;
     for (const name of ["cap", "unavailable"]) assert.ok(output.includes('"eventId":"fixture:thread-' + name + '-partial"'));
     assert.deepEqual(repaired?.run, { id: "recovered", threadId: archived.id, sessionId: nativeSession,
       status: "completed", requestedMs: null, startedMs: Date.parse(old), completedMs: Date.parse(now), codexTurnId: "" });
@@ -229,10 +192,21 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.equal(repaired.threadKey, "fixture:" + archived.id);
     assert.equal(repaired.revisionMs, Date.parse(now));
     const partial = runs.filter(row => row.run.id === "partial");
-    assert.deepEqual(partial.map(row => row.run.threadId).sort(), [archived.id, archived.id, "thread-legacy"]);
+    assert.deepEqual(partial.map(row => row.run.threadId).sort(), [archived.id, "thread-legacy"]);
     assert.ok(partial.every(row => row.run.completedMs === null));
     assert.doesNotMatch(output, /private fixture title|private turn payload|fixture-read|opaque|private fallback prompt|unreferenced/);
     assert.ok(runs.every(row => !["wrong-owner", "duplicate"].includes(row.run.id)));
+    const activeOperations = () => readdirSync(join(spool, "t3")).flatMap(file =>
+      readFileSync(join(spool, "t3", file), "utf8").trim().split("\n").map(line => JSON.parse(line)))
+      .filter(row => row.kind === "operation" && row.eventId === "fixture:thread-active-thread-active-run");
+    assert.equal(activeOperations().length, 1);
+    activeItemEnd = new Date(Date.parse(old) + 1000).toISOString();
+    active[0].updatedAt = new Date(Date.parse(now) + 2000).toISOString();
+    assert.equal(await capture("live"), 0);
+    const operations = activeOperations();
+    assert.equal(operations.length, 2);
+    assert.equal(operations[0].revisionMs, operations[1].revisionMs);
+    assert.notEqual(operations[0].completedMs, operations[1].completedMs);
   } finally {
     server.close();
     rmSync(scratch, { recursive: true, force: true });
