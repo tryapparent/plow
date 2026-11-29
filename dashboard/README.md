@@ -59,6 +59,8 @@ The theme picker offers Plow and Grafana Dark. Older Light and System choices re
 
 The **Command breakdown** table shows the published ranking directly on Overview, with runtime bars, execution counts, affected threads, and coverage. It reads the newest ranking at or before the overview cutoff. Select a category to open invocations pinned to that ranking. The table and ranked command tiles use the same prepared invocation runtimes. The Runtime breakdown table retains the disjoint overview command total.
 
+In **Runtime breakdown**, **Command runtime by classification** shows the classifications used in Thread Details. It reads the structured classification when present and recognizes earlier classified trace labels. Measured commands and estimated parts have separate runtime and count columns. The selected Overview snapshot limits the calculation to the portion covered by the current thread-trace publication. Plans contribute their classified parts once and parallel parts contribute their overlapping command time.
+
 Use **Runtime ranking** for prepared category counts and individual invocations from PostgreSQL. Its top three categories are ordered by measured runtime.
 
 ### Verify the overview

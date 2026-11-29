@@ -87,6 +87,11 @@
       "fixture": "dashboard/README.md#plow-health"
     },
     {
+      "name": "Classified command runtime in Runtime breakdown",
+      "command": "bash dashboard/enablement/verify.sh",
+      "evidence": "Run the provisioned Viewer query for snapshot 63. Check structured and legacy classifications, clipping to the trace cutoff, measured and estimated timing columns, and both parts of a parallel plan. Confirm the plan parent is counted once through its parts. An earlier snapshot outside trace coverage and a CI-only selection return no command rows."
+    },
+    {
       "name": "Published T3, Codex and GitHub Actions spans in Tempo",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
       "evidence": "Publish synthetic T3, Codex and GitHub Actions evidence across two UTC hours via Restate. Verify the three collected sources and Transform estimates in the PostgreSQL read views, then stop Loki. A Grafana Viewer still resolves the scoped thread to a reproducible native Tempo trace. Check the cutoff and the T3 cargo test execution nested under the matching Codex call despite another overlapping call with different input. Zoom into the end of a matched T3 execution and check that its earlier Codex parent remains in the tree. Check that one Codex envelope can parent two distinct fingerprint-matched commands. Check that ambiguous, timing-only and partially overlapping commands remain under the agent run. Replay timing-only and enriched evidence together and verify one span per execution with its original clocks and input. Check the estimated timing of sequential and overlapping pipeline child spans. Check classified Codex labels, exact CI ancestry and GitHub log URLs. Unrelated heads, reruns, disputed attempts and unlinked sessions stay out of the trace. Check run-end and human-input markers, gap labels for human input and T3 notification, an unknown gap with later human steering, unknown timing and the missing-thread state. Exercise the title picker and expand the Codex call and its child command attributes in Plow and Dark.",
