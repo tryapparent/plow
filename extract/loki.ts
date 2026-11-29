@@ -178,23 +178,15 @@ export function readOverview(input: Window & { threadObservationStartNs: string 
   return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit, ciJobSelection);
 }
 
-export async function readThreadTraces(input: Window, endpoint: LokiEndpoint) {
+export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoint) {
   const [start, end] = interval(input);
-  const slice = 21_600_000_000_000n;
-  const evidence: Evidence[] = [];
-  let partial = false;
-  let t3Partial = false;
-  let ciPartial = false;
+  const hour = 3_600_000_000_000n;
   for (let from = start; from < end;) {
-    const to = from + slice < end ? from + slice : end;
-    const result = await readThreadTraceSlice({ startNs: String(from), endNs: String(to) }, endpoint);
-    for (const row of result.evidence) evidence.push(row);
-    partial ||= result.partial;
-    t3Partial ||= result.t3Partial;
-    ciPartial ||= result.ciPartial;
+    const boundary = (from / hour + 1n) * hour;
+    const to = boundary < end ? boundary : end;
+    yield await readThreadTraceSlice({ startNs: String(from), endNs: String(to) }, endpoint);
     from = to;
   }
-  return { evidence, partial, t3Partial, ciPartial };
 }
 
 async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, splits = 2):
@@ -224,7 +216,8 @@ async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
     '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""');
   const ciPartial = links.partial || github.partial;
   return {
-    evidence: [...activity.evidence, ...commands.evidence, ...links.evidence, ...github.evidence, ...codex.evidence],
+    evidence: [activity, commands, links, github, codex].flatMap(({ evidence }) =>
+      evidence.map(({ reference, record }) => ({ reference, record }))),
     partial: activity.partial || commands.partial || ciPartial || codex.partial,
     t3Partial: activity.partial,
     ciPartial,
