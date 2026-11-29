@@ -181,9 +181,8 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
   match input:
     case V.Input{rows,index,_,_,_,_}: P.calls(rows,index,from,to)
 
-def prepare_codex(native: List<&2,W.InputRow>, +from: Nat, +to: Nat) -> List<&2,P.Call>:
-  pair_codex(V.index_rows(native,from,to,
-    V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}),from,to)
+def empty_codex() -> V.Input:
+  V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
 
 def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,ThreadTrace>) -> List<&2,ThreadTrace>:
   match rows:

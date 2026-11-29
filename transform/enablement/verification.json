@@ -40,7 +40,7 @@
     {
       "name": "Codex tool call details in the prepared waterfall",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "expectedResult": "The prepared spans retain tool names and safe input on paired requests. Shell commands with recognized input receive an action label, empty stdin polling is labeled as a wait, and old timing-only records still produce Codex tool call spans. Replaying matching old and enriched requests yields one measured span."
+      "expectedResult": "Hourly streaming and the one-shot CLI return identical publications for evidence spanning two UTC hours. A stream without the completion frame emits no publication. The prepared spans retain tool names and safe input on paired requests. Shell commands with recognized input receive an action label, empty stdin polling is labeled as a wait, and old timing-only records still produce Codex tool call spans. Replaying matching old and enriched requests yields one measured span."
     }
   ]
 }

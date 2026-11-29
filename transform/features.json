@@ -26,7 +26,7 @@
       "id": "thread-trace",
       "name": "Waterfall for one thread",
       "entryPoint": "Publish prepared intervals for scoped T3 threads from the bounded evidence scan.",
-      "expectedResult": "Measured T3 runs and commands, paired Codex tool calls and exactly linked GitHub Actions intervals retain their clocks, ancestry and uncertainty. Codex calls show their observed tool name and retained input, with action labels where the evidence supports them. Inter-run gaps show the trigger when source evidence identifies it.",
+      "expectedResult": "Measured T3 runs and commands, paired Codex tool calls and exactly linked GitHub Actions intervals retain their clocks, ancestry and uncertainty across hourly evidence batches. Codex calls show their observed tool name and retained input, with action labels where the evidence supports them. Inter-run gaps show the trigger when source evidence identifies it.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]
