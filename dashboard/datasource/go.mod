@@ -1,4 +1,4 @@
-module plow-agent-observability-datasource
+module plow-thread-trace-datasource
 
 go 1.26.5
 

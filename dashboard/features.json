@@ -2,34 +2,6 @@
   "stream": "Dashboard",
   "features": [
     {
-      "id": "activity",
-      "name": "Activity",
-      "entryPoint": "Open Activity and select Last 24h or Last 7 days.",
-      "expectedResult": "See where agent time went, source coverage and links to run and trace detail.",
-      "verification": "dashboard/legacy/README.md#activity"
-    },
-    {
-      "id": "historical-runs",
-      "name": "Historical Runs",
-      "entryPoint": "Open Historical Runs and enter a run ID within its time range.",
-      "expectedResult": "Switch between intervals, findings and coverage for the selected run.",
-      "verification": "dashboard/legacy/README.md"
-    },
-    {
-      "id": "collection-health",
-      "name": "Collection Health",
-      "entryPoint": "Open Collection Health from Activity.",
-      "expectedResult": "See whether collection is active and where source coverage has gaps.",
-      "verification": "dashboard/legacy/collection-health.md"
-    },
-    {
-      "id": "codex-traces",
-      "name": "Plow Codex traces",
-      "entryPoint": "Open Plow Codex traces from Activity or Starred.",
-      "expectedResult": "Find a trace in the selected time range and open its span details.",
-      "verification": "dashboard/legacy/traces.md"
-    },
-    {
       "id": "runtime-ranking",
       "name": "Runtime Ranking",
       "entryPoint": "Open Runtime Ranking in the ETL candidate and select a category, then an invocation.",
@@ -44,13 +16,6 @@
       "verification": "dashboard/README.md#grafana-mcp"
     },
     {
-      "id": "github-ci-step-details",
-      "name": "GitHub Actions step drill-down",
-      "entryPoint": "Open Linked CI timeline in Activity and select a step.",
-      "expectedResult": "See the measured GitHub step interval and open the runner log on GitHub.",
-      "verification": "dashboard/enablement/verification.json"
-    },
-    {
       "id": "private-viewer-access",
       "name": "Private Grafana Viewer access",
       "entryPoint": "Open the protected Grafana dashboard through the existing Access or Tailscale endpoint.",
@@ -60,7 +25,7 @@
     {
       "id": "etl-overview",
       "name": "Plow overview",
-      "entryPoint": "Open Plow overview at the default Last 24 hours and adjust the range to inspect provider-share history. Open Activity for linked CI steps or Runtime ranking for invocation detail.",
+      "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect provider-share history. Open Runtime ranking for invocation detail.",
       "expectedResult": "Compare active-thread phase percentages with their matching colors and intervals in the timeline. See provider run share over time, 24-hour measured runtime with command categories and CI job phases inside the treemap, and an inline command ranking with invocation links.",
       "verification": "dashboard/README.md#verify-the-overview"
     },
@@ -74,7 +39,7 @@
     {
       "id": "thread-details",
       "name": "Thread details in Tempo",
-      "entryPoint": "Select a title in the Thread dropdown, or open the waterfall from Overview or Activity.",
+      "entryPoint": "Open a thread from Overview or search for its title in the Thread Details picker.",
       "expectedResult": "See command intervals and exactly linked CI attempts, jobs, and steps on one native Tempo time axis. Select a span to inspect its retained evidence.",
       "verification": "dashboard/enablement/verification.json"
     }

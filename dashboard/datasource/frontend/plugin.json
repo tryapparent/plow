@@ -1,12 +1,12 @@
 {
-  "id": "plow-agent-observability-datasource",
+  "id": "plow-thread-trace-datasource",
   "type": "datasource",
-  "name": "Plow Agent Observability",
+  "name": "Plow Thread Trace",
   "backend": true,
-  "executable": "gpx_plow",
+  "executable": "gpx_plow_thread_trace",
   "metrics": true,
   "info": {
-    "description": "Analyze coding-agent runs using Loki evidence",
+    "description": "Resolve a thread waterfall from Loki evidence in Tempo",
     "author": { "name": "Plow" },
     "version": "0.1.0",
     "updated": "2026-11-28"

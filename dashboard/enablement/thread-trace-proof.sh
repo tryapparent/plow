@@ -12,7 +12,17 @@ if [[ -z ${PLOW_GRAFANA_IMAGE:-} ]]; then
   export PLOW_GRAFANA_IMAGE="$project:local"
   image_args=(--build)
 fi
-compose() { docker compose -p "$project" -f platform/legacy/compose.yaml "$@"; }
+cat > "$job/resources.yaml" <<'YAML'
+services:
+  grafana:
+    environment: &trace_fixture
+      GOMAXPROCS: "2"
+  loki:
+    environment: *trace_fixture
+  tempo:
+    environment: *trace_fixture
+YAML
+compose() { docker compose -p "$project" -f platform/legacy/compose.yaml -f "$job/resources.yaml" "$@"; }
 cleanup() {
   local status=$?
   if (( status != 0 )); then
@@ -94,7 +104,7 @@ api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
 jq -e '.meta.provisioned and any(.dashboard.panels[]; .type == "traces" and .datasource.uid == "plow-tempo")' "$job/dashboard.json" > /dev/null
 jq -n --arg from "$start" --arg to "$((start+110000))" '{
   from:$from,to:$to,queries:[{refId:"A",view:"threadTrace",threadId:"fixture:thread-selected",
-    datasource:{type:"plow-agent-observability-datasource",uid:"plow-agent-observability"}}]
+    datasource:{type:"plow-thread-trace-datasource",uid:"plow-thread-trace"}}]
 }' > "$job/lookup.json"
 for name in first replay; do
   api -H 'Content-Type: application/json' --data-binary @"$job/lookup.json" "$origin/api/ds/query" > "$job/$name.json"
