@@ -197,22 +197,31 @@ export async function readThreadTraces(input: Window, endpoint: LokiEndpoint) {
   return { evidence, partial, t3Partial, ciPartial };
 }
 
+async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, splits = 2):
+    Promise<{ evidence: Evidence[]; partial: boolean }> {
+  try {
+    return await readEvidence(input, endpoint, selector, overviewPageLimit);
+  } catch (error) {
+    if (splits === 0 || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
+    const [start, end] = interval(input);
+    if (end - start < 2n) throw error;
+    const middle = String(start + (end - start) / 2n);
+    const first = await readTraceSource({ startNs: input.startNs, endNs: middle }, endpoint, selector, splits - 1);
+    const second = await readTraceSource({ startNs: middle, endNs: input.endNs }, endpoint, selector, splits - 1);
+    return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial };
+  }
+}
+
 async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
-  const [activity, commands, links, github, codex] = await Promise.all([
-    readEvidence(input, endpoint, traceActivitySelection, overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind="operation" or __error__!=""',
-      overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""',
-      overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""',
-      overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""',
-      overviewPageLimit),
-  ]);
+  const activity = await readTraceSource(input, endpoint, traceActivitySelection);
+  const commands = await readTraceSource(input, endpoint,
+    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind="operation" or __error__!=""');
+  const links = await readTraceSource(input, endpoint,
+    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""');
+  const github = await readTraceSource(input, endpoint,
+    '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""');
+  const codex = await readTraceSource(input, endpoint,
+    '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""');
   const ciPartial = links.partial || github.partial;
   return {
     evidence: [...activity.evidence, ...commands.evidence, ...links.evidence, ...github.evidence, ...codex.evidence],
