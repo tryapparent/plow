@@ -1,0 +1,18 @@
+services:
+  postgres-tools:
+    profiles: [postgres-tools]
+    image: &postgres-image postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+  postgres:
+    image: *postgres-image
+    restart: unless-stopped
+    command: [postgres, -c, log_error_verbosity=terse]
+    environment:
+      POSTGRES_DB: plow
+      POSTGRES_PASSWORD_FILE: /run/secrets/plow_pg_admin
+    volumes:
+      - plow_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, plow]
+      interval: 2s
+      timeout: 2s
+      retries: 30

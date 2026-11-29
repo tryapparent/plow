@@ -40,7 +40,7 @@
       "id": "thread-details",
       "name": "Thread details in Tempo",
       "entryPoint": "Open a thread from Overview or search for its title in the Thread Details picker.",
-      "expectedResult": "See command intervals and exactly linked CI attempts, jobs, and steps on one native Tempo time axis. Select a span to inspect its retained evidence.",
+      "expectedResult": "See published T3 commands, Codex tool calls, and linked GitHub Actions attempts, jobs and steps in one native Tempo waterfall, with run endings and observed human or notification resumes. Select a span to inspect its retained evidence.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

@@ -31,6 +31,10 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     sourceThreadId: owner, visibility, item: { id: thread + "-" + run, threadId: thread, runId: run, type: "command_execution",
       nativeItemRef: { driver: "codex", strength: "strong" }, startedAt: old, completedAt: old, updatedAt: old },
   });
+  const trigger = (thread: string, id: string, type: string, createdBy: string, creationSource: string) => ({
+    id, threadId: thread, runId: thread + "-run", type, createdBy, creationSource,
+    startedAt: now, updatedAt: now, text: "private trigger input",
+  });
   const historical = (threadId: string, id: string, completedAt: string | null = now) => ({
     threadId, id, providerThreadId: "provider-ref", startedAt: old, completedAt, status: "completed",
     updatedAt: now, prompt: "private fallback prompt",
@@ -78,7 +82,13 @@ test("T3 live head and durable opaque backfill advance independently", async () 
       projection: { thread: { id, updatedAt: end ?? start, title: "private fixture title" },
         providerThreads: more ? [] : [{ id: "provider-ref", appThreadId: id, driver: "codex",
           nativeThreadRef: { driver: "codex", strength: "strong", nativeId: nativeSession } }],
-        turnItems: id === "thread-active" ? [{ ...item(id, id + "-run").item, completedAt: activeItemEnd }] : [],
+        turnItems: id === "thread-active" ? [
+          { ...item(id, id + "-run").item, completedAt: activeItemEnd },
+          trigger(id, "typed", "user_message", "user", "web"),
+          trigger(id, "mcp", "user_message", "user", "mcp"),
+          trigger(id, "delivery", "notification", "", ""),
+          trigger("other", "foreign-trigger", "user_message", "user", "web"),
+        ] : [],
         attempts: [{ id: "attempt", runId: id + "-run", providerThreadId: "provider-ref",
           nativeThreadId: nativeSession, rootNodeId: "root", providerTurnId: null },
           ...(id === "thread-new" ? [{ id: "previous-attempt", runId: id + "-run" }] : [])],
@@ -179,6 +189,12 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.match(output, /thread-archived-run/);
     assert.match(output, /"sessionId":""/);
     assert.ok(output.includes('"sessionId":"' + nativeSession + '"'));
+    const triggers = output.trim().split("\n").map(line => JSON.parse(line))
+      .filter(row => row.kind === "t3_human_input" || row.kind === "t3_notification");
+    assert.deepEqual(triggers.map(row => row.eventId).sort(), ["fixture:trigger:delivery", "fixture:trigger:typed"]);
+    assert.ok(triggers.every(row => row.threadKey === "fixture:thread-active" && row.t3RunId === "thread-active-run"
+      && row.startedMs === Date.parse(now)));
+    assert.doesNotMatch(output, /private trigger input/);
     const runs = output.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "t3_activity_run");
     const traceLinks = new Set(runs.filter(row => row.run.codexTurnId).map(row => row.run.id + ":" + row.run.codexTurnId));
     assert.deepEqual([...traceLinks], ["thread-active-run:" + nativeTurn]);

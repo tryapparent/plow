@@ -1,14 +1,32 @@
 import Base
 import ./activity-spans.bend as S
 import ./activity-ci.bend as CI
+import ./thread-lifecycle.bend as Life
 import ./runtime/classify.bend as C
+import ./runtime/evidence.bend as E
+import ./runtime/json.bend as W
+import ./runtime/pair.bend as P
+import ./runtime/transform-v1.bend as V
 
 type Span is Data:
   Span{id: String, parent: String, name: String, source: String, evidenceId: String, status: String,
     start: Nat, end: Nat, url: String}
 
 type ThreadTrace is Data:
-  ThreadTrace{spans: List<&2, Span>, unknown: Nat, partial: Bool, ciPartial: Bool}
+  ThreadTrace{threadKey: String, spans: List<&2, Span>, unknown: Nat}
+
+type PreparedRows is Data:
+  PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool}
+
+type Publication is Data:
+  Publication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool,
+    unlinkedCodex: Nat, threads: List<&2,ThreadTrace>}
+
+type Timelines is Data:
+  Timelines{threads: Map<&2,ThreadTrace>, unlinked: Nat}
+
+type Session is Data:
+  Session{owner: P.TextClaim, runs: List<&2,S.Evidence>}
 
 def named(value: String) -> Bool:
   Bool.not(String.is_empty(value))
@@ -31,12 +49,20 @@ def ci_url(repo: String,run: String) -> String:
   String.concat(["https://github.com/",repo,"/actions/runs/",run])
 
 def project_kind(kind: String, +source: String, +id: String, +run: String, session: String, group: String,
-    status: String, first: Nat, +s: Nat, e: Nat, +repo: String, +attempt: String, sha: String, +job: String,
+    +status: String, first: Nat, +s: Nat, +e: Nat, +repo: String, +attempt: String, sha: String, +job: String,
     +lo: Nat, +hi: Nat, +tail: List<&2,Span>) -> List<&2,Span>:
   match kind:
     case "run":
       +wait = add(Span{String.append("admission:",id),"","T3 admission wait",source,id,"",first,s,""},lo,hi,tail)
-      add(Span{t3_key(run),"","Agent run",source,id,status,s,e,""},lo,hi,wait)
+      +active = add(Span{t3_key(run),"","Agent run",source,id,status,s,e,""},lo,hi,wait)
+      Bool.pick(List<&2,Span>,Life.terminal(status),
+        add(Span{String.append("end:",id),"","Agent run ended",source,id,status,e,e,""},lo,hi,active),active)
+    case "t3_human_input":
+      add(Span{String.append("input:",id),"","Human input",source,id,status,s,s,""},lo,hi,tail)
+    case "t3_notification":
+      add(Span{String.append("notification:",id),"","T3 notification",source,id,status,s,s,""},lo,hi,tail)
+    case "t3_inter_run":
+      add(Span{String.append("gap:",id),"",group,source,id,status,s,e,""},lo,hi,tail)
     case "operation":
       +name = S.safe_operation(group)
       Bool.pick(List<&2,Span>,named(name),
@@ -79,14 +105,95 @@ def missing(kind: String, +a: Nat, +b: Nat) -> Bool:
     case "github_actions_step": Bool.not(within(a,b,0n,b))
     case _: False{}
 
-def collect(rows: List<&2,S.Evidence>, +thread: String, +lo: Nat, +hi: Nat,
-    +spans: List<&2,Span>, +unknown: Nat, +partial: Bool, +ci_partial: Bool) -> ThreadTrace:
+def timing_gap(row: S.Evidence, lo: Nat) -> Bool:
+  match row:
+    case S.Evidence{_,kind,_,_,_,_,_,_,stamp,_,_,_,a,b,_,_,_,_}:
+      Bool.and(Nat.is_le(lo,stamp),missing(kind,a,b))
+
+def record_row(entry: Map<&2,ThreadTrace> & ThreadTrace, +row: S.Evidence, +lo: Nat, hi: Nat) -> Map<&2,ThreadTrace>:
+  match entry:
+    case (table, ThreadTrace{+key,spans,unknown}):
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,project(row,lo,hi,spans),V.increment(unknown,timing_gap(row,lo))})
+
+def collect(rows: List<&2,S.Evidence>, +lo: Nat, +hi: Nat, +table: Map<&2,ThreadTrace>) -> Map<&2,ThreadTrace>:
   match rows:
-    case []: ThreadTrace{List.reverse(&2,Span,spans),unknown,partial,ci_partial}
+    case []: table
     case +row <> rest:
       match row:
-        case S.Evidence{_,kind,_,owner,_,_,_,_,stamp,_,_,_,a,b,_,_,_,_}:
-          +own = String.eq(owner,thread)
-          +gap = Bool.and(Nat.is_le(lo,stamp),missing(kind,a,b))
-          collect(rest,thread,lo,hi,Bool.pick(List<&2,Span>,own,project(row,lo,hi,spans),spans),
-            Nat.add(unknown,Bool.pick(Nat,Bool.and(own,gap),1n,0n)),partial,ci_partial)
+        case S.Evidence{_,_,_,+key,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+          collect(rest,lo,hi,Bool.pick(Map<&2,ThreadTrace>,named(key),
+            record_row(Map.get(ThreadTrace,ThreadTrace{key,[],0n},table,key),row,lo,hi),table))
+
+def record_session(found: Map<&2,Session> & Session, +session: String, thread: String, row: S.Evidence) -> Map<&2,Session>:
+  match found:
+    case (table, Session{prior,runs}):
+      Map.set(&2,Session,table,session,Session{P.text_claim(prior,thread),row <> runs})
+
+def sessions(rows: List<&2,S.Evidence>, +table: Map<&2,Session>) -> Map<&2,Session>:
+  match rows:
+    case []: table
+    case +row <> rest:
+      match row:
+        case S.Evidence{_,_,_,+thread,_,+session,_,_,_,_,_,_,_,_,_,_,_,_}:
+          sessions(rest,Bool.pick(Map<&2,Session>,Bool.and(named(thread),named(session)),
+            record_session(Map.get(Session,Session{P.Absent{},[]},table,session),session,thread,row),table))
+
+def parent_for(rows: List<&2,S.Evidence>, +a: Nat, +b: Nat, +prior: P.TextClaim) -> String:
+  match rows:
+    case []: P.text_value(prior)
+    case S.Evidence{_,_,_,_,run,_,_,_,_,_,_,_,+s,+e,_,_,_,_} <> rest:
+      +contains = Bool.and(S.valid(s,e),Bool.and(Nat.is_le(s,a),Nat.is_le(b,e)))
+      parent_for(rest,a,b,Bool.pick(P.TextClaim,contains,P.text_claim(prior,t3_key(run)),prior))
+
+def codex_span(+key: String, +session: String, +invocation: String, start: P.Claim, end: P.Claim, conflict: Bool,
+    rows: List<&2,S.Evidence>, from: Nat, to: Nat, entry: Map<&2,ThreadTrace> & ThreadTrace) -> Map<&2,ThreadTrace>:
+  match start end conflict entry:
+    case P.Known{+a} P.Known{+b} False{} Tuple{table, ThreadTrace{_,spans,unknown}}:
+      +id = String.concat(["codex:",W.key(session,invocation)])
+      +placed = add(Span{id,parent_for(rows,a,b,P.Absent{}),"Codex tool call","codex_history",invocation,"",a,b,""},from,to,spans)
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,V.increment(unknown,Nat.is_gt(a,b))})
+    case _ _ _ Tuple{table, ThreadTrace{_,spans,unknown}}:
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Nat.add(unknown,1n)})
+
+def codex_bound(found: Map<&2,Session> & Session, call: P.Call, from: Nat, to: Nat, out: Timelines) -> Timelines:
+  match found call out:
+    case Tuple{_, Session{P.AssertedText{+key},runs}} P.Call{P.Identity{_,session,invocation},_,_,_,_,a,b,_,conflict,_,_} Timelines{table,unlinked}:
+      Timelines{codex_span(key,session,invocation,a,b,conflict,runs,from,to,
+        Map.get(ThreadTrace,ThreadTrace{key,[],0n},table,key)),unlinked}
+    case _ _ Timelines{table,unlinked}: Timelines{table,Nat.add(unlinked,1n)}
+
+def codex_call(+call: P.Call, owners: Map<&2,Session>, +from: Nat, +to: Nat, +out: Timelines) -> Timelines:
+  match call:
+    case P.Call{P.Identity{_,session,_},_,_,_,_,_,_,_,_,_,_}:
+      Bool.pick(Timelines,V.visible(call,from,to),
+        codex_bound(Map.get(Session,Session{P.Absent{},[]},owners,session),call,from,to,out),out)
+
+def codex_calls(rows: List<&2,P.Call>, +owners: Map<&2,Session>, +from: Nat, +to: Nat, +out: Timelines) -> Timelines:
+  match rows:
+    case []: out
+    case call <> rest: codex_calls(rest,owners,from,to,codex_call(call,owners,from,to,out))
+
+def codex_input(input: V.Input, owners: Map<&2,Session>, +from: Nat, +to: Nat, table: Map<&2,ThreadTrace>) -> Timelines:
+  match input:
+    case V.Input{rows,index,_,_,_,_}:
+      +calls = V.pair_rows(rows,index,from,to,Map.new(&2,P.Call))
+      codex_calls(Map.values(&2,P.Call,calls),owners,from,to,Timelines{table,0n})
+
+def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,ThreadTrace>) -> List<&2,ThreadTrace>:
+  match rows:
+    case []: List.reverse(&2,ThreadTrace,out)
+    case ThreadTrace{_,[],0n} <> rest: finalize(rest,out)
+    case row <> rest: finalize(rest,row <> out)
+
+def report(result: Timelines, from: Nat, to: Nat, partial: Bool, ci_partial: Bool) -> Publication:
+  match result:
+    case Timelines{table,unlinked}:
+      Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),[])}
+
+def publication(prepared: PreparedRows, native: List<&2,W.InputRow>, +from: Nat, +to: Nat) -> Publication:
+  match prepared:
+    case PreparedRows{runs,rows,partial,ci_partial}:
+      +input = V.index_rows(native,from,to,
+        V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()})
+      +result = codex_input(input,sessions(runs,Map.new(&2,Session)),from,to,collect(rows,from,to,Map.new(&2,ThreadTrace)))
+      report(result,from,to,partial,ci_partial)

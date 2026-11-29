@@ -85,6 +85,10 @@ Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale pub
 
 ## Thread Details
 
-Select a thread in **Active threads** on Overview and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows measured agent runs, commands, and linked CI attempts, jobs and steps. Use the time picker to choose a range of up to seven days. If a thread has no measured spans, check the key or widen the range.
+Select a thread in **Active threads** on Overview and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs and command intervals, paired Codex tool calls, and linked GitHub Actions attempts, jobs and steps. The published data covers the latest 48 hours. Use the time picker to narrow the waterfall to the interval you want to inspect. The line above the waterfall shows the source cutoff and flags incomplete coverage and unknown timing.
 
-The dedicated Grafana Go datasource is the adapter for the Grafana SDK and Loki and Tempo I/O. Bend2 correlates and classifies the source evidence. Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise the provisioned Viewer query, replay and native Tempo readback with synthetic evidence.
+Lifecycle markers show the end of a T3 run and recorded human input or T3 notifications. An interval between two runs is labeled by the next trigger when its timestamp matches the run request. With complete T3 evidence, unattributed gaps show that the trigger is unknown. With partial T3 evidence, a matched trigger shows the time since the observed run end. The gap measures time before the trigger and leaves admission wait as its own interval.
+
+PostgreSQL supplies the prepared spans and their hierarchy. Grafana sends the selected spans to Tempo through OTLP and opens the resulting trace in the native panel. The available command detail comes from retained interval evidence, which supplies timing and evidence IDs. Codex model and internal instrumentation spans remain in their native traces.
+
+Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise all three inputs through Restate and PostgreSQL. The proof stops Loki before resolving the thread as a Grafana Viewer, checks replay, and reads the resulting trace through the native Tempo datasource.

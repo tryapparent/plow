@@ -2,6 +2,13 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "standalone-self-host",
+      "name": "Standalone Plow installation",
+      "entryPoint": "From a clean checkout on Linux, run docker compose up -d --wait.",
+      "expectedResult": "Sign in to loopback Grafana using the generated credential. Both publication schedules start automatically, and the optional Codex profile supplies evidence for runtime ranking.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "loopback-stack",
       "name": "Loopback evidence stack",
       "entryPoint": "Run bash platform/enablement/legacy.sh from the repository root.",
@@ -42,6 +49,13 @@
       "entryPoint": "Open the Restate dashboard from the approved Tailscale identity.",
       "expectedResult": "The approved user can inspect services and query invocation state over HTTPS. Requests without that identity are denied.",
       "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "durable-thread-traces",
+      "name": "Scheduled Thread Details publication",
+      "entryPoint": "Inspect the latest thread trace cutoff from the registered worker.",
+      "expectedResult": "Restate prepares and publishes one rolling 48-hour projection of linked Codex, T3 and GitHub Actions intervals every 15 minutes.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }

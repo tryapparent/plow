@@ -19,7 +19,7 @@ type Report is Data:
 
 def combine(+activity: A.Indexed, lifecycle: L.Lifecycle, +from: Nat, +cutoff: Nat, +partial: Bool) -> Report:
   match activity lifecycle:
-    case A.Indexed{+rows,+activity_conflicts} L.Lifecycle{threads,fresh,stale,+observation_conflicts,observed,poll_partial}:
+    case A.Indexed{+rows,+activity_conflicts,_,_} L.Lifecycle{threads,fresh,stale,+observation_conflicts,observed,poll_partial}:
       +batches = Map.values(&2,A.Batch,A.batches(rows,Map.new(&2,A.Batch)))
       +timing = S.sort(~S.Thread,~A.thread_before,A.prepare(batches,from,cutoff))
       +ci = CI.overview_jobs(A.classifiers(rows,"github_actions_job"),from,cutoff)
@@ -36,7 +36,7 @@ def window(+cutoff: Nat, partial: Bool, +rows: List<&2,W.InputRow>, valid: Bool)
     case True{}:
       +from = Nat.sub(cutoff,86400000n)
       +activity = A.selected(Map.values(&2,A.Receipt,
-        A.index(I.rows(rows,cutoff,[]),cutoff,cutoff,Map.new(&2,A.Receipt))),[],0n)
+        A.index(I.rows(rows,cutoff,[]),cutoff,cutoff,Map.new(&2,A.Receipt))),[],0n,False{},False{})
       combine(activity,L.active(rows,from,cutoff),from,cutoff,partial)
 
 def checked(cutoff: Maybe<&2,Nat>, partial: Bool, rows: List<&2,W.InputRow>) -> Report:

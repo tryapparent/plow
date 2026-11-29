@@ -1,0 +1,65 @@
+package main
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/url"
+
+	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	_ "github.com/lib/pq"
+)
+
+func openPostgres(host, database, user, mode, password string) (*sql.DB, error) {
+	if host == "" || database == "" || user == "" || mode == "" || password == "" {
+		return nil, errors.New("Configure the PostgreSQL thread trace reader")
+	}
+
+	params := url.Values{"sslmode": {mode}, "connect_timeout": {"4"}, "dbname": {database}}
+	endpoint := url.URL{Scheme: "postgres", Host: host, User: url.UserPassword(user, password), RawQuery: params.Encode()}
+	db, err := sql.Open("postgres", endpoint.String())
+	if err != nil {
+		return nil, errors.New("Invalid PostgreSQL thread trace settings")
+	}
+	db.SetMaxOpenConns(2)
+	db.SetMaxIdleConns(1)
+	return db, nil
+}
+
+func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRange, thread string) (threadTrace, *backend.DataResponse) {
+	const query = `
+SELECT publication.window_start_ms, publication.cutoff_ms, publication.partial, publication.ci_partial,
+       coalesce(thread.unknown, 0),
+       coalesce((SELECT jsonb_agg(to_jsonb(span)) FROM (
+           SELECT id, parent, name, source, evidence_id AS "evidenceId", status, start_ms AS start, end_ms AS "end", url
+           FROM plow_read.thread_trace_spans
+           WHERE thread_key = $1 AND start_ms <= $3 AND end_ms >= $2
+           LIMIT 1001
+       ) AS span), '[]'::jsonb)
+FROM plow_read.thread_trace_publication AS publication
+LEFT JOIN plow_read.thread_trace_threads AS thread ON thread.thread_key = $1`
+
+	readCtx, cancel := context.WithTimeout(ctx, ioTimeout)
+	defer cancel()
+
+	var report threadTrace
+	var spans []byte
+	err := ds.db.QueryRowContext(readCtx, query, thread, window.From.UnixMilli(), window.To.UnixMilli()).
+		Scan(&report.WindowStart, &report.Cutoff, &report.Partial, &report.CIPartial, &report.Unknown, &spans)
+	if errors.Is(err, sql.ErrNoRows) {
+		return report, nil
+	}
+	if err != nil {
+		return threadTrace{}, policyFailure(backend.StatusBadGateway, "PostgreSQL thread trace publication is unavailable")
+	}
+	if err := json.Unmarshal(spans, &report.Spans); err != nil {
+		return threadTrace{}, policyFailure(backend.StatusInternal, "Could not decode the published thread trace")
+	}
+	return report, nil
+}
+
+func policyFailure(status backend.Status, message string) *backend.DataResponse {
+	response := backend.ErrDataResponseWithSource(status, backend.ErrorSourcePlugin, message)
+	return &response
+}

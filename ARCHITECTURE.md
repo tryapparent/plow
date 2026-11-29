@@ -13,7 +13,7 @@ Plow helps developers understand what coding agents did, where their time went, 
 | `public/` | The public site, its assets, and delivery | [Public packaging, Caddy deployment, and verification](public/enablement/README.md) |
 | `platform/` | Shared Restate runtime, stage wiring, assembled Compose stack, and end-to-end verification | [Restate and ETL Compose assembly](platform/README.md), [legacy Compose](platform/legacy/compose.yaml), and [`platform/verification/`](platform/verification/) |
 
-Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. Use `docker compose -f platform/legacy/compose.yaml` for the legacy stack. Retain the pinned release directory and its entry point for rollback.
+Each value stream owns its tests and its build, CI, deployment, and verification entry points under `enablement/`. Keep interfaces beside the code that provides them. Platform assembles those interfaces. The repository-root `compose.yaml` runs the standalone stack with [automatic initialization and a persistent spool](platform/self-host/README.md). Use `docker compose -f platform/legacy/compose.yaml` for the legacy stack. Retain the pinned release directory and its entry point for rollback.
 
 Git hooks and CI use the same changed-path policy to select the owner verification entry points. Changes to published stage interfaces, shared deployment inputs, or assembly wiring also select the affected consumers or Platform's end-to-end check. [Verification routing](.githooks/README.md#push-hook)
 
@@ -28,7 +28,7 @@ Grafana / Grafana MCP → PostgreSQL published views
 Plow health           → Loki collector reports
 ```
 
-The Thread Details drill-down reads bounded Loki evidence for a scoped thread, projects spans through Bend2, and renders the resulting trace in Grafana’s native Tempo panel. The dedicated datasource owns the Grafana SDK and network adapter code.
+Restate publishes linked T3, Codex, and GitHub Actions intervals to PostgreSQL. Thread Details reads the prepared intervals for one scoped thread. The Grafana datasource encodes those intervals as OTLP for the native Tempo panel.
 
 ## Target ETL data flow
 
