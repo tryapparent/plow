@@ -75,7 +75,7 @@
       "id": "durable-thread-traces",
       "name": "Scheduled Thread Details publication",
       "entryPoint": "Inspect the latest thread trace cutoff from the registered worker.",
-      "expectedResult": "Restate prepares and publishes one rolling 48-hour projection of linked Codex, T3 and GitHub Actions intervals every 15 minutes.",
+      "expectedResult": "Restate sends hourly evidence batches to Transform and publishes one rolling 48-hour projection of linked Codex, T3 and GitHub Actions intervals every 15 minutes.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

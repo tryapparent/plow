@@ -1,15 +1,24 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
+import type { readThreadTraceHours } from "../../extract/loki.ts";
 
 const threadTraceOutputLimit = 32 * 1024 * 1024;
 
-function stage(program: string, args: string[], payload: unknown, env = process.env, maxBuffer = 16 * 1024 * 1024): Promise<unknown> {
+function stage(program: string, args: string[], input: string | AsyncIterable<string>, env = process.env,
+    maxBuffer = 16 * 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let inputError: Error | undefined;
+    let sourceError: unknown;
     const child = execFile(program, args, {
-      env, encoding: "utf8", maxBuffer, timeout: 120_000,
+      env, encoding: "utf8", maxBuffer, timeout: typeof input === "string" ? 120_000 : 225_000,
     }, (error, output) => {
+      if (sourceError !== undefined) {
+        reject(sourceError);
+        return;
+      }
       if (error) {
         reject(Error(`Stage process failed (${error.signal ?? error.code ?? "unknown"})`));
         return;
@@ -21,16 +30,28 @@ function stage(program: string, args: string[], payload: unknown, env = process.
       try { resolve(JSON.parse(output)); }
       catch { reject(Error("Stage returned an invalid JSON receipt")); }
     });
-    child.stdin?.on("error", error => { inputError = error; });
-    child.stdin?.end(JSON.stringify(payload));
+    if (typeof input === "string") {
+      child.stdin!.on("error", error => { inputError = error; });
+      child.stdin!.end(input);
+    } else {
+      async function* frames(stream: AsyncIterable<string>) {
+        try { yield* stream; }
+        catch (error) { sourceError = error; throw error; }
+      }
+      void pipeline(Readable.from(frames(input)), child.stdin!).catch(error => {
+        inputError = error;
+        child.kill();
+      });
+    }
   });
 }
 
 function runTransform(payload: unknown) {
   const binary = process.env.PLOW_TRANSFORM_BINARY;
+  const input = JSON.stringify(payload);
   return binary
-    ? stage(binary, [], payload)
-    : stage(process.execPath, ["transform/cli/main.ts"], payload);
+    ? stage(binary, [], input)
+    : stage(process.execPath, ["transform/cli/main.ts"], input);
 }
 
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
@@ -44,10 +65,14 @@ export function transform(cutoffMs: number, result: { evidence: unknown[]; parti
 }
 
 export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
-    result: { evidence: unknown[]; partial: boolean; t3Partial: boolean; ciPartial: boolean }) {
-  const prepared = await stage(process.execPath, ["transform/cli/main.ts"], {
-    mode: "transform-thread-traces", cutoffMs, windowStartMs, observedMs, ...result,
-  }, process.env, threadTraceOutputLimit);
+    hours: ReturnType<typeof readThreadTraceHours>) {
+  async function* frames() {
+    yield JSON.stringify({ cutoffMs, windowStartMs, observedMs }) + "\n";
+    for await (const hour of hours) yield JSON.stringify(hour) + "\n";
+    yield '{"complete":true}\n';
+  }
+  const prepared = await stage(process.execPath, ["transform/cli/main.ts", "--thread-trace-stream"],
+    frames(), process.env, threadTraceOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
@@ -61,5 +86,5 @@ export function publish(operation: "upsert" | "publish" | "publish-overview" | "
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }
     : process.env;
-  return stage(process.execPath, ["load/postgres/publish.ts", operation], prepared, env);
+  return stage(process.execPath, ["load/postgres/publish.ts", operation], JSON.stringify(prepared), env);
 }
