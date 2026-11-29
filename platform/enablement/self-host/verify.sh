@@ -61,7 +61,7 @@ start=$((cutoff / 1000 - 10))
 end=$((start + 2))
 jq -c --arg start "$(date -u -d "@$start" +%FT%TZ)" --arg end "$(date -u -d "@$end" +%FT%TZ)" '
   .timestamp = (if .payload.type == "function_call_output" then $end else $start end)
-' extract/readers/fixtures/codex.jsonl > "$job/sessions/rollout-self-host.jsonl"
+' extract/enablement/fixtures/codex.jsonl > "$job/sessions/rollout-self-host.jsonl"
 cutoff=$(compose exec -T plow-etl node --input-type=module - "$cutoff" <<'JS'
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";

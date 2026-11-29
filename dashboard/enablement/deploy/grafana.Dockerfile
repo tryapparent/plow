@@ -28,11 +28,11 @@ COPY public/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
 COPY --from=brand /plugins/ /opt/plow/plugins/
 COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
 COPY dashboard/dashboards/ /opt/plow/etl-dashboards/
-COPY dashboard/deploy/dashboards.yaml /opt/plow/provisioning/dashboards/plow-etl.yaml
-COPY dashboard/deploy/postgres.yaml /opt/plow/provisioning/datasources/plow-etl.yaml
-COPY dashboard/deploy/collection-status.yaml /opt/plow/provisioning/datasources/status.yaml
-COPY dashboard/deploy/retired-datasources.yaml /opt/plow/provisioning/datasources/retired.yaml
-COPY dashboard/deploy/thread-trace.yaml /opt/plow/provisioning/datasources/thread-trace.yaml
+COPY dashboard/enablement/deploy/dashboards.yaml /opt/plow/provisioning/dashboards/plow-etl.yaml
+COPY dashboard/enablement/deploy/postgres.yaml /opt/plow/provisioning/datasources/plow-etl.yaml
+COPY dashboard/enablement/deploy/collection-status.yaml /opt/plow/provisioning/datasources/status.yaml
+COPY dashboard/enablement/deploy/retired-datasources.yaml /opt/plow/provisioning/datasources/retired.yaml
+COPY dashboard/enablement/deploy/thread-trace.yaml /opt/plow/provisioning/datasources/thread-trace.yaml
 ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
     GF_SECURITY_DATA_SOURCE_PROXY_WHITELIST=tempo:3200
 

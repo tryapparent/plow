@@ -2,7 +2,7 @@
 
 The [Extract interface](../README.md) documents the Alloy-owned routing and the Loki-to-Restate handoff. The commands below are the established source readers.
 
-The fixture projector reads the two files in [fixtures](fixtures/) and writes normalized, newline-delimited JSON to a private candidate spool. The TypeScript host decodes JSON and ISO timestamps, calls the compiled policy, and writes files. The [Codex Bend2 projection](../harness/codex/rollout.bend) checks identifiers and clocks, binds Codex events to the observed session, and constructs a fresh allowlisted JSON body. Filename, working directory, prompt, tool name, arguments, and output stay out of the spool.
+The fixture projector reads the two files in [fixtures](../enablement/fixtures/) and writes normalized, newline-delimited JSON to a private candidate spool. The TypeScript host decodes JSON and ISO timestamps, calls the compiled policy, and writes files. The [Codex Bend2 projection](../harness/codex/rollout.bend) checks identifiers and clocks, binds Codex events to the observed session, and constructs a fresh allowlisted JSON body. Filename, working directory, prompt, tool name, arguments, and output stay out of the spool.
 
 Codex event IDs are the session plus the original one-based line number. Replaying the same retained input preserves each ID. A valid session metadata record binds the following segment to its native session. The fixture omits malformed or unbound events and rejects invalid session metadata. Rewriting previously read records can change their identities. The T3 fixture declares the native session binding directly.
 
@@ -11,7 +11,7 @@ Alloy reads the spool with file positions and an OTLP sending queue on its named
 Run the focused projector test and the Compose fixture proof from the repository root.
 
 ```sh
-node --experimental-transform-types --test extract/readers/fixture.test.ts
+node --experimental-transform-types --test extract/enablement/fixtures/fixture.test.ts
 bash platform/enablement/legacy.sh
 ```
 
@@ -203,7 +203,7 @@ replay, set `PLOW_CODEX_ROOTS` to one absolute `rollout-*.jsonl` file or its
 supported compressed equivalent. Set `PLOW_CAPTURE_STATE` to a separate private
 directory, retain the authorized source alias in `PLOW_CAPTURE_SCOPE`, and
 set `PLOW_CAPTURE_SPOOL` to an isolated candidate spool. Run
-`node extract/readers/fixture.ts --capture backfill --once`. Each invocation
+`node extract/harness/codex/read.ts backfill --once`. Each invocation
 normally processes up to 8 MiB of that file and resumes from its dedicated checkpoint. When the next record crosses that window, it can process one record up to 64 MiB before checkpointing and continuing with the following records. A record beyond that bound reports `record_limit`.
 Use the same replay checkpoint for any remaining chunks. Replay preserves
 the existing event and call identities and clocks while adding the optional
@@ -220,7 +220,7 @@ separately to `/spool/health/*.jsonl` with the common collector schema. Health
 heartbeats report staged records and authorized file or thread inventory, as
 available. They carry no raw errors, source URLs, file paths or credentials.
 
-Run `node --test extract/readers/fixture.test.ts extract/readers/t3/read.test.ts` for source
+Run `node --test extract/enablement/fixtures/fixture.test.ts extract/readers/t3/read.test.ts` for source
 restart, active arrivals, cursor exhaustion, failure and archive replay.
 Run `bash platform/enablement/legacy.sh` for a recent-first insert followed by an event
 from three days earlier, then verify that both exact event times are readable.

@@ -5,16 +5,16 @@ import { fileURLToPath } from "node:url";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { after, test } from "node:test";
-import { buildPolicy } from "../../platform/enablement/bend/compiler.ts";
-import { fixturePolicy, projectRollout } from "../harness/codex/read.ts";
+import { buildPolicy } from "../../../platform/enablement/bend/compiler.ts";
+import { fixturePolicy, projectRollout } from "../../harness/codex/read.ts";
 import { fixtureRunPolicy, projectRun } from "./fixture.ts";
-import { capturePolicy, publish } from "./spool.ts";
+import { capturePolicy, publish } from "../../readers/spool.ts";
 
 const workdir = mkdtempSync("/tmp/apparent-dev-plow-collect-");
 after(() => rmSync(workdir, { recursive: true, force: true }));
 const policy = await fixturePolicy(workdir);
 const runPolicy = await fixtureRunPolicy(workdir);
-const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
+const fixture = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8");
 
 test("projects only fixture evidence and preserves replay identity", () => {
   const codex = fixture("codex.jsonl");
@@ -70,7 +70,7 @@ test("history chunks distinguish shared prefixes and remain immutable on replay"
 test("T3 versioned-only reads require exact counterparts for every legacy chunk", () => {
   const directory = join(workdir, "t3-legacy");
   const row = projectRun(runPolicy, fixture("t3.json"));
-  const deploy = fileURLToPath(new URL("../../platform/enablement/deploy/legacy.sh", import.meta.url));
+  const deploy = fileURLToPath(new URL("../../../platform/enablement/deploy/legacy.sh", import.meta.url));
   const audit = () => spawnSync("bash", [deploy, "--verify-t3-v2", directory]).status;
   assert.equal(audit(), 0);
   publish(directory, "fixture-live", [row]);
@@ -95,12 +95,12 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   const state = join(workdir, "state");
   mkdirSync(root);
   await capturePolicy(workdir);
-  const codexModule = await buildPolicy(workdir, new URL("../harness/codex/receipt.bend", import.meta.url), "codex.mjs");
+  const codexModule = await buildPolicy(workdir, new URL("../../harness/codex/receipt.bend", import.meta.url), "codex.mjs");
   const env = { ...process.env, PLOW_CODEX_ROOTS: root, PLOW_CAPTURE_SCOPE: "fixture",
     PLOW_CAPTURE_STATE: state, PLOW_CAPTURE_SPOOL: spool,
     PLOW_CODEX_MODULE: codexModule, PLOW_CAPTURE_MODULE: join(workdir, "capture.mjs"), PLOW_COLLECT_MODULE: join(workdir, "collect.mjs") };
   function capture(lane: string) {
-    return execFileSync(process.execPath, [fileURLToPath(new URL("./fixture.ts", import.meta.url)), "--capture", lane, "--once"],
+    return execFileSync(process.execPath, [fileURLToPath(new URL("../../harness/codex/read.ts", import.meta.url)), lane, "--once"],
       { env, timeout: 15_000, encoding: "utf8" });
   }
   const rows = (directory: string) => readdirSync(join(spool, directory)).flatMap(file =>

@@ -1,5 +1,5 @@
 import Base
-import ./project.bend as P
+import ../../project.bend as P
 
 def hex_digit(ch: Char) -> Bool:
   +code = Char.to_u32(ch)

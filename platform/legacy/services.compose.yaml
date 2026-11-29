@@ -5,7 +5,7 @@ x-capture: &capture
   image: ${PLOW_CAPTURE_IMAGE:-plow-capture:local}
   build:
     context: ../..
-    dockerfile: extract/readers/Dockerfile
+    dockerfile: extract/enablement/Dockerfile
     target: capture
   restart: ${PLOW_LGTM_RESTART:-no}
 
@@ -43,7 +43,7 @@ services:
     profiles: [grafana-mcp]
     build:
       context: ../..
-      dockerfile: dashboard/deploy/grafana.Dockerfile
+      dockerfile: dashboard/enablement/deploy/grafana.Dockerfile
       target: grafana-mcp
     user: "65534:65534"
     init: true
@@ -61,7 +61,7 @@ services:
     image: ${PLOW_GRAFANA_IMAGE:-plow-grafana-greenfield:local}
     build:
       context: ../..
-      dockerfile: dashboard/deploy/grafana.Dockerfile
+      dockerfile: dashboard/enablement/deploy/grafana.Dockerfile
     ports:
       - target: 3000
         published: "${PLOW_GRAFANA_PORT:-0}"

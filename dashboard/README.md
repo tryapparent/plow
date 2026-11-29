@@ -8,7 +8,7 @@ The overview reads all three panels from one PostgreSQL query. Grafana reuses th
 
 ## Opt-in candidate
 
-Include [etl.compose.yaml](deploy/etl.compose.yaml) in the loopback assembly alongside Load's PostgreSQL fragment. Start the `grafana-etl` service after the database and migrations are ready. Grafana uses the existing Plow image, with its own data volume, dashboard provider and native PostgreSQL datasource. PostgreSQL stays on the Compose network. The Grafana port binds to loopback.
+Include [etl.compose.yaml](enablement/deploy/etl.compose.yaml) in the loopback assembly alongside Load's PostgreSQL fragment. Start the `grafana-etl` service after the database and migrations are ready. Grafana uses the existing Plow image, with its own data volume, dashboard provider and native PostgreSQL datasource. PostgreSQL stays on the Compose network. The Grafana port binds to loopback.
 
 | Input | Default or source |
 | --- | --- |
@@ -71,7 +71,7 @@ From a verified release, run `bash dashboard/enablement/install-delivery.sh` to 
 
 Use `systemctl --user start plow-dashboard-delivery.service` for an immediate check and `journalctl --user -u plow-dashboard-delivery.service` for the selected CI run and delivery result. To pause delivery before a rollback, disable the timer. Reapply the retained release with its original image tag and the existing runtime inputs.
 
-Run `bash platform/enablement/deploy/legacy.sh --access` from the landed release with `PLOW_PG_READER_FILE` set to the existing private reader credential file. The [Compose overlay](deploy/overview.compose.yaml) joins the existing Load network and updates the protected Grafana service. The release stages a container-readable copy inside the owner-only runtime directory. Reapply when Load rotates the credential.
+Run `bash platform/enablement/deploy/legacy.sh --access` from the landed release with `PLOW_PG_READER_FILE` set to the existing private reader credential file. The [Compose overlay](enablement/deploy/overview.compose.yaml) joins the existing Load network and updates the protected Grafana service. The release stages a container-readable copy inside the owner-only runtime directory. Reapply when Load rotates the credential.
 
 The authenticated `/app/` route opens Overview. Verify it, Runtime ranking and Plow health as the existing Viewer. Keep the pinned previous release for rollback.
 
@@ -87,7 +87,7 @@ Grafana's native Loki query backend serves both Extract panels. The image limits
 
 **Transform → Load · Published outputs** shows when each prepared output cut off its inputs and when PostgreSQL stored it. A stale row can indicate a delay anywhere upstream. Compare the source reports before attributing it to a stage. Missing outputs appear as **No publication**. **Complete** and **Partial** reflect the reported coverage. **Unknown** means the publisher supplied no coverage flag.
 
-Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale publications as a Viewer. Run `bash dashboard/access/check.sh` to check the protected route, including source counts across adjacent hours, aggregation across streams and the health tenant boundary. In Grafana, open Plow health in Plow and Light at 1440 and 1024 pixels wide. Hover the source volume chart to compare the total and each source count in the same interval. Use the keyboard to change the time range and check that the chart follows it. Choose a range before the fixture records to check the empty chart, then return to the original range.
+Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale publications as a Viewer. Run `bash dashboard/access/enablement/check.sh` to check the protected route, including source counts across adjacent hours, aggregation across streams and the health tenant boundary. In Grafana, open Plow health in Plow and Light at 1440 and 1024 pixels wide. Hover the source volume chart to compare the total and each source count in the same interval. Use the keyboard to change the time range and check that the chart follows it. Choose a range before the fixture records to check the empty chart, then return to the original range.
 
 ## Thread Details
 

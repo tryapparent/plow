@@ -3,7 +3,7 @@ x-t3-capture: &t3-capture
   pull_policy: build
   build:
     context: .
-    dockerfile: extract/readers/Dockerfile
+    dockerfile: extract/enablement/Dockerfile
     target: capture
   restart: unless-stopped
   network_mode: ${PLOW_T3_NETWORK_MODE:-bridge}
