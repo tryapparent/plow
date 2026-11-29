@@ -37,6 +37,13 @@
       "verification": "extract/enablement/verification.json"
     },
     {
+      "id": "overview-evidence",
+      "name": "Bounded Overview evidence read",
+      "entryPoint": "Run the scheduled Plow Overview publication from Platform.",
+      "expectedResult": "T3 activity and thread observations reach Transform within their own scan budgets. Unrelated records do not make Overview coverage partial.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "github-workflow-steps",
       "name": "GitHub workflow step evidence",
       "entryPoint": "Run the configured GitHub collector and inspect a completed attempt with a job inventory.",
