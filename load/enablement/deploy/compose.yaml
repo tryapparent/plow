@@ -1,23 +1,14 @@
 services:
   postgres:
-    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
-    restart: unless-stopped
-    command: [postgres, -c, log_error_verbosity=terse]
-    environment:
-      POSTGRES_DB: plow
-      POSTGRES_PASSWORD_FILE: /run/secrets/plow_pg_admin
+    extends:
+      file: postgres.compose.yaml
+      service: postgres
     secrets:
       - plow_pg_admin
       - plow_pg_writer
       - plow_pg_reader
     volumes:
-      - plow_pg_data:/var/lib/postgresql/data
       - ../../postgres/migrations:/plow/migrations:ro
-    healthcheck:
-      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, plow]
-      interval: 2s
-      timeout: 2s
-      retries: 30
 volumes:
   plow_pg_data:
 secrets:
