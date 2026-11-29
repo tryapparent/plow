@@ -10,6 +10,8 @@ The native build pins the MIT-licensed [ezjson package](https://bendlib.github.i
 
 The Platform worker uses `thread-trace.mjs` for its full thread evidence window. Build it with `node transform/cli/main.ts --compile-thread-trace "$out"` and set `PLOW_THREAD_TRACE_MODULE` to its absolute path. To compare ranking and Overview against a compiled native binary, set `PLOW_TRANSFORM_BINARY` to its absolute path and run `bash transform/enablement/verify.sh`.
 
+Thread trace publication pairs Codex requests and responses by session and call ID. It carries the request's optional `toolName` and redacted `toolInput` into the span. Recognized shell inputs and process waits get activity labels. Other named calls retain their tool identity, and historical calls without a name use the generic Codex tool call label. Replayed timing-only records can share a span with enriched requests. Conflicting tool details are omitted while agreeing request and response clocks still produce a span.
+
 Use Node 22.18 or newer. From the checkout, run `node transform/cli/main.ts` with one request on stdin. Build the reusable artifact with `node transform/cli/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
 
 A minimal request looks like this:

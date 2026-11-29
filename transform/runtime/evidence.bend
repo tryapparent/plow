@@ -8,10 +8,13 @@ type Reference is Data:
 type Receipt is Data:
   Receipt{eventId: String, kind: String, reference: Maybe<&2, Reference>}
 
+type ToolDetail is Data:
+  ToolDetail{name: String, input: String}
+
 type InvocationEvent is Data:
   InvocationEvent{source: String, session: String, invocation: String, thread: String,
     receipt: Receipt, anchor: Maybe<&2, Nat>, start: Maybe<&2, Nat>, end: Maybe<&2, Nat>,
-    reported: Maybe<&2, Nat>, clockKind: String, category: String, syntax: C.Syntax}
+    reported: Maybe<&2, Nat>, clockKind: String, category: String, syntax: C.Syntax, tool: ToolDetail}
 
 type Row is Data:
   EventRow{event: InvocationEvent}
@@ -21,10 +24,10 @@ type Row is Data:
 
 def make(+source: String, +session: String, +invocation: String, +thread: String, +id: String, +kind: String,
     +ref: Maybe<&2, Reference>, +anchor: Maybe<&2, Nat>, +start: Maybe<&2, Nat>, +end: Maybe<&2, Nat>,
-    +reported: Maybe<&2, Nat>, +clockKind: String, +category: String, +syntax: C.Syntax) -> Row:
+    +reported: Maybe<&2, Nat>, +clockKind: String, +category: String, +syntax: C.Syntax, +tool: ToolDetail) -> Row:
   +identity = Bool.and(W.named(source), Bool.and(W.named(session), Bool.and(W.named(invocation), W.named(id))))
   Bool.pick(Row, identity, EventRow{InvocationEvent{source, session, invocation, thread, Receipt{id, kind, ref},
-    anchor, start, end, reported, clockKind, category, syntax}}, Invalid{})
+    anchor, start, end, reported, clockKind, category, syntax, tool}}, Invalid{})
 
 def activity(+session: String, +thread: String, +first: Maybe<&2, Nat>, +last: Maybe<&2, Nat>) -> Row:
   Bool.pick(Row, W.named(thread), Activity{session, thread, W.fallback(first, last), W.fallback(last, first)}, Invalid{})
@@ -41,7 +44,7 @@ def normalized_event(+row: W.Value, +kind: String, session: String, thread: Stri
   +category = C.receipt_category(tool, W.rows(W.at(row, "commandActions")))
   +reported = Bool.pick(Maybe<&2, Nat>, String.eq(kind, "end"), W.clock(row, "durationMs"), None{})
   make(W.field(row, "source"), session, W.field(row, "invocationId"), thread, W.field(row, "eventId"), kind,
-    None{}, anchor, start, end, reported, clock_kind(tool), category, C.syntax(W.at(row, "syntax")))
+    None{}, anchor, start, end, reported, clock_kind(tool), category, C.syntax(W.at(row, "syntax")), ToolDetail{"", ""})
 
 def normalized_claim(+row: W.Value, kind: String, +ending: Bool, +clock: Maybe<&2, Nat>) -> Row:
   normalized_event(row, kind, W.field(row, "sessionId"), W.field(row, "threadId"),
@@ -60,11 +63,22 @@ def normalized_kind(kind: String, +row: W.Value) -> Row:
 def normalized(+row: W.Value) -> Row:
   normalized_kind(W.field(row, "kind"), row)
 
+def bounded(+value: String, maximum: Nat) -> String:
+  Bool.pick(String, Nat.is_le(String.length(value), maximum), value, "")
+
+def codex_tool(request: Bool, +row: W.Value) -> ToolDetail:
+  match request:
+    case False{}: ToolDetail{"", ""}
+    case True{}:
+      +name = bounded(W.field(row, "toolName"), 128n)
+      +input = Bool.pick(String, W.named(name), bounded(W.field(row, "toolInput"), 1024n), "")
+      ToolDetail{name, input}
+
 def codex_event(+row: W.Value, +kind: String, ref: Reference, +clock: Maybe<&2, Nat>) -> Row:
   +is_end = String.eq(kind, "end")
   make("codex_history", W.field(row, "sessionId"), W.field(row, "callId"), "", W.field(row, "eventId"), kind,
     Some{ref}, clock, Bool.pick(Maybe<&2, Nat>, is_end, None{}, clock), Bool.pick(Maybe<&2, Nat>, is_end, clock, None{}),
-    None{}, "tool_envelope", "", C.Syntax{"", []})
+    None{}, "tool_envelope", "", C.Syntax{"", []}, codex_tool(Bool.not(is_end), row))
 
 def t3_run(+row: W.Value) -> Row:
   +run = W.at(row, "run")
@@ -87,7 +101,7 @@ def provider_receipt(+row: W.Value, +syntax: W.Value, +ref: Reference, +kind: St
       +valid = Bool.and(String.eq(W.field(item, "type"), "commandExecution"), Bool.and(W.named(thread), W.named(turn)))
       Bool.pick(Row, valid, make("t3_file_actions", W.key(thread, turn), W.field(item, "id"), thread, digest, kind,
         Some{ref}, anchor, start, end, None{}, "invocation",
-        C.receipt_category("", W.rows(W.at(item, "commandActions"))), C.syntax(syntax)), Invalid{})
+        C.receipt_category("", W.rows(W.at(item, "commandActions"))), C.syntax(syntax), ToolDetail{"", ""}), Invalid{})
 
 def step_number(number: Maybe<&2,Nat>) -> String:
   match number:
@@ -107,7 +121,7 @@ def github_step(+row: W.Value, ref: Reference) -> Row:
   +session = String.concat([W.key_part(repo),W.key_part(run),W.key_part(attempt),sha])
   make("github_history",session,W.key(job,step_number(number)),"",id,"step",Some{ref},
     W.fallback(W.clock(row,"timestampMs"),W.clock(row,"observedMs")),start,end,None{},"ci_step",
-    C.category(W.field(row,"program"),W.field(row,"action")),C.Syntax{"",[]})
+    C.category(W.field(row,"program"),W.field(row,"action")),C.Syntax{"",[]},ToolDetail{"",""})
 
 def native_kind(source: String, kind: String, method: String, +row: W.Value, +syntax: W.Value, +ref: Reference) -> Row:
   match source kind method:
