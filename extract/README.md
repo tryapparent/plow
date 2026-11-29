@@ -95,3 +95,5 @@ bash platform/enablement/legacy.sh
 The [Extract verification](enablement/verification.json) starts pinned Alloy and Loki in a dedicated loopback Compose project and uses a synthetic HTTP implementation of the Restate ingress contract. It exercises the CLI, retained replay and duplicate admission keys, live arrivals, malformed rows, missing clocks, native identity, parser errors and pagination. The separate legacy check exercises the existing downstream Grafana entry point. Platform verifies Restate durability and the assembled ETL path.
 
 Collectors publish progress using the [collector status spool contract](alloy/collection-status.md).
+
+The legacy Platform stack assembles the Extract-owned [Alloy service](enablement/deploy/alloy.compose.yaml) and, when enabled, the [GitHub collector service](readers/github/enablement/legacy.compose.yaml).
