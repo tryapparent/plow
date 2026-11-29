@@ -33,6 +33,8 @@
 
 [Activity, historical runs, and traces](dashboard/legacy/README.md) · [Runtime ranking candidate](dashboard/README.md)
 
+For coding agents, [set up extraction for your own runs](extract/agent-setup.md).
+
 ## Try the local demo
 
 [Open the synthetic run in your browser](infra/lgtm/README.md)
