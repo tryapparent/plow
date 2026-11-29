@@ -71,6 +71,8 @@
 .data-palette .palette-heading{margin-block-end:5px}
 .data-palette .palette-groups ul{grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
 .data-palette .failure-label{display:inline-block;margin-block-start:5px;padding:2px 5px 2px 8px;border:1px solid var(--ink);border-radius:2px;background:var(--cream);box-shadow:inset 3px 0 var(--signal-red);color:var(--ink);font-weight:600}
+.data-palette .evidence-gap{display:flex;align-items:center;gap:8px;padding:8px;background:var(--earth)}
+.data-palette .gap-outline{flex:0 0 48px;height:20px;border:1px dashed var(--cream);border-radius:2px}
 @media(max-width:760px){
  .swatches{grid-template-columns:repeat(3,minmax(0,1fr))}
  .data-palette .palette-groups{grid-template-columns:1fr}
@@ -221,6 +223,7 @@
     </div>
    </div>
    <p>Use the same operation color for local commands and CI jobs. Keep the queued or running phase and exact operation or wait cause in the label or details.</p>
+   <div class="evidence-gap"><span class="gap-outline" aria-hidden="true"></span><span>? Evidence gap</span></div>
    <p>For confirmed failures, keep the tile’s operation color. Use a Failed label with Original Cream fill, Ink text and outline, and an inset Signal Red (#C52D20) side rule.</p>
   </figure>
  </section>

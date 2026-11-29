@@ -64,6 +64,10 @@ Use the same operation color for local commands and CI jobs. Keep the queued or 
 
 Keep the operation's category color on its tile. Use a **Failed** label with an Original Cream fill (`#FFF4DF`), Ink text and outline (`#1A130D`), and an inset Signal Red side rule (`#C52D20`). Ink text reaches 16.85:1 against Original Cream, and Signal Red reaches 5.11:1 against it.
 
+### Missing evidence
+
+For a bounded evidence gap, draw an empty tile with a dashed Original Cream outline (`#FFF4DF`). Keep the interior transparent and place **? Evidence gap** outside the outline. When the clocks needed to place the gap are missing, show **Missing clocks** in the coverage note and leave the gap unplaced.
+
 ## Art and composition
 
 Start with **The Long Field**. Keep the horizon low, leave room for the headline in the sky, and let the darker cloud bank sit above the work. Follow with **Wet Iron**, close enough to see the blade turn the soil. Use **The Plowman’s Hands** as a supporting crop. The wide scene gives the page room to breathe. The close scenes show the work up close. Keep the product dashboard’s visual direction separate.
