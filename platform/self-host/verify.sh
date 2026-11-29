@@ -60,14 +60,14 @@ end=$((start + 2))
 jq -c --arg start "$(date -u -d "@$start" +%FT%TZ)" --arg end "$(date -u -d "@$end" +%FT%TZ)" '
   .timestamp = (if .payload.type == "function_call_output" then $end else $start end)
 ' extract/readers/fixtures/codex.jsonl > "$job/sessions/rollout-self-host.jsonl"
-compose exec -T plow-etl node --input-type=module - "$cutoff" <<'JS'
+cutoff=$(compose exec -T plow-etl node --input-type=module - "$cutoff" <<'JS'
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { read } from "./extract/loki.ts";
-const cutoffMs = Number(process.argv[2]);
+const fixtureMs = Number(process.argv[2]);
 const endpoint = { origin: process.env.PLOW_ETL_LOKI_ORIGIN, tenant: process.env.PLOW_ETL_LOKI_TENANT };
 const ns = ms => String(BigInt(ms) * 1_000_000n);
-const window = { startNs: ns(cutoffMs - 30_000), endNs: ns(cutoffMs) };
+const window = { startNs: ns(fixtureMs - 30_000), endNs: ns(fixtureMs) };
 let request;
 let result;
 for (let attempt = 0; attempt < 60; attempt++) {
@@ -101,6 +101,7 @@ const admitted = await fetch(new URL("/loki/api/v1/push", endpoint.origin), {
   signal: AbortSignal.timeout(10_000),
 });
 assert.ok(admitted.ok, "Loki admitted a session binding and timing-only legacy evidence");
+const cutoffMs = Date.now();
 for (const service of ["PlowEtl", "PlowThreadTraces"]) {
   const response = await fetch(`http://restate:8080/${service}/roll`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cutoffMs }),
@@ -109,7 +110,9 @@ for (const service of ["PlowEtl", "PlowThreadTraces"]) {
   assert.ok(response.ok, `${service} failed to publish with HTTP ${response.status}`);
   await response.body?.cancel();
 }
+process.stdout.write(String(cutoffMs));
 JS
+)
 
 rank="SELECT EXISTS (SELECT FROM plow_read.invocations WHERE source='codex_history' AND invocation_id='fixture-call' AND duration_ms=2000)"
 trace="SELECT EXISTS (SELECT FROM plow_read.thread_trace_spans
