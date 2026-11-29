@@ -79,7 +79,7 @@ proves that a terminal run has one active attempt and one strong Codex root
 turn. The attempt’s original native session must agree with the strong
 provider-thread binding. The collector emits an empty value when this chain
 is missing, disagrees or exceeds its bounds. Existing run clocks and session
-bindings remain available for tool history. See [the trace lookup](../../dashboard/legacy/traces.md#activity-and-run-links).
+bindings remain available in source evidence.
 
 ### Replay previously staged history
 
