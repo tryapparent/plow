@@ -24,19 +24,23 @@ Collector health remains on its separate tenant, and Codex live spans and retain
 
 ## T3 thread observations
 
-The existing live T3 shell inventory poll writes version 1 `t3_thread_observation` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads, discovery, and default reference validation keep their existing source selection.
+The existing live T3 shell inventory poll writes version 2 `t3_thread_observation` and `t3_thread_observation_coverage` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads, discovery, and default reference validation keep their existing source selection.
 
 With that opt-in, supply `threadObservationStartNs` as a decimal nanosecond string to read observations over `[threadObservationStartNs, endNs)` and ordinary evidence over `[startNs, endNs)`. Both windows must be nonempty and at most eight days. Each scan has its own page and byte budget. The result is partial if either scan is partial. With no separate start, both sources share the original window and budget. An exact reference can still be read outside its scan window.
 
 | Fields | Source and meaning |
 | --- | --- |
-| `schemaVersion`, `eventId`, `threadKey`, `threadId` | Version 1. The scoped thread key combines the configured source alias and native thread ID. An observation ID also includes its shell receipt time. |
-| `title`, `status`, `sessionUpdatedMs` | Shell title and native session status and revision clock. Native status is one of `idle`, `starting`, `running`, `ready`, `interrupted`, `stopped`, or `error`. A session must identify the same thread to supply its fields. Titles over 256 characters or matching credential markers are omitted. |
-| `turnId`, `turnState`, `turnRequestedMs`, `turnStartedMs`, `turnCompletedMs` | The shell's latest native turn and available phase endpoints. Native turn state is `running`, `interrupted`, `completed`, or `error`. |
-| `hasPendingApprovals`, `hasPendingUserInput`, `backgroundLiveness`, `archivedAtMs`, `settledAtMs`, `settledOverride` | The shell's contemporaneous liveness and lifecycle facts, when supplied. |
+| `schemaVersion`, `eventId`, `threadKey`, `threadId` | Version 2. The scoped thread key combines the configured source alias and native thread ID. An observation ID also includes its shell receipt time. |
+| `title`, `status` | Screened shell title and status of the latest displayed run. Status is `idle`, `preparing`, `queued`, `starting`, `running`, `waiting`, `completed`, `interrupted`, `failed`, `cancelled`, or `rolled_back` when supplied. Titles over 256 characters or matching credential markers are omitted. |
+| `latestRunId`, `latestRunRequestedMs`, `latestRunStartedMs`, `latestRunCompletedMs` | Native ID and phase endpoints for the latest displayed run. |
+| `activeRunId`, `activityRunStatus`, `activityRunStartedMs`, `blockedOnThreadWait` | Independently reported active run facts. Activity status is `preparing`, `starting`, `running`, or `waiting` when supplied. Use latest-run clocks for the active run only when the IDs agree. |
+| `pendingRuntimeRequest` | Either null or `{kind, createdMs, blocking}`. Kinds are `command`, `file-read`, `file-change`, `mcp-elicitation`, `permission`, `dynamic_tool_call`, `user_input`, or `auth_refresh`. |
+| `archivedAtMs`, `settledAtMs`, `settledOverride` | The shell's lifecycle facts when supplied. |
 | `observedMs`, `timestampMs`, `sourceRevisionMs` | Successful shell response receipt time, Loki indexing time (the same value), and the source thread revision from `updatedAt`. |
 
-Optional clocks and unsupported fields are null. False pending flags are preserved. The receipt does not replace native source clocks with guessed phase endpoints. Transform owns status precedence and freshness thresholds. Missing or stale receipts are unknown. Absence from a shell poll does not establish closure. Snapshot receipts are produced on the existing successful live shell poll, even when a thread's source revision is unchanged. The reader retains the existing 15-second delay between cycles, plus source and processing time. There is no historical reconstruction of thread state.
+Clocks are epoch milliseconds. Missing optional facts are null, and a supplied false boolean stays false. Stock shell version 2 provides run identifiers and run clocks. Transform owns status precedence and freshness thresholds. Missing or stale observations are unknown. Absence from a poll does not establish closure. The reader retains the existing shell request and 15-second delay between cycles, plus source and processing time.
+
+Each successful poll writes a `t3_thread_observation_coverage` v2 receipt with `scope`, `eventId`, `observedMs`, `timestampMs`, `scannedCount`, `candidateCount`, `emittedCount`, and `partial`. Admission gives priority to native live run, wait, and pending-request evidence, including evidence with an unchanged source revision. Other thread receipts require a source revision within five minutes so recent transitions are visible. Bend2 selects eligible rows, and the spool adapter writes at most 511 thread receipts and one coverage receipt per poll clock. If fewer thread receipts are emitted than admitted candidates, the marker sets `partial: true` and Extract propagates it in readback. A successful empty poll still has a coverage receipt. Retained v1 receipts remain readable for provenance, with the deployed stock shell mismatch limiting their lifecycle fields.
 
 ## Submission and replay
 

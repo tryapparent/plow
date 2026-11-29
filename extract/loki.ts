@@ -214,6 +214,10 @@ export async function read(input: Window & {
       result.partial = true;
       continue;
     }
+    if (reference.labels.plow_source === threadObservations && record.kind === "t3_thread_observation_coverage" &&
+        record.schemaVersion === 2 && record.partial === true) {
+      result.partial = true;
+    }
     const row: Evidence = { reference, record, metadata };
     if (reference.labels.plow_source === "t3_file_actions" && object(record.item) && typeof record.item.command === "string") {
       if (syntaxNodes < 100_000) {

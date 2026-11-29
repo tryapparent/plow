@@ -20,7 +20,7 @@
   ],
   "threadObservations": {
     "command": "node --test extract/readers/t3/observations.test.ts",
-    "expected": "Two existing live shell polls yield two receipts for a stable thread without additional history reads. Native values and unknown coverage are preserved."
+    "expected": "Stock shell polls preserve independent active and displayed run clocks and keep existing request bounds. Thousands of old idle rows are skipped, active rows precede recent transitions, and capped and empty polls emit distinct coverage receipts."
   },
   "workflowSteps": {
     "command": "node --test extract/readers/github/logs/workflow.test.ts",
