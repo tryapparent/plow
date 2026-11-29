@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -62,16 +62,12 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     write("transform/runtime/rank.bend", 'def synthetic_rank() -> Nat: 0n\n');
     mkdirSync(join(cwd, "public/assets"), { recursive: true });
     write("public/assets/synthetic.svg", "<svg/>\n");
-    for (const [stream, inputs] of Object.entries({
-      extract: [compiler],
-      transform: [compiler],
-      load: [],
-      dashboard: [compiler, "public/assets/synthetic.svg", "transform/*.bend"],
-      platform: [compiler, "load/postgres/migrations/", "transform/runtime/", "transform/*.bend"],
-      public: [],
-    })) {
-      mkdirSync(join(cwd, stream, "enablement"), { recursive: true });
-      write(`${stream}/enablement/verification.json`, JSON.stringify({ inputs }));
+    for (const stream of ["extract", "transform", "load", "dashboard", "platform", "public"]) {
+      const path = `${stream}/enablement/verification.json`;
+      const { inputs } = JSON.parse(readFileSync(new URL("../../../" + path, import.meta.url), "utf8"));
+      if (stream === "dashboard") inputs.push("public/assets/synthetic.svg");
+      mkdirSync(join(cwd, dirname(path)), { recursive: true });
+      write(path, JSON.stringify({ inputs }));
     }
     write(".gitattributes", "extract/readers/source/attempt.test.ts export-ignore\n");
     write(`${tooling}/check-comments.ts`, "process.exit(0)\n");
@@ -112,7 +108,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     pass("restore", "--staged", "--worktree", "public/assets/synthetic.svg", "dashboard/enablement/verification.json");
     write("transform/legacy.bend", 'def synthetic_legacy() -> Nat: 1n\n');
     pass("add", "transform/legacy.bend");
-    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "dashboard", "platform"]);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "platform"]);
     pass("restore", "--staged", "--worktree", "transform/legacy.bend");
 
 
@@ -128,8 +124,25 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
 
     write(compiler, readFileSync(join(cwd, compiler), "utf8") + "\n");
     pass("add", compiler);
-    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "dashboard", "platform"]);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "platform"]);
     pass("restore", "--staged", "--worktree", compiler);
+
+    for (const [path, expected] of [
+      ["extract/alloy/config.txt", ["extract", "platform"]],
+      ["load/enablement/deploy/postgres.compose.yaml", ["load", "platform"]],
+      ["platform/legacy/loki.yaml", ["extract", "platform"]],
+      ["platform/legacy/tempo.yaml", ["platform"]],
+      ["dashboard/dashboards/plow-health.json", ["dashboard", "platform"]],
+      ["dashboard/enablement/overview-proof.sh", ["dashboard"]],
+      ["transform/thread-trace.bend", ["transform", "platform"]],
+      ["public/assets/plow-cream.png", ["dashboard", "platform", "public"]],
+    ] as const) {
+      mkdirSync(dirname(join(cwd, path)), { recursive: true });
+      write(path, "");
+      pass("add", path);
+      assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), expected, path);
+      pass("rm", "--force", path);
+    }
 
     write("extract/readers/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
     commit("extract/readers/source/attempt.test.ts");
