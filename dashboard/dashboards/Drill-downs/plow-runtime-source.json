@@ -94,7 +94,7 @@
       "id": 1,
       "type": "table",
       "title": "Invocation evidence",
-      "description": "Inspect Source receipts to copy the original event identities and Loki coordinates.",
+      "description": "Open an invocation from Runtime invocations to inspect its source receipts and Loki coordinates.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -109,7 +109,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT f.\"Field\", f.\"Value\"\nFROM plow_read.invocations i\nJOIN plow_read.snapshots s USING (snapshot_id)\nCROSS JOIN LATERAL (VALUES\n  (1, 'Source', i.source),\n  (2, 'Session', i.session_id),\n  (3, 'Invocation', i.invocation_id),\n  (4, 'Thread', i.thread_id),\n  (5, 'Category', i.category),\n  (6, 'Started (UTC)', to_char(to_timestamp(i.start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')),\n  (7, 'Ended (UTC)', to_char(to_timestamp(i.end_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')),\n  (8, 'Snapshot cutoff (UTC)', to_char(to_timestamp(s.cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (9, 'Source receipts', (i.evidence->'receipts')::text)\n) AS f(position, \"Field\", \"Value\")\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\n  AND encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') = ${invocation:sqlstring}\nORDER BY f.position"
+          "rawSql": "WITH evidence AS (\nSELECT f.position, f.\"Field\", f.\"Value\"\nFROM plow_read.invocations i\nJOIN plow_read.snapshots s USING (snapshot_id)\nCROSS JOIN LATERAL (VALUES\n  (1, 'Source', i.source),\n  (2, 'Session', i.session_id),\n  (3, 'Invocation', i.invocation_id),\n  (4, 'Thread', i.thread_id),\n  (5, 'Category', i.category),\n  (6, 'Started (UTC)', to_char(to_timestamp(i.start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')),\n  (7, 'Ended (UTC)', to_char(to_timestamp(i.end_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')),\n  (8, 'Snapshot cutoff (UTC)', to_char(to_timestamp(s.cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (9, 'Source receipts', (i.evidence->'receipts')::text)\n) AS f(position, \"Field\", \"Value\")\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\n  AND encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') = ${invocation:sqlstring}\n)\nSELECT \"Field\", \"Value\"\nFROM (\n  SELECT position, \"Field\", \"Value\" FROM evidence\n  UNION ALL\n  SELECT 0, 'Selection', CASE WHEN ${invocation:sqlstring} = ''\n    THEN 'Choose an invocation from Runtime ranking.'\n    ELSE 'No evidence for this selection. Choose an invocation from Runtime ranking.'\n  END\n  WHERE NOT EXISTS (SELECT 1 FROM evidence)\n) AS results\nORDER BY position"
         }
       ],
       "gridPos": {

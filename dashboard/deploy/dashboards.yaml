@@ -5,3 +5,4 @@ providers:
     allowUiUpdates: false
     options:
       path: /opt/plow/etl-dashboards
+      foldersFromFilesStructure: true

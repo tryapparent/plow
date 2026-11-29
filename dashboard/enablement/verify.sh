@@ -90,6 +90,9 @@ for view in ranking invocations source; do
   api "$origin/api/dashboards/uid/plow-runtime-$view" > "$job/$view.json"
   jq -e '.meta.provisioned' "$job/$view.json" > /dev/null
 done
+for view in invocations source; do
+  jq -e '.meta.folderTitle == "Drill-downs"' "$job/$view.json" > /dev/null
+done
 [[ $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$origin/api/dashboards/uid/plow-runtime-ranking") == 401 ]]
 api "$origin/api/datasources/uid/plow-runtime-postgres" |
   jq -e '.readOnly and .secureJsonFields.password' > /dev/null
@@ -99,8 +102,8 @@ invocation=$(sql -c "SELECT encode(convert_to(json_build_array('codex_history', 
 query() {
   local view=$1
   local name=$2
-  jq --arg selection "'41:Compound shell invocation'" \
-    --arg invocation "$invocation" '
+  jq --arg selection "${3-"'41:Compound shell invocation'"}" \
+    --arg invocation "${4-$invocation}" '
       {from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==1)|.targets[0]|
       .rawSql |= (gsub("\\$\\{selection:sqlstring\\}"; $selection)
       | gsub("\\$\\{invocation:sqlstring\\}"; "\u0027" + $invocation + "\u0027"))]}
@@ -135,6 +138,7 @@ verify_mcp ranking empty
 query source pinned | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
 verify_mcp source pinned
+query source unselected "''" "" | jq -e '.Field == ["Selection"] and .Value == ["Choose an invocation from Runtime ranking."]' > /dev/null
 
 compose up -d --no-build --wait --wait-timeout 90
 [[ $(compose port grafana-etl 3000) == "$endpoint" ]]
