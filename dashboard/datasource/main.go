@@ -2,15 +2,13 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -19,48 +17,41 @@ import (
 )
 
 const (
-	pluginID           = "plow-thread-trace-datasource"
-	maxQueries         = 8
-	maxRange           = 7 * 24 * time.Hour
-	queryTimeout       = 12 * time.Second
-	ioTimeout          = 4 * time.Second
-	tracePolicyTimeout = 8 * time.Second
+	pluginID     = "plow-thread-trace-datasource"
+	maxQueries   = 8
+	maxRange     = 7 * 24 * time.Hour
+	queryTimeout = 12 * time.Second
+	ioTimeout    = 4 * time.Second
 )
 
 var (
 	threadKey = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9:_-]|%[0-9A-Fa-f]{2})*$`)
-	tenantID  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 	minTime   = time.Unix(0, 0)
 	maxTime   = time.Unix(0, 1<<63-2)
 )
 
 type datasource struct {
-	loki            lokiClient
+	db              *sql.DB
+	http            *http.Client
 	tempo           *url.URL
 	tempoIngest     *url.URL
 	threadTraceGate chan struct{}
-	policy          string
 }
 
 func newDatasource(_ context.Context, settings backend.DataSourceInstanceSettings) (instancemgmt.Instance, error) {
 	var config struct {
-		LokiURL        string `json:"lokiUrl"`
-		LokiTenant     string `json:"lokiTenant"`
-		TempoURL       string `json:"tempoUrl"`
-		TempoIngestURL string `json:"tempoIngestUrl"`
+		PostgresHost     string `json:"postgresHost"`
+		PostgresDatabase string `json:"postgresDatabase"`
+		PostgresUser     string `json:"postgresUser"`
+		PostgresSSLMode  string `json:"postgresSslMode"`
+		TempoURL         string `json:"tempoUrl"`
+		TempoIngestURL   string `json:"tempoIngestUrl"`
 	}
 	if err := json.Unmarshal(settings.JSONData, &config); err != nil {
 		return nil, errors.New("Invalid Plow datasource settings")
 	}
 
-	endpoint, err := url.Parse(config.LokiURL)
-	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Hostname() == "" ||
-		endpoint.User != nil || endpoint.RawQuery != "" || endpoint.ForceQuery || endpoint.Fragment != "" {
-		return nil, errors.New("Configure lokiUrl as an HTTP or HTTPS base URL")
-	}
-	if !tenantID.MatchString(config.LokiTenant) {
-		return nil, errors.New("Configure lokiTenant as a single tenant ID")
-	}
+	var err error
 	var tempo *url.URL
 	if config.TempoURL != "" {
 		tempo, err = url.Parse(config.TempoURL)
@@ -79,33 +70,25 @@ func newDatasource(_ context.Context, settings backend.DataSourceInstanceSetting
 		}
 		tempoIngest = tempoIngest.JoinPath("v1", "traces")
 	}
-	token := settings.DecryptedSecureJSONData["lokiBearerToken"]
-	if len(token) > 4096 || strings.ContainsAny(token, "\r\n") {
-		return nil, errors.New("Invalid Loki bearer token setting")
+	db, err := openPostgres(config.PostgresHost, config.PostgresDatabase, config.PostgresUser,
+		config.PostgresSSLMode, settings.DecryptedSecureJSONData["postgresPassword"])
+	if err != nil {
+		return nil, err
 	}
-	policy := os.Getenv("PLOW_THREAD_TRACE_COMMAND")
-	if !filepath.IsAbs(policy) {
-		return nil, errors.New("Set PLOW_THREAD_TRACE_COMMAND to an absolute executable path")
-	}
-
-	ds := &datasource{
-		loki: lokiClient{
-			endpoint: endpoint.JoinPath("loki", "api", "v1", "query_range"),
-			tenant:   config.LokiTenant,
-			token:    token,
-			http: &http.Client{
-				Timeout: ioTimeout,
-				CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-					return http.ErrUseLastResponse
-				},
-			},
+	return &datasource{
+		db: db,
+		http: &http.Client{
+			Timeout:       ioTimeout,
+			CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
 		},
 		tempo:           tempo,
 		tempoIngest:     tempoIngest,
 		threadTraceGate: make(chan struct{}, 1),
-		policy:          policy,
-	}
-	return ds, nil
+	}, nil
+}
+
+func (ds *datasource) Dispose() {
+	_ = ds.db.Close()
 }
 
 func (ds *datasource) QueryData(ctx context.Context, req *backend.QueryDataRequest) (*backend.QueryDataResponse, error) {
@@ -137,16 +120,12 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 }
 
 func (ds *datasource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {
-	info, err := os.Stat(ds.policy)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
-		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Configured policy executable is unavailable"}, nil
+	var ready bool
+	err := ds.db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM plow_read.thread_trace_publication)").Scan(&ready)
+	if err != nil || !ready {
+		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: "Thread trace publication unavailable"}, nil
 	}
-	now := time.Now()
-	_, failure := ds.loki.readPage(ctx, backend.TimeRange{From: now.Add(-time.Minute), To: now}, `{plow_source="t3_history"}`, "t3_history", 1)
-	if failure != nil {
-		return &backend.CheckHealthResult{Status: backend.HealthStatusError, Message: failure.Error.Error()}, nil
-	}
-	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "Loki is reachable and the policy executable exists"}, nil
+	return &backend.CheckHealthResult{Status: backend.HealthStatusOk, Message: "PostgreSQL thread trace publication is readable"}, nil
 }
 
 func main() {

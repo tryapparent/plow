@@ -10,6 +10,7 @@ export PLOW_ETL_GRAFANA_PASSWORD_FILE="$job/etl-grafana-password"
 export PLOW_ETL_LOKI_TENANT=plow-fixture
 compose() { docker compose -f platform/compose.yaml -p "$project" "$@"; }
 compose config -q
+bash platform/self-host/verify.sh "$@"
 if [[ ${1:-} == --push ]]; then exit 0; fi
 bash platform/enablement/legacy.sh
 
@@ -167,16 +168,17 @@ bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 compose run --rm --no-deps plow-etl-register
 compose run --rm --no-deps plow-etl-register
 curl -fsS --max-time 10 "http://$admin/deployments" |
-  jq -e '.deployments | map(.id) | sort | select(length == 2 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
+  jq -e '.deployments | map(.id) | sort | select(length == 3 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
   postgres "SELECT cutoff_ms FROM plow_load.snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
     > "$job/scheduled-cutoff.txt"
   postgres "SELECT cutoff_ms FROM plow_load.overview_snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
     > "$job/scheduled-overview.txt"
-  if [[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt ]]; then break; fi
+  postgres "SELECT cutoff_ms FROM plow_read.thread_trace_publication WHERE cutoff_ms % 900000 = 0"     > "$job/scheduled-threads.txt"
+  if [[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt ]]; then break; fi
   sleep 1
 done
-[[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt ]]
+[[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt ]]
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
 admin=$(compose port restate 9070)
 [[ $admin == 127.0.0.1:* ]]
@@ -185,4 +187,5 @@ curl -fsS --max-time 5 --retry 15 --retry-all-errors --retry-delay 1 "http://$ad
 diff -u "$job/registered-deployments.json" "$job/recovered-deployments.json"
 curl -fsS --max-time 5 "http://$admin/services/PlowEtl" >/dev/null
 curl -fsS --max-time 5 "http://$admin/services/PlowOverview" >/dev/null
+curl -fsS --max-time 5 "http://$admin/services/PlowThreadTraces" >/dev/null
 printf 'ETL candidate evidence: %s\n' "$job"

@@ -5,7 +5,7 @@
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack.",
-      "expectedResult": "Source records appear in Loki with their identities and available clocks. T3 live and backfill stage an unchanged history revision once per capture scope.",
+      "expectedResult": "Source records appear in Loki with their identities and available clocks. T3 live and backfill stage an unchanged history revision once per capture scope. GitHub health reports cumulative staged records per repository and lane through retries and restarts.",
       "verification": "extract/enablement/verification.json"
     },
     {
@@ -49,6 +49,13 @@
       "entryPoint": "Run the configured GitHub collector and inspect a completed attempt with a job inventory.",
       "expectedResult": "One bounded archive download supplies matched shell facts alongside GitHub step clocks. Raw runner text stays out of Loki.",
       "verification": "extract/enablement/verification.json"
+    },
+    {
+      "id": "thread-trace-evidence",
+      "name": "Bounded thread trace evidence",
+      "entryPoint": "Run the scheduled Thread Details publication.",
+      "expectedResult": "T3 activity, trigger metadata and CI links, GitHub Actions intervals and Codex receipts reach Transform with separate scan budgets and coverage.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }

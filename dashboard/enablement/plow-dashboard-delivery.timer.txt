@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for a verified Plow Dashboard release
+
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

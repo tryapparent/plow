@@ -8,6 +8,7 @@ import test from 'node:test'
 import { createRemoteJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { plan, probeDenied, transition } from './cloudflare.mjs'
 import { accessIdentity, gateway, publicHost } from './gateway.mjs'
+import { verifySourceReports } from './source-reports.mjs'
 
 const caller = 'viewer@example.invalid'
 const accessEmail = 'access@example.invalid'
@@ -221,25 +222,40 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
       assert.ok(frame.data.values.some(column => column.includes('Compound shell invocation')))
 
       const health = await call(entry, '/app/api/dashboards/uid/plow-health')
-      const queries = JSON.parse(health.body).dashboard.panels
-        .find(panel => panel.datasource?.uid === 'plow-collection-status').targets
-        .map(query => ({ ...query, expr: query.expr.replace('$__range', '1h') }))
-      const healthPayload = JSON.stringify({ from: 'now-1h', to: 'now', queries })
-      const healthPost = { ...post, headers: { ...post.headers, 'content-length': Buffer.byteLength(healthPayload) } }
-      let results
-      for (let attempt = 0; attempt < 20; attempt++) {
-        const response = await call(healthPost, '/app/api/ds/query', healthPayload)
-        assert.equal(response.code, 200, response.body.toString())
-        results = JSON.parse(response.body).results
-        if (results.B.frames.length === 2) break
-        await new Promise(resolve => setTimeout(resolve, 500))
+      await verifySourceReports(JSON.parse(health.body).dashboard, call, post)
+
+      const volume = JSON.parse(health.body).dashboard.panels
+        .find(panel => panel.datasource?.uid === 'plow-source-evidence')
+      const sourceUid = volume.datasource.uid
+      const source = await call(entry, '/app/api/datasources/uid/' + sourceUid)
+      assert.equal(source.code, 200)
+      const sourceId = JSON.parse(source.body).id
+      for (const route of ['uid/' + sourceUid, sourceId]) {
+        assert.equal((await call(entry, '/app/api/datasources/proxy/' + route + '/ready')).code, 403)
       }
-      const samples = ref => Object.fromEntries(results[ref].frames.map(frame => [
-        frame.schema.fields[1].labels.lane, frame.data.values[1][0],
-      ]))
-      assert.deepEqual(samples('B'), { backfill: 2, live: 3 })
-      assert.equal(samples('C').live, -1)
-      assert.deepEqual(samples('D'), { backfill: 0, live: -1 })
+      const hour = 3_600_000
+      const end = Number(process.env.PLOW_SOURCE_VOLUME_END)
+      const volumeQueries = volume.targets.map(query => ({ ...query, intervalMs: hour, maxDataPoints: volume.maxDataPoints }))
+      async function volumeFrames(from, to) {
+        const payload = JSON.stringify({ from: String(from), to: String(to), queries: volumeQueries })
+        const request = { ...post, headers: { ...post.headers, 'content-length': Buffer.byteLength(payload) } }
+        const response = await call(request, '/app/api/ds/query', payload)
+        assert.equal(response.code, 200, response.body.toString())
+        return JSON.parse(response.body).results
+      }
+      const counts = await volumeFrames(end - 2 * hour, end)
+      assert.deepEqual(counts.A.frames.map(frame => frame.data.values), [[[end - hour, end], [3, 3]]])
+      assert.deepEqual(Object.fromEntries(counts.B.frames.map(frame => [
+        frame.schema.fields[1].labels.plow_source, frame.data.values,
+      ])), {
+        codex_history: [[end - hour, end], [2, 1]],
+        github_history: [[end - hour, end], [1, 2]],
+      })
+      const empty = await volumeFrames(end - 4 * hour, end - 3 * hour)
+      for (const result of [empty.A, empty.B]) {
+        assert.equal(result.error, undefined)
+        assert.equal(result.frames?.length ?? 0, 0)
+      }
     }
     assert.equal(await websocket(options()), 403)
     assert.equal((await call(options(token), '/brand/')).code, 404)

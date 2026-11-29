@@ -1,6 +1,12 @@
 {
   "recipes": [
     {
+      "name": "Verified protected Dashboard delivery",
+      "command": "systemctl --user start plow-dashboard-delivery.service",
+      "evidence": "The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open the provisioned Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged.",
+      "fixture": "dashboard/README.md#protected-deployment"
+    },
+    {
       "name": "Runtime ranking and source evidence on loopback",
       "command": "bash dashboard/enablement/verify.sh",
       "evidence": "Provisioned Grafana routes and Viewer and Grafana MCP frame parity against synthetic PostgreSQL rows, including rank order, coverage, cutoff, an empty publication, pinned source identity and Compose reapply.",
@@ -49,13 +55,13 @@
     {
       "name": "Plow health from source reports and PostgreSQL publications",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "The Viewer sees current, missing and stale publication states. The protected check queries the provisioned Loki panel and verifies the latest collector report for each lane, including unknown and zero values.",
+      "evidence": "The Viewer sees current, missing and stale publication states. Open Plow health and check that Extract · Source reports shows Records staged for the latest report per lane. The protected check verifies positive GitHub totals, unknown and zero values. It also verifies source volume and totals across adjacent hours and an empty range. In Plow and Light themes, confirm native bars and source lines share a labeled count axis and follow the time picker.",
       "fixture": "dashboard/README.md#plow-health"
     },
     {
-      "name": "Thread commands and linked CI in Tempo",
+      "name": "Published T3, Codex and GitHub Actions spans in Tempo",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "A Grafana Viewer can resolve a scoped thread to one Tempo trace, replay the request, and read through the native Tempo datasource. Two overlapping commands retain their clocks and run parent. CI jobs and steps keep exact ancestry and GitHub log URLs. An unrelated head, rerun and thread are excluded. An incomplete command is counted and a missing thread reports no measured spans. Open the same route in Grafana and exercise the title picker and span selection in Plow and Light.",
+      "evidence": "Publish synthetic T3, Codex and GitHub Actions evidence via Restate. Verify three sources in the PostgreSQL read views, then stop Loki. A Grafana Viewer still resolves the scoped thread to a reproducible native Tempo trace. Check the cutoff, overlapping T3 commands, Codex call timing and parent, exact CI ancestry and GitHub log URLs. Unrelated heads, reruns, disputed attempts and unlinked sessions stay out of the trace. Check run-end and human-input markers, gap labels for human input and T3 notification, an unknown gap with later human steering, unknown timing and the missing-thread state. Exercise the title picker and span selection in Plow and Light.",
       "fixture": "dashboard/README.md#thread-details"
     }
   ]

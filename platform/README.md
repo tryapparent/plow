@@ -1,5 +1,7 @@
 # Plow ETL platform
 
+For a persistent standalone installation, use the repository-root Compose entry point in the [self-hosting guide](self-host/README.md).
+
 The candidate is an opt-in Compose project for validating the handoff from acknowledged Loki evidence to PostgreSQL and Grafana. It uses its own project name and volumes. Published candidate ports bind to loopback. The existing Clanker Compose project continues to serve the legacy entry points during the migration.
 
 ## Stage interfaces
@@ -7,7 +9,7 @@ The candidate is an opt-in Compose project for validating the handoff from ackno
 | Stage | Interface |
 | --- | --- |
 | Extract | The exported `read` and `discover` functions in `extract/loki.ts`. Supply a bounded half-open range of decimal nanosecond timestamps and the Loki origin and tenant. Reads return evidence rows and a partial flag. Reads for a source reference confirm whether Loki contains that exact row. |
-| Transform | The versioned JSON stdin/stdout interface in `transform/cli/main.ts`, backed by the compiled Bend2 module. Supply `mode: "transform-v1"`, `cutoffMs`, `evidence` and `partial`. |
+| Transform | The native Bend2 `transform` executable consumes and emits the versioned JSON interface on stdin/stdout. Supply `mode: "transform-v1"`, `cutoffMs`, `evidence` and `partial`. |
 | Load | The JSON stdin/stdout interface in `load/postgres/publish.ts`. `upsert` writes canonical executions. `publish` writes both executions and a coherent ranking snapshot in one transaction. PostgreSQL provides the read interface to Dashboard. |
 | Dashboard | A dashboard-owned Compose fragment provisions Grafana with a read-only PostgreSQL credential. The latest ranking query uses the prepared snapshot, cutoff and coverage. |
 
@@ -50,3 +52,7 @@ Use `platform/production.compose.yaml` from the landed Platform checkout. This C
 Build and start the worker with `docker compose -p plow-etl-production -f platform/production.compose.yaml up -d --build --wait plow-etl`. Register the service and start rolling publication with `docker compose -p plow-etl-production -f platform/production.compose.yaml run --rm --no-deps plow-etl-register`. Read back service registration and the latest snapshot through the approved admin and published read interfaces.
 
 Apply the additive Load overview schema before deploying the overview worker. The worker serves ranking on its existing internal port 9080 and registers overview separately on port 9081. This lets Restate retain the ranking deployment and journals while adding the overview schedule. Confirm both cutoffs through the read-only PostgreSQL views before switching Grafana's default.
+
+Apply the thread trace schema migration before updating the worker. Registration adds `PlowThreadTraces` and `PlowThreadTraceSchedule` on internal port 9082 of the existing worker. The schedule runs every 15 minutes and publishes a rolling 48-hour window. The reader scans three extra hours for earlier links and intervals that overlap the window. The worker compresses the prepared publication in the Restate journal so retries can reuse it. Verify a publication in `plow_read.thread_trace_publication` and its linked intervals in `plow_read.thread_trace_spans` before rolling out the Thread Details reader.
+
+The worker uses the JavaScript build of the Bend2 thread trace policy because a full evidence window can exceed the native Transform reader’s 192 MiB input limit. The worker image compiles and includes this policy at build time.

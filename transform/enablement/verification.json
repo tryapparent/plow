@@ -19,6 +19,12 @@
       "expectedResult": "Read synthetic Claude Code and Pi tool pairs and a clockless Antigravity tool step from Loki and submit them to the packaged Transform CLI. The pairs have source-clock durations. Antigravity retains its reported 70 ms with unknown endpoints and window runtime. Reimports preserve evidence references and results."
     },
     {
+      "name": "Native Transform receipt parity",
+      "command": "out=$(mktemp -d /tmp/apparent-dev-plow-native-XXXXXX) && node transform/cli/main.ts --compile-native \"$out\" && PLOW_TRANSFORM_BINARY=\"$out/transform\" bash transform/enablement/verify.sh",
+      "requires": ["Clang 14 or later", "Node 22.18 or later", "pinned Bend2 compiler bundle or its download endpoints"],
+      "expectedResult": "The native ranking and Overview executables agree with the JavaScript baseline on synthetic evidence, missing data, and replay."
+    },
+    {
       "name": "GitHub Actions step timing",
       "command": "node --test transform/cli/transform.test.ts",
       "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category."

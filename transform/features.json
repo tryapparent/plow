@@ -4,7 +4,7 @@
     {
       "id": "invocation-runtime-ranking",
       "name": "Invocation runtime ranking",
-      "entryPoint": "Submit a transform-v1 request through the documented analysis CLI.",
+      "entryPoint": "Submit a transform-v1 request through the native Transform executable or the development CLI.",
       "expectedResult": "Get the top three measured runtime categories for the supplied 24-hour window, with coverage and estimated rankings reported separately.",
       "verification": "transform/README.md#run-or-package-the-policy"
     },
@@ -25,15 +25,15 @@
     {
       "id": "agent-activity-overview",
       "name": "Agent work share and active thread phases",
-      "entryPoint": "Publish a Transform overview snapshot from bounded T3 activity and version 2 stock shell observations.",
+      "entryPoint": "Publish a native Transform overview snapshot from bounded T3 activity and version 2 stock shell observations.",
       "expectedResult": "Read provider run share, measured command and tool minutes and CI job phases by collected job name, and active threads with observed phase clocks.",
       "verification": "transform/enablement/verification.json"
     },
     {
       "id": "thread-trace",
       "name": "Waterfall for one thread",
-      "entryPoint": "Open Thread Details for a scoped T3 thread and select a time range.",
-      "expectedResult": "Measured runs, commands, and exactly linked GitHub Actions intervals retain their source clocks and ancestry without filling gaps in the evidence.",
+      "entryPoint": "Publish prepared intervals for scoped T3 threads from the bounded evidence scan.",
+      "expectedResult": "Measured T3 runs and commands, paired Codex tool calls and exactly linked GitHub Actions intervals retain their clocks, ancestry and uncertainty. Inter-run gaps show the trigger when source evidence identifies it.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

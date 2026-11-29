@@ -6,10 +6,14 @@ datasources:
     access: proxy
     editable: false
     jsonData:
-      lokiUrl: http://loki:3100
-      lokiTenant: plow-fixture
+      postgresHost: $PLOW_ETL_PG_HOST
+      postgresDatabase: $PLOW_ETL_PG_DATABASE
+      postgresUser: $PLOW_ETL_PG_USER
+      postgresSslMode: $PLOW_ETL_PG_SSLMODE
       tempoUrl: http://tempo:3200
       tempoIngestUrl: http://tempo:4318
+    secureJsonData:
+      postgresPassword: $PLOW_ETL_PG_PASSWORD
   - name: Tempo
     uid: plow-tempo
     type: tempo

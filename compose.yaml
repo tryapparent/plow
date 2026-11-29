@@ -1,0 +1,4 @@
+name: plow-self-host
+include:
+  - path: platform/self-host/compose.yaml
+    project_directory: .

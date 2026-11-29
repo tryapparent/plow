@@ -10,10 +10,20 @@ const sources = {
   "bend.ts": "24e424ae6a540bd8930a26b8e87a270d2be7c16835a3dbf85adc43348b0ce6e6",
   "comp.ts": "d5e46919252986ff1469c2c8e462bb1c8bb6daa339f0d76e38b9d7efa105ed00",
   "safe.ts": "8f5d72dd6fe5adb612e5276d15d7648a98d113d8df343b675721399d23a2b36c",
+  "effs/print.c": "58657b7351daee89121e1df2856f102743c9db7640257e50c6009a0f1080b00e",
   "base.bend": "9a457145eacff52a36340cf86400b64b94b6eccc124c8ef3cf48bba4eab29af0",
 };
 
 const packages = {
+  "0x597f8af3f77d8983aacfa076df42d235/LICENSE": "309f5aae946e4db157750e002fb179a74ed0fe27fce09a7be68a6977b14f205f",
+  "0x597f8af3f77d8983aacfa076df42d235/main.bend": "0ea32ddbd3b69a13f672855f2632bc4286586ba2dcf9abfe5669be0deb37f54f",
+  "0x597f8af3f77d8983aacfa076df42d235/src/fixed.bend": "39ebdf10aad8572eab5a6d8a14e6973dfc13000620fc2081e1d9b027e6003948",
+  "0x597f8af3f77d8983aacfa076df42d235/src/lazy.bend": "5e0ec859ceea76521a7a04c78edfe47dafe9b036166602af7f085079f6f7d7e5",
+  "0x597f8af3f77d8983aacfa076df42d235/src/lex.bend": "6f1a48b79d03bcbc15d6e124a65289bfeaf0a5f26fcbda263d8ecfb2dc4a57d9",
+  "0x597f8af3f77d8983aacfa076df42d235/src/parse.bend": "03be50cae0939f1695c3219ef007774e62f4b23066dd0bf3b450b95b5a358985",
+  "0x597f8af3f77d8983aacfa076df42d235/src/print.bend": "6d9ad9d8cefc38ebea810a302237a4d0e0dfc9f45445463ce4d84b63206db872",
+  "0x597f8af3f77d8983aacfa076df42d235/src/pull.bend": "2d94029387e5e1faa4bc3ac31bb1c725af50cf17d0815d23e77ed0c2cef82f77",
+  "0x597f8af3f77d8983aacfa076df42d235/src/value.bend": "3e79221afa179cc29343ef60a1b2915c6f4d088674533870e6c52ee81b140789",
   "0x419ec39802735c4664960ab4b9d962e5/json.bend": "27d3cb8d4c6c2350ae8670a3fc262af20272319fd7f24f247a1f61631768a1ab",
   "0xec25e4adfb02e59e4b817801115988ee/bytes.bend": "ce62e5f2003c66bec5ae54419db2b21a54acf494dd2bc7cc2e34ab56bab83061",
   "0x5eb40ff91b54d04ca8d44189421891b9/f64.bend": "837cf882098ade1738112fb67ffff58b2e47ed0afc2b7e0178773195e5d29d41",
@@ -140,14 +150,29 @@ export async function buildPolicy(directory: string, source: URL, filename: stri
 }
 
 export async function buildPolicies(directory: string, policies: ReadonlyArray<readonly [URL, string]>,
-  bundle = configuredCompiler()) {
+  bundle = configuredCompiler(), native = false) {
   const scratch = mkdtempSync(join(resolve(directory), "bend-"));
   try {
     writeCompiler(scratch, bundle ? readCompiler(bundle) : await downloadCompiler());
     const names = join(scratch, "bend-lib", "names");
     mkdirSync(names, { recursive: true, mode: 0o700 });
     for (const [name, hash] of Object.entries(packageNames)) writeFileSync(join(names, name), hash, { flag: "wx", mode: 0o600 });
-    const compile = `
+    const compile = native ? `
+      import * as Bend from "./bend.ts";
+      import { compile_book } from "./comp.ts";
+      import { writeFileSync } from "node:fs";
+      const [input, output] = process.argv.slice(1);
+      const book = Bend.book_nil();
+      try {
+        await Bend.book_load(book, input, "", new Map());
+        Bend.book_valid(book, 0);
+        if (book.hols) throw Error("Incomplete Bend2 policy");
+        writeFileSync(output, compile_book(book));
+      } catch (error) {
+        console.error(error?.$ === "Err" ? Bend.err_show(error) : String(error));
+        process.exitCode = 1;
+      }
+    ` : `
       import { load } from "./main.ts";
       import { pathToFileURL } from "node:url";
       import { writeFileSync } from "node:fs";
@@ -159,8 +184,9 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
     `;
     return policies.map(([source, filename]) => {
       const output = resolve(directory, filename);
+      const artifact = native ? join(scratch, "policy.c") : output;
       execFileSync(process.execPath, [
-        "--stack-size=4096", "--experimental-transform-types", "--input-type=module", "-e", compile, fileURLToPath(source), output,
+        "--stack-size=4096", "--experimental-transform-types", "--input-type=module", "-e", compile, fileURLToPath(source), artifact,
       ], {
         cwd: scratch,
         timeout: 60_000,
@@ -174,6 +200,11 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
           BENDTT: "",
         },
       });
+      if (native) {
+        execFileSync("clang", ["-std=c11", "-O3", artifact, "-pthread", "-lm", "-o", output], {
+          timeout: 120_000, stdio: "inherit",
+        });
+      }
       return output;
     });
   } finally {

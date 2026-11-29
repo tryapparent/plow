@@ -107,6 +107,25 @@ def operation(+scope: String,+thread: String,+id: String,owner: String,visibilit
     num("revisionMs",rev),num("observedMs",seen),num("startedMs",a),num("completedMs",b)]}
   Bool.pick(String,eligible,P.render(row),"")
 
+def trigger_kind(kind: String, actor: String, origin: String) -> String:
+  match kind actor origin:
+    case "user_message" "user" "web": "t3_human_input"
+    case "user_message" "user" "mobile": "t3_human_input"
+    case "notification" _ _: "t3_notification"
+    case _ _ _: ""
+
+def run_trigger(+scope: String,+thread: String,+id: String,owner: String,visibility: String,+run: String,
+    kind: String,actor: String,origin: String,started: String,updated: String,observed: String) -> String:
+  +label = trigger_kind(kind,actor,origin)
+  +at = value(started)
+  +local = Bool.and(String.eq(thread,owner),String.eq(visibility,"local"))
+  +valid = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(H.stock_id(id),H.stock_id(run)))
+  +known = Bool.and(Bool.not(String.is_empty(label)),Nat.is_gt(at,0n))
+  row : J.Val = J.Obj{[str("kind",label),str("eventId",fresh_identity(scope,String.append("trigger:",id))),
+    str("threadKey",fresh_identity(scope,thread)),str("t3RunId",run),ms(at),num("startedMs",at),
+    num("revisionMs",value(updated)),num("observedMs",value(observed))]}
+  Bool.pick(String,Bool.and(Bool.and(local,valid),known),P.render(row),"")
+
 def page(+previous: String,+next: String,more: Bool) -> Bool:
   +valid = Bool.and(Bool.not(String.is_empty(next)),Bool.not(String.eq(previous,next)))
   Bool.pick(Bool,more,valid,String.is_empty(next))

@@ -26,7 +26,7 @@ function evidence(source: string, value: unknown) {
   const run = object(row.run ?? {}, "run");
   const kind = field(row.kind);
   const kinds: Record<string, string[]> = {
-    t3_history: ["t3_activity_run", "operation", "t3_ci_link", "t3_pr_link"],
+    t3_history: ["t3_activity_run", "operation", "t3_ci_link", "t3_pr_link", "t3_human_input", "t3_notification"],
     github_history: ["github_actions_attempt", "github_actions_job", "github_actions_step"],
   };
   return {
@@ -48,23 +48,24 @@ function evidence(source: string, value: unknown) {
 }
 
 async function threadTrace(request: Record<string, unknown>, module: string) {
-  if (typeof request.threadId !== "string") throw Error("Expected a thread key");
-  const records = object(request.records, "source records");
+  const from = nat(request.windowStartMs);
+  const to = nat(request.cutoffMs);
+  if (from >= to || !Array.isArray(request.evidence)) throw Error("Expected a bounded thread evidence window");
   const rows: ReturnType<typeof evidence>[] = [];
-  let partial = request.partial === true;
-  for (const [source, lines] of Object.entries(records)) {
-    if (!Array.isArray(lines)) throw Error("Expected a bounded list of source records");
-    for (const line of lines) {
-      try {
-        rows.push(evidence(source, JSON.parse(line)));
-      } catch {
-        partial = true;
-      }
+  const codex: { $: string; encoded: string; value: object }[] = [];
+  for (const value of request.evidence) {
+    const row = object(value, "source evidence");
+    const reference = object(row.reference, "reference");
+    const source = field(object(reference.labels, "source labels").plow_source);
+    if (source === "codex_history") {
+      codex.push({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) });
+    } else {
+      rows.push(evidence(source, row.record));
     }
   }
   const { default: policy } = await import(pathToFileURL(module).href);
-  const result = policy.thread_trace(bendList(rows.reverse()), request.threadId, nat(request.from), nat(request.to),
-    nat(request.observedMs), partial, request.ciPartial === true);
+  const result = policy.thread_traces(bendList(rows), bendList(codex), from, to, nat(request.observedMs),
+    request.partial === true, request.t3Partial === true, request.ciPartial === true);
   process.stdout.write(JSON.stringify(result, serialize) + "\n");
 }
 
@@ -117,15 +118,20 @@ function serialize(key: string, value: any) {
 
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
+  if (mode === "--compile-native" && directory && !extra.length) {
+    const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
+    await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), "transform"]], undefined, true);
+    return;
+  }
   if ((mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
     await compile(directory, mode);
     return;
   }
   if (mode !== undefined) throw Error("Expected a compile command with an output directory or a JSON request on stdin");
   const request = object(JSON.parse(readFileSync(0, "utf8")), "request");
-  const trace = request.view === "threadTrace";
+  const trace = request.mode === "transform-thread-traces";
   if (!trace && request.mode !== "transform-v1" && request.mode !== "transform-overview-v1") {
-    throw Error("Expected transform-v1 or transform-overview-v1 mode");
+    throw Error("Expected transform-v1, transform-overview-v1 or transform-thread-traces mode");
   }
   const overview = request.mode === "transform-overview-v1";
   const configured = trace ? process.env.PLOW_THREAD_TRACE_MODULE : overview ? process.env.PLOW_OVERVIEW_MODULE : process.env.PLOW_TRANSFORM_MODULE;

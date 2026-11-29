@@ -28,6 +28,7 @@ export async function projectT3Run(scratch: string, thread: string, requested: s
 }
 
 type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & ThreadObservationPolicy & {
+  run_trigger(...fields: string[]): string;
   operation(...fields: string[]): string;
   pr_link(...fields: string[]): string;
   page(previous: string, next: string, more: boolean): boolean;
@@ -87,12 +88,15 @@ function page(policy: Capture, scope: string, thread: string, input: Record<stri
       ms(item.completedAt), ms(item.updatedAt), receipt);
     if (owner === thread && visibility === "local") observe(timestamp(item.startedAt) || timestamp(item.updatedAt));
     if (line) lines.push(line);
+    const trigger = policy.run_trigger(scope, thread, text(item.id), text(item.threadId), visibility === "local" && owner === thread ? "local" : "",
+      text(item.runId), text(item.type), text(item.createdBy), text(item.creationSource), ms(item.startedAt), ms(item.updatedAt), receipt);
+    if (trigger) lines.push(trigger);
   }
   return { lines, next: text(next), oldest, runHistoryGap, runRefs };
 }
 
 type T3Mark = { revision: number; cursor: string; oldest: number; uncertain: boolean; previous: string[]; retry?: number;
-  headRuns?: string[]; missingRuns?: string[] };
+  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true };
 
 type State = { last: number; lastRead?: number; oldest: number; count: number; marks: Record<string, T3Mark> };
 
@@ -141,20 +145,22 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
       }
       for (const stamp of targets.values()) newest = Math.max(newest, stamp);
       if (!reason) eligible = targets.size;
+      const needsTriggers = (mark: T3Mark | undefined, updated: number) =>
+        backfill && mark?.triggerProjection !== true && updated >= observed - 8 * 86_400_000;
       const pending = [];
       for (const [id, updated] of targets) {
         const mark = state.marks[id];
-        if (!mark || mark.revision < updated || (backfill && mark.cursor)) pending.push({ id, updated: mark?.cursor ? mark.oldest : updated, retry: mark?.retry });
+        if (!mark || mark.revision < updated || (backfill && mark.cursor) || needsTriggers(mark, updated)) pending.push({ id, updated: mark?.cursor ? mark.oldest : updated, retry: mark?.retry });
         else scanned++;
       }
       for (const thread of ordered(policy, pending).slice(0, 8)) {
         const old = state.marks[thread];
         const revision = targets.get(thread)!;
-        const cursor = backfill ? old?.cursor ?? "" : "";
+        const cursor = backfill && !needsTriggers(old, revision) ? old?.cursor ?? "" : "";
         try {
           const result = page(policy, scope, thread, await read(origin, token, thread, cursor), cursor, observed);
-          if (result.next && old?.previous.includes(result.next)) throw Error("incomplete_projection");
-          if (result.next && (old?.previous.length ?? 0) >= 10_000) throw Error("bounded_inventory");
+          if (cursor && result.next && old?.previous.includes(result.next)) throw Error("incomplete_projection");
+          if (cursor && result.next && (old?.previous.length ?? 0) >= 10_000) throw Error("bounded_inventory");
           const headRuns = cursor ? old?.headRuns : result.runRefs;
           const missingRuns = cursor ? missing(policy, headRuns ?? [], old?.missingRuns ?? [], result.runRefs) : [];
           if (policy.repair_history(result.next, wireList(missingRuns))) {
@@ -164,7 +170,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           const written = receipts.stage(lane, result.lines);
           const oldest = old?.oldest && result.oldest ? Math.min(old.oldest, result.oldest) : old?.oldest || result.oldest;
           state.marks[thread] = {
-            revision: cursor && old ? old.revision : revision,
+            revision: cursor && old ? old.revision : revision, triggerProjection: true,
             cursor: backfill ? result.next : "",
             oldest, uncertain: policy.run_history_gap(!!cursor, result.runHistoryGap),
             previous: result.next && backfill ? [...(cursor ? old!.previous : []), result.next] : [],

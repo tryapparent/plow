@@ -28,9 +28,10 @@ services:
     environment: *go_fixture
   postgres:
     extends:
-      file: "$PWD/load/enablement/deploy/compose.yaml"
+      file: "$PWD/load/enablement/deploy/postgres.compose.yaml"
       service: postgres
     volumes: !reset []
+    secrets: [plow_pg_admin, plow_pg_writer, plow_pg_reader]
     networks: [plow_overview_storage]
 networks:
   plow_overview_storage:
@@ -123,14 +124,32 @@ for uid in plow-agent-observability plow-mimir; do
 done
 
 now=$(date +%s%3N)
+export PLOW_SOURCE_VOLUME_END=$((now / 3600000 * 3600000))
+loki=$(compose port loki 3100)
+[[ $loki == 127.0.0.1:* ]]
+jq -nc --argjson end "$PLOW_SOURCE_VOLUME_END" '
+  def record($minutes): [(($end - $minutes * 60000 | tostring) + "000000"), "{}"];
+  {streams: [
+    {stream:{plow_source:"codex_history", fixture:"live"}, values:[record(90), record(30)]},
+    {stream:{plow_source:"codex_history", fixture:"backfill"}, values:[record(89)]},
+    {stream:{plow_source:"github_history"}, values:[record(88), record(31), record(29)]}
+  ]}
+' | curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: application/json' \
+  --data-binary @- "http://$loki/loki/api/v1/push"
+jq -nc --argjson end "$PLOW_SOURCE_VOLUME_END" '
+  {streams:[{stream:{plow_source:"other_tenant"}, values:[[(($end - 1800000 | tostring) + "000000"), "{}"]]}]}
+' | curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-collection-health' -H 'Content-Type: application/json' \
+  --data-binary @- "http://$loki/loki/api/v1/push"
 mkdir -p "$PLOW_LGTM_WORKDIR/spool/health"
 jq -nc --argjson now "$now" '
-  def report($lane; $observed; $status; $success; $count):
-    {kind:"collector_health",schemaVersion:1,collector:"t3",scope:"fixture",lane:$lane,
+  def report($collector; $lane; $observed; $status; $success; $count):
+    {kind:"collector_health",schemaVersion:1,collector:$collector,scope:"fixture",lane:$lane,
      status:$status,observedMs:$observed,lastSuccessMs:$success,ingestedRecords:$count};
-  report("live"; $now-5000; "working"; $now-6000; 10),
-  report("live"; $now-4000; "retrying"; null; null),
-  report("backfill"; $now-3000; "idle"; $now-5000; 0)
+  report("t3"; "live"; $now-5000; "working"; $now-6000; 10),
+  report("t3"; "live"; $now-4000; "retrying"; null; null),
+  report("t3"; "backfill"; $now-3000; "idle"; $now-5000; 0),
+  report("github"; "live"; $now-2000; "idle"; $now-3000; 17),
+  report("github"; "backfill"; $now-1000; "working"; $now-2000; 23)
 ' > "$PLOW_LGTM_WORKDIR/spool/health/fixture.jsonl"
 compose up -d --no-build --wait --wait-timeout 120 alloy grafana
 assert_retired() {

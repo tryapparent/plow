@@ -13,14 +13,6 @@ ADD --checksum=sha256:eda36c920aa7ce98e52abe75274ba1774d6e9157382f925bf60c41b58c
 RUN unzip -q /tmp/business-text.zip -d /plugins
 RUN unzip -q /tmp/treemap.zip -d /plugins
 COPY public/assets/youngserif.woff2 public/assets/youngserif-ofl.txt public/assets/field.jpg /brand/
-FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS policy
-WORKDIR /src
-COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
-COPY transform/cli/main.ts transform/cli/main.ts
-COPY transform/*.bend transform/
-COPY transform/runtime/classify.bend transform/runtime/json.bend transform/runtime/
-RUN mkdir -p /out && node transform/cli/main.ts --compile-thread-trace /out
-
 FROM grafana/mcp-grafana:2.3.0@sha256:c27248b5919d09d64ea273ca1b128b32902c6796f6e2dfcd11849d4f1363f9ed AS grafana-mcp-upstream
 
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS grafana-mcp
@@ -29,12 +21,9 @@ COPY dashboard/access/gateway.mjs /opt/plow/gateway.mjs
 ENTRYPOINT ["node", "/opt/plow/gateway.mjs", "mcp"]
 
 FROM grafana/grafana:12.3.0-ubuntu@sha256:cee936306135e1925ab21dffa16f8a411535d16ab086bef2309339a8e74d62df
-COPY --from=policy /usr/local/bin/node /usr/local/bin/node
+COPY --from=grafana-mcp /usr/local/bin/node /usr/local/bin/node
 COPY --from=plugin /out/ /opt/plow/plugins/plow-thread-trace-datasource/
 COPY dashboard/datasource/frontend/plugin.json dashboard/datasource/frontend/module.js /opt/plow/plugins/plow-thread-trace-datasource/
-COPY --from=policy /out/ /opt/plow/policy/
-COPY transform/cli/main.ts /opt/plow/policy/main.ts
-COPY --chmod=0755 transform/enablement/policy.sh /opt/plow/policy/analyze
 COPY public/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
 COPY --from=brand /plugins/ /opt/plow/plugins/
 COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
@@ -45,8 +34,7 @@ COPY dashboard/deploy/collection-status.yaml /opt/plow/provisioning/datasources/
 COPY dashboard/deploy/retired-datasources.yaml /opt/plow/provisioning/datasources/retired.yaml
 COPY dashboard/deploy/thread-trace.yaml /opt/plow/provisioning/datasources/thread-trace.yaml
 ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
-    PLOW_THREAD_TRACE_COMMAND=/opt/plow/policy/analyze \
-    PLOW_THREAD_TRACE_MODULE=/opt/plow/policy/thread-trace.mjs
+    GF_SECURITY_DATA_SOURCE_PROXY_WHITELIST=tempo:3200
 
 USER root
 RUN node --input-type=module <<'JS'

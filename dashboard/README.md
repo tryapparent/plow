@@ -65,22 +65,36 @@ Run `bash dashboard/enablement/verify.sh` to seed synthetic overview publication
 
 ### Protected deployment
 
+Dashboard delivery runs on Clanker through the user-level `plow-dashboard-delivery.timer`. It selects the most recent completed push to `main` with a passing Dashboard job from the last 20 completed repository-policy runs. Other streams keep their own checks and release schedules. The controller uses Platform’s existing Compose assembly to build and deploy just the protected Grafana service. It retains releases by full Git SHA and leaves the existing Grafana volume in place.
+
+From a verified release, run `bash dashboard/enablement/install-delivery.sh` to install or refresh the controller and timer. It uses the canonical Plow checkout, the host’s GitHub CLI and Git credentials, the existing `~/.config/plow-access/runtime.env`, and the existing Tailscale operator access. PostgreSQL and the prepared overview publication must be available. The controller records the delivered SHA in `dashboard-delivered` in the Grafana runtime directory after the protected Viewer can read Overview and query its publication. Reapplying that release with healthy Grafana is a no-op.
+
+Use `systemctl --user start plow-dashboard-delivery.service` for an immediate check and `journalctl --user -u plow-dashboard-delivery.service` for the selected CI run and delivery result. To pause delivery before a rollback, disable the timer. Reapply the retained release with its original image tag and the existing runtime inputs.
+
 Run `bash platform/enablement/deploy/legacy.sh --access` from the landed release with `PLOW_PG_READER_FILE` set to the existing private reader credential file. The [Compose overlay](deploy/overview.compose.yaml) joins the existing Load network and updates the protected Grafana service. The release stages a container-readable copy inside the owner-only runtime directory. Reapply when Load rotates the credential.
 
 The authenticated `/app/` route opens Overview. Verify it, Runtime ranking and Plow health as the existing Viewer. Keep the pinned previous release for rollback.
 
 ## Plow health
 
-Open **Plow health** from the overview in protected Grafana. **Extract · Source reports** shows the latest collector report per source scope and lane within the selected time range. Report age, last successful read and ingested records describe different things. An absent lane has no report in that range.
+Open **Plow health** from the overview in protected Grafana. **Extract · Source reports** shows the latest collector report per source scope and lane within the selected time range. **Records staged** is the cumulative count written to the local spool as of that report. **Unknown** means the report omitted the count. An absent lane has no report in that range.
 
 The source table takes the last sample per collector, scope and lane for each display column. Loki groups on the lane identity, so changing clocks and counts do not create new series. Grafana merges the four instant results on those shared keys and their common evaluation time. The health spool uses each report’s observation clock as its Loki timestamp. Status values map to numeric samples for Loki and back to display labels in Grafana. Optional clocks and counts use `-1` as an unknown display value so a newer report with missing fields replaces previously reported values and zero remains visible.
 
+**Extract · Source volume** shows total Loki evidence records as bars and a line per indexed source. Each point counts records in the interval ending at that time. The default 24-hour view uses hourly intervals. Zoom in for finer intervals or out for coarser ones. Counts follow Loki's indexed timestamps, including observation clocks where the source clock is missing. Retained revisions can contribute multiple records for one source event. The chart reads the evidence tenant through Grafana's native Loki datasource, separate from the collector health reports. Missing series indicate no matching records in the returned range.
+
+Grafana's native Loki query backend serves both Extract panels. The image limits the legacy datasource proxy to Tempo so arbitrary Loki API paths are unavailable through Grafana.
+
 **Transform → Load · Published outputs** shows when each prepared output cut off its inputs and when PostgreSQL stored it. A stale row can indicate a delay anywhere upstream. Compare the source reports before attributing it to a stage. Missing outputs appear as **No publication**. **Complete** and **Partial** reflect the reported coverage. **Unknown** means the publisher supplied no coverage flag.
 
-Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale publications as a Viewer. Run `bash dashboard/access/check.sh` to check the protected route with both datasources.
+Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale publications as a Viewer. Run `bash dashboard/access/check.sh` to check the protected route, including source counts across adjacent hours, aggregation across streams and the health tenant boundary. In Grafana, open Plow health in Plow and Light at 1440 and 1024 pixels wide. Hover the source volume chart to compare the total and each source count in the same interval. Use the keyboard to change the time range and check that the chart follows it. Choose a range before the fixture records to check the empty chart, then return to the original range.
 
 ## Thread Details
 
-Select a thread in **Active threads** on Overview and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows measured agent runs, commands, and linked CI attempts, jobs and steps. Use the time picker to choose a range of up to seven days. If a thread has no measured spans, check the key or widen the range.
+Select a thread in **Active threads** on Overview and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs and command intervals, paired Codex tool calls, and linked GitHub Actions attempts, jobs and steps. The published data covers the latest 48 hours. Use the time picker to narrow the waterfall to the interval you want to inspect. The line above the waterfall shows the source cutoff and flags incomplete coverage and unknown timing.
 
-The dedicated Grafana Go datasource is the adapter for the Grafana SDK and Loki and Tempo I/O. Bend2 correlates and classifies the source evidence. Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise the provisioned Viewer query, replay and native Tempo readback with synthetic evidence.
+Lifecycle markers show the end of a T3 run and recorded human input or T3 notifications. An interval between two runs is labeled by the next trigger when its timestamp matches the run request. With complete T3 evidence, unattributed gaps show that the trigger is unknown. With partial T3 evidence, a matched trigger shows the time since the observed run end. The gap measures time before the trigger and leaves admission wait as its own interval.
+
+PostgreSQL supplies the prepared spans and their hierarchy. Grafana sends the selected spans to Tempo through OTLP and opens the resulting trace in the native panel. The available command detail comes from retained interval evidence, which supplies timing and evidence IDs. Codex model and internal instrumentation spans remain in their native traces.
+
+Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise all three inputs through Restate and PostgreSQL. The proof stops Loki before resolving the thread as a Grafana Viewer, checks replay, and reads the resulting trace through the native Tempo datasource.
