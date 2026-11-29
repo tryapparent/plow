@@ -1,3 +1,0 @@
-name: plow
-include:
-  - infra/lgtm/compose.yaml
