@@ -31,7 +31,7 @@ invoke PlowCycleTime/cycleTime "$older_cycle" cycle-older > "$job/pr-cycle-older
 
 grafana_api dashboards/uid/plow-pr-cycle-time > "$job/pr-cycle-dashboard.json"
 jq -c --arg from "$cycle_fixture_day" --arg to "$((cycle_fixture_day + 345600000 - 1))" '
-  {from:$from,to:$to,queries:[.dashboard.panels[].targets[0]] | .queries[1].refId="B"}
+  {from:$from,to:$to,queries:[.dashboard.panels[].targets[0]]} | .queries[1].refId="B"
 ' "$job/pr-cycle-dashboard.json" > "$job/pr-cycle-query.json"
 grafana_api ds/query --json @"$job/pr-cycle-query.json" > "$job/pr-cycle-grafana.json"
 jq -e '
