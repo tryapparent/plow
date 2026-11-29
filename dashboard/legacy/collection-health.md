@@ -10,7 +10,7 @@ Alloy self-scrape requires a sample in the last 45 seconds at the selected range
 
 ## Host context
 
-The bottom of Collection Health shows CPU non-idle and RAM in use by [configured host alias](../../infra/lgtm/README.md#host-and-capture-aliases). Both plots use the dashboard's selected UTC range. CPU uses a one-minute idle-counter rate across logical CPUs and includes I/O wait and steal time in the non-idle share. RAM uses Linux's available memory estimate. Both require samples within 15 seconds of each plotted time. Empty charts can indicate a time range before host collection or a gap in the scrape. Run attribution remains unknown.
+The bottom of Collection Health shows CPU non-idle and RAM in use by [configured host alias](../../platform/legacy/README.md#host-and-capture-aliases). Both plots use the dashboard's selected UTC range. CPU uses a one-minute idle-counter rate across logical CPUs and includes I/O wait and steal time in the non-idle share. RAM uses Linux's available memory estimate. Both require samples within 15 seconds of each plotted time. Empty charts can indicate a time range before host collection or a gap in the scrape. Run attribution remains unknown.
 
 ## Status spool contract
 
@@ -35,7 +35,7 @@ The Alloy module projects the status envelope fields, guards their wire types an
 
 ## Compose integration
 
-The [Compose service](../../infra/lgtm/compose.yaml) mounts the [health module](../../extract/alloy/collection-health.txt). The [Alloy entry point](../../extract/alloy/config.txt) instantiates its receiver and self-scrape. The existing read-only spool mount covers the health subdirectory. Keep the Alloy storage volume for file positions and the export queue.
+The [Compose service](../../platform/legacy/compose.yaml) mounts the [health module](../../extract/alloy/collection-health.txt). The [Alloy entry point](../../extract/alloy/config.txt) instantiates its receiver and self-scrape. The existing read-only spool mount covers the health subdirectory. Keep the Alloy storage volume for file positions and the export queue.
 
 The provisioned native Loki datasource is pinned to `plow-collection-health`. Keep Loki tenant authentication enabled. Use the existing Grafana provisioning mounts and keep the raw-evidence tenant off this native datasource. The self-metrics fragment uses the existing Mimir writer. It adds no listener or host port.
 

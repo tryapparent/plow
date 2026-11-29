@@ -6,7 +6,7 @@ Cloudflare Tunnel checks the Access token before forwarding it. The gateway veri
 
 ## Private runtime inputs
 
-Use the existing persistent Grafana directory and Tailscale port inputs from the [deployment guide](../../infra/lgtm/README.md). Set the additional gateway inputs in a mode-0600 service environment file.
+Use the existing persistent Grafana directory and Tailscale port inputs from the [deployment guide](../../platform/legacy/README.md). Set the additional gateway inputs in a mode-0600 service environment file.
 
 | Input | Purpose |
 | --- | --- |
@@ -22,8 +22,8 @@ Cloudflare operations additionally read `PLOW_CF_ACCOUNT`, `PLOW_CF_ZONE`, `PLOW
 
 1. Install the gateway dependencies with `npm ci --prefix dashboard/access --ignore-scripts`. Run `GOMAXPROCS=2 bash dashboard/access/check.sh` for the isolated authentication and Compose convergence proof.
 2. Run `node dashboard/access/cloudflare.mjs status` with the private operator inputs. It checks the exact application, policies, identity providers, Workers routes, tunnel ingress, and signed-out edge responses, including the browser redirect to the existing Access login. A successful preflight reports the legacy configuration with the exact `/app/mcp` tunnel rule first. An HTTP 401 on a Cloudflare API read requires a functioning scoped API token for that resource. An HTTP 401 with the expected Bearer challenge on the public edge is the signed-out result for API clients.
-3. Stage the verified release and private gateway environment at the paths in [the user service](plow-access.service.txt). Install the tracked unit as `plow-access.service` and start it, then run `bash infra/lgtm/deploy.sh --access` from the same release. Check the existing Tailscale Viewer and a known run before changing Cloudflare routing.
+3. Stage the verified release and private gateway environment at the paths in [the user service](plow-access.service.txt). Install the tracked unit as `plow-access.service` and start it, then run `bash platform/enablement/deploy/legacy.sh --access` from the same release. Check the existing Tailscale Viewer and a known run before changing Cloudflare routing.
 4. Run `node dashboard/access/cloudflare.mjs apply`. It saves the original ingress, checks route read-back and compares signed-out edge behavior. Open the protected application with the existing Google account and verify Viewer access, a dashboard and one data query.
-5. To revert the domain cutover, run `node dashboard/access/cloudflare.mjs rollback` with the same receipt and verify the legacy ingress. Run `bash infra/lgtm/deploy.sh --restore-private` to restore the original Tailscale backend. Verify its Viewer access before stopping the gateway.
+5. To revert the domain cutover, run `node dashboard/access/cloudflare.mjs rollback` with the same receipt and verify the legacy ingress. Run `bash platform/enablement/deploy/legacy.sh --restore-private` to restore the original Tailscale backend. Verify its Viewer access before stopping the gateway.
 
 Grafana's protected endpoint is `/app/`. The root marketing site and the legacy MCP endpoint are outside this change. The synthetic fixture verifies origin authentication, denial of invalid claims and caller-supplied identity, Viewer access, Grafana Live, and Compose reapplication. The Google sign-in check requires the real authorized identity at the Cloudflare edge.
