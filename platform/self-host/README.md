@@ -14,6 +14,26 @@ docker compose --profile codex up -d --wait
 
 The collector reads `$HOME/.codex/sessions` through a read-only mount. Set `PLOW_CODEX_SESSIONS` to an absolute path if your sessions are elsewhere. Use the same profile and source path on subsequent reapplications. Start a new Codex session that runs a tool, then check **Source coverage → Measured** in **Runtime ranking** after the next publication. Codex session files supply tool-call timing. Command categories require additional command evidence. The live collector follows new or updated session files. Overview’s T3 and GitHub panels use their respective data sources.
 
+## Connect T3 Code
+
+Get the T3 orchestration origin and a read-scoped bearer token from the T3 operator. Put the token by itself in a private file readable by the collector. Set these values in the checkout’s `.env` or your Compose environment:
+
+```dotenv
+PLOW_T3_ORIGIN=https://t3.example.invalid
+PLOW_T3_SCOPE=t3-local
+PLOW_T3_READ_TOKEN_FILE=/absolute/private/path/t3-read-token
+```
+
+Use an HTTPS origin reachable from the container. For a T3 server on the same Linux host, set `PLOW_T3_NETWORK_MODE=host` and use its `http://127.0.0.1:PORT` origin if your Docker configuration supports host networking. Use a stable scope alias for each T3 installation. Keep the token value in its file and use mode `0600` or `0400`. The file must be readable by container UID 0, which maps to the daemon user with rootless Docker and normally to root with rootful Docker.
+
+```sh
+docker compose --profile t3 up -d --wait
+```
+
+The live collector supplies current thread observations and new activity. Add `--profile t3-backfill` to the same command to collect retained history. The two collectors preserve their checkpoints in one named volume. In Grafana, check the T3 live lane under **Plow health** for a successful read and **Active threads** in Overview for current activity.
+
+After replacing the bearer file, recreate the services that mount it. Run `docker compose --profile t3 up -d --force-recreate t3-live`. If you enabled backfill, add `--profile t3-backfill` and `t3-backfill` to that command.
+
 ## Connect GitHub
 
 Create a fine-grained token for each repository with **Actions: read** and **Pull requests: read**. Choose an expiration and store each token by itself in a private file named `github-read-<alias>`. Use file mode `0600` or `0400` and directory mode `0700`. The collector runs as UID 0 inside its container. With rootless Docker, the Docker daemon user owns the directory and files. With standard rootful Docker, root owns them.
@@ -43,3 +63,5 @@ The startup jobs use shell for filesystem and process I/O. A credential job crea
 Run `bash platform/self-host/verify.sh` to check a fresh isolated Compose project, Grafana sign-in, scheduled publication, Codex collection and reapplication.
 
 Run `bash platform/self-host/verify-github.sh` to check GitHub profile startup and evidence delivery to Loki using a synthetic API.
+
+Run `bash platform/self-host/verify-t3.sh` to check both T3 collectors and live observation delivery to Loki using a synthetic T3 endpoint.

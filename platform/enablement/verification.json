@@ -62,6 +62,11 @@
       "checks": ["GitHub stays disabled by default", "credentials directory mounts read-only", "the collector authenticates to a synthetic GitHub API and Alloy delivers a pull request record to Loki"]
     },
     {
+      "name": "Standalone T3 collection",
+      "command": "bash platform/self-host/verify-t3.sh",
+      "checks": ["T3 stays disabled by default", "the bearer file mounts read-only", "both lanes authenticate and emit successful collector reports", "a live T3 thread observation reaches Loki through Alloy"]
+    },
+    {
       "name": "Telemetry stack on loopback",
       "command": "bash platform/enablement/legacy.sh",
       "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo and Mimir readback"]
