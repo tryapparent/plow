@@ -19,7 +19,7 @@
       "id": "overview-publication",
       "name": "Prepared overview snapshots",
       "entryPoint": "Publish a prepared overview with the Load CLI and read it through plow_read.",
-      "expectedResult": "Grafana can read versioned provider-share history, operation time, and active thread phases at a coherent cutoff while earlier overview and ranking reads stay available.",
+      "expectedResult": "Grafana can read versioned provider-share history, operation time with reviewed CI job names, and active thread phases at a coherent cutoff while earlier overview and ranking reads stay available.",
       "verification": "load/enablement/verification.json"
     }
   ]

@@ -84,8 +84,8 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 10,
+        "h": 10,
+        "w": 8,
         "x": 0,
         "y": 13
       },
@@ -108,7 +108,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH points AS (\n  SELECT to_timestamp(cutoff_ms / 1000.0) AS time, work_share_ratio::double precision AS \"Provider run share\"\n  FROM plow_read.overview_snapshots\n  WHERE version = 2 AND cutoff_ms <= (\n    SELECT cutoff_ms FROM plow_read.overview_snapshots\n    WHERE snapshot_id = (${overview:sqlstring})::bigint\n  )\n)\nSELECT time, \"Provider run share\" FROM points WHERE $__timeFilter(time) ORDER BY time",
+          "rawSql": "WITH points AS (\n  SELECT DISTINCT ON (cutoff_ms) to_timestamp(cutoff_ms / 1000.0) AS time, work_share_ratio::double precision AS \"Provider run share\"\n  FROM plow_read.overview_snapshots\n  WHERE version >= 2 AND cutoff_ms <= (\n    SELECT cutoff_ms FROM plow_read.overview_snapshots\n    WHERE snapshot_id = (${overview:sqlstring})::bigint\n  )\n  ORDER BY cutoff_ms, version DESC\n)\nSELECT time, \"Provider run share\" FROM points WHERE $__timeFilter(time) ORDER BY time",
           "refId": "A"
         }
       ],
@@ -120,7 +120,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Tile area shows measured minutes in the 24 hours before the cutoff. T3 runtime is partitioned within each thread. CI adds observed job minutes, including parallel jobs. Select a tile to zoom or open the table for all rows. See Command breakdown below for measured invocation categories.",
+      "description": "Tile area shows measured time. Command tiles use published invocation runtimes. CI tiles use observed GitHub job intervals. Concurrent jobs and invocations can overlap. Other tiles use the overview timing partition.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -189,7 +189,7 @@
               },
               {
                 "id": "unit",
-                "value": "suffix: min"
+                "value": "dtdurationms"
               },
               {
                 "id": "decimals",
@@ -200,13 +200,9 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Intervals"
+              "options": "Count"
             },
             "properties": [
-              {
-                "id": "unit",
-                "value": "suffix: intervals"
-              },
               {
                 "id": "decimals",
                 "value": 0
@@ -216,9 +212,9 @@
         ]
       },
       "gridPos": {
-        "h": 8,
-        "w": 14,
-        "x": 10,
+        "h": 10,
+        "w": 16,
+        "x": 8,
         "y": 13
       },
       "id": 12,
@@ -236,7 +232,8 @@
         "tiling": "treemapSquarify",
         "groupByField": "Category",
         "labelFields": [
-          "Intervals"
+          "Timing source",
+          "Count"
         ]
       },
       "targets": [
@@ -248,7 +245,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT CASE category WHEN 'Provider run' THEN 'Run time'\n                     WHEN 'Command execution' THEN '24-hour total' ELSE operation END AS \"Path\",\n       category AS \"Category\", runtime_ms / 60000.0 AS \"Runtime\", execution_count AS \"Intervals\",\n       CASE category WHEN 'Provider run' THEN 0 WHEN 'Command execution' THEN 1\n                     WHEN 'CI' THEN 2 WHEN 'Tool activity' THEN 3 ELSE 4 END AS \"_color\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM plow_read.overview_operations\nWHERE snapshot_id = (${overview:sqlstring})::bigint AND runtime_ms > 0\n  AND (category, operation) <> ('Outside runs', 'Between recorded runs')\nORDER BY category, runtime_ms DESC, operation",
+          "rawSql": "WITH overview AS (\n  SELECT snapshot_id, cutoff_ms FROM plow_read.overview_snapshots\n  WHERE snapshot_id = (${overview:sqlstring})::bigint\n), command_ranking AS (\n  SELECT r.category, r.runtime_ms, r.execution_count, s.cutoff_ms\n  FROM overview o\n  JOIN LATERAL (\n    SELECT snapshot_id, cutoff_ms FROM plow_read.snapshots\n    WHERE cutoff_ms <= o.cutoff_ms\n    ORDER BY cutoff_ms DESC, snapshot_id DESC\n    LIMIT 1\n  ) s ON true\n  JOIN plow_read.rankings r ON r.snapshot_id = s.snapshot_id\n  WHERE r.runtime_ms > 0\n), tiles AS (\n  SELECT category, CASE category WHEN 'Provider run' THEN 'Run time'\n                        WHEN 'Command execution' THEN 'Unsplit command time'\n                        ELSE operation END AS label,\n         runtime_ms, execution_count,\n         CASE category WHEN 'CI' THEN 'GitHub job intervals' ELSE 'Overview intervals' END AS clock\n  FROM overview o JOIN plow_read.overview_operations USING (snapshot_id)\n  WHERE runtime_ms > 0 AND (category, operation) <> ('Outside runs', 'Between recorded runs')\n    AND (category <> 'Command execution' OR NOT EXISTS (SELECT 1 FROM command_ranking))\n  UNION ALL\n  SELECT 'Command execution',\n         CASE category WHEN 'Compound shell invocation' THEN 'Compound shell'\n                       WHEN 'GitHub Actions operation' THEN 'GitHub Actions' ELSE category END,\n         runtime_ms, execution_count,\n         'Invocation ranking · ' || to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC · ' || category\n  FROM command_ranking\n)\nSELECT label AS \"Path\", category AS \"Category\", runtime_ms AS \"Runtime\",\n       execution_count AS \"Count\", clock AS \"Timing source\",\n       CASE category WHEN 'Provider run' THEN 0 WHEN 'Command execution' THEN 1\n                     WHEN 'CI' THEN 2 WHEN 'Tool activity' THEN 3 ELSE 4 END AS \"_color\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM tiles\nORDER BY category, runtime_ms DESC, label",
           "refId": "A"
         }
       ],
@@ -281,7 +278,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 23
       },
       "fieldConfig": {
         "defaults": {
