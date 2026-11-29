@@ -39,7 +39,7 @@
     {
       "name": "Overview frames from prepared PostgreSQL data",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "Provisioned Grafana overview and detail dashboards return Viewer frames for historical provider run share with gaps and without version 1 points, CI and command tiles, pinned category zoom and operation table without time between recorded runs, stale cutoff, and active thread intervals with duplicate titles, unknown timing and status, and bands ending at the last observation for open phases. In Grafana, follow the CI tile and keyboard-accessible table link from the overview, then open Runtime source evidence under Drill-downs both directly and from an invocation.",
+      "evidence": "The native time picker is visible and defaults to Last 24 hours. Select another range and check that provider-share history follows it. Activity and Runtime ranking links open CI step and invocation detail. Provisioned Grafana overview and detail dashboards return Viewer frames for historical provider run share with gaps and without version 1 points, CI and command tiles, pinned category zoom and operation table without time between recorded runs, stale cutoff, and active thread intervals with duplicate titles, unknown timing and status, and bands ending at the last observation for open phases. In Grafana, follow the CI tile and keyboard-accessible table link from the overview, then open Runtime source evidence under Drill-downs both directly and from an invocation.",
       "fixture": "dashboard/README.md#verify-the-overview",
       "requires": [
         "Docker Compose v2.20 or newer",

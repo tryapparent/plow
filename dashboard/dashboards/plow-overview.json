@@ -3,6 +3,18 @@
   "links": [
     {
       "type": "link",
+      "title": "Activity",
+      "url": "d/plow-activity/activity",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Runtime ranking",
+      "url": "d/plow-runtime-ranking/runtime-ranking",
+      "keepTime": false
+    },
+    {
+      "type": "link",
       "title": "Plow health",
       "url": "d/plow-health/plow-health",
       "keepTime": false
@@ -399,11 +411,11 @@
     ]
   },
   "time": {
-    "from": "now-7d",
+    "from": "now-24h",
     "to": "now"
   },
   "timepicker": {
-    "hidden": true,
+    "hidden": false,
     "refresh_intervals": [
       "1m",
       "5m",
