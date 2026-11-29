@@ -74,7 +74,7 @@ db() {
 [[ $(db "SELECT title FROM plow_read.overview_active_threads WHERE thread_key = 'fixture:thread-selected'") == 'Verify deploy workflow' ]]
 [[ $(db "SELECT unlinked_codex FROM plow_read.thread_trace_publication") == 1 ]]
 [[ $(db "SELECT count(DISTINCT source) FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:thread-selected'") == 3 ]]
-[[ $(db "SELECT parent FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-local'") == run:fixture-run ]]
+[[ $(db "SELECT parent, name, tool_name, tool_input FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-local'") == 'run:fixture-run|Rust test|exec_command|cargo test' ]]
 compose stop loki
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
@@ -92,14 +92,25 @@ curl -fsS --max-time 10 "http://$tempo/api/traces/$id" > "$job/tempo.json"
 jq -e --argjson start "$start" '
   [.batches[].scopeSpans[].spans[]] as $spans |
   def one($prefix): first($spans[] | select(.name | startswith($prefix)));
+  def attribute($key): first(.attributes[]? | select(.key == $key) | .value.stringValue) // null;
+  def call($id): first($spans[] | select(attribute("plow.evidence.id") == $id));
+  def timing($requested; $completed):
+    (.startTimeUnixNano | tonumber) == (($start+$requested)*1000000)
+    and (.endTimeUnixNano | tonumber) == (($start+$completed)*1000000);
   (first($spans[] | select(.name == "Agent run" and any(.attributes[]; .value.stringValue == "fixture:fixture-run"))).spanId) as $run | (one("CI attempt 2").spanId) as $attempt |
   (one("CI job · Test and build").spanId) as $job | one("CI step 2") as $step |
   [$spans[] | select(.name == "Command execution")] as $commands |
   ([.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | sort == ["Codex","GitHub Actions","T3"])
   and ($commands | length == 2 and all(.parentSpanId == $run))
-  and ([$spans[] | select(.name == "Codex tool call")] | length == 1 and .[0].parentSpanId == $run)
-  and (one("Codex tool call").startTimeUnixNano | tonumber) == (($start+12000)*1000000)
-  and (one("Codex tool call").endTimeUnixNano | tonumber) == (($start+30000)*1000000)
+  and ([$spans[] | select(attribute("plow.source") == "codex_history")] | length == 4 and all(.parentSpanId == $run))
+  and (call("call-local") | .name == "Rust test" and timing(12000; 30000)
+    and attribute("plow.tool.name") == "exec_command" and attribute("plow.tool.input") == "cargo test")
+  and (call("call-wait") | .name == "Wait for process output" and timing(32000; 32513)
+    and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == "write_stdin (empty input)")
+  and (call("call-named") | .name == "fixture_tool" and attribute("plow.tool.name") == "fixture_tool"
+    and attribute("plow.tool.input") == null)
+  and (call("call-legacy") | .name == "Codex tool call" and attribute("plow.tool.name") == null
+    and attribute("plow.tool.input") == null)
   and one("CI job · Test and build").parentSpanId == $attempt and $step.parentSpanId == $job
   and $step.name == "CI step 2 · Rust build"
   and ($step.startTimeUnixNano | tonumber) == (($start+31000)*1000000)

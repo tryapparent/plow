@@ -4,25 +4,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { createGunzip, createZstdDecompress } from "node:zlib";
 import { setTimeout as wait } from "node:timers/promises";
 import { buildPolicy, loadPolicy } from "../../platform/enablement/bend/compiler.ts";
-
-type Step = { $: "Step"; session: string; line: string } | { $: "Rejected" };
-type Projection = {
-  run(id: string, thread: string, session: string, started: string, completed: string): string;
-  rollout(session: string, envelope: string, kind: string, metadataId: string, callId: string,
-    timestamp: string, ordinal: number): Step;
-};
+import { decode, noToolDetails, toolDetails, wireList, type Projection, type ToolDetails, type WireList } from "./codex-input.ts";
+export { wireList, type WireList } from "./codex-input.ts";
 
 const object = (value: unknown) => (value && typeof value === "object" ? value as Record<string, unknown> : {});
 const string = (value: unknown) => typeof value === "string" ? value : "";
 const millis = (value: unknown) => String(Date.parse(string(value)));
-
-function decode(line: string) {
-  try {
-    return object(JSON.parse(line));
-  } catch {
-    return {};
-  }
-}
 
 export async function fixturePolicy(scratch: string) {
   const path = process.env.PLOW_COLLECT_MODULE ?? await buildPolicy(scratch, new URL("./project.bend", import.meta.url), "collect.mjs");
@@ -37,7 +24,7 @@ export function projectRollout(policy: Projection, raw: string) {
     const payload = object(envelope.payload);
     const step = policy.rollout(session, string(envelope.type), string(payload.type), string(payload.id),
       string(payload.call_id),
-      millis(envelope.timestamp), index + 1);
+      millis(envelope.timestamp), index + 1, toolDetails(payload));
     if (step.$ === "Rejected") throw Error("Invalid or conflicting Codex session identity");
     session = step.session;
     if (step.line) output.push(step.line);
@@ -52,16 +39,10 @@ export function projectRun(policy: Projection, raw: string) {
   return line;
 }
 
-export type WireList<T> = { $: "Nil" } | { $: "Con"; head: T; tail: WireList<T> };
-
-export function wireList<T>(items: T[]): WireList<T> {
-  return items.reduceRight<WireList<T>>((tail, head) => ({ $: "Con", tail, head }), { $: "Nil" });
-}
-
 export type Capture = {
   health(...fields: string[]): string;
   coverage(...fields: string[]): string;
-  codex(...fields: string[]): string;
+  codex(kind: string, session: string, callId: string, timestamp: string, details: ToolDetails): string;
   poll_priority(updated: number, retry: number, now: number): number;
   inventory(items: WireList<{ $: "Target"; id: string; updated: number }>): WireList<{ id: string }>;
 };
@@ -235,7 +216,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
       const envelope = decode(line);
       const payload = object(envelope.payload);
       const t = millis(envelope.timestamp);
-      const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1);
+      const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1, noToolDetails);
       if (step.$ === "Rejected") throw Error("incomplete_projection");
       session = step.session;
       if (Number(t) > 0) {
@@ -243,7 +224,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
         newest = Math.max(newest, Number(t));
       }
       if (envelope.type === "response_item") {
-        const event = policy.codex(string(payload.type), session, string(payload.call_id), t);
+        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, toolDetails(payload));
         if (event) lines.push(event);
       }
     }

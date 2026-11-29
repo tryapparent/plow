@@ -58,4 +58,7 @@ SHIM
 chmod 700 "$job/psql"
 export PATH="$job:$PATH"
 node "$owner/../postgres/publication.integration.ts"
+cp "$owner/../postgres/migrations/"00[2-5]-*.sql "$legacy/postgres/migrations/"
+bash "$PLOW_LOAD_LEGACY_MIGRATE" --schema-only -f "$PLOW_LOAD_COMPOSE"
+node "$owner/../postgres/thread-trace.integration.ts"
 node "$owner/../postgres/overview.integration.ts"

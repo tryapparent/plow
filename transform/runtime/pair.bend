@@ -23,7 +23,8 @@ type Identity is Data:
 
 type Call is Data:
   Call{id: Identity, thread: TextClaim, clockKind: TextClaim, category: TextClaim, plan: Plan,
-    start: Claim, end: Claim, reported: Claim, eventConflict: Bool, visible: Bool, receipts: Map<&2, E.Receipt>}
+    start: Claim, end: Claim, reported: Claim, eventConflict: Bool, visible: Bool, receipts: Map<&2, E.Receipt>,
+    toolName: TextClaim, toolInput: TextClaim}
 
 def claim(+previous: Claim, +next: Maybe<&2, Nat>) -> Claim:
   match previous next:
@@ -97,13 +98,13 @@ def clock_key(at: Maybe<&2, Nat>) -> String:
 
 def signature(event: E.InvocationEvent) -> String:
   match event:
-    case E.InvocationEvent{_, session, invocation, _, E.Receipt{_, kind, _}, _, start, end, reported, _, _, _}:
+    case E.InvocationEvent{_, session, invocation, _, E.Receipt{_, kind, _}, _, start, end, reported, _, _, _, _}:
       String.concat([W.key_part(session), W.key_part(invocation), W.key_part(kind),
         clock_key(start), clock_key(end), clock_key(reported)])
 
 def event_key(event: E.InvocationEvent) -> String:
   match event:
-    case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _}: W.key(source, id)
+    case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _, _}: W.key(source, id)
 
 def receipt_key(receipt: E.Receipt) -> String:
   match receipt:
@@ -133,16 +134,16 @@ def invocation_key(+id: Identity) -> String:
 
 def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
-    False{}, False{}, Map.new(&2, E.Receipt)}
+    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Absent{}}
 
 def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
   match prior event:
-    case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts}
-         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax}:
+    case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts, tool_name, tool_input}
+         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input}}:
       Call{key, text_claim(thread, owner), text_claim(clock, kind), text_claim(category, label), plan(facts, syntax),
         endpoint(began, source_clock(start, to), conflict), endpoint(ended, source_clock(end, to), conflict),
         endpoint(duration, reported, conflict), Bool.or(collided, conflict), Bool.or(visible, in_window(at, from, to)),
-        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref)}
+        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref), text_claim(tool_name, name), text_claim(tool_input, input)}
 
 def update_calls(found: Map<&2, Call> & Call, key: String, event: E.InvocationEvent, conflict: Bool, from: Nat, to: Nat) -> Map<&2, Call>:
   match found:
@@ -150,7 +151,7 @@ def update_calls(found: Map<&2, Call> & Call, key: String, event: E.InvocationEv
 
 def pair(calls: Map<&2, Call>, +event: E.InvocationEvent, +conflict: Bool, from: Nat, to: Nat) -> Map<&2, Call>:
   match event:
-    case E.InvocationEvent{source, session, invocation, _, _, _, _, _, _, _, _, _}:
+    case E.InvocationEvent{source, session, invocation, _, _, _, _, _, _, _, _, _, _}:
       +id : Identity = Identity{source, session, invocation}
       +key = invocation_key(id)
       update_calls(Map.get(Call, empty(id), calls, key), key, event, conflict, from, to)

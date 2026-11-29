@@ -26,8 +26,8 @@
       "id": "thread-trace-publication",
       "name": "Prepared thread intervals",
       "entryPoint": "Read the latest thread trace publication through plow_read.",
-      "expectedResult": "Grafana can read one coherent set of intervals, source clocks and ancestry per scoped thread key. Replaying the same publication returns its original receipt.",
-      "verification": "dashboard/enablement/verification.json"
+      "expectedResult": "Grafana can read one coherent set of intervals, source clocks, ancestry and available safe tool details per scoped thread key. Replaying the same publication returns its original receipt.",
+      "verification": "load/enablement/verification.json"
     }
   ]
 }

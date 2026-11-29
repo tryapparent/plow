@@ -74,7 +74,7 @@ def include(+input: Input, result: E.Row, from: Nat, to: Nat, +key: String) -> I
     case Input{events, index, bindings, active, invalid, unplaced}
          E.EventRow{+event}:
       match event:
-        case E.InvocationEvent{_, _, _, _, _, +anchor, _, _, _, _, _, _}:
+        case E.InvocationEvent{_, _, _, _, _, +anchor, _, _, _, _, _, _, _}:
           Bool.pick(Input, P.as_of(anchor, to),
             Input{event <> events, P.index_event(event, index), bindings, active, invalid, add_gap(unplaced, P.event_key(event), is_missing(anchor))}, input)
 
@@ -90,7 +90,7 @@ def pair_rows(events: List<&2, E.InvocationEvent>, +index: Map<&2, P.TextClaim>,
 
 def visible(call: P.Call, from: Nat, to: Nat) -> Bool:
   match call:
-    case P.Call{_, _, _, _, _, start, end, _, _, observed, _}:
+    case P.Call{_, _, _, _, _, start, end, _, _, observed, _, _, _}:
       Bool.or(observed, P.observation_window(P.clock_value(start), P.clock_value(end), from, to))
 
 def string_value(value: Maybe<&2, String>) -> String:
@@ -133,7 +133,7 @@ def binding_for(source: String, session: String, +raw: P.TextClaim, bindings: Ma
 def record_visible(+call: P.Call, bindings: Map<&2, P.TextClaim>, from: Nat, to: Nat, +out: Output, yes: Bool) -> Output:
   match call yes:
     case _ False{}: out
-    case P.Call{P.Identity{source, session, _}, thread, _, _, _, _, _, _, _, _, _} True{}:
+    case P.Call{P.Identity{source, session, _}, thread, _, _, _, _, _, _, _, _, _, _, _} True{}:
       +binding = binding_for(source, session, thread, bindings)
       record(out, R.execution(call, binding, from, to))
 

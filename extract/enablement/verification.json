@@ -26,6 +26,7 @@
     "Alloy/Loki startup and reapply",
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",
+    "Live and retained Codex capture preserve request tool names and the safe shell and wait projections without copying private arguments or results",
     "original clocks and source labels",
     "Claude Code retained tool and cache usage receipts and Antigravity live headless receipts",
     "retained-history replay",

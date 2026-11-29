@@ -192,13 +192,14 @@ def codex_kind(kind: String) -> String:
     case "custom_tool_call_output": "function_call_output"
     case _: ""
 
-def codex(wire_kind: String,+session: String,+call: String,clock: String) -> String:
+def codex(wire_kind: String,+session: String,+call: String,clock: String,details: P.ToolDetails) -> String:
   +kind = codex_kind(wire_kind)
   +at = value(clock)
   +key = String.concat([session,":",call,":",kind,":",Nat.show(at)])
   +valid = Bool.and(P.token(session),Bool.and(P.token(call),Nat.is_gt(at,0n)))
   +type_valid = Bool.or(String.eq(kind,"function_call"),String.eq(kind,"function_call_output"))
-  row : J.Val = J.Obj{[str("kind",kind),str("eventId",String.append("codex:",Sha.hex_of_text(key))),str("sessionId",session),str("callId",call),ms(at)]}
+  row : J.Val = J.Obj{P.tool_fields(kind,details,[str("kind",kind),str("eventId",String.append("codex:",Sha.hex_of_text(key))),
+    str("sessionId",session),str("callId",call),ms(at)])}
   Bool.pick(String,Bool.and(valid,type_valid),P.render(row),"")
 
 type Target is Data:
