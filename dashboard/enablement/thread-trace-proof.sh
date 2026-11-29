@@ -12,7 +12,17 @@ if [[ -z ${PLOW_GRAFANA_IMAGE:-} ]]; then
   export PLOW_GRAFANA_IMAGE="$project:local"
   image_args=(--build)
 fi
-compose() { docker compose -p "$project" -f platform/legacy/compose.yaml "$@"; }
+cat > "$job/resources.yaml" <<'YAML'
+services:
+  grafana:
+    environment: &trace_fixture
+      GOMAXPROCS: "2"
+  loki:
+    environment: *trace_fixture
+  tempo:
+    environment: *trace_fixture
+YAML
+compose() { docker compose -p "$project" -f platform/legacy/compose.yaml -f "$job/resources.yaml" "$@"; }
 cleanup() {
   local status=$?
   if (( status != 0 )); then
