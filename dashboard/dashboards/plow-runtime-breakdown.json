@@ -1,0 +1,266 @@
+{
+  "uid": "plow-runtime-breakdown",
+  "title": "Runtime breakdown",
+  "tags": [
+    "plow",
+    "runtime"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 42,
+  "editable": false,
+  "refresh": "5m",
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "overview",
+        "type": "textbox",
+        "hide": 2,
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      },
+      {
+        "name": "category",
+        "type": "textbox",
+        "hide": 2,
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 10,
+      "type": "marcusolsson-dynamictext-panel",
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"></h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-heading--field { background-image: linear-gradient(90deg, #1A130D 0%, #1A130Ded 30%, #1A130D52 61%, #1A130D00 85%), url('public/build/plow-brand/field.jpg'); background-size: cover; background-position: right 86%; }\n.plow-heading { align-items: flex-start; flex-direction: column; justify-content: center; gap: 3px; }"
+      },
+      "transparent": true
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Measured runtime by operation for the selected category. Tile area shows minutes of runtime.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "semi-dark-green",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "unit": "suffix: min"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "id": 14,
+      "links": [
+        {
+          "title": "All categories",
+          "url": "d/plow-overview/plow-overview",
+          "targetBlank": false
+        }
+      ],
+      "options": {
+        "colorByField": "Runtime",
+        "sizeField": "Runtime",
+        "textField": "Path",
+        "tiling": "treemapSquarify"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE version = 1 AND snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n  AND runtime_ms > 0\nORDER BY runtime_ms DESC, operation",
+          "refId": "A"
+        }
+      ],
+      "title": "Operation runtime",
+      "type": "marcusolsson-treemap-panel"
+    },
+    {
+      "id": 12,
+      "title": "Measured runtime by operation",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT category AS \"Category\", operation AS \"Operation\", runtime_ms AS \"Runtime\", execution_count AS \"Executions\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE version = 1 AND snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\nORDER BY runtime_ms DESC NULLS LAST, category, operation"
+        }
+      ],
+      "description": "Measured runtime and execution counts from the latest overview publication.",
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Runtime"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "links": []
+    },
+    {
+      "id": 13,
+      "title": "Thread observations",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(nullif(title, ''), thread_key) AS \"Thread\",\n       status AS \"Status at cutoff\", observed_at AS \"Observed at\", to_timestamp(cutoff_ms / 1000.0) AS \"Overview cutoff\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_active_threads USING (snapshot_id)\nWHERE version = 1 AND snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1)\nEND)::bigint\nORDER BY observed_at DESC, thread_key"
+        }
+      ],
+      "description": "Status and observation time for threads active at the published cutoff.",
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status at cutoff"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "starting": {
+                        "index": 0,
+                        "text": "Starting"
+                      },
+                      "running": {
+                        "index": 1,
+                        "text": "Running"
+                      },
+                      "waiting_for_approval": {
+                        "index": 2,
+                        "text": "Waiting for approval"
+                      },
+                      "waiting_for_input": {
+                        "index": 3,
+                        "text": "Waiting for input"
+                      },
+                      "background_working": {
+                        "index": 4,
+                        "text": "Background work"
+                      },
+                      "background_monitoring": {
+                        "index": 5,
+                        "text": "Background monitoring"
+                      },
+                      "unknown": {
+                        "index": 6,
+                        "text": "Unknown"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "links": []
+    }
+  ]
+}

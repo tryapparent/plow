@@ -1,0 +1,32 @@
+services:
+  grafana:
+    environment:
+      GF_PATHS_PROVISIONING: /opt/plow/overview-provisioning
+      GF_USERS_HOME_PAGE: ${PLOW_OVERVIEW_HOME_PAGE:-/d/plow-activity/activity}
+      PLOW_ETL_PG_HOST: ${PLOW_ETL_PG_HOST:-postgres:5432}
+      PLOW_ETL_PG_DATABASE: ${PLOW_ETL_PG_DATABASE:-plow}
+      PLOW_ETL_PG_USER: ${PLOW_ETL_PG_USER:-plow_dashboard}
+      PLOW_ETL_PG_SSLMODE: ${PLOW_ETL_PG_SSLMODE:-disable}
+    secrets:
+      - plow_overview_reader
+    labels:
+      io.plow.overview.reader-revision: ${PLOW_OVERVIEW_READER_REVISION:-candidate}
+    networks:
+      - default
+      - plow_overview_storage
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        PLOW_ETL_PG_PASSWORD=$$(cat /run/secrets/plow_overview_reader)
+        test -n "$$PLOW_ETL_PG_PASSWORD"
+        export PLOW_ETL_PG_PASSWORD
+        exec /run.sh "$$@"
+      - grafana
+networks:
+  plow_overview_storage:
+    external: true
+    name: ${PLOW_ETL_STORAGE_NETWORK:-plow-load_default}
+secrets:
+  plow_overview_reader:
+    file: ${PLOW_OVERVIEW_READER_FILE:?Set the staged PostgreSQL reader password file}

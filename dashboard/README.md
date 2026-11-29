@@ -46,3 +46,19 @@ Read the ranking dashboard, then use its provisioned panel query with the chosen
 Run `bash dashboard/enablement/verify.sh`. It creates an isolated PostgreSQL and Grafana candidate, seeds synthetic rows in the published read-interface shape, and queries the provisioned panels over Grafana's Viewer API. It exercises rank order, the active-thread denominator, stale and partial evidence, unknown clocks, an empty newer publication, exact source identity from the earlier snapshot, and Compose reapply. The managed MCP bridge must return the same frames for the ranking, invocations, an empty publication, and the earlier pinned source. Set `PLOW_ETL_GRAFANA_IMAGE` to reuse a locally built Plow image. The script removes candidate services and locally generated credentials on exit.
 
 For renderer acceptance, open the candidate in Chromium at 1440×900 and 1024×768 in Plow and stock Light. Use the keyboard to open a category and an invocation, copy the source receipt, and return to the selected invocations. Use the synthetic data to check partial, stale, empty and unknown readings, and recover a failed query by restoring PostgreSQL and reloading the page.
+
+## Plow overview
+
+Open **Plow overview** for historical agent work share, a category and operation treemap, and observed phases for threads active at the displayed cutoff. Select an operation tile and choose **Zoom into category** for a larger treemap of that category's operations. The treemap panel link opens the full operation table. Both links retain the same snapshot. Work share is the per-thread mean published by Transform, with one point per publication cutoff. A null measurement leaves a gap. The overview shows the cutoff in UTC and labels a cutoff older than the configured freshness threshold as stale. Blank time between phases remains blank, and an unavailable start or end clock does not create a band. The timeline panel link shows when each thread's status was observed.
+
+### Verify the overview
+
+Run `bash dashboard/enablement/verify.sh` to seed synthetic overview publications and query the provisioned panels as a Viewer. The fixture checks a missing work-share point, an operation with unknown runtime, a category zoom, two threads with the same title, and a phase without an end. For renderer verification, check the overview, category zoom and keyboard access to the details in Grafana in Plow and Light themes at 1440 and 1024 pixels wide.
+
+### Protected deployment
+
+Stage the landed overview image and SQL read views before serving the overview. Set `PLOW_OVERVIEW_ENABLED=true` when running the existing `bash infra/lgtm/deploy.sh --access` release command. It applies the [overview Compose overlay](deploy/overview.compose.yaml) after the LGTM and Access layers and updates only the existing Grafana service. The image packages legacy and overview provisioning together, and the overlay joins the existing Load network. Run the command from the landed release with `PLOW_PG_READER_FILE` set to the private existing dashboard credential file. The release stages a container-readable copy inside the owner-only runtime directory. Reapply the release when Load rotates the credential. The overlay defaults to the legacy Activity home.
+
+Verify a successful publication through the same read-only user and authenticated Viewer route before switching `PLOW_OVERVIEW_HOME_PAGE` to `/d/plow-overview/plow-overview`. The release checks that Grafana provisioned the selected dashboard, then updates the protected gateway's home destination atomically. Reapply that same release with `PLOW_OVERVIEW_HOME_PAGE=/d/plow-activity/activity` to restore the previous home. Check the authenticated `/app/` redirect and the Activity dashboard through the existing private route after either change.
+
+Persist `PLOW_OVERVIEW_ENABLED`, `PLOW_OVERVIEW_HOME_PAGE`, and the `PLOW_PG_READER_FILE` reference in the existing private deployment environment for subsequent releases.

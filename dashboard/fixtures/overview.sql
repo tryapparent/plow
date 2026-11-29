@@ -1,0 +1,73 @@
+CREATE TABLE plow_read.overview_snapshots (
+  snapshot_id bigint PRIMARY KEY,
+  version integer NOT NULL,
+  window_start_ms bigint NOT NULL,
+  cutoff_ms bigint NOT NULL,
+  published_at timestamptz NOT NULL,
+  coverage jsonb NOT NULL,
+  denominator_ms bigint,
+  measured_ms bigint,
+  gap_ms bigint,
+  work_share_ratio numeric,
+  measured_thread_count bigint
+);
+
+CREATE VIEW plow_read.latest_overview AS
+SELECT * FROM plow_read.overview_snapshots ORDER BY cutoff_ms DESC, version DESC LIMIT 1;
+
+CREATE TABLE plow_read.overview_operations (
+  snapshot_id bigint NOT NULL,
+  category text NOT NULL,
+  operation text NOT NULL,
+  runtime_ms bigint,
+  execution_count bigint
+);
+
+CREATE TABLE plow_read.overview_active_threads (
+  snapshot_id bigint NOT NULL,
+  thread_key text NOT NULL,
+  title text,
+  status text,
+  observed_at timestamptz NOT NULL
+);
+
+CREATE TABLE plow_read.overview_thread_phases (
+  snapshot_id bigint NOT NULL,
+  thread_key text NOT NULL,
+  phase text,
+  phase_start timestamptz,
+  phase_end timestamptz,
+  phase_index bigint NOT NULL
+);
+
+INSERT INTO plow_read.overview_snapshots
+SELECT id, 1, cutoff - 86400000, cutoff, now(), '{}', NULL, NULL, NULL, share, measured_count
+FROM (VALUES
+  (56, 518400000, 0.54, 3), (57, 432000000, 0.61, 4), (58, 345600000, 0.59, 4),
+  (59, 259200000, 0.71, 3), (60, 172800000, 0.66, 4),
+  (61, 10800000, 0.625, 2), (62, 7200000, NULL, 0), (63, 1000, 0.75, 3)
+) AS fixture(id, age, share, measured_count)
+CROSS JOIN LATERAL (SELECT (extract(epoch FROM now()) * 1000)::bigint - age AS cutoff) AS clock;
+
+INSERT INTO plow_read.overview_operations VALUES
+  (61, 'Agent work', 'Old operation', 1200000, 7),
+  (63, 'Agent work', 'Shell work', 2880000, 6),
+  (63, 'Agent work', 'Editing', 720000, 3),
+  (63, 'CI', 'Hosted execution', 2160000, 2),
+  (63, 'CI', 'Unmeasured operation', NULL, 1);
+
+INSERT INTO plow_read.overview_active_threads VALUES
+  (61, 'fixture-old', 'Old thread', 'running', now() - interval '3 hours'),
+  (63, 'fixture-a', 'Fixture thread', 'running', now() - interval '1 second'),
+  (63, 'fixture-b', 'Fixture thread', 'waiting_for_approval', now() - interval '1 second'),
+  (63, 'fixture-unknown', 'Fixture thread without a phase', 'unknown', now() - interval '70 seconds');
+
+INSERT INTO plow_read.overview_thread_phases VALUES
+  (61, 'fixture-old', 'provider', now() - interval '20 minutes', now() - interval '10 minutes', 1),
+  (63, 'fixture-a', 'admission', now() - interval '20 minutes', now() - interval '15 minutes', 1),
+  (63, 'fixture-a', 'provider', now() - interval '12 minutes', now() - interval '1 minute', 2),
+  (63, 'fixture-b', 'provider', now() - interval '9 minutes', now() - interval '2 minutes', 1),
+  (63, 'fixture-b', 'waiting_for_approval', now() - interval '1 minute', NULL, 2);
+
+GRANT SELECT ON plow_read.overview_snapshots, plow_read.latest_overview, plow_read.overview_operations,
+  plow_read.overview_active_threads, plow_read.overview_thread_phases TO plow_reader;
