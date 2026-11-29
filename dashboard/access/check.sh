@@ -123,6 +123,22 @@ for uid in plow-agent-observability plow-mimir; do
 done
 
 now=$(date +%s%3N)
+export PLOW_SOURCE_VOLUME_END=$((now / 3600000 * 3600000))
+loki=$(compose port loki 3100)
+[[ $loki == 127.0.0.1:* ]]
+jq -nc --argjson end "$PLOW_SOURCE_VOLUME_END" '
+  def record($minutes): [(($end - $minutes * 60000 | tostring) + "000000"), "{}"];
+  {streams: [
+    {stream:{plow_source:"codex_history", fixture:"live"}, values:[record(90), record(30)]},
+    {stream:{plow_source:"codex_history", fixture:"backfill"}, values:[record(89)]},
+    {stream:{plow_source:"github_history"}, values:[record(88), record(31), record(29)]}
+  ]}
+' | curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: application/json' \
+  --data-binary @- "http://$loki/loki/api/v1/push"
+jq -nc --argjson end "$PLOW_SOURCE_VOLUME_END" '
+  {streams:[{stream:{plow_source:"other_tenant"}, values:[[(($end - 1800000 | tostring) + "000000"), "{}"]]}]}
+' | curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-collection-health' -H 'Content-Type: application/json' \
+  --data-binary @- "http://$loki/loki/api/v1/push"
 mkdir -p "$PLOW_LGTM_WORKDIR/spool/health"
 jq -nc --argjson now "$now" '
   def report($lane; $observed; $status; $success; $count):

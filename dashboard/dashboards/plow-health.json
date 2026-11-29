@@ -8,7 +8,7 @@
     "plow",
     "health"
   ],
-  "version": 2,
+  "version": 3,
   "refresh": "1m",
   "time": {
     "from": "now-24h",
@@ -352,13 +352,119 @@
       "description": "Latest report in the selected time range for each collector, scope and lane. An absent lane has no observed report in that range."
     },
     {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Extract · Source volume",
+      "description": "Bars show total Loki records and lines show counts by source for each interval. Each interval ends at the plotted time. The time picker adjusts the interval size to the selected range. Counts use Loki’s indexed timestamps and include retained revisions.",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "plow-source-evidence"
+      },
+      "maxDataPoints": 24,
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "plow-source-evidence"
+          },
+          "expr": "sum(count_over_time({plow_source=~\".+\"}[$__auto]))",
+          "legendFormat": "All sources",
+          "queryType": "range",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "plow-source-evidence"
+          },
+          "expr": "sum by (plow_source) (count_over_time({plow_source=~\".+\"}[$__auto]))",
+          "legendFormat": "{{plow_source}}",
+          "queryType": "range",
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "axisLabel": "Records per interval",
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "always",
+            "pointSize": 4,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.barAlignment",
+                "value": -1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 32
+              },
+              {
+                "id": "custom.lineWidth",
+              "value": 1
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                "fixedColor": "#8c8680"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "id": 16,
       "type": "table",
       "title": "Transform → Load · Published outputs",
       "description": "Latest prepared outputs available in PostgreSQL. Source cutoff shows the end of the input window. Published shows when Load stored the result. Freshness uses the configured cutoff threshold, which defaults to 15 minutes.",
       "gridPos": {
         "x": 0,
-        "y": 11,
+        "y": 20,
         "w": 24,
         "h": 5
       },
