@@ -49,7 +49,7 @@
     {
       "name": "Plow health from source reports and PostgreSQL publications",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "The Viewer sees current, missing and stale publication states. The protected check queries the provisioned Loki panel and verifies the latest collector report for each lane, including unknown and zero values.",
+      "evidence": "The Viewer sees current, missing and stale publication states. The protected check verifies the latest collector report for each lane, including unknown and zero values. It also verifies source volume and totals across adjacent hours and an empty range. In Plow and Light themes, confirm native bars and source lines share a labeled count axis and follow the time picker.",
       "fixture": "dashboard/README.md#plow-health"
     },
     {

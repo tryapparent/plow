@@ -240,6 +240,32 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
       assert.deepEqual(samples('B'), { backfill: 2, live: 3 })
       assert.equal(samples('C').live, -1)
       assert.deepEqual(samples('D'), { backfill: 0, live: -1 })
+
+      const volume = JSON.parse(health.body).dashboard.panels
+        .find(panel => panel.datasource?.uid === 'plow-source-evidence')
+      const hour = 3_600_000
+      const end = Number(process.env.PLOW_SOURCE_VOLUME_END)
+      const volumeQueries = volume.targets.map(query => ({ ...query, intervalMs: hour, maxDataPoints: 48 }))
+      async function volumeFrames(from, to) {
+        const payload = JSON.stringify({ from: String(from), to: String(to), queries: volumeQueries })
+        const request = { ...post, headers: { ...post.headers, 'content-length': Buffer.byteLength(payload) } }
+        const response = await call(request, '/app/api/ds/query', payload)
+        assert.equal(response.code, 200, response.body.toString())
+        return JSON.parse(response.body).results
+      }
+      const counts = await volumeFrames(end - 2 * hour, end)
+      assert.deepEqual(counts.A.frames.map(frame => frame.data.values), [[[end - hour, end], [3, 3]]])
+      assert.deepEqual(Object.fromEntries(counts.B.frames.map(frame => [
+        frame.schema.fields[1].labels.plow_source, frame.data.values,
+      ])), {
+        codex_history: [[end - hour, end], [2, 1]],
+        github_history: [[end - hour, end], [1, 2]],
+      })
+      const empty = await volumeFrames(end - 4 * hour, end - 3 * hour)
+      for (const result of [empty.A, empty.B]) {
+        assert.equal(result.error, undefined)
+        assert.equal(result.frames?.length ?? 0, 0)
+      }
     }
     assert.equal(await websocket(options()), 403)
     assert.equal((await call(options(token), '/brand/')).code, 404)

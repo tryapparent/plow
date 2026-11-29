@@ -75,9 +75,11 @@ Open **Plow health** from the overview in protected Grafana. **Extract · Source
 
 The source table takes the last sample per collector, scope and lane for each display column. Loki groups on the lane identity, so changing clocks and counts do not create new series. Grafana merges the four instant results on those shared keys and their common evaluation time. The health spool uses each report’s observation clock as its Loki timestamp. Status values map to numeric samples for Loki and back to display labels in Grafana. Optional clocks and counts use `-1` as an unknown display value so a newer report with missing fields replaces previously reported values and zero remains visible.
 
+**Extract · Source volume** shows total Loki evidence records as bars and a line per indexed source. Each point counts records in the interval ending at that time. Intervals start at one hour and grow with the selected time range. Counts follow Loki's indexed timestamps, including observation clocks where the source clock is missing. Retained revisions can contribute multiple records for one source event. The chart reads the evidence tenant through Grafana's native Loki datasource, separate from the collector health reports. Missing series indicate no matching records in the returned range.
+
 **Transform → Load · Published outputs** shows when each prepared output cut off its inputs and when PostgreSQL stored it. A stale row can indicate a delay anywhere upstream. Compare the source reports before attributing it to a stage. Missing outputs appear as **No publication**. **Complete** and **Partial** reflect the reported coverage. **Unknown** means the publisher supplied no coverage flag.
 
-Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale publications as a Viewer. Run `bash dashboard/access/check.sh` to check the protected route with both datasources.
+Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale publications as a Viewer. Run `bash dashboard/access/check.sh` to check the protected route, including source counts across adjacent hours, aggregation across streams and the health tenant boundary. In Grafana, open Plow health in Plow and Light at 1440 and 1024 pixels wide. Hover the source volume chart to compare the total and each source count in the same interval. Use the keyboard to change the time range and check that the chart follows it. Choose a range before the fixture records to check the empty chart, then return to the original range.
 
 ## Thread Details
 
