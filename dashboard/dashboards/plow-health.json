@@ -355,7 +355,7 @@
       "id": 17,
       "type": "timeseries",
       "title": "Extract · Source volume",
-      "description": "Bars show total Loki records and lines show counts by source for each interval. Each interval ends at the plotted time. The time picker groups longer ranges into larger intervals. Counts use Loki’s indexed timestamps and include retained revisions.",
+      "description": "Bars show total Loki records and lines show counts by source for each interval. Each interval ends at the plotted time. The time picker adjusts the interval size to the selected range. Counts use Loki’s indexed timestamps and include retained revisions.",
       "gridPos": {
         "x": 0,
         "y": 11,
@@ -366,8 +366,7 @@
         "type": "loki",
         "uid": "plow-source-evidence"
       },
-      "interval": "1h",
-      "maxDataPoints": 48,
+      "maxDataPoints": 24,
       "targets": [
         {
           "refId": "A",

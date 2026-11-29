@@ -245,7 +245,7 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
         .find(panel => panel.datasource?.uid === 'plow-source-evidence')
       const hour = 3_600_000
       const end = Number(process.env.PLOW_SOURCE_VOLUME_END)
-      const volumeQueries = volume.targets.map(query => ({ ...query, intervalMs: hour, maxDataPoints: 48 }))
+      const volumeQueries = volume.targets.map(query => ({ ...query, intervalMs: hour, maxDataPoints: volume.maxDataPoints }))
       async function volumeFrames(from, to) {
         const payload = JSON.stringify({ from: String(from), to: String(to), queries: volumeQueries })
         const request = { ...post, headers: { ...post.headers, 'content-length': Buffer.byteLength(payload) } }
