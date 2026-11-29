@@ -19,9 +19,11 @@ test("projects only fixture evidence and preserves replay identity", () => {
   const codex = fixture("codex.jsonl");
   const projected = projectRollout(policy, codex);
   assert.deepEqual(projected.map(line => JSON.parse(line)), [
-    { kind: "function_call", eventId: "fixture-session:3", sessionId: "fixture-session", callId: "fixture-call", timestampMs: 1748952001000 },
+    { kind: "function_call", eventId: "fixture-session:3", sessionId: "fixture-session", callId: "fixture-call", timestampMs: 1748952001000,
+      toolName: "exec_command", toolInput: "cargo test [arguments omitted]" },
     { kind: "function_call_output", eventId: "fixture-session:4", sessionId: "fixture-session", callId: "fixture-call", timestampMs: 1748952003000 },
-    { kind: "function_call", eventId: "fixture-session:5", sessionId: "fixture-session", callId: "fixture-incomplete", timestampMs: 1748952004000 },
+    { kind: "function_call", eventId: "fixture-session:5", sessionId: "fixture-session", callId: "fixture-incomplete", timestampMs: 1748952004000,
+      toolName: "exec" },
   ]);
   assert.deepEqual(projectRollout(policy, codex), projected);
   assert.deepEqual(JSON.parse(projectRun(runPolicy, fixture("t3.json"))), {
@@ -105,8 +107,15 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   writeFileSync(archived, gzipSync(fixture("codex.jsonl").replaceAll("fixture-session", "old-synthetic-session")));
   utimesSync(archived, old, old);
   const zstd = join(root, "rollout-archive.jsonl.zst");
-  writeFileSync(zstd, zstdCompressSync(fixture("codex.jsonl").replaceAll("fixture-session", "zstd-synthetic-session")
-    .replaceAll("function_call", "custom_tool_call")));
+  const customRollout = fixture("codex.jsonl").trim().split("\n").map(line => {
+    const event = JSON.parse(line.replaceAll("fixture-session", "zstd-synthetic-session"));
+    if (event.payload.call_id === "fixture-call" && event.payload.type === "function_call") {
+      event.payload = { type: "custom_tool_call", name: "exec", call_id: "fixture-call",
+        input: '// @exec: {"yield_time_ms":500}\ntext(await tools.write_stdin({session_id:123,chars:"",yield_time_ms:1000}))\n' };
+    }
+    return JSON.stringify(event);
+  }).join("\n") + "\n";
+  writeFileSync(zstd, zstdCompressSync(customRollout));
   utimesSync(zstd, old, old);
   capture("live");
   assert.equal(rows("codex").filter(row => row.sessionId).length, 0);
@@ -121,6 +130,8 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   capture("live");
   const firstRow = rows("codex").find(row => row.sessionId === "fixture-session");
   assert.ok(firstRow);
+  assert.equal(firstRow.toolName, "exec_command");
+  assert.equal(firstRow.toolInput, "cargo test [arguments omitted]");
   const rotated = join(root, "rollout-rotated.jsonl");
   renameSync(active, rotated);
   writeFileSync(active, fixture("codex.jsonl"));
@@ -128,6 +139,11 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   const projected = rows("codex").filter(row => row.sessionId);
   assert.equal(new Set(projected.map(row => row.eventId)).size, 9);
   assert.equal(projected.filter(row => row.sessionId === "zstd-synthetic-session").length, 3);
+  const custom = projected.find(row => row.sessionId === "zstd-synthetic-session" && row.callId === "fixture-call" && row.kind === "function_call");
+  assert.equal(custom?.toolName, "exec");
+  assert.equal(custom?.toolInput, "write_stdin (empty input)");
+  assert.ok(projected.filter(row => row.kind === "function_call_output").every(row => !row.toolName && !row.toolInput));
+  assert.doesNotMatch(JSON.stringify(projected), /PRIVATE_FIXTURE/);
   assert.ok(projected.filter(row => row.eventId === firstRow.eventId).length > 1);
   const events = projected.length;
   capture("backfill");

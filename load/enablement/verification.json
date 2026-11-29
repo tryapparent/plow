@@ -39,6 +39,23 @@
         "Retry after losing a committed overview receipt returns the same ID and clock. An invalid publication rolls back all rows."
       ],
       "limits": ["The runner uses synthetic data and an isolated database. It does not exercise the live producer or Grafana panels."]
+    },
+    {
+      "id": "load-thread-tool-metadata",
+      "description": "Upgrade and replay a prepared thread trace with tool details.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Run bash load/enablement/verify.sh from the checkout.",
+      "prerequisites": ["Docker Engine with Compose v2 and Node 22.18 or later."],
+      "runner": {
+        "path": "load/enablement/verify.sh",
+        "instructions": "Publish legacy spans with the writer CLI before applying and reapplying the additive tool metadata migration against the same database."
+      },
+      "expectedEvidence": [
+        "The previous publication remains readable, and replay returns its original receipt. Legacy spans read back with empty tool details.",
+        "A mixed publication reads back sanitized tool name and input under the Dashboard reader role while old-style spans stay readable.",
+        "Invalid types, values above the byte limit, and same-cutoff conflicts preserve the prior publication."
+      ],
+      "limits": ["The runner uses synthetic prepared tool details and exercises Load independently of source extraction and Grafana."]
     }
   ]
 }

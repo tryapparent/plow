@@ -6,7 +6,7 @@ import ../thread-trace.bend as T
 
 def span(value: T.Span) -> V.Json:
   match value:
-    case T.Span{id,parent,name,source,evidenceId,status,start,end,url}:
+    case T.Span{id,parent,name,source,evidenceId,status,start,end,url,tool_name,tool_input}:
       J.obj([
         ("id",J.str(id)),
         ("parent",J.str(parent)),
@@ -16,7 +16,9 @@ def span(value: T.Span) -> V.Json:
         ("status",J.str(status)),
         ("start",O.number(start)),
         ("end",O.number(end)),
-        ("url",J.str(url))])
+        ("url",J.str(url)),
+        ("toolName",J.str(tool_name)),
+        ("toolInput",J.str(tool_input))])
 
 def thread_trace(value: T.ThreadTrace) -> V.Json:
   match value:

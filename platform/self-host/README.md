@@ -12,7 +12,27 @@ After Codex has created its sessions directory, reapply with the Codex profile:
 docker compose --profile codex up -d --wait
 ```
 
-The collector reads `$HOME/.codex/sessions` through a read-only mount. Set `PLOW_CODEX_SESSIONS` to an absolute path if your sessions are elsewhere. Use the same profile and source path on subsequent reapplications. Start a new Codex session that runs a tool, then check **Source coverage → Measured** in **Runtime ranking** after the next publication. Codex session files supply tool-call timing. Command categories require additional command evidence. The live collector follows new or updated session files. Overview’s T3 and GitHub panels use their respective data sources.
+The collector reads `$HOME/.codex/sessions` through a read-only mount. Set `PLOW_CODEX_SESSIONS` to an absolute path if your sessions are elsewhere. Use the same profile and source path on subsequent reapplications. Start a new Codex session that runs a tool, then check **Source coverage → Measured** in **Runtime ranking** after the next publication. Codex calls linked to a T3 thread show their tool names and available redacted input previews in **Thread Details**. The waterfall uses a command category when the input supports one. Timing-only history keeps the generic **Codex tool call** label. The live collector follows new or updated session files. Overview's T3 and GitHub panels need their respective data sources.
+
+## Connect T3 Code
+
+Get the T3 orchestration origin and a read-scoped bearer token from the T3 operator. Put the token by itself in a private file readable by the collector. Set these values in the checkout’s `.env` or your Compose environment:
+
+```dotenv
+PLOW_T3_ORIGIN=https://t3.example.invalid
+PLOW_T3_SCOPE=t3-local
+PLOW_T3_READ_TOKEN_FILE=/absolute/private/path/t3-read-token
+```
+
+Use an HTTPS origin reachable from the container. For a T3 server on the same Linux host, set `PLOW_T3_NETWORK_MODE=host` and use its `http://127.0.0.1:PORT` origin if your Docker configuration supports host networking. Use a stable scope alias for each T3 installation. Keep the token value in its file and use mode `0600` or `0400`. The file must be readable by container UID 0, which maps to the daemon user with rootless Docker and normally to root with rootful Docker.
+
+```sh
+docker compose --profile t3 up -d --wait
+```
+
+The live collector supplies current thread observations and new activity. Add `--profile t3-backfill` to the same command to collect retained history. The two collectors preserve their checkpoints in one named volume. In Grafana, check the T3 live lane under **Plow health** for a successful read and **Active threads** in Overview for current activity.
+
+After replacing the bearer file, recreate the services that mount it. Run `docker compose --profile t3 up -d --force-recreate t3-live`. If you enabled backfill, add `--profile t3-backfill` and `t3-backfill` to that command.
 
 ## Connect GitHub
 
@@ -38,8 +58,10 @@ Enable both sources with `docker compose --profile codex --profile github up -d 
 
 Use `docker compose stop` to stop the stack, then `docker compose up -d --wait` to resume. Include each enabled profile in both commands. To upgrade, check out the target release and reapply `up` with the same project and configuration. Back up the project's named volumes together, including the four credentials volumes. Removing the volumes deletes the credentials, capture checkpoints and stored data.
 
-The startup jobs use shell for filesystem and process I/O. A credential job creates four independent random passwords, with one named volume per credential. The database owns its schema initialization through the tracked SQL migrations. Compose waits for migration before starting the worker, and waits for Restate registration before starting Grafana. The scheduled publications run every five minutes. The [hosted Access deployment](../../dashboard/access/README.md) has its own configuration.
+The startup jobs use shell for filesystem and process I/O. A credential job creates four independent random passwords, with one named volume per credential. The database owns its schema initialization through the tracked SQL migrations. Compose waits for migration before starting the worker, and waits for Restate registration before starting Grafana. Ranking and Overview publish every five minutes. Thread Details publishes every 15 minutes. The [hosted Access deployment](../../dashboard/access/README.md) has its own configuration.
 
-Run `bash platform/self-host/verify.sh` to check a fresh isolated Compose project, Grafana sign-in, scheduled publication, Codex collection and reapplication.
+Run `bash platform/self-host/verify.sh` to check a fresh isolated Compose project, Grafana sign-in, scheduled publication, Codex collection and reapplication. The check follows a synthetic Codex rollout through Alloy and Loki to a classified thread interval in PostgreSQL alongside timing-only evidence.
 
 Run `bash platform/self-host/verify-github.sh` to check GitHub profile startup and evidence delivery to Loki using a synthetic API.
+
+Run `bash platform/self-host/verify-t3.sh` to check both T3 collectors and live observation delivery to Loki using a synthetic T3 endpoint.

@@ -2,6 +2,7 @@ import Base
 import ./json.bend as W
 import ./event.bend as E
 import ./classify.bend as C
+import ../activity-spans.bend as S
 
 type Claim is Data:
   Missing{}
@@ -23,7 +24,8 @@ type Identity is Data:
 
 type Call is Data:
   Call{id: Identity, thread: TextClaim, clockKind: TextClaim, category: TextClaim, plan: Plan,
-    start: Claim, end: Claim, reported: Claim, eventConflict: Bool, visible: Bool, receipts: Map<&2, E.Receipt>}
+    start: Claim, end: Claim, reported: Claim, eventConflict: Bool, visible: Bool, receipts: Map<&2, E.Receipt>,
+    toolName: TextClaim, toolInput: TextClaim}
 
 def claim(+previous: Claim, +next: Maybe<&2, Nat>) -> Claim:
   match previous next:
@@ -97,13 +99,13 @@ def clock_key(at: Maybe<&2, Nat>) -> String:
 
 def signature(event: E.InvocationEvent) -> String:
   match event:
-    case E.InvocationEvent{_, session, invocation, _, E.Receipt{_, kind, _}, _, start, end, reported, _, _, _}:
+    case E.InvocationEvent{_, session, invocation, _, E.Receipt{_, kind, _}, _, start, end, reported, _, _, _, _}:
       String.concat([W.key_part(session), W.key_part(invocation), W.key_part(kind),
         clock_key(start), clock_key(end), clock_key(reported)])
 
 def event_key(event: E.InvocationEvent) -> String:
   match event:
-    case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _}: W.key(source, id)
+    case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _, _}: W.key(source, id)
 
 def receipt_key(receipt: E.Receipt) -> String:
   match receipt:
@@ -133,27 +135,74 @@ def invocation_key(+id: Identity) -> String:
 
 def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
-    False{}, False{}, Map.new(&2, E.Receipt)}
+    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Absent{}}
 
 def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
   match prior event:
-    case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts}
-         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax}:
+    case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts, tool_name, tool_input}
+         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input}}:
       Call{key, text_claim(thread, owner), text_claim(clock, kind), text_claim(category, label), plan(facts, syntax),
         endpoint(began, source_clock(start, to), conflict), endpoint(ended, source_clock(end, to), conflict),
         endpoint(duration, reported, conflict), Bool.or(collided, conflict), Bool.or(visible, in_window(at, from, to)),
-        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref)}
+        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref), text_claim(tool_name, name), text_claim(tool_input, input)}
 
-def update_calls(found: Map<&2, Call> & Call, key: String, event: E.InvocationEvent, conflict: Bool, from: Nat, to: Nat) -> Map<&2, Call>:
+type PairEvent is Data:
+  PairEvent{event: E.InvocationEvent, conflict: Bool}
+
+type Invocation is Data:
+  Invocation{id: Identity, evidence: List<&2, PairEvent>}
+
+def add_evidence(found: Map<&2, Invocation> & Invocation, key: String, event: PairEvent) -> Map<&2, Invocation>:
   match found:
-    case (table, previous): Map.set(&2, Call, table, key, observe(previous, event, conflict, from, to))
+    case (table, Invocation{id, prior}):
+      Map.set(&2, Invocation, table, key, Invocation{id, event <> prior})
 
-def pair(calls: Map<&2, Call>, +event: E.InvocationEvent, +conflict: Bool, from: Nat, to: Nat) -> Map<&2, Call>:
+def group_event(table: Map<&2, Invocation>, +event: E.InvocationEvent, index: Map<&2, TextClaim>) -> Map<&2, Invocation>:
   match event:
-    case E.InvocationEvent{source, session, invocation, _, _, _, _, _, _, _, _, _}:
+    case E.InvocationEvent{source, session, invocation, _, _, _, _, _, _, _, _, _, _}:
       +id : Identity = Identity{source, session, invocation}
       +key = invocation_key(id)
-      update_calls(Map.get(Call, empty(id), calls, key), key, event, conflict, from, to)
+      add_evidence(Map.get(Invocation, Invocation{id, []}, table, key), key, PairEvent{event, conflict(index, event)})
+
+def group(events: List<&2, E.InvocationEvent>, +index: Map<&2, TextClaim>, table: Map<&2, Invocation>) -> Map<&2, Invocation>:
+  match events:
+    case []: table
+    case event <> rest: group(rest, index, group_event(table, event, index))
+
+def fold_invocation(events: List<&2, PairEvent>, call: Call, +from: Nat, +to: Nat) -> Call:
+  match events:
+    case []: call
+    case PairEvent{event, conflict} <> rest:
+      fold_invocation(rest, observe(call, event, conflict, from, to), from, to)
+
+def pair_batch(groups: List<&2, Invocation>, +from: Nat, +to: Nat, result: List<&2, Call>) -> List<&2, Call>:
+  match groups:
+    case []: List.reverse(&2, Call, result)
+    case Invocation{id, events} <> rest:
+      +call = fold_invocation(List.reverse(&2, PairEvent, events), empty(id), from, to)
+      pair_batch(rest, from, to, call <> result)
+
+def take(groups: List<&2, Invocation>, count: Nat, taken: List<&2, Invocation>) -> List<&2, Invocation>:
+  match groups count:
+    case [] _: List.reverse(&2, Invocation, taken)
+    case _ 0n: List.reverse(&2, Invocation, taken)
+    case group <> rest 1n+n: take(rest, n, group <> taken)
+
+def pair_parallel(+depth: Nat, +groups: List<&2, Invocation>, +count: Nat, +from: Nat, +to: Nat) -> List<&2, Call>:
+  match depth:
+    case 0n: pair_batch(groups, from, to, [])
+    case 1n+d:
+      +half = Nat.div(count, 2n)
+      left right = pair_parallel(d, take(groups, half, []), half, from, to) pair_parallel(d, List.drop(&2, Invocation, groups, half), Nat.sub(count, half), from, to)
+      S.concat(~Call, [left, right])
+
+def pair_groups(+groups: List<&2, Invocation>, +from: Nat, +to: Nat) -> List<&2, Call>:
+  +count = S.count(~Invocation, groups, 0n)
+  +depth = Bool.pick(Nat, Nat.is_lt(count, 64n), 0n, 3n)
+  pair_parallel(depth, groups, count, from, to)
+
+def calls(events: List<&2, E.InvocationEvent>, index: Map<&2, TextClaim>, from: Nat, to: Nat) -> List<&2, Call>:
+  pair_groups(Map.values(&2, Invocation, group(events, index, Map.new(&2, Invocation))), from, to)
 
 def clock_value(claim: Claim) -> Maybe<&2, Nat>:
   match claim:

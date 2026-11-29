@@ -8,7 +8,7 @@ Alloy owns file positions, OTLP routing and durable Loki export. Harness-specifi
 
 | Indexed `plow_source` | Stored evidence |
 | --- | --- |
-| `codex_history` | Rollout tool call and result envelopes with native call and session IDs and source clocks, through live file following or retained archive replay. |
+| `codex_history` | Rollout tool call and result envelopes with native call and session IDs and source clocks, plus a validated request tool name and available safe input facts. Live file following and retained archive replay use the same projection. |
 | `claude_code_history` | Claude tool-use and tool-result receipts, message usage, and headless session summaries. |
 | `pi_history` | Pi session header, tool calls and results, message and tool usage, and standalone usage receipts from a session file. |
 | `antigravity_history` | Antigravity CLI headless init, step and result receipts. |

@@ -12,7 +12,7 @@
       "id": "standalone-self-host",
       "name": "Standalone Plow installation",
       "entryPoint": "From a clean checkout on Linux, run docker compose up -d --wait.",
-      "expectedResult": "Sign in to loopback Grafana using the generated credential. The ranking, overview and thread trace publication schedules start automatically, and the optional Codex profile supplies evidence for runtime ranking.",
+      "expectedResult": "Sign in to loopback Grafana using the generated credential. Scheduled ranking, Overview and Thread Details publications start automatically. The optional Codex profile supplies timing, tool names and redacted input previews for eligible calls.",
       "verification": "platform/enablement/verification.json"
     },
     {
@@ -20,6 +20,13 @@
       "name": "GitHub collection in standalone Plow",
       "entryPoint": "Configure repository aliases and credential files, then run docker compose --profile github up -d --wait.",
       "expectedResult": "The requested repositories supply GitHub evidence and collector health through the standalone spool and Alloy. The root stack starts without GitHub credentials when the profile is disabled.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "standalone-t3",
+      "name": "T3 collection in standalone Plow",
+      "entryPoint": "Configure a T3 origin and private read token file, then run docker compose --profile t3 up -d --wait. Enable t3-backfill separately for retained history.",
+      "expectedResult": "The live worker publishes T3 thread observations and collector health via the shared spool. The root stack starts without a T3 token when both profiles are disabled.",
       "verification": "platform/enablement/verification.json"
     },
     {

@@ -185,8 +185,13 @@ def prepare_trace_rows(indexed: Indexed, disputed_attempts: List<&2,S.Evidence>,
       +local = S.concat(~S.Evidence,[runs,classifiers(rows,"operation"),triggers,gaps])
       Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,ci]),incomplete,ci_gap}
 
-def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, +to: Nat, observed: Nat,
-    partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:
+def prepare_local(records: List<&2,S.Evidence>, to: Nat, observed: Nat, partial: Bool,
+    t3_partial: Bool, ci_partial: Bool) -> Trace.PreparedRows:
   +receipts = Map.values(&2,Receipt,index(records,to,observed,Map.new(&2,Receipt)))
   +indexed = selected(receipts,[],0n,False{},False{},False{})
-  Trace.publication(prepare_trace_rows(indexed,witnesses(receipts,[]),partial,t3_partial,ci_partial),native,from,to)
+  prepare_trace_rows(indexed,witnesses(receipts,[]),partial,t3_partial,ci_partial)
+
+def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, +from: Nat, +to: Nat, observed: Nat,
+    partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:
+  local codex = prepare_local(records,to,observed,partial,t3_partial,ci_partial) Trace.prepare_codex(native,from,to)
+  Trace.publication(local,codex,from,to)

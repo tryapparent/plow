@@ -55,4 +55,6 @@ Apply the additive Load overview schema before deploying the overview worker. Th
 
 Apply the thread trace schema migration before updating the worker. Registration adds `PlowThreadTraces` and `PlowThreadTraceSchedule` on internal port 9082 of the existing worker. The schedule runs every 15 minutes and publishes a rolling 48-hour window. The reader scans three extra hours for earlier links and intervals that overlap the window. The worker compresses the prepared publication in the Restate journal so retries can reuse it. Verify a publication in `plow_read.thread_trace_publication` and its linked intervals in `plow_read.thread_trace_spans` before rolling out the Thread Details reader.
 
+For Codex tool metadata, apply the Load migration before rebuilding the worker and restarting the existing collector from the landed release. Verify `tool_name` and `tool_input` on a newly published Codex span in `plow_read.thread_trace_spans`. Calls collected before the upgrade have timing-only evidence unless the source is replayed.
+
 The worker uses the JavaScript build of the Bend2 thread trace policy because a full evidence window can exceed the native Transform reader’s 192 MiB input limit. The worker image compiles and includes this policy at build time.

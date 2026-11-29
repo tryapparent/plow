@@ -47,7 +47,7 @@
       "id": "thread-details",
       "name": "Thread details in Tempo",
       "entryPoint": "Open a thread from Overview or search for its title in the Thread Details picker.",
-      "expectedResult": "See published T3 commands, Codex tool calls, and linked GitHub Actions attempts, jobs and steps in one native Tempo waterfall, with run endings and observed human or notification resumes. Select a span to inspect its retained evidence.",
+      "expectedResult": "See published T3 commands, classified Codex tool calls, and linked GitHub Actions attempts, jobs and steps in one native Tempo waterfall, with run endings and observed human or notification resumes. Select a Codex span to inspect its tool name and safe input when available.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

@@ -93,7 +93,7 @@ def resolved_clock(claim: P.TextClaim) -> Maybe<&2, String>:
 def execution(+call: P.Call, owner_thread: P.TextClaim, +from: Nat, +to: Nat) -> Execution:
   match call:
     case P.Call{P.Identity{source, session, invocation}, _, clock, +category, +plan,
-        +start, +end, reported, conflict, _, refs}:
+        +start, +end, reported, conflict, _, refs, _, _}:
       +status = P.timing(start, end, reported, conflict)
       +full = P.duration(start, end, reported, status)
       +runtime = P.runtime(start, end, full, from, to)

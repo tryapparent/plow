@@ -32,8 +32,10 @@ func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRa
 SELECT publication.window_start_ms, publication.cutoff_ms, publication.partial, publication.ci_partial,
        coalesce(thread.unknown, 0),
        coalesce((SELECT jsonb_agg(to_jsonb(span)) FROM (
-           SELECT id, parent, name, source, evidence_id AS "evidenceId", status, start_ms AS start, end_ms AS "end", url
-           FROM plow_read.thread_trace_spans
+           SELECT id, parent, name, source, evidence_id AS "evidenceId", status, start_ms AS start, end_ms AS "end", url,
+                  coalesce(to_jsonb(source_span)->>'tool_name', '') AS "toolName",
+                  coalesce(to_jsonb(source_span)->>'tool_input', '') AS "toolInput"
+           FROM plow_read.thread_trace_spans AS source_span
            WHERE thread_key = $1 AND start_ms <= $3 AND end_ms >= $2
            LIMIT 1001
        ) AS span), '[]'::jsonb)

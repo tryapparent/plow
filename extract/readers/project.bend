@@ -17,6 +17,11 @@ def token(+text: String) -> Bool:
   +length = String.length(text)
   Bool.and(Bool.and(Nat.is_gt(length, 0n), Nat.is_le(length, 128n)), token_chars(text))
 
+def has_marker(+value: String,markers: List<&2,String>) -> Bool:
+  match markers:
+    case []: False{}
+    case marker <> rest: Bool.or(String.contains(value,marker),has_marker(value,rest))
+
 def text_field(key: String, value: String) -> Bytes.Bytes & Json.Val:
   (Json.utf8(key), Json.Str{Json.utf8(value)})
 

@@ -6,7 +6,9 @@ import { setTimeout as wait } from "node:timers/promises";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg } from "../../readers/spool.ts";
 
-type CodexPolicy = { codex(kind: string, session: string, call: string, clock: string): string };
+import { decode, noToolDetails, toolDetails, type ToolDetails } from "./input.ts";
+
+type CodexPolicy = { codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string };
 
 async function codexPolicy(scratch: string) {
   const path = process.env.PLOW_CODEX_MODULE ?? await buildPolicy(scratch, new URL("./receipt.bend", import.meta.url), "codex.mjs");
@@ -16,20 +18,12 @@ async function codexPolicy(scratch: string) {
 type Step = { $: "Step"; session: string; line: string } | { $: "Rejected" };
 type Projection = {
   rollout(session: string, envelope: string, kind: string, metadataId: string, callId: string,
-    timestamp: string, ordinal: number): Step;
+    timestamp: string, ordinal: number, details: ToolDetails): Step;
 };
 
 const object = (value: unknown) => (value && typeof value === "object" ? value as Record<string, unknown> : {});
 const string = (value: unknown) => typeof value === "string" ? value : "";
 const millis = (value: unknown) => String(Date.parse(string(value)));
-
-function decode(line: string) {
-  try {
-    return object(JSON.parse(line));
-  } catch {
-    return {};
-  }
-}
 
 export async function fixturePolicy(scratch: string) {
   const path = process.env.PLOW_COLLECT_MODULE ?? await buildPolicy(scratch, new URL("./rollout.bend", import.meta.url), "collect.mjs");
@@ -44,7 +38,7 @@ export function projectRollout(policy: Projection, raw: string) {
     const payload = object(envelope.payload);
     const step = policy.rollout(session, string(envelope.type), string(payload.type), string(payload.id),
       string(payload.call_id),
-      millis(envelope.timestamp), index + 1);
+      millis(envelope.timestamp), index + 1, toolDetails(payload));
     if (step.$ === "Rejected") throw Error("Invalid or conflicting Codex session identity");
     session = step.session;
     if (step.line) output.push(step.line);
@@ -138,7 +132,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
       const envelope = decode(line);
       const payload = object(envelope.payload);
       const t = millis(envelope.timestamp);
-      const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1);
+      const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1, noToolDetails);
       if (step.$ === "Rejected") throw Error("incomplete_projection");
       session = step.session;
       if (Number(t) > 0) {
@@ -146,7 +140,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
         newest = Math.max(newest, Number(t));
       }
       if (envelope.type === "response_item") {
-        const event = policy.codex(string(payload.type), session, string(payload.call_id), t);
+        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, toolDetails(payload));
         if (event) lines.push(event);
       }
     }
