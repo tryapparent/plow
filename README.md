@@ -21,28 +21,20 @@
 
 [Website](https://plow.tryapparent.com/) · [Try the local demo](#try-the-local-demo)
 
-[![Plow in Grafana showing one tool call that took two seconds and a second call with an unknown end time and duration](public/readme/run-breakdown.png)](public/readme/run-breakdown.png)
-
-*Grafana with synthetic Codex and T3 data. Plow shows a measured two-second tool call and marks the incomplete call’s duration as unknown.*
-
 ## What you can see
 
-- **Run evidence.** See when individual tool calls started and ended, how long they took, and where a timestamp is missing.
-- **Agent activity.** Inspect tool and provider timing, then open the run behind an interval.
-- **CI timing.** Follow linked GitHub Actions attempts and see queue time and job execution separately where the source records both.
+- **Overview.** See provider run share, where measured time went, and observed phases for active threads.
+- **Runtime ranking.** Open a ranked category and inspect its invocations and source receipts.
+- **Plow health.** Check collector reports and the freshness and coverage of published snapshots.
 
-[Activity, historical runs, and traces](dashboard/legacy/README.md) · [Runtime ranking candidate](dashboard/README.md)
-
-For coding agents, [set up extraction for your own runs](extract/agent-setup.md).
+[Dashboard guide](dashboard/README.md) · [Set up extraction for your own runs](extract/agent-setup.md)
 
 ## Try the local demo
 
-[Open the synthetic run in your browser](platform/legacy/README.md)
-
-For an automated check, run this from the repository root with Node 22.18+, Docker Compose, curl, jq, and OpenSSL. It starts an isolated Grafana stack, checks the same fixture through Grafana and Grafana MCP, and cleans up the stack.
+From the repository root with Node 22.18+, Docker Compose, curl, jq, and OpenSSL, run the synthetic Grafana check. It starts an isolated stack, verifies prepared results through Grafana and Grafana MCP, and cleans up the stack.
 
 ```sh
-bash platform/enablement/legacy.sh
+bash dashboard/enablement/verify.sh
 ```
 
 ## Contribute
