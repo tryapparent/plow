@@ -8,6 +8,9 @@ export type Evidence = { reference: Reference; record: Record<string, unknown>; 
 type Entry = { reference: Reference; line: string; metadata: Record<string, unknown> };
 
 const sources = new Set(["codex_history", "t3", "t3_history", "t3_file_actions", "github_history", "claude_code_history", "antigravity_history"]);
+const threadObservations = "t3_thread_observation";
+const observationSelection = '{plow_source="' + threadObservations + '"}';
+const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const exactLimit = 1024;
@@ -26,7 +29,7 @@ function timestamp(value: unknown): value is string {
 }
 
 function labels(value: unknown): value is Record<string, string> {
-  return object(value) && typeof value.plow_source === "string" && sources.has(value.plow_source) &&
+  return object(value) && typeof value.plow_source === "string" && (sources.has(value.plow_source) || value.plow_source === threadObservations) &&
     Object.keys(value).length <= 20 && Object.entries(value).every(([key, item]) =>
       /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key) && typeof item === "string" && item.length <= 2048);
 }
@@ -48,8 +51,9 @@ function interval(input: Window): [bigint, bigint] {
   return [start, end];
 }
 
-export function validReference(reference: unknown): reference is Reference {
+export function validReference(reference: unknown, includeThreadObservations = false): reference is Reference {
   return object(reference) && Object.keys(reference).length === 4 && reference.version === 1 && labels(reference.labels) &&
+    (includeThreadObservations || reference.labels.plow_source !== threadObservations) &&
     timestamp(reference.timestampNs) && typeof reference.lineSha256 === "string" && /^[a-f0-9]{64}$/.test(reference.lineSha256);
 }
 
@@ -156,11 +160,32 @@ export async function discover(input: Window, endpoint: LokiEndpoint) {
   return { references: [...result.entries.values()].map(entry => entry.reference), partial: result.partial };
 }
 
-export async function read(input: Window & { reference?: Reference }, endpoint: LokiEndpoint) {
+export async function read(input: Window & {
+  reference?: Reference;
+  includeThreadObservations?: boolean;
+  threadObservationStartNs?: string;
+}, endpoint: LokiEndpoint) {
   const [start, end] = interval(input);
   const reference = input.reference;
-  if (reference !== undefined && !validReference(reference)) throw Error("Invalid Loki source reference");
-  const result = await scan(endpoint, start, end);
+  if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
+    throw Error("Invalid Loki source reference");
+  }
+  let observationStart: bigint | undefined;
+  if (input.threadObservationStartNs !== undefined) {
+    if (input.includeThreadObservations !== true) {
+      throw Error("threadObservationStartNs requires includeThreadObservations");
+    }
+    [observationStart] = interval({ startNs: input.threadObservationStartNs, endNs: input.endNs });
+  }
+  const selector = input.includeThreadObservations && observationStart === undefined ? overviewSelection : selection;
+  const [result, observations] = await Promise.all([
+    scan(endpoint, start, end, selector),
+    observationStart === undefined ? undefined : scan(endpoint, observationStart, end, observationSelection),
+  ]);
+  if (observations) {
+    for (const [key, entry] of observations.entries) result.entries.set(key, entry);
+    result.partial ||= observations.partial;
+  }
   let referenceFound: boolean | undefined;
   if (reference) {
     const key = referenceKey(reference);

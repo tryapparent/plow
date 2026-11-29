@@ -3,6 +3,7 @@ import 0x29d6f1ff259add9ea6c8f213fda12377/sha256.bend as Sha
 import ./project.bend as P
 import ./turn.bend as T
 import ./history.bend as H
+import ./thread.bend as Thread
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as J
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
@@ -212,3 +213,10 @@ def pr_link(+scope: String,+thread: String,host: String,+repo: String,+number: S
 
 def poll_priority(updated: Nat, +retry: Nat, +now: Nat) -> Nat:
   Bool.pick(Nat,Nat.is_gt(retry,0n),Nat.sub(now,retry),Nat.add(now,updated))
+
+
+def thread_observation(scope: String,id: String,title: String,status: String,seen: String,revision: String,
+    session_updated: String,turn_id: String,turn_state: String,requested: String,started: String,completed: String,
+    approvals: String,input: String,liveness: String,archived: String,settled: String,override: String) -> String:
+  Thread.project(scope,id,title,status,seen,revision,session_updated,turn_id,turn_state,requested,
+    started,completed,approvals,input,liveness,archived,settled,override)
