@@ -212,7 +212,7 @@ func threadTraceResource(service string, spans []*trace.Span) *trace.ResourceSpa
 }
 
 func (ds *datasource) threadTraceExists(ctx context.Context, id string) (bool, *backend.DataResponse) {
-	lookup := ds.tempo.JoinPath("..", "v2", "traces", id)
+	lookup := ds.tempo.JoinPath("..", "traces", id)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, lookup.String(), nil)
 	if err != nil {
 		return false, policyFailure(backend.StatusInternal, "Could not build the Tempo lookup")
