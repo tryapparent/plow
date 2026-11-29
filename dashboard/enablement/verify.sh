@@ -25,7 +25,7 @@ export PLOW_ETL_PG_USER=plow_dashboard PLOW_ETL_PG_SSLMODE=disable
 
 cat > "$job/compose.yaml" <<YAML
 include:
-  - "$root/dashboard/deploy/etl.compose.yaml"
+  - "$root/dashboard/enablement/deploy/etl.compose.yaml"
 services:
   postgres:
     image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73

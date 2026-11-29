@@ -1,6 +1,6 @@
 set -euo pipefail
 
-cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+cd "$(dirname -- "${BASH_SOURCE[0]}")/../../.."
 export PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-access-XXXXXX)
 job=${PLOW_LGTM_WORKDIR##*-}
 project="plow-access-${job,,}"
@@ -11,8 +11,8 @@ export PLOW_PG_ADMIN_FILE="$PLOW_LGTM_WORKDIR/postgres-admin"
 export PLOW_PG_WRITER_FILE="$PLOW_LGTM_WORKDIR/postgres-writer"
 export PLOW_PG_READER_FILE="$PLOW_LGTM_WORKDIR/postgres-reader"
 export PLOW_OVERVIEW_READER_FILE="$PLOW_PG_READER_FILE"
-assembly=(-p "$project" -f platform/legacy/compose.yaml -f dashboard/access/compose.yaml
-  -f dashboard/deploy/overview.compose.yaml -f "$PLOW_LGTM_WORKDIR/storage.yaml")
+assembly=(-p "$project" -f platform/legacy/compose.yaml -f dashboard/access/enablement/compose.yaml
+  -f dashboard/enablement/deploy/overview.compose.yaml -f "$PLOW_LGTM_WORKDIR/storage.yaml")
 cat > "$PLOW_LGTM_WORKDIR/storage.yaml" <<YAML
 services:
   grafana:
