@@ -74,7 +74,7 @@
     {
       "id": "thread-details",
       "name": "Thread details in Tempo",
-      "entryPoint": "Open a thread from Overview or Activity → Exact runs and select Open thread waterfall.",
+      "entryPoint": "Open a thread from Overview or Activity → Exact run drilldown and select Open thread waterfall.",
       "expectedResult": "See command intervals and exactly linked CI attempts, jobs, and steps on one native Tempo time axis. Select a span to inspect its retained evidence.",
       "verification": "dashboard/enablement/verification.json"
     }

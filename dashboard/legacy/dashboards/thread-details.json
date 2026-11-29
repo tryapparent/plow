@@ -76,7 +76,7 @@
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 3
+        "h": 2
       },
       "options": {
         "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Thread details</h1></div>",
@@ -90,9 +90,9 @@
       "transparent": true,
       "gridPos": {
         "x": 0,
-        "y": 3,
+        "y": 2,
         "w": 24,
-        "h": 2
+        "h": 1
       },
       "options": {
         "mode": "markdown",
@@ -106,9 +106,9 @@
       "type": "traces",
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 3,
         "w": 24,
-        "h": 17
+        "h": 19
       },
       "datasource": {
         "type": "tempo",

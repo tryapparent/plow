@@ -52,7 +52,7 @@ The dashboard JSON uses Grafana’s native provisioning format. The overlay uses
 
 ## Thread details
 
-From **Plow overview → Active threads** or **Activity → Activity details → Exact runs**, select a thread and choose **Open thread waterfall**. You can also open **Plow Thread Details** and enter the scoped thread key. The time picker accepts ranges up to seven days. Select a span in Grafana's native **Thread waterfall** to inspect its source, evidence ID, status, and GitHub URL when available. The trace root reports incomplete reads and counts records whose clocks are unknown.
+From **Plow overview → Active threads** or **Activity → Activity details → Exact run drilldown**, select a thread and choose **Open thread waterfall**. You can also open **Plow Thread Details** and enter the scoped thread key. The time picker accepts ranges up to seven days. Select a span in Grafana's native **Thread waterfall** to inspect its source, evidence ID, status, and GitHub URL when available. The trace root reports incomplete reads and counts records whose clocks are unknown.
 
 Plow assembles this trace on demand from retained Loki evidence. T3 supplies agent runs, admission waits, and observed command intervals. The T3 operation feed retains command timing and item identity. Shell text and command output are absent from this feed. GitHub supplies attempts, jobs, and steps. A job or step is attached only through an exact attempt identity and a unique owning thread. Queue and execution clocks remain independent, and overlapping spans retain their measured clocks. A record with an unknown endpoint has no bar. Native Codex spans remain available under **Codex traces**.
 
