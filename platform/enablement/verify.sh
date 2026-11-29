@@ -124,10 +124,13 @@ overview_threads=fixture:overview-thread
 jq -nc --arg thread "$overview_threads" --argjson cutoff "$rolling_cutoff" '
   ($cutoff - 300000) as $done | ($cutoff - 1000) as $observed |
   {streams:[
-    {stream:{plow_source:"t3_history"},values:[[($done|tostring)+"000000",
+    {stream:{plow_source:"t3_history"},values:(
+      [range(0;1100) | [($done-1|tostring)+"000000",
+        ({kind:"t3_pr_link",eventId:("unrelated-link-"+tostring)}|tojson)]] +
+      [[($done|tostring)+"000000",
       ({kind:"t3_activity_run",eventId:"overview-run",threadKey:$thread,timestampMs:$done,
         observedMs:$done,revisionMs:$done,run:{id:"overview-run",requestedMs:($done-60000),
-          startedMs:($done-30000),completedMs:$done}}|tojson)]]},
+          startedMs:($done-30000),completedMs:$done}}|tojson)]])},
     {stream:{plow_source:"t3_thread_observation"},values:[[($observed|tostring)+"000000",
       ({schemaVersion:1,kind:"t3_thread_observation",eventId:"overview-observation",threadKey:$thread,
         observedMs:$observed,timestampMs:$observed,status:"running",turnId:"fixture-turn",turnState:"running",
@@ -147,6 +150,7 @@ diff -u <(jq -S . "$job/overview-first.json") <(jq -S . "$job/overview-replay.js
 overview=$(compose exec -T postgres sh -ec 'export PGPASSWORD=$(cat /run/secrets/plow_pg_reader); exec psql -h 127.0.0.1 -X -wAt -U plow_dashboard -d plow -c "$1"' _ \
   "SELECT count(*) FROM plow_read.overview_snapshots s JOIN plow_read.overview_active_threads t USING (snapshot_id)
    WHERE s.cutoff_ms=$rolling_cutoff AND s.work_share_ratio=0.5 AND s.measured_thread_count=1
+     AND s.coverage->>'partial'='false'
      AND t.thread_key='$overview_threads' AND t.status='running'")
 [[ $overview == 1 ]]
 
