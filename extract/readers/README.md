@@ -15,7 +15,7 @@ node --experimental-transform-types --test extract/readers/fixture.test.ts
 bash platform/enablement/legacy.sh
 ```
 
-The projector uses Node 22 and [the pinned compiler bootstrap](../../tooling/bend.ts), including its Bend Base, JSON and Bytes package pins. Keep or move that bootstrap and bundle when retiring the prototype tooling. The fixture path requires no SQLite, legacy collector, React dashboard, or custom MCP server. The fixture exercises the shape consumed by Alloy and Loki.
+The projector uses Node 22 and [the pinned compiler bootstrap](../../platform/enablement/bend/compiler.ts), including its Bend Base, JSON and Bytes package pins. The fixture path requires no SQLite, legacy collector, React dashboard, or custom MCP server. The fixture exercises the shape consumed by Alloy and Loki.
 
 
 ## One T3 run

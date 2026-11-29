@@ -5,7 +5,7 @@ import { parseFragment } from "parse5";
 import { Language, Parser } from "web-tree-sitter";
 import { Language as SqlLanguage, Parser as SqlParser } from "@willbooster/web-tree-sitter";
 import { Parser as YamlParser, parseAllDocuments } from "yaml";
-import { withHookPolicy } from "../tooling/bend.ts";
+import { withHookPolicy } from "./bend/policy.ts";
 
 type Span = { start: number; end: number };
 type BendList<T> = { $: "Nil" } | { $: "Con"; head: T; tail: BendList<T> };

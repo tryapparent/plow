@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { buildPolicies, loadPolicy } from "../../../tooling/bend.ts";
+import { buildPolicies, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { list } from "./attempts.ts";
 import type { Evidence, Progress, StepPolicy } from "./attempts.ts";
 import { emptyRepo, errorResult, healthLines, initial, lanes, stage, step } from "./cycle.ts";

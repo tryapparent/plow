@@ -44,7 +44,7 @@ export PLOW_POLICY_MODULE=/opt/plow/policy/run.mjs
 exec /usr/local/bin/node --disable-warning=ExperimentalWarning --experimental-transform-types /opt/plow/policy/main.ts
 ```
 
-Install a Node runtime compatible with the Grafana image and use its absolute executable path. Packaged queries need only Node, `main.ts`, and `run.mjs`. They do not compile or fetch dependencies. The build still depends on the repository's `tooling/bend.ts` and its verified compiler bundle. For a standalone build, carry forward or replace that compiler wiring and supply the compiler bundle through `PLOW_BEND_BUNDLE`. The plugin has no dependency on the old dashboard, SQLite, or the custom MCP server.
+Install a Node runtime compatible with the Grafana image and use its absolute executable path. Packaged queries need only Node, `main.ts`, and `run.mjs`. They do not compile or fetch dependencies. The build still depends on the repository's `platform/enablement/bend/compiler.ts` and its verified compiler bundle. For a standalone build, carry forward or replace that compiler wiring and supply the compiler bundle through `PLOW_BEND_BUNDLE`. The plugin has no dependency on the old dashboard, SQLite, or the custom MCP server.
 
 To exercise the real policy through the Go query entry point, run `PLOW_TEST_POLICY_COMMAND=/absolute/path/to/wrapper go test -v ./...` from this directory. Without that environment variable the test suite uses a synthetic policy executable to verify the wire contract.
 

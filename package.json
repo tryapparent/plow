@@ -5,9 +5,9 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "hooks:install": "node tooling/bend.ts --install-hooks",
-    "test:hooks": "node tooling/verify.ts hooks",
-    "verify": "node tooling/verify.ts"
+    "hooks:install": "node .githooks/bend/install.ts",
+    "test:hooks": "node .githooks/verification/verify.ts hooks",
+    "verify": "node .githooks/verification/verify.ts"
   },
   "devDependencies": {
     "@repomix/tree-sitter-wasms": "0.1.17",

@@ -41,7 +41,7 @@ const bundleKey = createHash("sha256").update(JSON.stringify({ inputs, packageNa
 
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-function installedCompiler() {
+export function installedCompiler() {
   return join(git("rev-parse", "--path-format=absolute", "--git-common-dir"), "plow-bend", bundleKey);
 }
 
@@ -89,11 +89,6 @@ function configuredCompiler() {
   } catch {}
 }
 
-export function hookCompilerDirectory() {
-  const configured = process.env.PLOW_BEND_BUNDLE;
-  return configured ? resolve(configured) : installedCompiler();
-}
-
 export async function prepareCompiler(scratch: string): Promise<string> {
   const configured = configuredCompiler();
   if (configured) {
@@ -107,7 +102,7 @@ export async function prepareCompiler(scratch: string): Promise<string> {
   return directory;
 }
 
-async function installHooks() {
+export async function installCompiler() {
   const directory = installedCompiler();
   let installed = false;
   try {
@@ -137,8 +132,6 @@ async function installHooks() {
       rmSync(staging, { recursive: true, force: true });
     }
   }
-  git("config", "--local", "extensions.worktreeConfig", "true");
-  git("config", "--worktree", "core.hooksPath", ".githooks");
 }
 
 export async function buildPolicy(directory: string, source: URL, filename: string): Promise<string> {
@@ -190,19 +183,4 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
 
 export async function loadPolicy<T>(path: string): Promise<T> {
   return (await import(pathToFileURL(path).href)).default;
-}
-
-export async function withHookPolicy<T>(source: URL, action: (policy: T) => void | Promise<void>) {
-  const scratch = mkdtempSync("/tmp/apparent-dev-plow-hook-");
-  try {
-    const [output] = await buildPolicies(scratch, [[source, "hook.mjs"]], hookCompilerDirectory());
-    await action(await loadPolicy<T>(output));
-  } finally {
-    rmSync(scratch, { recursive: true, force: true });
-  }
-}
-
-if (import.meta.main) {
-  if (process.argv.length !== 3 || process.argv[2] !== "--install-hooks") throw Error("Expected --install-hooks");
-  await installHooks();
 }

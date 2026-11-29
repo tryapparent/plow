@@ -68,11 +68,11 @@ def matches_any(+path: String, patterns: List<&2, String>) -> Bool:
     case pattern <> rest: Bool.or(matches_path(path, pattern), matches_any(path, rest))
 
 def node_inputs() -> List<&2, String>:
-  ["package.json", "package-lock.json", "tooling/bend.ts", "tooling/verification.bend", "tooling/verify.ts", "tooling/check-boundaries.ts"]
+  ["package.json", "package-lock.json", "platform/enablement/bend/compiler.ts", ".githooks/verification/"]
 
 def grafana_inputs() -> List<&2, String>:
   ["dashboard/access/gateway.mjs", "transform/cli/main.ts", "transform/enablement/policy.sh",
-    "transform/runtime/classify.bend", "transform/runtime/json.bend", "tooling/bend.ts", ".dockerignore",
+    "transform/runtime/classify.bend", "transform/runtime/json.bend", "platform/enablement/bend/compiler.ts", ".dockerignore",
     "public/assets/youngserif.woff2", "public/assets/source-serif-4.woff2", "public/assets/youngserif-ofl.txt",
     "public/assets/source-serif-4-ofl.txt", "public/assets/field.jpg"]
 
@@ -104,7 +104,7 @@ def legacy_policy(parts: List<&2, String>) -> Bool:
 def scope_matches(scope: String, +path: String) -> Bool:
   match scope:
     case "hooks":
-      matches_any(path, [".githooks/", "tooling/", "package.json", "package-lock.json", ".github/workflows/verify.yml",
+      matches_any(path, [".githooks/", "platform/enablement/bend/compiler.ts", "package.json", "package-lock.json", ".github/workflows/verify.yml",
         ".github/workflows/repository-policy.yml"])
     case +other:
       entry = String.concat([".github/workflows/", other, ".yml"])

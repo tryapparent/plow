@@ -43,9 +43,14 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     mkdirSync(join(cwd, "transform/runtime"), { recursive: true });
     mkdirSync(join(cwd, "verify"));
     write("verify/README.md", "Synthetic verification owner\n");
-    mkdirSync(join(cwd, "tooling"));
-    for (const file of ["verify.ts", "check-directory-width.ts", "check-boundaries.ts", "bend.ts", "verification.bend"]) {
-      copyFileSync(new URL("../tooling/" + file, import.meta.url), join(cwd, "tooling", file));
+    mkdirSync(join(cwd, "platform/enablement/bend"));
+    const compiler = "platform/enablement/bend/compiler.ts";
+    copyFileSync(new URL("../" + compiler, import.meta.url), join(cwd, compiler));
+    mkdirSync(join(cwd, ".githooks/bend"));
+    mkdirSync(join(cwd, ".githooks/verification"));
+    for (const file of ["bend/install.ts", "bend/policy.ts", "check-directory-width.ts", "verification/verify.ts",
+      "verification/check-boundaries.ts", "verification/verification.bend"]) {
+      copyFileSync(new URL(file, import.meta.url), join(cwd, ".githooks", file));
     }
     write("transform/run.test.ts", 'console.log("synthetic transform suite")\n');
     write("extract/enablement/verify.sh", 'set -e\n[ "$1" = --push ]\nnpm run verify -- extract\n');
@@ -69,10 +74,10 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     write("package.json", JSON.stringify(packageJson));
     write("extract/readers/source/attempt.test.ts", 'console.log("committed collector test")\n');
     write("extract/readers/fixture.test.ts", "process.exit(0)\n");
-    pass("add", "README.md", "package.json", "package-lock.json", "extract", "load", "platform", "transform", "verify", "tooling", ".githooks", ".gitattributes");
+    pass("add", "README.md", "package.json", "package-lock.json", "extract", "load", "platform", "transform", "verify", ".githooks", ".gitattributes");
     pass("commit", "--quiet", "-m", "baseline");
     pass("push", "--quiet", "origin", "main");
-    const install = spawnSync(process.execPath, ["tooling/bend.ts", "--install-hooks"], { cwd, encoding: "utf8" });
+    const install = spawnSync(process.execPath, [".githooks/bend/install.ts"], { cwd, encoding: "utf8" });
     assert.equal(install.status, 0, install.stderr);
     pass("switch", "--quiet", "-c", "feature");
     const plan = (base: string, head: string) => {
@@ -97,6 +102,11 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     pass("add", "transform/runtime/rank.bend");
     assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "platform"]);
     pass("restore", "--staged", "--worktree", "transform/runtime/rank.bend");
+
+    write(compiler, readFileSync(join(cwd, compiler), "utf8") + "\n");
+    pass("add", compiler);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "dashboard", "platform"]);
+    pass("restore", "--staged", "--worktree", compiler);
 
     write("extract/readers/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
     commit("extract/readers/source/attempt.test.ts");

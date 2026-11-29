@@ -2,9 +2,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { dirname, extname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Language, Parser } from "web-tree-sitter";
-import { buildPolicy, loadPolicy } from "./bend.ts";
+import { buildPolicy, loadPolicy } from "../../platform/enablement/bend/compiler.ts";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = fileURLToPath(new URL("../../", import.meta.url));
 type BendList = { $: "Nil" } | { $: "Con"; head: string; tail: BendList };
 type Suites = { $: "Invalid" } | { $: "Selected"; directories: BendList };
 type VerificationPolicy = {

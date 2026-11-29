@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { withHookPolicy } from "./bend.ts";
+import { withHookPolicy } from "./bend/policy.ts";
 
 type BendList<T> = { $: "Nil" } | { $: "Con"; head: T; tail: BendList<T> };
 type TreeEntry = { $: "Entry"; mode: string; kind: string; path: string };
@@ -60,7 +60,7 @@ function check(policy: WidthPolicy) {
 }
 
 try {
-  await withHookPolicy<WidthPolicy>(new URL("../.githooks/policy/width.bend", import.meta.url), check);
+  await withHookPolicy<WidthPolicy>(new URL("./policy/width.bend", import.meta.url), check);
 } catch (error) {
   console.error(`directory-width check: ${error instanceof Error ? error.message : error}`);
   process.exitCode = 1;

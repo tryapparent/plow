@@ -16,7 +16,7 @@ RUN unzip -q /tmp/treemap.zip -d /plugins
 COPY public/assets/youngserif.woff2 public/assets/source-serif-4.woff2 public/assets/youngserif-ofl.txt public/assets/source-serif-4-ofl.txt public/assets/field.jpg /brand/
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS policy
 WORKDIR /src
-COPY tooling/bend.ts tooling/bend.ts
+COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/cli/main.ts transform/cli/main.ts
 COPY transform/*.bend transform/
 COPY transform/runtime/classify.bend transform/runtime/json.bend transform/runtime/
