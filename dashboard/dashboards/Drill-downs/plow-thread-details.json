@@ -1,9 +1,9 @@
 {
   "uid": "plow-thread-details",
   "title": "Plow Thread Details",
-  "description": "Inspect observed agent runs, command executions and linked GitHub Actions attempts, jobs and steps on one Tempo waterfall.",
+  "description": "Inspect published T3 agent runs and commands, Codex tool calls, and linked GitHub Actions attempts, jobs and steps in Tempo.",
   "schemaVersion": 41,
-  "version": 2,
+  "version": 3,
   "editable": false,
   "timezone": "utc",
   "time": {

@@ -28,7 +28,7 @@ Grafana / Grafana MCP → PostgreSQL published views
 Plow health           → Loki collector reports
 ```
 
-The Thread Details drill-down reads bounded Loki evidence for a scoped thread, projects spans through Bend2, and renders the resulting trace in Grafana’s native Tempo panel. The dedicated datasource owns the Grafana SDK and network adapter code.
+Restate publishes linked T3, Codex, and GitHub Actions intervals to PostgreSQL. Thread Details reads the prepared intervals for one scoped thread. The Grafana datasource encodes those intervals as OTLP for the native Tempo panel.
 
 ## Target ETL data flow
 

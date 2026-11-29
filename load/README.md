@@ -58,6 +58,12 @@ The overview receipt uses `snapshotId` and `publishedAt`. A matching replay at `
 
 Join detail views by `snapshot_id`, and use `thread_key` to join thread and phase rows. The observation and phase times are `timestamptz`. Keep the selected overview ID stable across panels or later drill-down reads. Plot `work_share_ratio` from `overview_snapshots` by `cutoff_ms` within a single version. Versions can coexist at a cutoff and replay independently.
 
+## Thread trace publication
+
+Run `node load/postgres/publish.ts publish-thread-traces` with Transform's version 1 thread publication on stdin. Load atomically replaces the current 48-hour publication and preserves the same receipt when a matching payload is replayed at the current cutoff. A different payload at that cutoff fails with SQLSTATE `23505`. A late invocation with an older cutoff leaves the current publication in place.
+
+Use `plow_read.thread_trace_publication` for the window, cutoff, publication clock and collection coverage. Use `plow_read.thread_trace_threads` for the count of unknown timings per scoped thread key. Read overlapping intervals and parent IDs from `plow_read.thread_trace_spans`, keyed by `thread_key` and `id`. PostgreSQL readers see one complete publication throughout a single query.
+
 ## Candidate and migrations
 
 The Compose fragment is [enablement/deploy/compose.yaml](enablement/deploy/compose.yaml). Include it by path when assembling another Compose project so its relative migration mount resolves beside the fragment. It provisions a project-local volume and `postgres` on the Compose network. PostgreSQL has no published host port. Supply three distinct private password files through `PLOW_PG_ADMIN_FILE`, `PLOW_PG_WRITER_FILE` and `PLOW_PG_READER_FILE`.

@@ -5,13 +5,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"io"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
@@ -29,9 +27,10 @@ type threadSpan struct {
 }
 
 type threadTrace struct {
-	Spans              []threadSpan
-	Unknown            int
-	Partial, CIPartial bool
+	Spans               []threadSpan
+	Unknown             int
+	Partial, CIPartial  bool
+	WindowStart, Cutoff int64
 }
 
 func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange, thread string) backend.DataResponse {
@@ -46,12 +45,18 @@ func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange
 	case ds.threadTraceGate <- struct{}{}:
 		defer func() { <-ds.threadTraceGate }()
 	case <-ctx.Done():
-		return *lokiTransportFailure(ctx.Err())
+		return *policyFailure(backend.StatusTimeout, "Thread trace request timed out")
 	}
 
 	report, failure := ds.loadThreadTrace(ctx, window, thread)
 	if failure != nil {
 		return *failure
+	}
+	if report.Cutoff == 0 {
+		return backend.ErrDataResponse(backend.Status(http.StatusServiceUnavailable), "The first thread trace publication is pending.")
+	}
+	if window.From.UnixMilli() > report.Cutoff || window.To.UnixMilli() < report.WindowStart {
+		return backend.ErrDataResponse(backend.StatusNotFound, "Select a time range within the latest 48 hours of published thread traces.")
 	}
 	if len(report.Spans) == 0 {
 		message := "No measured spans for this thread. Check the thread key and widen the time range."
@@ -68,64 +73,21 @@ func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange
 	if failure != nil {
 		return *failure
 	}
-	coverage := "Select a span to inspect its timing and source."
-	if report.Partial || report.CIPartial {
-		coverage = "Partial evidence. Check collection or narrow the time range."
+	coverage := "Published through " + time.UnixMilli(report.Cutoff).UTC().Format("Jan 02, 15:04 UTC") + "."
+	if window.From.UnixMilli() < report.WindowStart {
+		coverage += " Coverage starts " + time.UnixMilli(report.WindowStart).UTC().Format("Jan 02, 15:04 UTC") + "."
+	}
+	if report.CIPartial {
+		coverage += " CI links are incomplete."
+	} else if report.Partial {
+		coverage += " Partial source coverage."
 	}
 	if report.Unknown != 0 {
-		coverage += " Records with unknown timing: " + strconv.Itoa(report.Unknown) + "."
+		coverage += " Records with unknown timing in the publication: " + strconv.Itoa(report.Unknown) + "."
 	}
 	return backend.DataResponse{Frames: data.Frames{data.NewFrame("Thread trace",
 		data.NewField("Trace ID", nil, []string{id}),
 		data.NewField("Coverage", nil, []string{coverage}))}}
-}
-
-func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRange, thread string) (threadTrace, *backend.DataResponse) {
-	readCtx, cancel := context.WithTimeout(ctx, traceReadTimeout)
-	defer cancel()
-	readWindow := backend.TimeRange{From: window.From.Add(-traceLookback), To: window.To}
-	if readWindow.From.Before(minTime) {
-		readWindow.From = minTime
-	}
-	owner := strconv.Quote(thread)
-	reads := []lokiRead{
-		{window: readWindow, source: "t3_history", kinds: "t3_activity_run|operation",
-			query: ` | json trace_thread="threadKey", trace_owner="threadId" | trace_thread=` + owner +
-				` or trace_owner=` + owner + ` | drop trace_thread, trace_owner`},
-		{window: readWindow, source: "t3_history", kinds: "t3_ci_link|t3_pr_link"},
-		{window: readWindow, source: "github_history", kinds: "github_actions_attempt|github_actions_job|github_actions_step"},
-	}
-	results := make([]lokiRows, len(reads))
-	var readers sync.WaitGroup
-	for i, read := range reads {
-		readers.Go(func() {
-			pages := 31
-			results[i] = ds.loki.readShard(readCtx, read, lokiSplitDepth, maxResponseBytes, &pages)
-		})
-	}
-	readers.Wait()
-
-	records := make(map[string][]string)
-	for i, result := range results {
-		if result.failure != nil {
-			return threadTrace{}, result.failure
-		}
-		source := reads[i].source
-		records[source] = append(records[source], result.lines...)
-	}
-	ciPartial := results[1].gaps != 0 || results[2].gaps != 0
-	raw, failure := runPolicyWithin(ctx, ds.policy, map[string]any{
-		"view": "threadTrace", "threadId": thread, "from": window.From.UnixMilli(), "to": window.To.UnixMilli(),
-		"observedMs": time.Now().UnixMilli(), "records": records, "partial": results[0].gaps != 0 || ciPartial, "ciPartial": ciPartial,
-	}, tracePolicyTimeout)
-	if failure != nil {
-		return threadTrace{}, failure
-	}
-	var report threadTrace
-	if json.Unmarshal(raw, &report) != nil || report.Spans == nil {
-		return threadTrace{}, policyFailure(backend.StatusInternal, "Invalid thread trace analysis")
-	}
-	return report, nil
 }
 
 func traceAttribute(key, value string) *common.KeyValue {
@@ -151,13 +113,13 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		StartTimeUnixNano: uint64(minStart) * 1_000_000, EndTimeUnixNano: uint64(maxEnd) * 1_000_000,
 		Attributes: []*common.KeyValue{
 			traceAttribute("plow.thread.key", thread),
-			traceAttribute("plow.trace.kind", "Reconstructed from retained evidence"),
+			traceAttribute("plow.trace.kind", "Prepared in PostgreSQL"),
 			traceAttribute("plow.evidence.partial", strconv.FormatBool(report.Partial)),
 			traceAttribute("plow.ci.partial", strconv.FormatBool(report.CIPartial)),
 			traceAttribute("plow.evidence.unknown_timing", strconv.Itoa(report.Unknown)),
 		},
 	}
-	t3Spans, ciSpans := []*trace.Span{root}, []*trace.Span{}
+	t3Spans, ciSpans, codexSpans := []*trace.Span{root}, []*trace.Span{}, []*trace.Span{}
 	for _, row := range report.Spans {
 		parent := parentIDs[row.Parent]
 		if parent == nil {
@@ -178,9 +140,12 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		case "failure", "failed", "timed_out":
 			span.Status = &trace.Status{Code: trace.Status_STATUS_CODE_ERROR}
 		}
-		if row.Source == "github_history" {
+		switch row.Source {
+		case "github_history":
 			ciSpans = append(ciSpans, span)
-		} else {
+		case "codex_history":
+			codexSpans = append(codexSpans, span)
+		default:
 			t3Spans = append(t3Spans, span)
 		}
 	}
@@ -189,6 +154,9 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 	}
 	if len(ciSpans) != 0 {
 		envelope.ResourceSpans = append(envelope.ResourceSpans, threadTraceResource("GitHub Actions", ciSpans))
+	}
+	if len(codexSpans) != 0 {
+		envelope.ResourceSpans = append(envelope.ResourceSpans, threadTraceResource("Codex", codexSpans))
 	}
 	content, err := proto.Marshal(envelope)
 	if err != nil {
@@ -217,7 +185,7 @@ func (ds *datasource) threadTraceExists(ctx context.Context, id string) (bool, *
 	if err != nil {
 		return false, policyFailure(backend.StatusInternal, "Could not build the Tempo lookup")
 	}
-	response, err := ds.loki.http.Do(req)
+	response, err := ds.http.Do(req)
 	if err != nil {
 		return false, policyFailure(backend.StatusBadGateway, "Tempo lookup failed. Retry after Tempo recovers.")
 	}
@@ -245,7 +213,7 @@ func (ds *datasource) publishThreadTrace(ctx context.Context, thread string, rep
 		return "", policyFailure(backend.StatusInternal, "Could not build the Tempo ingest request")
 	}
 	req.Header.Set("Content-Type", "application/x-protobuf")
-	response, err := ds.loki.http.Do(req)
+	response, err := ds.http.Do(req)
 	if err != nil {
 		return "", policyFailure(backend.StatusBadGateway, "Tempo ingest failed. Retry after Tempo recovers.")
 	}

@@ -24,6 +24,8 @@ Collector health remains on its separate tenant, and Codex live spans and retain
 
 For the Grafana overview, `readOverview({ ...window, threadObservationStartNs }, endpoint)` reads T3 activity runs and operations alongside the separate thread observation scan. The Loki adapter selects the source record types consumed by the Overview transform. Unparseable T3 history still marks coverage partial. Both scans keep their own window and independent page-count, byte and time budgets. Activity uses 512 entries per normal page to cover more of the trailing window within the same limits.
 
+For Thread Details, `readThreadTraces(window, endpoint)` reads T3 runs, operations and lifecycle triggers, T3 CI and PR links, GitHub Actions records, and Codex tool receipts in independent scans. It reports partial coverage if any scan was incomplete and flags CI coverage separately when link or GitHub evidence is incomplete. T3 history capture records web and mobile user input and T3 notifications using scoped IDs, run IDs and source clocks. The event records omit message bodies and attachments. Backfill revisits recent threads once to collect their trigger metadata.
+
 ## T3 thread observations
 
 The existing live T3 shell inventory poll writes version 2 `t3_thread_observation` and `t3_thread_observation_coverage` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads, discovery, and default reference validation keep their existing source selection.

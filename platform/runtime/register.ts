@@ -43,7 +43,9 @@ async function startSchedule(schedule: string, key: string) {
 
 await register("http://plow-etl:9080", ["PlowEtl", "PlowEtlSchedule"]);
 await register("http://plow-etl:9081", ["PlowOverview", "PlowOverviewSchedule"]);
+await register("http://plow-etl:9082", ["PlowThreadTraces", "PlowThreadTraceSchedule"]);
 if (process.argv.includes("--schedule")) {
   await startSchedule("PlowEtlSchedule", "ranking");
   await startSchedule("PlowOverviewSchedule", "overview");
+  await startSchedule("PlowThreadTraceSchedule", "threads");
 }

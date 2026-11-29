@@ -6,6 +6,7 @@ COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/ transform/
 RUN mkdir policy && node transform/cli/main.ts --compile-transform policy
 RUN node transform/cli/main.ts --compile-overview policy
+RUN node transform/cli/main.ts --compile-thread-trace policy
 
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 WORKDIR /opt/plow
@@ -18,7 +19,8 @@ COPY extract/handoff.ts extract/loki.ts extract/syntax.ts ./extract/
 COPY load/postgres/publish.ts ./load/postgres/publish.ts
 COPY platform/runtime/ ./platform/runtime/
 ENV PLOW_TRANSFORM_MODULE=/opt/plow/policy/transform-v1.mjs \
-    PLOW_OVERVIEW_MODULE=/opt/plow/policy/overview-v1.mjs
+    PLOW_OVERVIEW_MODULE=/opt/plow/policy/overview-v1.mjs \
+    PLOW_THREAD_TRACE_MODULE=/opt/plow/policy/thread-trace.mjs
 USER postgres
 ENTRYPOINT ["node"]
 CMD ["platform/runtime/service.ts"]

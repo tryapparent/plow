@@ -1,10 +1,13 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { gzipSync, gunzipSync } from "node:zlib";
 
-function stage(args: string[], payload: unknown, env = process.env): Promise<unknown> {
+const threadTraceOutputLimit = 32 * 1024 * 1024;
+
+function stage(args: string[], payload: unknown, env = process.env, maxBuffer = 16 * 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const child = execFile(process.execPath, args, {
-      env, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 120_000,
+      env, encoding: "utf8", maxBuffer, timeout: 120_000,
     }, (error, output) => {
       if (error) {
         reject(Error(`Stage process failed (${error.signal ?? error.code ?? "unknown"})`));
@@ -28,7 +31,20 @@ export function transform(cutoffMs: number, result: { evidence: unknown[]; parti
   });
 }
 
-export function publish(operation: "upsert" | "publish" | "publish-overview", prepared: unknown) {
+export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
+    result: { evidence: unknown[]; partial: boolean; t3Partial: boolean; ciPartial: boolean }) {
+  const prepared = await stage(["transform/cli/main.ts"], {
+    mode: "transform-thread-traces", cutoffMs, windowStartMs, observedMs, ...result,
+  }, process.env, threadTraceOutputLimit);
+  return gzipSync(JSON.stringify(prepared)).toString("base64");
+}
+
+export function publishThreadTraces(compressed: string) {
+  const prepared = gunzipSync(Buffer.from(compressed, "base64"), { maxOutputLength: threadTraceOutputLimit });
+  return publish("publish-thread-traces", JSON.parse(prepared.toString("utf8")));
+}
+
+export function publish(operation: "upsert" | "publish" | "publish-overview" | "publish-thread-traces", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }
