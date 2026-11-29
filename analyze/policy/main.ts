@@ -70,17 +70,17 @@ function decode(input: unknown) {
   const run = object(request.run, "run");
   if (!Array.isArray(request.events)) throw Error("Expected an events array");
 
-  const events = request.events.reduceRight<List<ToolEvent>>((tail, value) => {
+  const events = bendList(request.events.map<ToolEvent>(value => {
     const row = object(value, "event");
-    return { $: "Con", tail, head: {
+    return {
       $: "ToolEvent",
       eventId: string(row, "eventId"),
       sessionId: string(row, "sessionId"),
       callId: string(row, "callId"),
       kind: string(row, "kind"),
       timestampMs: clock(row, "timestampMs"),
-    } };
-  }, { $: "Nil" });
+    };
+  }));
 
   return {
     run: {
@@ -174,41 +174,41 @@ async function activity(request: Record<string, unknown>, module: string) {
   process.stdout.write(JSON.stringify(result, (_key, value) => {
     if (_key === "turn" && request.view === "lookup") return undefined;
     if (typeof value === "bigint") return Number(value);
-    if (value?.$ === "None") return null;
-    if (value?.$ === "Some") return value.value;
-    if (value?.$ === "Con" || value?.$ === "Nil") return array(value, row => row);
     if (request.view === "activity" && value?.$ === "Span") {
       return { a: value.first, b: value.last, n: value.operation, u: value.category === "CI" ? value.run : undefined };
     }
-    if (value?.$) {
-      const { $: _, ...fields } = value;
-      return fields;
-    }
-    return value;
+    return serialize(_key, value);
   }) + "\n");
 }
 
 async function activitySummary(request: Record<string, unknown>, module: string) {
   if (!Array.isArray(request.snapshots)) throw Error("Expected snapshot metadata");
-  const snapshots = request.snapshots.reduceRight<List<Record<string, unknown>>>((tail, value, index) => {
+  const snapshots = bendList(request.snapshots.map((value, index) => {
     const row = object(value, "snapshot");
-    return { $: "Con", tail, head: {
+    return {
       $: "Snapshot", index: index + 1, version: nat(row.version), period: string(row, "period"),
       cutoff: nat(row.cutoffMs), published: nat(row.publishedMs), watermark: nat(row.watermarkMs),
       revision: string(row, "revision"),
-    } };
-  }, { $: "Nil" });
+    };
+  }));
   const { default: policy } = await import(pathToFileURL(module).href);
   const { index, status, partial } = policy.activity_summary(snapshots, string(request, "range"), nat(request.to), request.partial === true);
   process.stdout.write(JSON.stringify({ index: Number(index), status, partial }) + "\n");
 }
 
-async function compile(directory: string, transform = false) {
+type CompileMode = "--compile" | "--compile-transform" | "--compile-overview";
+
+async function compile(directory: string, mode: CompileMode) {
   const { buildPolicies } = await import("../../tooling/bend.ts");
-  return buildPolicies(directory, transform
-    ? [[new URL("../../transform/runtime/transform-v1.bend", import.meta.url), "transform-v1.mjs"]]
-    : [[new URL("../../transform/run.bend", import.meta.url), "run.mjs"],
-       [new URL("../../transform/activity.bend", import.meta.url), "activity.mjs"]]);
+  switch (mode) {
+    case "--compile-overview":
+      return buildPolicies(directory, [[new URL("../../transform/overview/overview-v1.bend", import.meta.url), "overview-v1.mjs"]]);
+    case "--compile-transform":
+      return buildPolicies(directory, [[new URL("../../transform/runtime/transform-v1.bend", import.meta.url), "transform-v1.mjs"]]);
+    case "--compile":
+      return buildPolicies(directory, [[new URL("../../transform/run.bend", import.meta.url), "run.mjs"],
+        [new URL("../../transform/activity.bend", import.meta.url), "activity.mjs"]]);
+  }
 }
 
 function traceMatch(value: unknown) {
@@ -251,12 +251,7 @@ function fileReads(request: Record<string, unknown>, policy: FileReadPolicy) {
     }
   }
   const report = policy.file_reads(input, nat(request.from), nat(request.to), partial);
-  process.stdout.write(JSON.stringify(report, (key, value) => {
-    if (key === "$") return undefined;
-    if (typeof value === "bigint") return Number(value);
-    if (value?.$ === "Con" || value?.$ === "Nil") return array(value, row => row);
-    return value;
-  }) + "\n");
+  process.stdout.write(JSON.stringify(report, serialize) + "\n");
 }
 
 function bendList<T>(values: T[]): List<T> {
@@ -273,38 +268,43 @@ function wire(value: unknown, depth = 0): object {
     ({ $: "Field", key, value: wire(item, depth + 1) }))) };
 }
 
-async function transformV1(request: Record<string, unknown>, module: string) {
+async function etl(request: Record<string, unknown>, module: string, entry: "transform_v1" | "overview_v1") {
   if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
   const { default: policy } = await import(pathToFileURL(module).href);
   const rows = bendList(request.evidence.map(row => ({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) })));
-  const report = policy.transform_v1(String(nat(request.cutoffMs)), request.partial === true, rows);
+  const report = policy[entry](String(nat(request.cutoffMs)), request.partial === true, rows);
   if (report.$ === "Rejected") throw Error("Invalid Transform cutoff");
-  process.stdout.write(JSON.stringify(report, (key, value) => {
-    if (key === "$") return undefined;
-    if (typeof value === "bigint") return JSON.rawJSON(String(value));
-    if (value?.$ === "None") return null;
-    if (value?.$ === "Some") return value.value;
-    if (value?.$ === "Con" || value?.$ === "Nil") return array(value, row => row);
-    return value;
-  }) + "\n");
+  process.stdout.write(JSON.stringify(report, serialize) + "\n");
+}
+
+function serialize(key: string, value: any) {
+  if (key === "$") return undefined;
+  if (typeof value === "bigint") return JSON.rawJSON(String(value));
+  if (value?.$ === "Decimal") return JSON.rawJSON(value.number);
+  if (value?.$ === "None") return null;
+  if (value?.$ === "Some") return serialize(key, value.value);
+  if (value?.$ === "Con" || value?.$ === "Nil") return array(value, row => row);
+  return value;
 }
 
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
-  if ((mode === "--compile" || mode === "--compile-transform") && directory && !extra.length) {
-    await compile(directory, mode === "--compile-transform");
+  if ((mode === "--compile" || mode === "--compile-transform" || mode === "--compile-overview") && directory && !extra.length) {
+    await compile(directory, mode);
     return;
   }
   if (mode !== undefined) throw Error("Expected --compile DIRECTORY or a JSON request on stdin");
   const request = object(JSON.parse(readFileSync(0, "utf8")), "request");
   const range = typeof request.range === "string" || request.view === "summaries";
   const transform = request.mode === "transform-v1";
-  const configured = transform ? process.env.PLOW_TRANSFORM_MODULE :
+  const overview = request.mode === "transform-overview-v1";
+  const configured = overview ? process.env.PLOW_OVERVIEW_MODULE : transform ? process.env.PLOW_TRANSFORM_MODULE :
     range ? process.env.PLOW_ACTIVITY_MODULE : process.env.PLOW_POLICY_MODULE;
   const scratch = configured ? undefined : mkdtempSync("/tmp/apparent-dev-plow-policy-");
   try {
-    const module = scratch ? (await compile(scratch, transform))[!transform && range ? 1 : 0] : configured!;
-    if (transform) return await transformV1(request, module);
+    const compileMode = overview ? "--compile-overview" : transform ? "--compile-transform" : "--compile";
+    const module = scratch ? (await compile(scratch, compileMode))[compileMode === "--compile" && range ? 1 : 0] : configured!;
+    if (overview || transform) return await etl(request, module, overview ? "overview_v1" : "transform_v1");
     if (request.view === "activity_summary") return await activitySummary(request, module);
     if (range) return await activity(request, module);
     const { default: policy } = await import(pathToFileURL(module).href) as {
@@ -314,8 +314,7 @@ async function main() {
     if (request.view === "fileReads") return fileReads(request, policy);
     if (request.view === "exactTrace") {
       if (!Array.isArray(request.matches) || request.matches.length > 8) throw Error("Expected bounded Tempo matches");
-      const matches = request.matches.reduceRight<List<ReturnType<typeof traceMatch>>>((tail, row) =>
-        ({ $: "Con", head: traceMatch(row), tail }), { $: "Nil" });
+      const matches = bendList(request.matches.map(traceMatch));
       const result = policy.trace(string(request, "session"), string(request, "turn"), request.complete === true, matches);
       process.stdout.write(JSON.stringify(result, (key, value) => key === "$" ? undefined :
         typeof value === "bigint" ? Number(value) : value) + "\n");

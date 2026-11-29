@@ -1,0 +1,65 @@
+import Base
+import ../activity-spans.bend as S
+import ../runtime/json.bend as W
+
+def value(input: Maybe<&2,Nat>) -> Nat:
+  match input:
+    case Some{at}: at
+    case None{}: 0n
+
+def clock(row: W.Value, label: String) -> Nat:
+  value(W.clock(row,label))
+
+def activity_run(+row: W.Value) -> S.Evidence:
+  +run = W.at(row,"run")
+  S.Evidence{"t3_history","run",W.field(row,"eventId"),W.field(row,"threadKey"),
+    W.field(run,"id"),W.field(run,"sessionId"),"",W.field(run,"status"),clock(row,"timestampMs"),
+    clock(row,"observedMs"),clock(row,"revisionMs"),clock(run,"requestedMs"),clock(run,"startedMs"),
+    clock(run,"completedMs"),"","","",""}
+
+def operation(+row: W.Value) -> S.Evidence:
+  S.Evidence{"t3_history","operation",W.field(row,"eventId"),W.field(row,"threadId"),W.field(row,"t3RunId"),
+    "",W.field(row,"operation"),"",clock(row,"timestampMs"),clock(row,"observedMs"),clock(row,"revisionMs"),
+    0n,clock(row,"startedMs"),clock(row,"completedMs"),"","","",""}
+
+def source(envelope: W.Value) -> String:
+  W.field(W.at(W.at(envelope,"reference"),"labels"),"plow_source")
+
+def version(envelope: W.Value) -> Nat:
+  clock(W.at(envelope,"reference"),"version")
+
+def source_row(source: String, kind: String, row: W.Value) -> Maybe<&2,S.Evidence>:
+  match source kind:
+    case "t3_history" "t3_activity_run": Some{activity_run(row)}
+    case "t3_history" "operation": Some{operation(row)}
+    case _ _: None{}
+
+def admitted(row: S.Evidence, +cutoff: Nat) -> Maybe<&2,S.Evidence>:
+  match row:
+    case +row:
+      match row:
+        case S.Evidence{_,_,id,thread,_,_,_,_,+at,+observed,_,_,_,_,_,_,_,_}:
+          +identity = Bool.and(W.named(id),W.named(thread))
+          +observed_at = Bool.and(Nat.is_gt(observed,0n),Nat.is_le(observed,cutoff))
+          +in_range = Bool.and(Nat.is_gt(at,0n),Nat.is_le(at,cutoff))
+          Bool.pick(Maybe<&2,S.Evidence>,Bool.and(identity,Bool.and(observed_at,in_range)),Some{row},None{})
+
+def maybe_admitted(row: Maybe<&2,S.Evidence>, cutoff: Nat) -> Maybe<&2,S.Evidence>:
+  match row:
+    case None{}: None{}
+    case Some{item}: admitted(item,cutoff)
+
+def decode(+envelope: W.Value, cutoff: Nat) -> Maybe<&2,S.Evidence>:
+  +row = W.at(envelope,"record")
+  Bool.pick(Maybe<&2,S.Evidence>,Nat.is_eq(version(envelope),1n),
+    maybe_admitted(source_row(source(envelope),W.field(row,"kind"),row),cutoff),None{})
+
+def append(item: Maybe<&2,S.Evidence>, out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  match item:
+    case None{}: out
+    case Some{row}: row <> out
+
+def rows(input: List<&2,W.InputRow>, +cutoff: Nat, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  match input:
+    case []: out
+    case W.InputRow{_,raw} <> rest: rows(rest,cutoff,append(decode(raw,cutoff),out))
