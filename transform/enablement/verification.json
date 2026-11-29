@@ -9,29 +9,19 @@
         "pinned Bend2 compiler bundle or its download endpoints"
       ],
       "evidence": [
-        "Legacy analysis CLI responses",
-        "compiled Transform v1 reports",
-        "pairing, coverage and timing with synthetic source evidence"
+        "Compiled ranking and overview reports",
+        "Pairing, coverage and timing with synthetic source evidence"
       ]
     },
     {
       "name": "GitHub Actions step timing",
       "command": "node --test transform/cli/transform.test.ts",
-      "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category. Activity links the exact attempt and ignores a conflicting SHA."
+      "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category."
     },
     {
       "name": "Agent work share and active thread phases",
       "command": "node --test transform/cli/overview.test.ts",
       "expectedResult": "The packaged overview CLI publishes provider run share without observed tool time in its numerator, clipped T3 and CI runtime totals, and source-bound thread phases from stock T3 receipts. Replayed evidence is byte-identical. Distinct runs keep separate clocks, and capped polls surface partial coverage."
-    },
-    {
-      "name": "Packaged Transform policy and legacy Grafana queries",
-      "command": "bash transform/enablement/verify.sh",
-      "checks": [
-        "The versioned CLI compiles and accepts synthetic evidence, including replay and incomplete clocks.",
-        "The legacy Grafana CLI serves historical runs, file reads, Activity, summary, and exact trace queries.",
-        "The Activity CLI preserves the documented snapshot behavior with 50,000 synthetic records."
-      ]
     }
   ]
 }
