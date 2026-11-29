@@ -49,7 +49,7 @@ For renderer acceptance, open the candidate in Chromium at 1440×900 and 1024×7
 
 ## Plow overview
 
-Open **Plow overview** for historical agent work share, a category and operation treemap, and observed phases for threads active at the displayed cutoff. Select an operation tile and choose **Zoom into category** for a larger treemap of that category's operations. The treemap panel link opens the full operation table. Both links retain the same snapshot. Work share is the per-thread mean published by Transform, with one point per publication cutoff. A null measurement leaves a gap. The overview shows the cutoff in UTC and labels a cutoff older than the configured freshness threshold as stale. Blank time between phases remains blank, and an unavailable start or end clock does not create a band. The timeline panel link shows when each thread's status was observed.
+Open **Plow overview** for historical agent work share, a category and operation treemap, and observed phases for threads active at the displayed cutoff. Select an operation tile and choose **Zoom into category** for a larger treemap of that category's operations. The treemap panel link opens the full operation table. Both links retain the same snapshot. Work share is the per-thread mean published by Transform, with one point per publication cutoff. A null measurement leaves a gap. The overview shows the cutoff in UTC and labels a cutoff older than the configured freshness threshold as stale. The banner also identifies partial coverage when the publisher reports it. Blank time between phases remains blank, and an unavailable start or end clock does not create a band. The timeline panel link shows when each thread's status was observed.
 
 ### Verify the overview
 
@@ -62,3 +62,11 @@ Stage the landed overview image and SQL read views before serving the overview. 
 Verify a successful publication through the same read-only user and authenticated Viewer route before switching `PLOW_OVERVIEW_HOME_PAGE` to `/d/plow-overview/plow-overview`. The release checks that Grafana provisioned the selected dashboard, then updates the protected gateway's home destination atomically. Reapply that same release with `PLOW_OVERVIEW_HOME_PAGE=/d/plow-activity/activity` to restore the previous home. Check the authenticated `/app/` redirect and the Activity dashboard through the existing private route after either change.
 
 Persist `PLOW_OVERVIEW_ENABLED`, `PLOW_OVERVIEW_HOME_PAGE`, and the `PLOW_PG_READER_FILE` reference in the existing private deployment environment for subsequent releases.
+
+## Plow health
+
+Open **Plow health** from the overview in protected Grafana. **Extract · Source reports** shows the latest collector report per source scope and lane within the selected time range. Report age, last successful read and ingested records describe different things. An absent lane has no report in that range. Follow the panel link to Collection Health for scan progress, retries and exporter metrics.
+
+**Transform → Load · Published outputs** shows when each prepared output cut off its inputs and when PostgreSQL stored it. A stale row can indicate a delay anywhere upstream. Compare the source reports before attributing it to a stage. Missing outputs appear as **No publication**. **Complete** and **Partial** reflect the reported coverage. **Unknown** means the publisher supplied no coverage flag.
+
+Run `bash dashboard/enablement/verify.sh` to check the prepared output table as a Viewer against recent, missing and stale synthetic publications. For source-side fixture verification, run the [Collection Health integration check](legacy/collection-health.md#verify). The standalone PostgreSQL candidate exercises the publication table. Use the protected assembly with the existing Loki collection-status datasource to verify both panels together.

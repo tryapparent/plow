@@ -41,7 +41,9 @@ CREATE TABLE plow_read.overview_thread_phases (
 );
 
 INSERT INTO plow_read.overview_snapshots
-SELECT id, 1, cutoff - 86400000, cutoff, now(), '{}', NULL, NULL, NULL, share, measured_count
+SELECT id, 1, cutoff - 86400000, cutoff, now(),
+       CASE WHEN id = 63 THEN '{"partial":true}'::jsonb ELSE '{}'::jsonb END,
+       NULL, NULL, NULL, share, measured_count
 FROM (VALUES
   (56, 518400000, 0.54, 3), (57, 432000000, 0.61, 4), (58, 345600000, 0.59, 4),
   (59, 259200000, 0.71, 3), (60, 172800000, 0.66, 4),
