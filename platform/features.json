@@ -26,7 +26,7 @@
       "id": "durable-overview",
       "name": "Scheduled Grafana overview publication",
       "entryPoint": "Inspect the latest overview snapshot from the registered production worker.",
-      "expectedResult": "Restate publishes the prepared work-share ratio, operation totals, and observed thread lifecycle independently of ranking at a confirmed cutoff. Unrelated evidence does not consume the Overview read budget.",
+      "expectedResult": "Restate publishes provider run share, operation totals including CI job minutes, and observed thread lifecycle independently of ranking at a confirmed cutoff.",
       "verification": "platform/enablement/verification.json"
     },
     {

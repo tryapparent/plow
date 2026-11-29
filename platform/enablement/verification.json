@@ -8,7 +8,7 @@
     {
       "name": "Loopback ETL candidate",
       "command": "bash platform/enablement/verify.sh",
-      "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate ranking and overview publication", "Grafana datasource query", "read-only overview ratio and active thread with complete coverage despite a saturated batch of unrelated T3 records", "independent scheduled ranking and overview cutoffs", "Restate container replacement preserves both registered deployments"]
+      "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate ranking and overview publication", "Grafana datasource query", "read-only provider share, CI job minutes, and active thread with complete coverage despite a saturated batch of unrelated T3 records", "independent scheduled ranking and overview cutoffs", "Restate container replacement preserves both registered deployments"]
     },
     {
       "name": "Private Restate dashboard",
