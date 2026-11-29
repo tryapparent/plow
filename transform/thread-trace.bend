@@ -148,6 +148,12 @@ def parent_for(rows: List<&2,S.Evidence>, +a: Nat, +b: Nat, +prior: P.TextClaim)
       +contains = Bool.and(S.valid(s,e),Bool.and(Nat.is_le(s,a),Nat.is_le(b,e)))
       parent_for(rest,a,b,Bool.pick(P.TextClaim,contains,P.text_claim(prior,t3_key(run)),prior))
 
+def codex_row(label: C.CodexLabel, id: String, parent: String, invocation: String, a: Nat, b: Nat,
+    tool: String, input: String, fingerprint: String) -> Link.Span:
+  match label:
+    case C.CodexLabel{name,classification}:
+      Link.Span{id,parent,name,"codex_history",invocation,"",a,b,"",tool,input,fingerprint,classification}
+
 def codex_span(+key: String, +session: String, +invocation: String, start: P.Claim, end: P.Claim, conflict: Bool,
     name_claim: P.TextClaim, input_claim: P.TextClaim, match_claim: P.TextClaim,
     rows: List<&2,S.Evidence>, from: Nat, to: Nat, entry: Map<&2,ThreadTrace> & ThreadTrace) -> Map<&2,ThreadTrace>:
@@ -156,8 +162,8 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +id = String.concat(["codex:",W.key(session,invocation)])
       +tool = P.text_value(name_claim)
       +input = Bool.pick(String,named(tool),P.text_value(input_claim),"")
-      +label = C.codex_call(tool,input)
-      +placed = add(Link.Span{id,parent_for(rows,a,b,P.Absent{}),label,"codex_history",invocation,"",a,b,"",tool,input,P.fingerprint_value(match_claim),C.codex_classification(tool,input)},from,to,spans)
+      +placed = add(codex_row(C.codex_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
+        P.fingerprint_value(match_claim)),from,to,spans)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,V.increment(unknown,Nat.is_gt(a,b))})
     case _ _ _ Tuple{table, ThreadTrace{_,spans,unknown}}:
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Nat.add(unknown,1n)})
