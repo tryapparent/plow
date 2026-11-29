@@ -11,8 +11,10 @@ const sources = new Set(["codex_history", "t3", "t3_history", "t3_file_actions",
 const threadObservations = "t3_thread_observation";
 const observationSelection = '{plow_source="' + threadObservations + '"}';
 const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
+const activitySelection = '{plow_source="t3_history"} | json overview_kind="kind" | overview_kind=~"t3_activity_run|operation" or __error__!=""';
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
+const overviewPageLimit = 512;
 const exactLimit = 1024;
 const scanBudget = 64;
 const maxResponseBytes = 16 * 1024 * 1024;
@@ -113,14 +115,14 @@ async function fetchPage(endpoint: LokiEndpoint, selector: string, start: bigint
   return { entries, count, bytes, partial };
 }
 
-async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector = selection) {
+async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector = selection, batchSize = pageLimit) {
   const entries = new Map<string, Entry>();
   let from = start;
   let bytes = 0;
   let partial = false;
   const deadline = AbortSignal.timeout(30_000);
   for (let queries = 0; from < end && queries < scanBudget && bytes < maxScanBytes; queries++) {
-    const limit = end - from === 1n ? exactLimit : pageLimit;
+    const limit = end - from === 1n ? exactLimit : batchSize;
     let page = await fetchPage(endpoint, selector, from, end, limit, deadline);
     bytes += page.bytes;
     partial ||= page.partial;
@@ -160,11 +162,21 @@ export async function discover(input: Window, endpoint: LokiEndpoint) {
   return { references: [...result.entries.values()].map(entry => entry.reference), partial: result.partial };
 }
 
-export async function read(input: Window & {
+type EvidenceWindow = Window & {
   reference?: Reference;
   includeThreadObservations?: boolean;
   threadObservationStartNs?: string;
-}, endpoint: LokiEndpoint) {
+};
+
+export function read(input: EvidenceWindow, endpoint: LokiEndpoint) {
+  return readEvidence(input, endpoint, selection);
+}
+
+export function readOverview(input: Window & { threadObservationStartNs: string }, endpoint: LokiEndpoint) {
+  return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit);
+}
+
+async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, historySelection: string, historyPageLimit = pageLimit) {
   const [start, end] = interval(input);
   const reference = input.reference;
   if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
@@ -177,9 +189,9 @@ export async function read(input: Window & {
     }
     [observationStart] = interval({ startNs: input.threadObservationStartNs, endNs: input.endNs });
   }
-  const selector = input.includeThreadObservations && observationStart === undefined ? overviewSelection : selection;
+  const selector = input.includeThreadObservations && observationStart === undefined ? overviewSelection : historySelection;
   const [result, observations] = await Promise.all([
-    scan(endpoint, start, end, selector),
+    scan(endpoint, start, end, selector, historyPageLimit),
     observationStart === undefined ? undefined : scan(endpoint, observationStart, end, observationSelection),
   ]);
   if (observations) {
