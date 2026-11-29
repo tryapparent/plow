@@ -34,7 +34,7 @@ The push hook reads the installed compiler bundle and sources required locked No
 
 ## Policy and host interfaces
 
-GitHub Actions runs the shared repository gate in `repository-policy.yml` and uses the same plan to call the selected owner workflows. Each reusable workflow calls its owner's full verification script, including the container-backed integration checks. Transform includes its analysis CLI suite during the migration. A Dashboard-only change can run Dashboard's synthetic PostgreSQL proof without running the assembled stack. A published schema or shared Compose change also selects Platform, which can call the Dashboard-owned MCP probe.
+GitHub Actions runs the shared repository gate in `repository-policy.yml` and uses the same plan to call the selected owner workflows. Each reusable workflow calls its owner's full verification script, including the container-backed integration checks. The `analyze` selector also routes to Transform. A Dashboard-only change can run Dashboard's synthetic PostgreSQL proof without running the assembled stack. A published schema or shared Compose change also selects Platform, which can call the Dashboard-owned MCP probe.
 
 Compare the commits before and after a representative change with `node .githooks/snapshot.ts --plan BASE HEAD`. A README edit returns `[]`, an Extract GitHub reader change returns `["extract"]`, and a Transform runtime module change returns `["transform","platform"]`. A change to a Public asset bundled in Grafana, such as `public/assets/field.jpg`, returns `["dashboard","platform","public"]`.
 

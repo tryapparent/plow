@@ -1,10 +1,10 @@
 # Transform
 
-Transform v1 pairs source evidence, publishes canonical execution records, and ranks the three categories with the most measured invocation runtime in the 24 hours ending at the supplied cutoff. The policy and wire types are in [runtime/](runtime/). The existing [analysis CLI](../analyze/policy/README.md) provides JSON and compiler I/O for both the legacy views and this interface.
+Transform v1 pairs source evidence, publishes canonical execution records, and ranks the three categories with the most measured invocation runtime in the 24 hours ending at the supplied cutoff. The policy and wire types are in [runtime/](runtime/). The existing [analysis CLI](cli/README.md) provides JSON and compiler I/O for both the legacy views and this interface.
 
 ## Run or package the policy
 
-Use Node 22.18 or newer. From the checkout, run `node analyze/policy/main.ts` with one request on stdin. Build the reusable artifact with `node analyze/policy/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
+Use Node 22.18 or newer. From the checkout, run `node transform/cli/main.ts` with one request on stdin. Build the reusable artifact with `node transform/cli/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
 
 A minimal request looks like this:
 
@@ -49,7 +49,7 @@ Each execution supplies `estimates` and an optional `estimateMethod`. A normaliz
 
 ## Prepared Activity overview
 
-Send `{mode:"transform-overview-v1", cutoffMs, partial, evidence}` to the same CLI. Build `overview-v1.mjs` with `node analyze/policy/main.ts --compile-overview "$out"` and set `PLOW_OVERVIEW_MODULE="$out/overview-v1.mjs"` in a packaged process. The overview and ranking have independent artifacts and publication keys. The CLI forwards compiled results to stdout and serializes Bend2 decimals as JSON numbers.
+Send `{mode:"transform-overview-v1", cutoffMs, partial, evidence}` to the same CLI. Build `overview-v1.mjs` with `node transform/cli/main.ts --compile-overview "$out"` and set `PLOW_OVERVIEW_MODULE="$out/overview-v1.mjs"` in a packaged process. The overview and ranking have independent artifacts and publication keys. The CLI forwards compiled results to stdout and serializes Bend2 decimals as JSON numbers.
 
 The fixed 24-hour window ends at `cutoffMs`. Include the bounded lookback used to find T3 runs crossing the start boundary. The overview uses `t3_activity_run` and `operation` records from `t3_history`, and `t3_thread_observation` records from Extract's live shell inventory. Evidence must have been observed by the cutoff. A replay of the same evidence, in any order, produces the same publication.
 

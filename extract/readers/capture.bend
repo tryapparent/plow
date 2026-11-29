@@ -216,7 +216,15 @@ def poll_priority(updated: Nat, +retry: Nat, +now: Nat) -> Nat:
 
 
 def thread_observation(scope: String,id: String,title: String,status: String,seen: String,revision: String,
-    session_updated: String,turn_id: String,turn_state: String,requested: String,started: String,completed: String,
-    approvals: String,input: String,liveness: String,archived: String,settled: String,override: String) -> String:
-  Thread.project(scope,id,title,status,seen,revision,session_updated,turn_id,turn_state,requested,
-    started,completed,approvals,input,liveness,archived,settled,override)
+    latest_id: String,requested: String,started: String,completed: String,active_id: String,activity: String,
+    activity_started: String,blocked: String,request_type: String,request_at: String,blocking: String,
+    archived: String,settled: String,override: String) -> String:
+  Thread.project(scope,id,title,status,seen,revision,latest_id,requested,started,completed,active_id,
+    activity,activity_started,blocked,request_type,request_at,blocking,archived,settled,override)
+
+def thread_observation_admission(id: String,status: String,active_id: String,activity: String,blocked: String,
+    kind: String,blocking: String,revision: String,seen: String) -> String:
+  Thread.admission(id,status,active_id,activity,blocked,kind,blocking,revision,seen)
+
+def thread_observation_coverage(scope: String,seen: String,scanned: String,candidates: String,emitted: String) -> String:
+  Thread.coverage(scope,seen,scanned,candidates,emitted)

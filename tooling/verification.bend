@@ -8,7 +8,7 @@ def default_suites() -> List<&2, String>:
   ["hooks", "extract", "transform"]
 
 def owner_directories() -> List<&2, String>:
-  ["extract", "analyze", "tooling", "load", "platform"]
+  ["extract", "transform", "tooling", "load", "platform"]
 
 def select_scope(+scope: String, +rest: Suites) -> Suites:
   match rest:
@@ -17,8 +17,7 @@ def select_scope(+scope: String, +rest: Suites) -> Suites:
       Bool.pick(Suites, String.eq(scope, "hooks"), Selected{".githooks" <> "tooling/tests" <> directories},
         Bool.pick(Suites, Bool.or(String.eq(scope, "extract"), String.eq(scope, "collect")),
           Selected{"extract/readers" <> directories},
-          Bool.pick(Suites, Bool.or(String.eq(scope, "transform"), String.eq(scope, "analyze")),
-            Selected{"analyze" <> "transform" <> directories}, Invalid{})))
+          Bool.pick(Suites, Bool.or(String.eq(scope, "transform"), String.eq(scope, "analyze")), Selected{"transform" <> directories}, Invalid{})))
 
 def collect_suites(scopes: List<&2, String>) -> Suites:
   match scopes:
@@ -41,7 +40,7 @@ def owner_grammar(+extension: String) -> String:
 
 def local_import(+owner: String, +target: String, target_owner: String) -> Bool:
   Bool.or(String.eq(owner, target_owner),
-    Bool.or(Bool.and(String.eq(target, "tooling/bend.ts"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "analyze"))),
+    Bool.or(Bool.and(String.eq(target, "tooling/bend.ts"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "transform"))),
       Bool.and(String.eq(target, "extract/loki.ts"), String.eq(owner, "platform"))))
 
 def disallowed_specifier(+value: String) -> Bool:
@@ -55,7 +54,7 @@ def ordinary_import(+value: String, owner: String, target: String, target_owner:
 
 def generated_import(+path: String, +expression: String) -> Bool:
   Bool.or(Bool.and(String.eq(path, "tooling/bend.ts"), String.eq(expression, "pathToFileURL(path).href")),
-    Bool.and(String.eq(path, "analyze/policy/main.ts"), String.eq(expression, "pathToFileURL(module).href")))
+    Bool.and(String.eq(path, "transform/cli/main.ts"), String.eq(expression, "pathToFileURL(module).href")))
 
 def allowed_import(owner: String, +path: String, callee: String, expression: String, value: String, target: String, target_owner: String) -> Bool:
   Bool.or(Bool.and(String.eq(callee, "import"), generated_import(path, expression)),

@@ -1,3 +1,6 @@
+#!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
-npm run verify -- transform
+
+root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$root"
+exec npm run verify -- transform

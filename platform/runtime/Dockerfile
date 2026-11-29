@@ -3,9 +3,8 @@ WORKDIR /opt/plow
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY tooling/bend.ts tooling/bend.ts
-COPY analyze/policy/ analyze/policy/
 COPY transform/ transform/
-RUN mkdir policy && node analyze/policy/main.ts --compile-transform policy
+RUN mkdir policy && node transform/cli/main.ts --compile-transform policy
 
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 WORKDIR /opt/plow
@@ -13,7 +12,7 @@ COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
 COPY --from=build /opt/plow/policy ./policy
-COPY --from=build /opt/plow/analyze/policy/main.ts ./analyze/policy/main.ts
+COPY --from=build /opt/plow/transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/syntax.ts ./extract/
 COPY load/postgres/publish.ts ./load/postgres/publish.ts
 COPY platform/runtime/ ./platform/runtime/

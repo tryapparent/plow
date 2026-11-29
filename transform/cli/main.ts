@@ -202,12 +202,12 @@ async function compile(directory: string, mode: CompileMode) {
   const { buildPolicies } = await import("../../tooling/bend.ts");
   switch (mode) {
     case "--compile-overview":
-      return buildPolicies(directory, [[new URL("../../transform/overview/overview-v1.bend", import.meta.url), "overview-v1.mjs"]]);
+      return buildPolicies(directory, [[new URL("../overview/overview-v1.bend", import.meta.url), "overview-v1.mjs"]]);
     case "--compile-transform":
-      return buildPolicies(directory, [[new URL("../../transform/runtime/transform-v1.bend", import.meta.url), "transform-v1.mjs"]]);
+      return buildPolicies(directory, [[new URL("../runtime/transform-v1.bend", import.meta.url), "transform-v1.mjs"]]);
     case "--compile":
-      return buildPolicies(directory, [[new URL("../../transform/run.bend", import.meta.url), "run.mjs"],
-        [new URL("../../transform/activity.bend", import.meta.url), "activity.mjs"]]);
+      return buildPolicies(directory, [[new URL("../run.bend", import.meta.url), "run.mjs"],
+        [new URL("../activity.bend", import.meta.url), "activity.mjs"]]);
   }
 }
 

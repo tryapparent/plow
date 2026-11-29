@@ -126,7 +126,9 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           continue;
         }
         const threads = array(result.value.value.threads, 50_000);
-        if (!backfill && result.value.observed !== null) stageThreadObservations(policy, spool, scope, threads, result.value.observed);
+        if (!backfill && result.value.observed !== null && result.value.value.schemaVersion === 2) {
+          stageThreadObservations(policy, spool, scope, threads, result.value.observed);
+        }
         for (const entry of threads) {
           const id = text(entry.id);
           if (id.length > 512 || !/^[A-Za-z0-9](?:[A-Za-z0-9:_-]|%[A-Fa-f0-9]{2})*$/.test(id)) continue;

@@ -37,7 +37,6 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     mkdirSync(join(cwd, "node_modules/web-tree-sitter"), { recursive: true });
     symlinkSync(fileURLToPath(new URL("../node_modules/js-tiktoken", import.meta.url)), join(cwd, "node_modules/js-tiktoken"));
     mkdirSync(join(cwd, "extract/readers/source"), { recursive: true });
-    mkdirSync(join(cwd, "analyze"));
     mkdirSync(join(cwd, "extract/enablement"), { recursive: true });
     mkdirSync(join(cwd, "load/postgres/migrations"), { recursive: true });
     mkdirSync(join(cwd, "platform/enablement"), { recursive: true });
@@ -48,7 +47,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     for (const file of ["verify.ts", "check-directory-width.ts", "check-boundaries.ts", "bend.ts", "verification.bend"]) {
       copyFileSync(new URL("../tooling/" + file, import.meta.url), join(cwd, "tooling", file));
     }
-    write("analyze/run.test.ts", 'console.log("synthetic transform suite")\n');
+    write("transform/run.test.ts", 'console.log("synthetic transform suite")\n');
     write("extract/enablement/verify.sh", 'set -e\n[ "$1" = --push ]\nnpm run verify -- extract\n');
     write("load/postgres/migrations/001.sql", "SELECT 1;\n");
     write("platform/enablement/verify.sh", "exit 0\n");
@@ -70,7 +69,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     write("package.json", JSON.stringify(packageJson));
     write("extract/readers/source/attempt.test.ts", 'console.log("committed collector test")\n');
     write("extract/readers/fixture.test.ts", "process.exit(0)\n");
-    pass("add", "README.md", "package.json", "package-lock.json", "extract", "analyze", "load", "platform", "transform", "verify", "tooling", ".githooks", ".gitattributes");
+    pass("add", "README.md", "package.json", "package-lock.json", "extract", "load", "platform", "transform", "verify", "tooling", ".githooks", ".gitattributes");
     pass("commit", "--quiet", "-m", "baseline");
     pass("push", "--quiet", "origin", "main");
     const install = spawnSync(process.execPath, ["tooling/bend.ts", "--install-hooks"], { cwd, encoding: "utf8" });
@@ -101,7 +100,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
 
     write("extract/readers/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
     commit("extract/readers/source/attempt.test.ts");
-    write("extract/readers/source/attempt.test.ts", 'import "../../../analyze/run.test.ts";\nprocess.exit(1)\n');
+    write("extract/readers/source/attempt.test.ts", 'import "../../../transform/run.test.ts";\nprocess.exit(1)\n');
     const success = pass("push", "origin", "feature");
     assert.match(success.stderr, /Bend2 warning: "extract\/readers\/source\/attempt.test.ts"/);
     assert.match(success.stderr, /pre-push: verifying extract at /);

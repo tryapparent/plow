@@ -38,21 +38,61 @@ def title(+value: String) -> String:
     ["bearer ","authorization:","password","secret=","token=","api_key","api-key"," sk-","sk-ant-","sk-proj-","ghp_","gho_","github_pat_","-----begin "]))
   Bool.pick(String,Bool.and(Nat.is_le(String.length(value),256n),Bool.not(blocked)),value,"")
 
-def project(+scope: String,+id: String, name: String, status: String, +seen: String,
-    revision: String, session_updated: String, +turn_id: String, turn_state: String, requested: String,
-    started: String, completed: String, approvals: String, input: String, liveness: String,
-    archived: String, settled: String, override: String) -> String:
+def run_status(status: String) -> String:
+  known(status,["idle","preparing","queued","starting","running","waiting","completed","interrupted","failed","cancelled","rolled_back"])
+
+def activity_status(status: String) -> String:
+  known(status,["preparing","starting","running","waiting"])
+
+def request_kind(kind: String) -> String:
+  known(kind,["command","file-read","file-change","mcp-elicitation","permission","dynamic_tool_call","user_input","auth_refresh"])
+
+def identity(key: String,+id: String) -> Bytes.Bytes & J.Val:
+  nullable(key,Bool.pick(String,H.stock_id(id),id,""))
+
+def request(kind: String, at: String, blocking: String) -> Bytes.Bytes & J.Val:
+  +native = request_kind(kind)
+  (J.utf8("pendingRuntimeRequest"),Bool.pick(J.Val,String.is_empty(native),J.Null{},
+    J.Obj{[nullable("kind",native),clock("createdMs",at),flag("blocking",blocking)]}))
+
+def within(+revision: Nat,+seen: Nat) -> Bool:
+  Bool.and(Nat.is_gt(revision,0n),Bool.and(Nat.is_le(revision,seen),Nat.is_le(Nat.sub(seen,revision),300000n)))
+
+def admission(id: String,status: String,active_id: String,activity: String,blocked: String,
+    kind: String,blocking: String,revision: String,seen: String) -> String:
+  +live_status = known(status,["preparing","queued","starting","running","waiting"])
+  +live_run = Bool.or(H.stock_id(active_id),Bool.or(Bool.not(String.is_empty(live_status)),Bool.not(String.is_empty(activity_status(activity)))))
+  +pending = Bool.and(Bool.not(String.is_empty(request_kind(kind))),Bool.not(String.eq(blocking,"false")))
+  +live = Bool.or(live_run,Bool.or(String.eq(blocked,"true"),pending))
+  +recent = within(observed_value(P.clock(revision)),observed_value(P.clock(seen)))
+  Bool.pick(String,H.stock_id(id),Bool.pick(String,live,"active",Bool.pick(String,recent,"recent","")),"")
+
+def project(+scope: String,+id: String,name: String,status: String,+seen: String,revision: String,
+    latest_id: String,requested: String,started: String,completed: String,active_id: String,activity: String,
+    activity_started: String,blocked: String,request_type: String,request_at: String,blocking: String,
+    archived: String,settled: String,override: String) -> String:
   +at = observed_value(P.clock(seen))
   +key = String.concat([scope,":",id])
   +id_valid = Bool.and(P.token(scope),H.stock_id(id))
-  row : J.Val = J.Obj{[P.text_field("kind","t3_thread_observation"),P.clock_field("schemaVersion",1n),
+  row : J.Val = J.Obj{[P.text_field("kind","t3_thread_observation"),P.clock_field("schemaVersion",2n),
     P.text_field("eventId",String.concat([key,":shell:",seen])),P.text_field("threadKey",key),P.text_field("threadId",id),
-    nullable("title",title(name)),nullable("status",known(status,["idle","starting","running","ready","interrupted","stopped","error"])),
+    nullable("title",title(name)),nullable("status",run_status(status)),
     P.clock_field("observedMs",at),P.clock_field("timestampMs",at),clock("sourceRevisionMs",revision),
-    clock("sessionUpdatedMs",session_updated),nullable("turnId",Bool.pick(String,H.stock_id(turn_id),turn_id,"")),
-    nullable("turnState",known(turn_state,["running","interrupted","completed","error"])),
-    clock("turnRequestedMs",requested),clock("turnStartedMs",started),clock("turnCompletedMs",completed),
-    flag("hasPendingApprovals",approvals),flag("hasPendingUserInput",input),
-    nullable("backgroundLiveness",known(liveness,["working","monitoring"])),clock("archivedAtMs",archived),
+    identity("latestRunId",latest_id),clock("latestRunRequestedMs",requested),
+    clock("latestRunStartedMs",started),clock("latestRunCompletedMs",completed),
+    identity("activeRunId",active_id),nullable("activityRunStatus",activity_status(activity)),
+    clock("activityRunStartedMs",activity_started),flag("blockedOnThreadWait",blocked),
+    request(request_type,request_at,blocking),clock("archivedAtMs",archived),
     clock("settledAtMs",settled),nullable("settledOverride",known(override,["settled","active"]))]}
   Bool.pick(String,Bool.and(id_valid,Nat.is_gt(at,0n)),P.render(row),"")
+
+def coverage(+scope: String,+seen: String,scanned: String,candidates: String,emitted: String) -> String:
+  +at = observed_value(P.clock(seen))
+  +candidate_count = observed_value(P.clock(candidates))
+  +emitted_count = observed_value(P.clock(emitted))
+  row : J.Val = J.Obj{[P.text_field("kind","t3_thread_observation_coverage"),P.clock_field("schemaVersion",2n),
+    P.text_field("eventId",String.concat([scope,":shell-coverage:",seen])),P.text_field("scope",scope),
+    P.clock_field("observedMs",at),P.clock_field("timestampMs",at),P.clock_field("scannedCount",observed_value(P.clock(scanned))),
+    P.clock_field("candidateCount",candidate_count),P.clock_field("emittedCount",emitted_count),
+    (J.utf8("partial"),J.Flag{Nat.is_gt(candidate_count,emitted_count)})]}
+  Bool.pick(String,Bool.and(P.token(scope),Nat.is_gt(at,0n)),P.render(row),"")

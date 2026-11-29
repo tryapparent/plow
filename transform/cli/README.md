@@ -1,13 +1,13 @@
 # Analysis policy CLI
 
-Bend2 sources now live under [Transform](../../transform/README.md). This CLI path continues to serve the existing Grafana queries and builds the versioned Transform module.
+The [Transform policy](../README.md) serves Grafana queries and builds the versioned Transform modules. The Node CLI handles JSON and compiler I/O.
 
 ## One-run analysis
 
 Run the policy with Node 22.18 or later from the repository checkout. The CLI reads one JSON request from stdin and writes one JSON result to stdout.
 
 ```sh
-node analyze/policy/main.ts <<'JSON'
+node transform/cli/main.ts <<'JSON'
 {
   "run": {
     "id": "run-fixture",
@@ -45,20 +45,20 @@ The policy orders intervals and findings by call ID. Every unmeasured interval h
 ## Verification
 
 ```sh
-node --test analyze/policy/main.test.ts
+node --test transform/cli/main.test.ts
 ```
 
 The test invokes the real CLI with synthetic events. It covers a two-second duration, overlap, scope boundaries, missing endpoints, conflicting identities, ambiguous concurrent claims, reversed clocks, signed millisecond clocks, an invalid run window, and byte-identical output after duplicate replay in reversed order.
 
 ## Runtime packaging
 
-Build the module into an existing private build directory with `node analyze/policy/main.ts --compile "$build_directory"`. Set `PLOW_POLICY_MODULE` to the absolute path of the resulting `run.mjs` when running a packaged CLI. With that setting, runtime needs Node and the compiled policy.
+Build the module into an existing private build directory with `node transform/cli/main.ts --compile "$build_directory"`. Set `PLOW_POLICY_MODULE` to the absolute path of the resulting `run.mjs` when running a packaged CLI. With that setting, runtime needs Node and the compiled policy.
 
 ## Prototype dependencies
 
 The CLI compiles the Bend2 source into an ephemeral JavaScript module using the repository's `tooling/bend.ts`. That helper needs the pinned compiler and Base library. Use a provisioned bundle selected by `PLOW_BEND_BUNDLE` or the checkout's Git compiler cache. With neither, the helper downloads the integrity-pinned bundle. A standalone greenfield package must retain or replace the compiler helper and pinned bundle, and supply a supported Node runtime for this CLI. The policy has no imports from the existing collector, SQLite evidence pipeline, or React dashboard.
 
-The Node host provides the CLI JSON codec, compiler wiring and synthetic integration suites. Run `node --test analyze/policy/transform.test.ts` to build the v1 module and check the packaged CLI with overlapping, replayed, incomplete and disputed synthetic evidence.
+The Node host provides the CLI JSON codec, compiler wiring and synthetic integration suites. Run `node --test transform/cli/transform.test.ts` to build the v1 module and check the packaged CLI with overlapping, replayed, incomplete and disputed synthetic evidence.
 
 ## Activity range
 
@@ -90,7 +90,7 @@ pinned Base pair and merge rules, including their order for equal keys. At the
 50,000-row snapshot bound, the CLI regression checks both raw ranges and both
 refresh overviews with repeated revisions and overlapping operations. Run it
 with the deployed Node stack defaults using
-`node --test --test-name-pattern='50,000 rows' analyze/policy/main.test.ts`.
+`node --test transform/cli/activity-scale.test.ts`.
 
 A read-only comparison against the legacy Activity projection at
 `2026-11-28T11:00:28.783Z` checked the provider and admission totals per

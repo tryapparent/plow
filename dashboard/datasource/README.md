@@ -33,7 +33,7 @@ The runtime image must install the executable referenced by `PLOW_POLICY_COMMAND
 Build the current policy ahead of time from the repository root with Node 22.18 or newer and the provisioned compiler bundle:
 
 ```sh
-node --experimental-transform-types analyze/policy/main.ts --compile "$PLOW_POLICY_OUT"
+node --experimental-transform-types transform/cli/main.ts --compile "$PLOW_POLICY_OUT"
 ```
 
 Use an existing output directory and include the resulting `run.mjs` in the image alongside the CLI. An executable wrapper can set its location explicitly:
@@ -48,7 +48,7 @@ Install a Node runtime compatible with the Grafana image and use its absolute ex
 
 To exercise the real policy through the Go query entry point, run `PLOW_TEST_POLICY_COMMAND=/absolute/path/to/wrapper go test -v ./...` from this directory. Without that environment variable the test suite uses a synthetic policy executable to verify the wire contract.
 
-Input and output follow the [policy directory](../../analyze/policy/). The backend preserves JSON null for unknown interval clocks and durations.
+Input and output follow the [policy directory](../../transform/cli/). The backend preserves JSON null for unknown interval clocks and durations.
 
 ## Loki requests and coverage
 
@@ -122,14 +122,14 @@ directory on a host with Node 22 and the Go toolchain from `go.mod`.
 ```sh
 export PLOW_PRODUCER_OUT=$(mktemp -d /tmp/apparent-dev-plow-refresh-XXXXXX)
 mkdir "$PLOW_PRODUCER_OUT/policy"
-node analyze/policy/main.ts --compile "$PLOW_PRODUCER_OUT/policy"
+node transform/cli/main.ts --compile "$PLOW_PRODUCER_OUT/policy"
 (
   cd dashboard/datasource
   CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags=-X=main.buildMode=activity-refresh \
     -o "$PLOW_PRODUCER_OUT/plow-activity-refresh" .
 )
-export PLOW_POLICY_COMMAND="$PWD/dashboard/deploy/policy.sh"
-export PLOW_POLICY_CLI="$PWD/analyze/policy/main.ts"
+export PLOW_POLICY_COMMAND="$PWD/transform/enablement/policy.sh"
+export PLOW_POLICY_CLI="$PWD/transform/cli/main.ts"
 export PLOW_ACTIVITY_MODULE="$PLOW_PRODUCER_OUT/policy/activity.mjs"
 ```
 
