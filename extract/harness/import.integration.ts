@@ -43,7 +43,7 @@ async function until(predicate: (evidence: Evidence[]) => boolean) {
   throw Error("Timed out reading the projected harness evidence from Loki");
 }
 
-test("retained Claude receipts and live Antigravity receipts survive the Alloy and Loki handoff", {
+test("Claude, Pi and Antigravity receipts survive Alloy, Loki and runtime Transform", {
   skip: origin && workdir ? false : "Run extract/enablement/verify.sh",
   timeout: 65_000,
 }, async t => {
@@ -106,22 +106,74 @@ test("retained Claude receipts and live Antigravity receipts survive the Alloy a
   assert(BigInt(step.reference.timestampNs) >= BigInt(now) * 1_000_000n);
   live.stdin.end(input(result));
   assert.deepEqual(await exited, [0, null]);
-  const all = await until(rows => rows.some(row => row.record.kind === "antigravity_result"));
+  const pi = input(
+    { type: "session", id: "pi-session", version: 3, timestamp: start.timestamp, cwd: "PRIVATE_HARNESS_CANARY" },
+    { type: "message", id: "pi-a", parentId: null, timestamp: start.timestamp, message: {
+      role: "assistant", model: "fixture", provider: "fixture", timestamp: now - 240_015,
+      usage: { input: 7, output: 42, cacheRead: 1152, cacheWrite: 128, totalTokens: 1329 },
+      content: [{ type: "toolCall", id: "call-one|fc_item", name: "bash", arguments: { cmd: "PRIVATE_HARNESS_CANARY" } }],
+    } },
+    { type: "message", id: "pi-b", parentId: "pi-a", timestamp: end.timestamp, message: {
+      role: "toolResult", toolCallId: "call-one|fc_item", toolName: "bash",
+      isError: true, content: [{ type: "text", text: "PRIVATE_HARNESS_CANARY" }],
+    } },
+  );
+  assert.equal(importOnce("pi", pi, 0).rows, 4);
+  const all = await until(rows => rows.some(row => row.record.kind === "antigravity_result") &&
+    rows.filter(row => row.reference.labels.plow_source === "pi_history").length === 4);
+  const piResult = all.find(row => row.record.kind === "pi_tool_result")!;
+  assert.equal(piResult.record.parentEventId, "pi-a");
+  assert.equal(piResult.record.isError, true);
+  assert.equal(all.find(row => row.record.kind === "pi_tool_call")!.record.messageTimestampMs, now - 240_015);
+  assert.deepEqual(all.find(row => row.record.kind === "pi_message_usage")!.record.usage,
+    { input: 7, output: 42, cacheRead: 1152, cacheWrite: 128, totalTokens: 1329 });
   const aggregate = all.find(row => row.record.kind === "antigravity_result")!;
   assert.deepEqual(aggregate.record.usage, result.result.usage);
-  const evidence = all.filter(row => ["claude_code_history", "antigravity_history"].includes(row.reference.labels.plow_source));
-  assert.equal(evidence.length, 6);
+  const evidence = all.filter(row => ["claude_code_history", "antigravity_history", "pi_history"].includes(row.reference.labels.plow_source));
+  assert.equal(evidence.length, 10);
   for (const row of evidence) {
     assert(validReference(row.reference));
     assert(!JSON.stringify(row).includes("PRIVATE_HARNESS_CANARY"));
   }
 
+  const cutoffMs = Date.now();
+  const modulePath = join(workdir!, "transform-v1.mjs");
+  const compile = spawnSync(process.execPath, ["transform/cli/main.ts", "--compile-transform", workdir!],
+    { encoding: "utf8", timeout: 50_000 });
+  assert.equal(compile.status, 0, compile.error?.message ?? compile.stderr);
+  const transform = (rows: Evidence[]) => {
+    const child = spawnSync(process.execPath, ["transform/cli/main.ts"], {
+      env: { ...env, PLOW_TRANSFORM_MODULE: modulePath }, encoding: "utf8", timeout: 10_000,
+      input: JSON.stringify({ mode: "transform-v1", cutoffMs, evidence: rows }),
+    });
+    assert.equal(child.status, 0, child.error?.message ?? child.stderr);
+    return JSON.parse(child.stdout);
+  };
+  const report = transform(evidence);
+  assert.equal(report.coverage.partial, false);
+  assert.equal(report.executions.length, 3);
+  for (const source of ["claude_code_history", "pi_history"]) {
+    const execution = report.executions.find(row => row.source === source);
+    assert.equal(execution.clockKind, "tool_envelope");
+    assert.equal(execution.durationMs, 50);
+    assert.equal(execution.receipts.length, 2);
+  }
+  const reported = report.executions.find(row => row.source === "antigravity_history");
+  assert.equal(reported.clockKind, "reported_step");
+  assert.equal(reported.durationMs, 70);
+  assert.equal(reported.startMs, null);
+  assert.equal(reported.endMs, null);
+  assert.equal(reported.windowRuntimeMs, null);
+  assert.deepEqual(report.rankings, []);
+
+  importOnce("pi", pi, 0);
   importOnce("claude-code", retained, 0);
   importOnce("antigravity", input(init, tool, result), 0);
   await delay(750);
   const replayed = await read(window, endpoint);
   assert.deepEqual(replayed.evidence.filter(row => evidence.some(expected => expected.record.eventId === row.record.eventId))
     .map(row => referenceKey(row.reference)).sort(), evidence.map(row => referenceKey(row.reference)).sort());
+  assert.deepEqual(transform(replayed.evidence.filter(row => evidence.some(expected => expected.record.eventId === row.record.eventId))), report);
   const exact = await read({ ...window, reference: step.reference }, endpoint);
   assert.equal(exact.referenceFound, true);
 });

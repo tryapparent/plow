@@ -101,10 +101,10 @@ services:
       - ${PLOW_LGTM_WORKDIR:?Set a private fixture work directory}/spool:/spool:ro
   codex-live:
     <<: *codex-capture
-    command: ["node", "extract/readers/fixture.ts", "--capture", "live"]
+    command: ["node", "extract/harness/codex/read.ts", "live"]
   codex-backfill:
     <<: *codex-capture
-    command: ["node", "extract/readers/fixture.ts", "--capture", "backfill"]
+    command: ["node", "extract/harness/codex/read.ts", "backfill"]
   codex-trace-fanout:
     profiles: [codex-trace-fanout]
     image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
@@ -116,7 +116,7 @@ services:
       PLOW_TEMPO_ALLOY_PORT: ${PLOW_TEMPO_ALLOY_PORT:-0}
     volumes:
       - ${PLOW_CODEX_TRACE_BASE_CONFIG:-/dev/null}:/etc/plow.yaml:ro
-      - ../../extract/alloy/codex-collector-fanout.yaml:/etc/plow-fanout.yaml:ro
+      - ../../extract/harness/codex/collector-fanout.yaml:/etc/plow-fanout.yaml:ro
     command: ["--config=/etc/plow.yaml", "--config=/etc/plow-fanout.yaml"]
   t3-live:
     <<: *t3-capture

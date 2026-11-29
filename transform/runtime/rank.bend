@@ -1,7 +1,7 @@
 import Base
 import ./json.bend as W
 import ./classify.bend as C
-import ./evidence.bend as E
+import ./event.bend as E
 import ./pair.bend as P
 
 type Estimate is Data:

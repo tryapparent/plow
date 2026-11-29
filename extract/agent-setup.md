@@ -74,6 +74,18 @@ PLOW_CAPTURE_SCOPE=claude-local \
 
 For live capture of one growing transcript, send `tail -n +1 -f -- "$transcript"` into the same importer instead of redirecting the file. Stop following when the transcript is complete. Query `claude_code_history` for supported tool receipts and reported token and cache usage.
 
+### Pi
+
+Use one of the authorized session files from the Pi installation. Include its first-line session header. Start a separate import for each file, with the same installation alias.
+
+```bash
+pi_session=/absolute/private/path/pi-session.jsonl
+PLOW_CAPTURE_SCOPE=pi-local \
+  node extract/harness/import.ts pi "$PLOW_CAPTURE_SPOOL" < "$pi_session"
+```
+
+For live following, pipe the growing file from the beginning as for Claude Code. Query `pi_history` for tool calls, results, usage, and native session and entry identities. [Pi session format](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/session-format.md)
+
 ### Antigravity CLI
 
 Save the CLI's headless `stream-json` output to a private file, or pipe it directly into the importer for live capture.
@@ -84,7 +96,7 @@ PLOW_CAPTURE_SCOPE=antigravity-capture-01 \
   node extract/harness/import.ts antigravity "$PLOW_CAPTURE_SPOOL" < "$headless_stream"
 ```
 
-Query `antigravity_history` for supported headless steps, results, and reported usage. Retained headless streams are the supported Antigravity history format. Reuse the capture alias when replaying the same stream and assign a new alias to a separate capture. Both harness importers report malformed or incomplete rows as partial with exit status 2. If an input ends partway through a line, replay it under the same alias after the line is complete. [Harness formats and replay](README.md#claude-code-and-antigravity)
+Query `antigravity_history` for supported headless steps, results, and reported usage. Retained headless streams are the supported Antigravity history format. Reuse the capture alias when replaying the same stream and assign a new alias to a separate capture. The harness importer report malformed or incomplete rows as partial with exit status 2. If an input ends partway through a line, replay it under the same alias after the line is complete. [Harness formats and replay](README.md#harness-jsonl-imports)
 
 ### GitHub Actions and pull requests
 

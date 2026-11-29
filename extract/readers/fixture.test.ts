@@ -5,11 +5,14 @@ import { fileURLToPath } from "node:url";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { after, test } from "node:test";
-import { capturePolicy, fixturePolicy, projectRollout, projectRun, publish } from "./fixture.ts";
+import { fixturePolicy, projectRollout } from "../harness/codex/read.ts";
+import { fixtureRunPolicy, projectRun } from "./fixture.ts";
+import { capturePolicy, publish } from "./spool.ts";
 
 const workdir = mkdtempSync("/tmp/apparent-dev-plow-collect-");
 after(() => rmSync(workdir, { recursive: true, force: true }));
 const policy = await fixturePolicy(workdir);
+const runPolicy = await fixtureRunPolicy(workdir);
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
 test("projects only fixture evidence and preserves replay identity", () => {
@@ -23,7 +26,7 @@ test("projects only fixture evidence and preserves replay identity", () => {
       toolName: "exec" },
   ]);
   assert.deepEqual(projectRollout(policy, codex), projected);
-  assert.deepEqual(JSON.parse(projectRun(policy, fixture("t3.json"))), {
+  assert.deepEqual(JSON.parse(projectRun(runPolicy, fixture("t3.json"))), {
     kind: "t3_run",
     run: { id: "fixture-run", threadId: "fixture-thread", sessionId: "fixture-session", startedMs: 1748952000000, completedMs: 1748952006000 },
   });
@@ -41,8 +44,8 @@ test("omits unattributed and malformed events and rejects conflicting session me
 
 test("rejects an unbound or reversed T3 run", () => {
   const t3 = fixture("t3.json");
-  assert.throws(() => projectRun(policy, t3.replace("fixture-session", "")), /Invalid T3 run/);
-  assert.throws(() => projectRun(policy, t3.replace("12:00:06.000Z", "11:59:59.000Z")), /Invalid T3 run/);
+  assert.throws(() => projectRun(runPolicy, t3.replace("fixture-session", "")), /Invalid T3 run/);
+  assert.throws(() => projectRun(runPolicy, t3.replace("12:00:06.000Z", "11:59:59.000Z")), /Invalid T3 run/);
 });
 
 test("history chunks distinguish shared prefixes and remain immutable on replay", () => {
@@ -64,7 +67,7 @@ test("history chunks distinguish shared prefixes and remain immutable on replay"
 
 test("T3 versioned-only reads require exact counterparts for every legacy chunk", () => {
   const directory = join(workdir, "t3-legacy");
-  const row = projectRun(policy, fixture("t3.json"));
+  const row = projectRun(runPolicy, fixture("t3.json"));
   const deploy = fileURLToPath(new URL("../../platform/enablement/deploy/legacy.sh", import.meta.url));
   const audit = () => spawnSync("bash", [deploy, "--verify-t3-v2", directory]).status;
   assert.equal(audit(), 0);

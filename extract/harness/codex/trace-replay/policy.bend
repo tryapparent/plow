@@ -1,5 +1,5 @@
 import Base
-import ../project.bend as P
+import ../../../readers/project.bend as P
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as J
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 

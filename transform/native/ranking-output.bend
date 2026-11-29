@@ -2,7 +2,7 @@ import Base
 import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
-import ../runtime/evidence.bend as E
+import ../runtime/event.bend as E
 import ../runtime/rank.bend as R
 import ../runtime/transform-v1.bend as T
 

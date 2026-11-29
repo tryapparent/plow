@@ -2,6 +2,8 @@
   "inputs": [
     "compose.yaml",
     "platform/legacy/compose.yaml",
+    "platform/legacy/alloy.compose.yaml",
+    "platform/legacy/services.compose.yaml",
     "platform/legacy/telemetry.compose.yaml",
     "platform/legacy/loki.yaml",
     ".dockerignore",
@@ -28,7 +30,7 @@
     "Packaged Codex backfill entry point in the Extract capture image",
     "Live and retained Codex capture preserve request tool names and the safe shell and wait projections without copying private arguments or results",
     "original clocks and source labels",
-    "Claude Code retained tool and cache usage receipts and Antigravity live headless receipts",
+    "Claude Code retained, Pi session and Antigravity live receipts pass through Alloy, Loki and compiled Transform. Check native identities, usage, content omissions, available clocks and replay.",
     "retained-history replay",
     "late arrivals and unknown clocks",
     "malformed and saturated readback",

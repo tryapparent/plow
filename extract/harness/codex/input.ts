@@ -1,3 +1,5 @@
+import { wireList, type WireList } from "../../readers/spool.ts";
+
 type Fields = Record<string, unknown>;
 
 type CodexToolInput = {
@@ -8,15 +10,7 @@ type CodexToolInput = {
   stdin: string;
 };
 
-export type WireList<T> = { $: "Nil" } | { $: "Con"; head: T; tail: WireList<T> };
 export type ToolDetails = Omit<CodexToolInput, "command"> & { $: "ToolDetails"; command: WireList<string> };
-type Step = { $: "Step"; session: string; line: string } | { $: "Rejected" };
-export type Projection = {
-  run(id: string, thread: string, session: string, started: string, completed: string): string;
-  rollout(session: string, envelope: string, kind: string, metadataId: string, callId: string,
-    timestamp: string, ordinal: number, details: ToolDetails): Step;
-};
-
 const maxInputLength = 16_384;
 const object = (value: unknown): Fields | undefined =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? value as Fields : undefined;
@@ -27,10 +21,6 @@ export function decode(line: string) {
   } catch {
     return {};
   }
-}
-
-export function wireList<T>(items: T[]): WireList<T> {
-  return items.reduceRight<WireList<T>>((tail, head) => ({ $: "Con", tail, head }), { $: "Nil" });
 }
 
 export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", command: { $: "Nil" }, exact: "", stdin: "" };

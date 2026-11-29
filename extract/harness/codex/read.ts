@@ -1,0 +1,218 @@
+import { closeSync, constants, createReadStream, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { createGunzip, createZstdDecompress } from "node:zlib";
+import { setTimeout as wait } from "node:timers/promises";
+import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
+import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg } from "../../readers/spool.ts";
+
+import { decode, noToolDetails, toolDetails, type ToolDetails } from "./input.ts";
+
+type CodexPolicy = { codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string };
+
+async function codexPolicy(scratch: string) {
+  const path = process.env.PLOW_CODEX_MODULE ?? await buildPolicy(scratch, new URL("./receipt.bend", import.meta.url), "codex.mjs");
+  return loadPolicy<CodexPolicy>(path);
+}
+
+type Step = { $: "Step"; session: string; line: string } | { $: "Rejected" };
+type Projection = {
+  rollout(session: string, envelope: string, kind: string, metadataId: string, callId: string,
+    timestamp: string, ordinal: number, details: ToolDetails): Step;
+};
+
+const object = (value: unknown) => (value && typeof value === "object" ? value as Record<string, unknown> : {});
+const string = (value: unknown) => typeof value === "string" ? value : "";
+const millis = (value: unknown) => String(Date.parse(string(value)));
+
+export async function fixturePolicy(scratch: string) {
+  const path = process.env.PLOW_COLLECT_MODULE ?? await buildPolicy(scratch, new URL("./rollout.bend", import.meta.url), "collect.mjs");
+  return loadPolicy<Projection>(path);
+}
+
+export function projectRollout(policy: Projection, raw: string) {
+  let session = "";
+  const output: string[] = [];
+  for (const [index, line] of raw.split("\n").entries()) {
+    const envelope = decode(line);
+    const payload = object(envelope.payload);
+    const step = policy.rollout(session, string(envelope.type), string(payload.type), string(payload.id),
+      string(payload.call_id),
+      millis(envelope.timestamp), index + 1, toolDetails(payload));
+    if (step.$ === "Rejected") throw Error("Invalid or conflicting Codex session identity");
+    session = step.session;
+    if (step.line) output.push(step.line);
+  }
+  return output;
+}
+
+type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean };
+type CodexState = { started: number; last: number; oldest: number; newest?: number; count: number; paths: Record<string, Mark>; retries?: Record<string, number> };
+
+function codexInventory(roots: string[]) {
+  const items: { id: string; updated: number; size: number }[] = [];
+  const queue = [...new Set(roots.map(root => resolve(root)))];
+  let visited = 0;
+  let compressed = false;
+  while (queue.length) {
+    const path = queue.pop()!;
+    if (++visited > 100_000) throw Error("bounded_inventory");
+    const st = lstatSync(path);
+    if (st.isDirectory()) {
+      for (const name of readdirSync(path)) queue.push(join(path, name));
+    } else if (st.isFile() && /^rollout-.*\.jsonl(?:\.(?:gz|zst|zip))?$/.test(basename(path))) {
+      if (path.endsWith(".zip")) compressed = true;
+      else items.push({ id: path, updated: Math.max(0, Math.floor(st.mtimeMs)), size: st.size });
+    }
+  }
+  return { items, compressed };
+}
+
+function readBytes(file: number, offset: number, size: number) {
+  const buffer = Buffer.alloc(size);
+  return buffer.subarray(0, readSync(file, buffer, 0, size, offset));
+}
+
+function anchor(file: number, offset: number) {
+  const size = Math.min(offset, 256);
+  return readBytes(file, offset - size, size).toString("base64");
+}
+
+async function archiveBytes(file: number, offset: number, limit: number, zstd: boolean) {
+  const input = createReadStream("", { fd: file, start: 0 });
+  const closed = new Promise<void>(resolve => input.once("close", resolve));
+  const decoder = zstd ? createZstdDecompress() : createGunzip();
+  const forward = (error: Error) => decoder.destroy(error);
+  input.on("error", forward);
+  input.pipe(decoder);
+  const chunks: Buffer[] = [];
+  let position = 0;
+  try {
+    for await (const block of decoder) {
+      const end = position + block.length;
+      if (offset < end) chunks.push(block.subarray(Math.max(0, offset - position), Math.min(block.length, offset + limit - position)));
+      position = end;
+      if (position >= offset + limit) return { data: Buffer.concat(chunks), eof: false };
+    }
+    return { data: Buffer.concat(chunks), eof: true };
+  } finally {
+    input.destroy();
+    decoder.destroy();
+    await closed;
+  }
+}
+
+async function codexFile(path: string, previous: Mark | undefined, project: Projection, policy: CodexPolicy) {
+  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let closeFile = true;
+  try {
+    const st = fstatSync(file);
+    if (!st.isFile()) throw Error("source_unavailable");
+    const inode = st.dev + ":" + st.ino;
+    const zstd = path.endsWith(".zst");
+    const compressed = zstd || path.endsWith(".gz");
+    const updated = Math.floor(st.mtimeMs);
+    const prior = previous?.inode === inode && (compressed
+      ? previous.size === st.size && previous.updated === updated
+      : previous.offset <= st.size && (previous.offset !== st.size || previous.updated === updated) &&
+        previous.anchor === anchor(file, previous.offset)) ? previous : undefined;
+    const offset = prior?.offset ?? 0;
+    closeFile = !compressed;
+    const chunk = compressed ? await archiveBytes(file, offset, 8 << 20, zstd) : {
+      data: readBytes(file, offset, 8 << 20), eof: st.size - offset < 8 << 20,
+    };
+    const { data, eof } = chunk;
+    const end = compressed && eof ? data.length - 1 : data.lastIndexOf(10);
+    if (end < 0 && !eof) throw Error("record_limit");
+    const lines: string[] = [];
+    let oldest = 0;
+    let newest = 0;
+    let session = prior?.session ?? "";
+    for (const line of data.subarray(0, end + 1).toString("utf8").split("\n")) {
+      const envelope = decode(line);
+      const payload = object(envelope.payload);
+      const t = millis(envelope.timestamp);
+      const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1, noToolDetails);
+      if (step.$ === "Rejected") throw Error("incomplete_projection");
+      session = step.session;
+      if (Number(t) > 0) {
+        oldest = oldest ? Math.min(oldest, Number(t)) : Number(t);
+        newest = Math.max(newest, Number(t));
+      }
+      if (envelope.type === "response_item") {
+        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, toolDetails(payload));
+        if (event) lines.push(event);
+      }
+    }
+    const next = offset + end + 1;
+    const done = compressed ? eof : next === st.size;
+    return { lines, oldest, newest, done,
+      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done } };
+  } finally {
+    if (closeFile) closeSync(file);
+  }
+}
+
+export async function captureCodex(lane: string, once: boolean) {
+  const scope = scopeArg(process.env.PLOW_CAPTURE_SCOPE);
+  const { PLOW_CODEX_ROOTS: roots, PLOW_CAPTURE_STATE: stateDir, PLOW_CAPTURE_SPOOL: spool } = process.env;
+  if (!roots || !stateDir || !spool || !["live", "backfill"].includes(lane)) throw Error("Configure Codex capture roots, state and spool");
+  mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+  const statePath = join(stateDir, "codex-" + scope + "-" + lane + ".json");
+  const state = resume<CodexState>(statePath, { started: Date.now(), last: 0, oldest: 0, count: 0, paths: {} });
+  const retries = state.retries ??= {};
+  const policy = await capturePolicy(stateDir);
+  const project = await fixturePolicy(stateDir);
+  const events = await codexPolicy(stateDir);
+  do {
+    let eligible: number | null = null;
+    let scanned = 0;
+    let reason = "";
+    let status = "retrying";
+    try {
+      const { items, compressed } = codexInventory(roots.split(":").filter(Boolean));
+      const current = items.filter(item => lane === "backfill" || item.updated >= state.started || state.paths[item.id]);
+      eligible = compressed ? null : current.length;
+      const pending = current.filter(item => {
+        const mark = state.paths[item.id];
+        return !mark?.done || item.size !== mark.size || item.updated !== mark.updated;
+      });
+      scanned = current.length - pending.length;
+      const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })));
+      for (const file of queue.slice(0, 8)) {
+        try {
+          const result = await codexFile(file, state.paths[file], project, events);
+          publish(join(spool, "codex"), scope + "-" + lane, result.lines, 1024);
+          state.paths[file] = result.mark;
+          delete retries[file];
+          if (result.oldest) state.oldest = state.oldest ? Math.min(state.oldest, result.oldest) : result.oldest;
+          state.newest = Math.max(state.newest ?? 0, result.newest);
+          state.count += result.lines.length;
+          scanned += Number(result.done);
+          checkpoint(statePath, state);
+        } catch (error) {
+          retries[file] = Date.now();
+          reason = error instanceof Error && ["record_limit", "incomplete_projection"].includes(error.message)
+            ? error.message : "source_unavailable";
+        }
+      }
+      if (compressed && !reason) reason = "unsupported_archive";
+      status = reason ? "retrying" : scanned < current.length ? "working" : lane === "backfill" ? "complete" : "idle";
+      if (!reason) state.last = Date.now();
+      checkpoint(statePath, state);
+    } catch (error) {
+      reason = error instanceof Error && error.message === "bounded_inventory" ? "bounded_inventory" : "source_unavailable";
+    }
+    const observed = Date.now();
+    health(policy, spool, "codex_history", scope, lane, status, observed, state.last, state.oldest, state.newest ?? 0, scanned, eligible, state.count, reason);
+    publish(join(spool, "codex"), scope + "-" + lane, [
+      policy.coverage(scope, "codex_coverage", lane, status, String(observed), state.oldest ? String(state.oldest) : "", state.last ? String(state.last) : ""),
+    ], 1024);
+    if (once && reason) process.exitCode = 1;
+    if (!once) await wait(30_000);
+  } while (!once);
+}
+
+if (import.meta.main) {
+  await captureCodex(process.argv[2], process.argv[3] === "--once");
+}

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
-import { array, capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, wireList, type WireList as List } from "../fixture.ts";
+import { array, capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, wireList, type WireList as List } from "../spool.ts";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { archived, bindings, list, missing, ms, object, read, repair, source, sourceURL, SourceError, text, timestamp,
   type Binding, type HistoryPolicy } from "./history.ts";
@@ -20,7 +20,7 @@ export async function projectT3Run(scratch: string, thread: string, requested: s
     return { $: "T3Run", owner: text(item.threadId), id: text(item.id),
       started: ms(item.startedAt), completed: ms(item.completedAt), provider: text(item.providerThreadId) };
   });
-  const module = await buildPolicy(scratch, new URL("../project.bend", import.meta.url), "t3-run.mjs");
+  const module = process.env.PLOW_T3_RUN_MODULE ?? await buildPolicy(scratch, new URL("../project.bend", import.meta.url), "t3-run.mjs");
   const policy = await loadPolicy<Policy>(module);
   const result = policy.t3_run(thread, requested, ref, runs);
   if (!result) throw Error("T3 run or Codex session binding is missing or ambiguous");

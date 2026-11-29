@@ -2,7 +2,7 @@
 
 The [Extract interface](../README.md) documents the Alloy-owned routing and the Loki-to-Restate handoff. The commands below are the established source readers.
 
-The fixture projector reads the two files in [fixtures](fixtures/) and writes normalized, newline-delimited JSON to a private candidate spool. The TypeScript host decodes JSON and ISO timestamps, calls the compiled policy, and writes files. [Bend2](project.bend) checks identifiers and clocks, binds Codex events to the observed session, and constructs a fresh allowlisted JSON body. Filename, working directory, prompt, tool name, arguments, and output stay out of the spool.
+The fixture projector reads the two files in [fixtures](fixtures/) and writes normalized, newline-delimited JSON to a private candidate spool. The TypeScript host decodes JSON and ISO timestamps, calls the compiled policy, and writes files. The [Codex Bend2 projection](../harness/codex/rollout.bend) checks identifiers and clocks, binds Codex events to the observed session, and constructs a fresh allowlisted JSON body. Filename, working directory, prompt, tool name, arguments, and output stay out of the spool.
 
 Codex event IDs are the session plus the original one-based line number. Replaying the same retained input preserves each ID. The fixture assumes one append-only rollout per session and makes no identity claim for rewritten or forked files. It omits malformed or unbound events and rejects conflicting session metadata before writing the spool. The T3 fixture declares the native session binding directly.
 
@@ -96,7 +96,7 @@ PLOW_CAPTURE_SPOOL=/private/plow/runtime/spool node --input-type=module <<'JS'
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { publish } from "./extract/readers/fixture.ts";
+import { publish } from "./extract/readers/spool.ts";
 
 const root = process.env.PLOW_CAPTURE_SPOOL ?? "";
 if (!isAbsolute(root)) throw Error("Set an absolute private capture spool");

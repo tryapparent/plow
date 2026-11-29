@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { publish } from "../fixture.ts";
+import { publish } from "../spool.ts";
 
 type Pending = { lane: string; lines: string[]; keys: string[] };
 
