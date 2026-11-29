@@ -55,4 +55,4 @@ bash dashboard/enablement/verify.sh
 
 ## Contribute
 
-See [repository checks](.githooks/README.md) for local verification and [project instructions](AGENTS.md) for ownership, scope, and evidence privacy.
+See [repository checks](platform/enablement/git/README.md) for local verification and [project instructions](AGENTS.md) for ownership, scope, and evidence privacy.

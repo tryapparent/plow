@@ -30,7 +30,7 @@ type SyntaxPolicy = {
 type ParseComments = (file: string, bytes: Buffer) => Promise<string[]>;
 
 const markdown = new MarkdownIt({ html: true });
-const wasm = (path: string) => fileURLToPath(new URL("../node_modules/" + path, import.meta.url));
+const wasm = (path: string) => fileURLToPath(new URL("../../../node_modules/" + path, import.meta.url));
 const languages = new Map<string, Language>();
 let initialized: Promise<void> | undefined;
 let sqlLanguage: Promise<SqlLanguage> | undefined;

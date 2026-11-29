@@ -76,11 +76,11 @@ Read the owning stream’s `features.json` before changing or verifying a featur
 
 ## Directory width
 
-Keep at most ten immediate files and ten immediate subdirectories in each affected first-party directory. The [hook documentation](.githooks/README.md#commit-hook) defines the limited exclusions and root allowances.
+Keep at most ten immediate files and ten immediate subdirectories in each affected first-party directory. The [hook documentation](platform/enablement/git/README.md#commit-hook) defines the limited exclusions and root allowances.
 
 ## Comments
 
-Put explanations in visible Markdown documentation. Staged code and configuration may retain or remove existing lexical comments. Adding, editing, or duplicating a comment is rejected by the [commit hook](.githooks/README.md#commit-hook).
+Put explanations in visible Markdown documentation. Staged code and configuration may retain or remove existing lexical comments. Adding, editing, or duplicating a comment is rejected by the [commit hook](platform/enablement/git/README.md#commit-hook).
 
 ## Definition of Done
 

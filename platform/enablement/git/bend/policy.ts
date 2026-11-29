@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
-import { buildPolicies, installedCompiler, loadPolicy } from "../../platform/enablement/bend/compiler.ts";
+import { buildPolicies, installedCompiler, loadPolicy } from "../../bend/compiler.ts";
 
 export function hookCompilerDirectory() {
   const configured = process.env.PLOW_BEND_BUNDLE;

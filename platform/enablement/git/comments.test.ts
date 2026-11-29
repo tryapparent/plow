@@ -52,7 +52,7 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
   };
   const write = (name: string, content: string) => writeFileSync(join(cwd, name), content);
   const install = () => {
-    const result = spawnSync(process.execPath, [".githooks/bend/install.ts"], { cwd, encoding: "utf8" });
+    const result = spawnSync(process.execPath, ["platform/enablement/git/bend/install.ts"], { cwd, encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
   };
   try {
@@ -60,10 +60,9 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
     pass("config", "user.name", "Synthetic Test");
     pass("config", "user.email", "synthetic@example.invalid");
     pass("config", "commit.gpgsign", "false");
-    for (const entry of ["node_modules"]) {
-      symlinkSync(fileURLToPath(new URL("../" + entry, import.meta.url)), join(cwd, entry));
+    for (const entry of ["node_modules", ".githooks", "platform"]) {
+      symlinkSync(fileURLToPath(new URL("../../../" + entry, import.meta.url)), join(cwd, entry));
     }
-    symlinkSync(fileURLToPath(new URL("./", import.meta.url)), join(cwd, ".githooks"));
     pass("config", "core.hooksPath", ".githooks");
     write("a.ts", "// rejected on an unborn branch\nconst value = 1;\n");
     pass("add", "a.ts");
