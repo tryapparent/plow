@@ -37,6 +37,8 @@ Start the standalone production Restate service and apply its private dashboard 
 
 The standalone project retains its journal in the `plow-restate_restate-data` volume. The owner-only Unix socket trusts the Tailscale Serve login header and proxies the dashboard, its assets, and the read-only SQL query endpoint. Restate ingress and admin listeners bind to loopback. The Tailscale listener exposes the dashboard at `/ui/`.
 
+The deployment persists the Restate node name alongside its private settings. On a host with an older journal and no saved name, set `PLOW_RESTATE_NODE_NAME` once to the identity in Restate's startup diagnostic. Reapply with that same identity and original volume to retain deployments and invocation state across container replacement.
+
 This deployment starts Restate and its viewer. Production ETL worker deployment, scheduling, and stage connections have their own lifecycle. Confirm cluster services through the dashboard after applying those connections.
 
 ## Production producer

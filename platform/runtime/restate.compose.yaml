@@ -5,6 +5,7 @@ services:
     restart: "${PLOW_RESTATE_RESTART:-no}"
     environment:
       RESTATE_BASE_DIR: /restate-data
+      RESTATE_NODE_NAME: "${PLOW_RESTATE_NODE_NAME:-plow-restate}"
     ports:
       - target: 8080
         host_ip: 127.0.0.1
