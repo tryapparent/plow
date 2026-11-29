@@ -14,6 +14,11 @@
       ]
     },
     {
+      "name": "Harness tool envelopes and elapsed steps",
+      "command": "bash extract/enablement/verify.sh",
+      "expectedResult": "Read synthetic Claude Code and Pi tool pairs and a clockless Antigravity tool step from Loki and submit them to the packaged Transform CLI. The pairs have source-clock durations. Antigravity retains its reported 70 ms with unknown endpoints and window runtime. Reimports preserve evidence references and results."
+    },
+    {
       "name": "GitHub Actions step timing",
       "command": "node --test transform/cli/transform.test.ts",
       "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category."

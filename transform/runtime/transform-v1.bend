@@ -1,6 +1,7 @@
 import Base
 import ./json.bend as W
-import ./evidence.bend as E
+import ./event.bend as E
+import ./evidence.bend as Evidence
 import ./pair.bend as P
 import ./rank.bend as R
 
@@ -81,7 +82,7 @@ def include(+input: Input, result: E.Row, from: Nat, to: Nat, +key: String) -> I
 def index_rows(rows: List<&2, W.InputRow>, +from: Nat, +to: Nat, +input: Input) -> Input:
   match rows:
     case []: input
-    case W.InputRow{encoded, row} <> rest: index_rows(rest, from, to, include(input, E.decode(row), from, to, encoded))
+    case W.InputRow{encoded, row} <> rest: index_rows(rest, from, to, include(input, Evidence.decode(row), from, to, encoded))
 
 def pair_rows(events: List<&2, E.InvocationEvent>, +index: Map<&2, P.TextClaim>, +from: Nat, +to: Nat, +calls: Map<&2, P.Call>) -> Map<&2, P.Call>:
   match events:

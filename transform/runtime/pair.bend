@@ -1,6 +1,6 @@
 import Base
 import ./json.bend as W
-import ./evidence.bend as E
+import ./event.bend as E
 import ./classify.bend as C
 
 type Claim is Data:

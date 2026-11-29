@@ -1,0 +1,16 @@
+import Base
+import ../json.bend as W
+import ../classify.bend as C
+import ../event.bend as E
+
+def codex_event(+row: W.Value, +kind: String, ref: E.Reference, +clock: Maybe<&2, Nat>) -> E.Row:
+  +is_end = String.eq(kind, "end")
+  E.make("codex_history", W.field(row, "sessionId"), W.field(row, "callId"), "", W.field(row, "eventId"), kind,
+    Some{ref}, clock, Bool.pick(Maybe<&2, Nat>, is_end, None{}, clock), Bool.pick(Maybe<&2, Nat>, is_end, clock, None{}),
+    None{}, "tool_envelope", "", C.Syntax{"", []})
+
+def decode(kind: String, +row: W.Value, ref: E.Reference) -> E.Row:
+  match kind:
+    case "function_call": codex_event(row, "start", ref, W.clock(row, "timestampMs"))
+    case "function_call_output": codex_event(row, "end", ref, W.clock(row, "timestampMs"))
+    case _: E.Ignore{}

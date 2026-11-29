@@ -9,6 +9,13 @@
       "verification": "transform/README.md#run-or-package-the-policy"
     },
     {
+      "id": "harness-tool-executions",
+      "name": "Comparable harness tool executions",
+      "entryPoint": "Submit retained Codex, Claude Code, Pi and Antigravity evidence to the transform-v1 CLI.",
+      "expectedResult": "Shared execution records retain source references, measured envelope clocks or reported elapsed time as available. Missing clocks stay unknown.",
+      "verification": "transform/enablement/verification.json"
+    },
+    {
       "id": "github-ci-step-timing",
       "name": "GitHub Actions step timing",
       "entryPoint": "Query a Transform v1 snapshot with GitHub step evidence.",
