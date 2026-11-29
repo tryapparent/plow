@@ -83,6 +83,21 @@ const codex = [legacyLocalCall, ...localCall,
   { ...codexCall('call-no-result-clock', 62_000, 62_500)[1], timestampMs: null, indexedMs: start + 62_500 },
   ...codexCall('call-unlinked', 12_000, 30_000, {}, 'different-session'),
 ];
+const criticalThread = (id, status, requested, started, completed) => ({
+  kind: 't3_activity_run', eventId: id, threadKey: 'fixture:' + id, timestampMs: start + (completed ?? started),
+  run: { id, sessionId: id, status, requestedMs: start + requested, startedMs: start + started,
+    completedMs: completed == null ? null : start + completed },
+});
+t3.push(criticalThread('critical-a', 'completed', 7_000, 8_000, 38_000),
+  criticalThread('critical-b', 'running', 8_000, 9_000, null),
+  { kind: 't3_human_input', eventId: 'critical-b-input', threadKey: 'fixture:critical-b',
+    t3RunId: 'critical-b', timestampMs: start + 8_000, startedMs: start + 8_000 });
+codex.push(
+  ...codexCall('critical-test-a', 8_000, 15_000, { toolName: 'exec_command', toolInput: 'cargo test' }, 'critical-a'),
+  ...codexCall('critical-test-b', 15_000, 22_000, { toolName: 'exec_command', toolInput: 'cargo test' }, 'critical-a'),
+  ...codexCall('critical-overlap', 20_000, 29_000, { toolName: 'exec_command', toolInput: 'cargo fmt' }, 'critical-a'),
+  ...codexCall('critical-build-a', 22_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo build' }, 'critical-a'),
+  ...codexCall('critical-build-b', 12_000, 29_000, { toolName: 'exec_command', toolInput: 'cargo build' }, 'critical-b'));
 const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId: 'thread-title',
   threadKey: thread, title: 'Verify deploy workflow', observedMs: start + 105_000, timestampMs: start + 105_000, status: 'running',
   activeRunId: 'fixture-follow-up', activityRunStatus: 'running', activityRunStartedMs: start + 103_000 }];
