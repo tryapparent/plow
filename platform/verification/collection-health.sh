@@ -6,7 +6,7 @@ PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-collection-health-XXXXXX)
 printf 'Collection health evidence: %s\n' "$PLOW_LGTM_WORKDIR"
 job=${PLOW_LGTM_WORKDIR##*-}
 compose() {
-  docker compose -p "plow-collection-health-${job,,}" -f infra/lgtm/compose.yaml -f "$PLOW_LGTM_WORKDIR/compose.yaml" "$@"
+  docker compose -p "plow-collection-health-${job,,}" -f platform/legacy/compose.yaml -f "$PLOW_LGTM_WORKDIR/compose.yaml" "$@"
 }
 cleanup() {
   status=$?
@@ -157,7 +157,7 @@ jq -S '[.results.A.frames[]] | map(del(.schema.meta.stats)) | sort_by(.data.valu
 jq -S '[.results.A.frames[]] | map(del(.schema.meta.stats)) | sort_by(.data.values[1][0])' "$PLOW_LGTM_WORKDIR/replay.json" | diff -u "$PLOW_LGTM_WORKDIR/snapshot.json" -
 bash dashboard/enablement/verify.sh --mcp-probe "$PLOW_LGTM_WORKDIR/query.json" "$PLOW_LGTM_WORKDIR/replay.json" \
   "$PLOW_LGTM_WORKDIR/mcp.json" --ignore-query-stats -p "plow-collection-health-${job,,}" \
-  -f infra/lgtm/compose.yaml -f "$PLOW_LGTM_WORKDIR/compose.yaml"
+  -f platform/legacy/compose.yaml -f "$PLOW_LGTM_WORKDIR/compose.yaml"
 rm "$PLOW_MCP_TOKEN_FILE"
 
 send_span() {
