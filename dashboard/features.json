@@ -60,7 +60,7 @@
     {
       "id": "etl-overview",
       "name": "Plow overview",
-      "entryPoint": "Open Plow overview and follow the panel link for operation details.",
+      "entryPoint": "Open Plow overview at the default Last 24 hours and adjust the range to inspect provider-share history. Open Activity for linked CI steps or Runtime ranking for invocation detail.",
       "expectedResult": "See provider run share over time, separate provider, command, CI and tool groups in the runtime treemap, and the latest observed thread phases. The table opens the same publication.",
       "verification": "dashboard/README.md#verify-the-overview"
     },

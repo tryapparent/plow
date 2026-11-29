@@ -1,7 +1,7 @@
 overview_query() {
-  local uid=$1 panel=$2 name=$3 snapshot=${4-63} category=${5:-}
-  jq -ce --argjson panel "$panel" --arg snapshot "'$snapshot'" --arg category "'$category'" '
-    {from:"now-7d",to:"now",queries:[.dashboard.panels[]|select(.id==$panel)|.targets[0]|
+  local uid=$1 panel=$2 name=$3 snapshot=${4-63} category=${5:-} from=${6:-now-7d}
+  jq -ce --argjson panel "$panel" --arg snapshot "'$snapshot'" --arg category "'$category'" --arg from "$from" '
+    {from:$from,to:"now",queries:[.dashboard.panels[]|select(.id==$panel)|.targets[0]|
     .rawSql |= (gsub("\\$\\{overview:sqlstring\\}"; $snapshot) | gsub("\\$\\{category:sqlstring\\}"; $category))]}
   ' "$job/$uid.json" > "$job/$name-request.json"
   api -H 'Content-Type: application/json' --data-binary @"$job/$name-request.json" "$origin/api/ds/query" > "$job/$name.json"
@@ -12,10 +12,18 @@ overview_query() {
 
 api "$origin/api/dashboards/uid/plow-overview" > "$job/plow-overview.json"
 api "$origin/api/dashboards/uid/plow-runtime-breakdown" > "$job/plow-runtime-breakdown.json"
-jq -e '.meta.provisioned and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")' "$job/plow-overview.json" > /dev/null
+jq -e '
+  .meta.provisioned and .dashboard.time == {from:"now-24h",to:"now"}
+  and .dashboard.timepicker.hidden == false
+  and any(.dashboard.links[]; .title == "Activity" and .keepTime)
+  and any(.dashboard.links[]; .title == "Runtime ranking")
+  and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
+' "$job/plow-overview.json" > /dev/null
 jq -e '.meta.provisioned and .meta.folderTitle == "Drill-downs"' "$job/plow-runtime-breakdown.json" > /dev/null
 
 overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] == [0.61,0.59,0.71,0.66,0.625,null,0.75]' > /dev/null
+overview_query plow-overview 11 overview-share-day 63 "" now-24h |
+  jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
 overview_query plow-overview 12 overview-runtime | jq -e '
   .Category == ["CI","CI","Command execution","Provider run","Tool activity"]
   and .Path == ["Job execution","Job queue","Commands","Run time","Tool call"]
