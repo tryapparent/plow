@@ -2,15 +2,6 @@ x-postgres-tools: &postgres-tools
   file: load/enablement/deploy/postgres.compose.yaml
   service: postgres-tools
 
-x-capture: &capture
-  image: plow-self-host-capture:local
-  pull_policy: build
-  build:
-    context: .
-    dockerfile: extract/readers/Dockerfile
-    target: capture
-  restart: unless-stopped
-
 services:
   loki:
     ports: !override []
@@ -133,8 +124,14 @@ services:
         condition: service_completed_successfully
 
   codex-live:
-    <<: *capture
+    image: plow-self-host-capture:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: extract/readers/Dockerfile
+      target: capture
     profiles: [codex]
+    restart: unless-stopped
     command: [node, extract/readers/fixture.ts, --capture, live]
     environment:
       PLOW_CAPTURE_SCOPE: ${PLOW_CODEX_SCOPE:-codex-local}
