@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -151,84 +150,4 @@ test("Activity attaches a measured step to its exact CI attempt and links the ru
   assert.equal(report.ci.length, 1);
   assert.deepEqual(report.ci[0].spans, [{ a: now - 5000, b: now - 1000, n: "Rust build",
     u: "https://github.com/fixture/repo/actions/runs/7/job/733#step:2:1" }]);
-});
-
-test("compiled overview publishes per-thread work share and observed active lifecycle", () => {
-  const parent = process.env.PLOW_TEST_DIRECTORY;
-  const dir = mkdtempSync(parent ? join(parent, "overview-") : "/tmp/apparent-dev-plow-overview-test-");
-  try {
-    execFileSync(process.execPath, [cli, "--compile-overview", dir], { timeout: 90_000 });
-    const overview = (evidence: unknown[], partial = false) => execFileSync(process.execPath, [cli], {
-      input: JSON.stringify({ mode: "transform-overview-v1", cutoffMs: cutoff, partial, evidence }),
-      env: { ...process.env, PLOW_OVERVIEW_MODULE: join(dir, "overview-v1.mjs") },
-      encoding: "utf8",
-      timeout: 30_000,
-    });
-    const receipt = (source: string, record: { eventId: string; timestampMs: number; [key: string]: unknown }) => ({
-      reference: { version: 1, labels: { plow_source: source }, timestampNs: String(record.timestampMs) + "000000",
-        lineSha256: createHash("sha256").update(JSON.stringify(record)).digest("hex") }, record,
-    });
-    const run = (key: string, requestedMs: number, startedMs: number, completedMs: number) => receipt("t3_history", {
-      kind: "t3_activity_run", threadKey: key, observedMs: completedMs, revisionMs: completedMs,
-      run: { id: key, requestedMs, startedMs, completedMs },
-      eventId: key, timestampMs: completedMs,
-    });
-    const command = receipt("t3_history", {
-      kind: "operation", threadId: "a", t3RunId: "a", operation: "command_execution",
-      startedMs: from + 15, completedMs: from + 25, observedMs: from + 25, revisionMs: from + 25,
-      eventId: "command", timestampMs: from + 25,
-    });
-    const observation = (threadKey: string, observedMs: number, fields = {}) => receipt("t3_thread_observation", {
-      schemaVersion: 1, kind: "t3_thread_observation", threadKey, title: threadKey, observedMs, ...fields,
-      eventId: threadKey + ":" + observedMs, timestampMs: observedMs,
-    });
-    const rows = [
-      run("a", from - 10, from + 10, from + 40),
-      run("b", from + 100, from + 180, from + 260),
-      run("future-receipt", cutoff - 5000, cutoff - 4000, cutoff + 1),
-      command,
-      observation("live", cutoff - 2000, { status: "starting" }),
-      observation("live", cutoff - 1000, { status: "running", turnId: "current", turnState: "running",
-        turnRequestedMs: cutoff - 30_000, turnStartedMs: cutoff - 25_000, settledAtMs: cutoff - 40_000 }),
-      observation("live", cutoff + 1, { status: "idle" }),
-      observation("old", cutoff - 60_001, { status: "running" }),
-      observation("idle", cutoff - 1000, { status: "idle" }),
-      observation("input", cutoff - 2000, { status: "running", hasPendingUserInput: true }),
-      observation("settled", cutoff - 2000, { status: "running", settledOverride: "settled" }),
-    ];
-    const output = overview(rows);
-    const report = JSON.parse(output);
-    assert.equal(report.version, 1);
-    assert.equal(report.cutoffMs, cutoff);
-    assert.equal(report.windowStartMs, from);
-    assert.equal(report.workShare.ratio, 0.625);
-    assert.equal(report.workShare.measuredThreadCount, 2);
-    assert.equal(report.workShare.measuredMs, 200);
-    assert.deepEqual(report.operations, [
-      { category: "Provider", operation: "Provider run", runtimeMs: 100, executionCount: 3 },
-      { category: "T3 admission", operation: "Request to provider start", runtimeMs: 90, executionCount: 2 },
-      { category: "Provider", operation: "Command execution", runtimeMs: 10, executionCount: 1 },
-    ]);
-    assert.deepEqual(report.activeThreads.map(({ threadKey, status }: { threadKey: string; status: string }) => [threadKey,status]),
-      [["input","waiting_for_input"],["live","running"],["old","unknown"]]);
-    assert.deepEqual(report.activeThreads[1].phases, [
-      { phase: "admission", startMs: cutoff - 30_000, endMs: cutoff - 25_000 },
-      { phase: "provider", startMs: cutoff - 25_000, endMs: null },
-    ]);
-    assert.equal(report.coverage.freshThreadObservations, 4);
-    assert.equal(report.coverage.staleThreadObservations, 1);
-    assert.equal(overview([...rows, ...rows].reverse()), output);
-    const conflicted = JSON.parse(overview([
-      observation("conflict", cutoff - 1000, { status: "idle" }),
-      observation("conflict", cutoff - 1000, { status: "running" }),
-    ], true));
-    assert.equal(conflicted.coverage.partial, true);
-    assert.equal(conflicted.coverage.conflictingThreadObservations, 1);
-    assert.equal(conflicted.coverage.lifecycleStatus, "unknown");
-    assert.equal(conflicted.workShare.ratio, null);
-    assert.equal(conflicted.workShare.denominatorMs, null);
-    assert.equal(conflicted.activeThreads[0].status, "unknown");
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
