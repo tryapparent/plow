@@ -56,6 +56,13 @@
       "entryPoint": "Run the scheduled Thread Details publication.",
       "expectedResult": "T3 activity, reviewed command inputs, trigger metadata and CI links, GitHub Actions intervals and Codex receipts reach Transform in UTC-hour batches with separate scan budgets and coverage.",
       "verification": "dashboard/enablement/verification.json"
+    },
+    {
+      "id": "github-pr-merge-readback",
+      "name": "Bounded GitHub merge evidence read",
+      "entryPoint": "Read a bounded Loki time range through Extract’s merge evidence interface.",
+      "expectedResult": "Read merged GitHub PR evidence and report a partial scan without scanning unrelated Actions jobs.",
+      "verification": "platform/enablement/verification.json"
     }
   ]
 }

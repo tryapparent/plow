@@ -178,6 +178,12 @@ export function readOverview(input: Window & { threadObservationStartNs: string 
   return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit, ciJobSelection);
 }
 
+export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
+  return readEvidence(input, endpoint,
+    '{plow_source="github_history"} | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
+    overviewPageLimit);
+}
+
 export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoint) {
   const [start, end] = interval(input);
   const hour = 3_600_000_000_000n;
