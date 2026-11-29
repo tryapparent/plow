@@ -18,10 +18,14 @@ jq -e '
   and any(.dashboard.links[]; .title == "Plow health")
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
+  and ([.dashboard.panels[] | [.id, .gridPos.x, .gridPos.y]] ==
+    [[10,0,0],[11,0,4],[12,8,4],[15,0,14],[13,9,14],[14,0,23]])
   and (.dashboard.panels as $panels |
     ($panels[] | select(.id == 13)) as $timeline |
     ($panels[] | select(.id == 15)) as $share |
-    $share.datasource.uid == "-- Dashboard --" and $share.targets[0].panelId == $timeline.id
+    $timeline.timeFrom == null and $timeline.timeShift == null
+    and $share.timeFrom == null and $share.timeShift == null
+    and $share.datasource.uid == "-- Dashboard --" and $share.targets[0].panelId == $timeline.id
     and $share.targets[0].withTransforms == false
     and $share.options.xField == "Phase" and $share.options.colorByField == "Phase"
     and ($timeline.fieldConfig.defaults.mappings ==

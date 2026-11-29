@@ -10,3 +10,14 @@ datasources:
       httpHeaderName1: X-Scope-OrgID
     secureJsonData:
       httpHeaderValue1: plow-collection-health
+  - name: Plow Source Evidence
+    uid: plow-source-evidence
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      httpHeaderName1: X-Scope-OrgID
+      timeout: 15
+    secureJsonData:
+      httpHeaderValue1: plow-fixture

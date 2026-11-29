@@ -25,15 +25,15 @@
     {
       "id": "etl-overview",
       "name": "Plow overview",
-      "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect provider-share history. Open Runtime ranking for invocation detail.",
-      "expectedResult": "Compare active-thread phase percentages with their matching colors and intervals in the timeline. See provider run share over time, 24-hour measured runtime with command categories and CI job phases inside the treemap, and an inline command ranking with invocation links.",
+      "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect provider-share history and active-thread phases. Open Runtime ranking for invocation detail.",
+      "expectedResult": "See provider run share over time and 24-hour measured runtime with command categories and CI job phases in the first row. Compare active-thread phase percentages with their matching colors and timeline intervals for the dashboard's selected time range in the second row. Use the inline command ranking below to open invocations.",
       "verification": "dashboard/README.md#verify-the-overview"
     },
     {
       "id": "pipeline-health",
       "name": "Plow health",
       "entryPoint": "Open Plow health from the overview.",
-      "expectedResult": "See the latest collector reports per lane and the freshness, coverage and publication clocks of the prepared overview and runtime ranking.",
+      "expectedResult": "See the latest collector reports per lane, total indexed evidence counts as bars and per-source counts as lines over the selected time range, and the freshness, coverage and publication clocks of the prepared overview and runtime ranking.",
       "verification": "dashboard/README.md#plow-health"
     },
     {

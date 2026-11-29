@@ -33,7 +33,8 @@ COPY dashboard/deploy/postgres.yaml /opt/plow/provisioning/datasources/plow-etl.
 COPY dashboard/deploy/collection-status.yaml /opt/plow/provisioning/datasources/status.yaml
 COPY dashboard/deploy/retired-datasources.yaml /opt/plow/provisioning/datasources/retired.yaml
 COPY dashboard/deploy/thread-trace.yaml /opt/plow/provisioning/datasources/thread-trace.yaml
-ENV GF_PATHS_PLUGINS=/opt/plow/plugins
+ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
+    GF_SECURITY_DATA_SOURCE_PROXY_WHITELIST=tempo:3200
 
 USER root
 RUN node --input-type=module <<'JS'
