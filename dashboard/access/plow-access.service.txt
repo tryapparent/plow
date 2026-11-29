@@ -4,7 +4,7 @@ After=docker.service
 
 [Service]
 EnvironmentFile=%h/.config/plow-access/runtime.env
-WorkingDirectory=%h/.config/plow-access/current/infra/access
+WorkingDirectory=%h/.config/plow-access/current/dashboard/access
 ExecStart=/usr/bin/node gateway.mjs
 Restart=on-failure
 RestartSec=3

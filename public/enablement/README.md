@@ -23,7 +23,7 @@ docker compose --project-directory public -p plow-public \
   -f public/enablement/deploy/compose.yaml up -d --wait
 ```
 
-The default origin is `http://127.0.0.1:3032`, with the port configurable through `PLOW_SITE_PORT`. The existing Cloudflare Tunnel serves it at `https://plow.tryapparent.com`. Caddy mounts only the pages and assets, read-only. The tunnel credential stays in the existing host configuration. The protected Grafana routes have their [own delivery configuration](../../infra/access/README.md).
+The default origin is `http://127.0.0.1:3032`, with the port configurable through `PLOW_SITE_PORT`. The existing Cloudflare Tunnel serves it at `https://plow.tryapparent.com`. Caddy mounts only the pages and assets, read-only. The tunnel credential stays in the existing host configuration. The protected Grafana routes have their [own delivery configuration](../../dashboard/access/README.md).
 
 ## Verify
 

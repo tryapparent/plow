@@ -49,6 +49,13 @@
       "entryPoint": "Open Linked CI timeline in Activity and select a step.",
       "expectedResult": "See the measured GitHub step interval and open the runner log on GitHub.",
       "verification": "dashboard/enablement/verification.json"
+    },
+    {
+      "id": "private-viewer-access",
+      "name": "Private Grafana Viewer access",
+      "entryPoint": "Open the protected Grafana dashboard through the existing Access or Tailscale endpoint.",
+      "expectedResult": "An authorized Viewer can open dashboards and query read-only data. Requests without a valid identity are denied.",
+      "verification": "dashboard/access/README.md#verify-and-apply"
     }
   ]
 }
