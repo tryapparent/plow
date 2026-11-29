@@ -47,6 +47,12 @@
         "jq",
         "openssl"
       ]
+    },
+    {
+      "name": "Plow health from source reports and PostgreSQL publications",
+      "command": "bash dashboard/enablement/verify.sh",
+      "evidence": "Viewer sees both output rows and the distinct cutoff, publication, freshness and coverage fields for recent, stale and missing fixtures. In protected Grafana, open Plow health from the overview, inspect the source lanes and follow the link for Collection Health details.",
+      "fixture": "dashboard/README.md#plow-health"
     }
   ]
 }

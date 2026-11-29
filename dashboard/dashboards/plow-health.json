@@ -1,0 +1,385 @@
+{
+  "editable": false,
+  "schemaVersion": 42,
+  "timezone": "utc",
+  "uid": "plow-health",
+  "title": "Plow health",
+  "tags": [
+    "plow",
+    "health"
+  ],
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Plow overview",
+      "url": "d/plow-overview/plow-overview",
+      "keepTime": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 2,
+      "type": "marcusolsson-dynamictext-panel",
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Health</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-heading--field { background-image: linear-gradient(90deg, #1A130D 0%, #1A130Ded 30%, #1A130D52 61%, #1A130D00 85%), url('public/build/plow-brand/field.jpg'); background-size: cover; background-position: right 86%; }"
+      },
+      "transparent": true
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Extract · Source reports",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "plow-collection-status"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "plow-collection-status"
+          },
+          "expr": "topk by (collector, scope, lane) (1, max_over_time({plow_source=\"collector_health\"} | json collector, scope, lane, status, observedMs, lastSuccessMs, newestSourceMs, oldestScannedMs, scannedUnits, eligibleUnits, ingestedRecords, unit, gapCode | label_format lastSuccessMs=`{{ default \"Unknown\" .lastSuccessMs }}`, newestSourceMs=`{{ default \"Unknown\" .newestSourceMs }}`, oldestScannedMs=`{{ default \"Unknown\" .oldestScannedMs }}`, scannedUnits=`{{ default \"Unknown\" .scannedUnits }}`, eligibleUnits=`{{ default \"Unknown\" .eligibleUnits }}`, ingestedRecords=`{{ default \"Unknown\" .ingestedRecords }}` | unwrap observedMs | __error__=\"\" [$__range]) by (collector, scope, lane, status, lastSuccessMs, newestSourceMs, oldestScannedMs, scannedUnits, eligibleUnits, ingestedRecords, unit, gapCode))",
+          "queryType": "instant",
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "oldestScannedMs": true,
+              "scannedUnits": true,
+              "eligibleUnits": true,
+              "unit": true,
+              "gapCode": true,
+              "newestSourceMs": true
+            },
+            "indexByName": {
+              "collector": 0,
+              "scope": 1,
+              "lane": 2,
+              "status": 3,
+              "Value #A": 4,
+              "lastSuccessMs": 5,
+              "ingestedRecords": 6
+            },
+            "renameByName": {
+              "collector": "Collector",
+              "scope": "Scope",
+              "lane": "Lane",
+              "status": "Status",
+              "Value #A": "Report age",
+              "lastSuccessMs": "Last read",
+              "ingestedRecords": "Records ingested"
+            }
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "Last read",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "Records ingested",
+                "destinationType": "number"
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Collector",
+            "desc": false
+          },
+          {
+            "displayName": "Scope",
+            "desc": false
+          },
+          {
+            "displayName": "Lane",
+            "desc": false
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown",
+          "custom": {
+            "minWidth": 72
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Collector"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "t3": {
+                        "text": "T3"
+                      },
+                      "codex_history": {
+                        "text": "Codex history"
+                      },
+                      "github": {
+                        "text": "GitHub"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Scope"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Lane"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 76
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "live": {
+                        "text": "Live"
+                      },
+                      "backfill": {
+                        "text": "Backfill"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "working": {
+                        "text": "Working"
+                      },
+                      "idle": {
+                        "text": "Idle"
+                      },
+                      "retrying": {
+                        "text": "Retrying"
+                      },
+                      "blocked": {
+                        "text": "Blocked"
+                      },
+                      "complete": {
+                        "text": "Complete"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Report age"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              },
+              {
+                "id": "custom.width",
+                "value": 125
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last read"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:YYYY-MM-DD HH:mm:ss"
+              },
+              {
+                "id": "custom.width",
+                "value": 155
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Latest report in the selected time range for each collector, scope and lane. An absent lane has no observed report in that range. Open Collection Health for progress, retry history and exporter metrics.",
+      "links": [
+        {
+          "title": "Collection Health details",
+          "url": "d/plow-collection-health/collection-health"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Transform → Load · Published outputs",
+      "description": "Latest prepared outputs available in PostgreSQL. Source cutoff shows the end of the input window. Published shows when Load stored the result. Freshness uses the configured cutoff threshold, which defaults to 15 minutes.",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH outputs AS (\n  SELECT 1 AS ordering, 'Overview' AS output, snapshot_id, cutoff_ms, published_at, coverage\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.latest_overview ON true\n  UNION ALL\n  SELECT 2, 'Runtime ranking', snapshot_id, cutoff_ms, published_at, coverage\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.latest_snapshot ON true\n)\nSELECT output AS \"Output\",\n       CASE WHEN snapshot_id IS NULL THEN 'No publication'\n            WHEN to_timestamp(cutoff_ms / 1000.0) <\n                 now() - make_interval(mins => coalesce(nullif(current_setting('plow.stale_after_minutes', true), ''), '15')::int)\n              THEN 'Stale'\n            ELSE 'Recent'\n       END AS \"Freshness\",\n       CASE coverage->>'partial' WHEN 'true' THEN 'Partial'\n                                 WHEN 'false' THEN 'Complete'\n                                 ELSE 'Unknown'\n       END AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\",\n       published_at AS \"Published\",\n       snapshot_id::text AS \"Snapshot\"\nFROM outputs ORDER BY ordering"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—",
+          "custom": {
+            "minWidth": 85
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source cutoff"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Published"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              }
+            ]
+          }
+        ]
+      },
+      "links": [
+        {
+          "title": "Open runtime ranking",
+          "url": "d/plow-runtime-ranking/runtime-ranking"
+        }
+      ]
+    }
+  ]
+}

@@ -63,6 +63,13 @@
       "entryPoint": "Open Plow overview and follow the panel link for operation details.",
       "expectedResult": "See measured agent work share over time, runtime by category and operation, and observed phases for currently active threads.",
       "verification": "dashboard/README.md#verify-the-overview"
+    },
+    {
+      "id": "pipeline-health",
+      "name": "Plow health",
+      "entryPoint": "Open Plow health from the overview.",
+      "expectedResult": "See the latest collector reports per lane and the freshness, coverage and publication clocks of the prepared overview and runtime ranking.",
+      "verification": "dashboard/README.md#plow-health"
     }
   ]
 }

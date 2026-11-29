@@ -142,3 +142,17 @@ query source reapplied | jq -e '[.Field,.Value] | transpose | any(.[0] == "Sourc
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
 
 source dashboard/enablement/overview-proof.sh
+
+api "$origin/api/dashboards/uid/plow-health" > "$job/plow-health.json"
+jq -e '.meta.provisioned and any(.dashboard.panels[]; .datasource.uid == "plow-collection-status")' "$job/plow-health.json" > /dev/null
+overview_query plow-health 16 health-recent | jq -e '
+  .Output == ["Overview","Runtime ranking"] and .Freshness == ["Recent","Recent"]
+  and .Coverage == ["Partial","Complete"] and .Snapshot == ["63","42"]
+  and all(.["Source cutoff"][]; type == "number") and all(.Published[]; type == "number")
+' > /dev/null
+sql -c 'DELETE FROM plow_read.snapshots WHERE snapshot_id = 42; DELETE FROM plow_read.overview_snapshots' > /dev/null
+overview_query plow-health 16 health-missing-and-stale | jq -e '
+  .Freshness == ["No publication","Stale"] and .Coverage == ["Unknown","Partial"]
+  and .Snapshot == [null,"41"] and .["Source cutoff"][0] == null and .Published[0] == null
+' > /dev/null
+printf 'Grafana Viewer matched recent, missing and stale pipeline publications.\n'

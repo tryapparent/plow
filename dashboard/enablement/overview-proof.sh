@@ -29,7 +29,7 @@ overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
   .Operation == ["Shell work","Hosted execution","Editing","Unmeasured operation"]
   and .Runtime == [2880000,2160000,720000,null] and .Executions == [6,2,3,1]
 ' > /dev/null
-overview_query plow-overview 10 overview-cutoff | jq -e '.cutoff | length == 1 and all(endswith(" UTC"))' > /dev/null
+overview_query plow-overview 10 overview-cutoff | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Partial coverage"))' > /dev/null
 overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
   .["Status at cutoff"] == ["running","waiting_for_approval","unknown"]
   and (.["Observed at"] | length == 3) and (.["Overview cutoff"] | unique | length == 1)
