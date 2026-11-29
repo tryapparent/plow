@@ -40,7 +40,7 @@
       "id": "agent-activity-overview",
       "name": "Agent work share and active thread phases",
       "entryPoint": "Publish a Transform overview snapshot from bounded T3 activity and version 2 stock shell observations.",
-      "expectedResult": "Read provider run share, measured command, tool and CI job minutes, and active threads with observed phase clocks.",
+      "expectedResult": "Read provider run share, measured command and tool minutes and CI job phases by collected job name, and active threads with observed phase clocks.",
       "verification": "transform/enablement/verification.json"
     }
   ]

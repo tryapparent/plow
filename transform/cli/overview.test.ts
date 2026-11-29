@@ -37,7 +37,7 @@ test("compiled overview publishes per-thread work share and observed active life
     });
     const ciJob = receipt("github_history", {
       kind: "github_actions_job", eventId: "ci-job", repository: "fixture/repo",
-      runId: "123", attempt: "1", jobId: "456", conclusion: "success",
+      runId: "123", attempt: "1", jobId: "456", conclusion: "success", jobName: "verify",
       createdMs: from + 25, startedMs: from + 35, completedMs: from + 75,
       timestampMs: from + 75, observedMs: from + 100,
     });
@@ -77,7 +77,7 @@ test("compiled overview publishes per-thread work share and observed active life
     ];
     const output = overview(rows);
     const report = JSON.parse(output);
-    assert.equal(report.version, 2);
+    assert.equal(report.version, 3);
     assert.equal(report.cutoffMs, cutoff);
     assert.equal(report.windowStartMs, from);
     assert.equal(report.workShare.ratio, 0.5);
@@ -86,8 +86,8 @@ test("compiled overview publishes per-thread work share and observed active life
     assert.deepEqual(report.operations, [
       { category: "Provider run", operation: "Provider run", runtimeMs: 100, executionCount: 3 },
       { category: "T3 admission", operation: "Request to provider start", runtimeMs: 90, executionCount: 2 },
-      { category: "CI", operation: "Job execution", runtimeMs: 40, executionCount: 1 },
-      { category: "CI", operation: "Job queue", runtimeMs: 10, executionCount: 1 },
+      { category: "CI", operation: "verify · Job execution", runtimeMs: 40, executionCount: 1 },
+      { category: "CI", operation: "verify · Job queue", runtimeMs: 10, executionCount: 1 },
       { category: "Command execution", operation: "Command execution", runtimeMs: 10, executionCount: 1 },
     ]);
     assert.deepEqual(report.activeThreads.map(({ threadKey, status }: { threadKey: string; status: string }) => [threadKey,status]),

@@ -90,24 +90,29 @@ def step_lane(+repo: String, +run: String, attempt: String, +job: String, +numbe
   +spans = S.clip(S.span(start,end,"CI",operation,url,[]),lo,hi)
   Bool.pick(List<&2,S.Thread>,List.is_empty(&2,S.Span,spans),tail,S.Thread{id,spans} <> tail)
 
-def lane(record: S.Evidence, +lo: Nat, +hi: Nat, +tail: List<&2,S.Thread>) -> List<&2,S.Thread>:
+def lane(record: S.Evidence, +lo: Nat, +hi: Nat, named: Bool, +tail: List<&2,S.Thread>) -> List<&2,S.Thread>:
   match record:
     case S.Evidence{_,"github_actions_step",_,_,run,program,action,status,_,_,_,number,start,end,repo,attempt,_,job}:
       step_lane(repo,run,attempt,job,number,program,action,status,start,end,lo,hi,tail)
-    case S.Evidence{_,kind,_,_,run,_,_,+status,_,_,_,created,+start,end,repo,attempt,job_sha,job}:
+    case S.Evidence{_,kind,_,_,run,_,+name,+status,_,_,_,created,+start,end,repo,attempt,job_sha,job}:
       +attempt_lane = String.eq(kind,"github_actions_attempt")
       +label = Bool.pick(String,attempt_lane,"Attempt",String.concat(["Job ",job]))
       +id = String.concat([label," · ",repo," #",run,"/",attempt])
       +execute = Bool.pick(String,attempt_lane,"Attempt elapsed",
         Bool.pick(String,Bool.or(String.eq(status,"failure"),String.eq(status,"timed_out")),"Job failed","Job execution"))
       +queue = Bool.pick(String,attempt_lane,"Attempt queue","Job queue")
-      +spans = S.clip(S.span(created,start,"CI",queue,"",S.span(start,end,"CI",execute,"",[])),lo,hi)
+      +prefix = Bool.pick(String,Bool.and(named,Bool.not(String.is_empty(name))),String.append(name," · "),"")
+      +spans = S.clip(S.span(created,start,"CI",String.append(prefix,queue),"",
+        S.span(start,end,"CI",String.append(prefix,execute),"",[])),lo,hi)
       Bool.pick(List<&2,S.Thread>,Nat.is_gt(List.length(&2,S.Span,spans),0n),S.Thread{id,spans} <> tail,tail)
 
-def lanes(rows: List<&2,S.Evidence>, +from: Nat,+to: Nat, result: List<&2,S.Thread>) -> List<&2,S.Thread>:
+def lanes(rows: List<&2,S.Evidence>, +from: Nat,+to: Nat, +named: Bool, result: List<&2,S.Thread>) -> List<&2,S.Thread>:
   match rows:
     case []: List.reverse(&2,S.Thread,result)
-    case head <> rest: lanes(rest,from,to,lane(head,from,to,result))
+    case head <> rest: lanes(rest,from,to,named,lane(head,from,to,named,result))
 
 def timeline(rows: List<&2,S.Evidence>, from: Nat,to: Nat) -> List<&2,S.Thread>:
-  lanes(rows,from,to,[])
+  lanes(rows,from,to,False{},[])
+
+def overview_jobs(rows: List<&2,S.Evidence>, from: Nat,to: Nat) -> List<&2,S.Thread>:
+  lanes(rows,from,to,True{},[])
