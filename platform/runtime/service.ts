@@ -1,9 +1,11 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readOverview, validReference } from "../../extract/loki.ts";
-import { publish, transform } from "./stages.ts";
+import { read, readOverview, readThreadTraces, validReference } from "../../extract/loki.ts";
+import { publish, transform, transformThreadTraces } from "./stages.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
+const threadWindowMs = 2 * dayMs;
+const threadLookbackMs = 3 * 60 * 60 * 1000;
 const overviewLookbackMs = 60 * 60 * 1000;
 const nanosPerMilli = 1_000_000n;
 const retry = { initialRetryInterval: 1_000, maxRetryInterval: 30_000, maxRetryDuration: 5 * 60 * 1000 };
@@ -79,7 +81,24 @@ const overview = restate.service({
   },
 });
 
-function rollingSchedule(name: string, send: (ctx: restate.ObjectContext, cutoffMs: number) => void) {
+const threadTraces = restate.service({
+  name: "PlowThreadTraces",
+  handlers: {
+    async roll(ctx: restate.Context, input: { cutoffMs: number }) {
+      const cutoff = milliseconds(input?.cutoffMs);
+      if (cutoff < threadWindowMs + threadLookbackMs) throw new restate.TerminalError("Cutoff precedes the thread trace window", { errorCode: 400 });
+      const start = cutoff - threadWindowMs;
+      const observed = await ctx.date.now();
+      const prepared = await ctx.run("prepare-thread-traces", async () => {
+        const evidence = await readThreadTraces(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint);
+        return transformThreadTraces(cutoff, start, observed, evidence);
+      }, retry);
+      return ctx.run("publish-thread-traces", () => publish("publish-thread-traces", prepared), retry);
+    },
+  },
+});
+
+function rollingSchedule(name: string, send: (ctx: restate.ObjectContext, cutoffMs: number) => void, period = intervalMs) {
   return restate.object({
     name,
     handlers: {
@@ -92,11 +111,11 @@ function rollingSchedule(name: string, send: (ctx: restate.ObjectContext, cutoff
       },
       async tick(ctx: restate.ObjectContext) {
         const now = await ctx.date.now();
-        const cutoffMs = Math.floor(now / intervalMs) * intervalMs;
+        const cutoffMs = Math.floor(now / period) * period;
         send(ctx, cutoffMs);
         ctx.genericSend({
           service: name, method: "tick", key: ctx.key, parameter: {},
-          delay: cutoffMs + intervalMs - now, idempotencyKey: `tick-v1-${cutoffMs + intervalMs}`,
+          delay: cutoffMs + period - now, idempotencyKey: `tick-v1-${cutoffMs + period}`,
         });
       },
     },
@@ -110,7 +129,12 @@ const overviewSchedule = rollingSchedule("PlowOverviewSchedule", (ctx, cutoffMs)
   ctx.serviceSendClient(overview).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
 });
 
+const threadTraceSchedule = rollingSchedule("PlowThreadTraceSchedule", (ctx, cutoffMs) => {
+  ctx.serviceSendClient(threadTraces).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
+}, 3 * intervalMs);
+
 await Promise.all([
   restate.serve({ port: 9080, services: [etl, schedule] }),
   restate.serve({ port: 9081, services: [overview, overviewSchedule] }),
+  restate.serve({ port: 9082, services: [threadTraces, threadTraceSchedule] }),
 ]);

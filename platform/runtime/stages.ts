@@ -28,7 +28,12 @@ export function transform(cutoffMs: number, result: { evidence: unknown[]; parti
   });
 }
 
-export function publish(operation: "upsert" | "publish" | "publish-overview", prepared: unknown) {
+export function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
+    result: { evidence: unknown[]; partial: boolean; t3Partial: boolean; ciPartial: boolean }) {
+  return stage(["transform/cli/main.ts"], { mode: "transform-thread-traces", cutoffMs, windowStartMs, observedMs, ...result });
+}
+
+export function publish(operation: "upsert" | "publish" | "publish-overview" | "publish-thread-traces", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }
