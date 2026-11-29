@@ -16,7 +16,7 @@ def select_scope(+scope: String, +rest: Suites) -> Suites:
     case Selected{+directories}:
       Bool.pick(Suites, String.eq(scope, "hooks"), Selected{".githooks" <> directories},
         Bool.pick(Suites, Bool.or(String.eq(scope, "extract"), String.eq(scope, "collect")),
-          Selected{"extract/readers" <> "extract/harness" <> directories},
+          Selected{"extract" <> directories},
           Bool.pick(Suites, Bool.or(String.eq(scope, "transform"), String.eq(scope, "analyze")), Selected{"transform" <> directories}, Invalid{})))
 
 def collect_suites(scopes: List<&2, String>) -> Suites:
