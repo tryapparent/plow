@@ -204,3 +204,17 @@ def from_runs(runs: List<&2, Evidence>, +ops: List<&2, Evidence>, +frontier: Nat
 
 def thread(+id: String, runs: List<&2, Evidence>, ops: List<&2, Evidence>, from: Nat, to: Nat) -> Thread:
   Thread{id, disjoint(clip(from_runs(List.sort(~Evidence,~run_before,runs),ops,0n,0n),from,to))}
+
+def operation_query(limit: Nat) -> String:
+  +number : String = "(?:0|[1-9][0-9]{0,14})"
+  +nullable = String.concat(["(?:null|",number,")"])
+  String.concat([
+    " | drop plow_prefix, plow_seen, plow_suffix",
+    " | regexp `^(?P<plow_prefix>\\{\"kind\":\"operation\",\"eventId\":\"[A-Za-z0-9_:%-]+\",",
+    "\"threadId\":\"[A-Za-z0-9_:%-]+\",\"t3RunId\":\"[A-Za-z0-9_:%-]+\",",
+    "\"operation\":\"command_execution\",\"timestampMs\":",number,",\"revisionMs\":",number,"),",
+    "\"observedMs\":(?P<plow_seen>",number,")(?P<plow_suffix>,\"startedMs\":",nullable,
+    ",\"completedMs\":",nullable,"\\})$`",
+    " | plow_seen=\"\" or plow_seen <= ",Nat.show(limit),
+    " | line_format `{{ if .plow_seen }}{{.plow_prefix}}{{.plow_suffix}}{{ else }}{{ __line__ }}{{ end }}`",
+    " | drop plow_prefix, plow_seen, plow_suffix"])

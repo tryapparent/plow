@@ -61,7 +61,7 @@
       "id": "etl-overview",
       "name": "Plow overview",
       "entryPoint": "Open Plow overview at the default Last 24 hours and adjust the range to inspect provider-share history. Open Activity for linked CI steps or Runtime ranking for invocation detail.",
-      "expectedResult": "Compare active-thread phase percentages with their matching colors and intervals in the timeline. See provider run share over time, 24-hour measured runtime by category, and an inline command ranking with invocation links.",
+      "expectedResult": "Compare active-thread phase percentages with their matching colors and intervals in the timeline. See provider run share over time, 24-hour measured runtime with command categories and CI job phases inside the treemap, and an inline command ranking with invocation links.",
       "verification": "dashboard/README.md#verify-the-overview"
     },
     {
@@ -70,6 +70,13 @@
       "entryPoint": "Open Plow health from the overview.",
       "expectedResult": "See the latest collector reports per lane and the freshness, coverage and publication clocks of the prepared overview and runtime ranking.",
       "verification": "dashboard/README.md#plow-health"
+    },
+    {
+      "id": "thread-details",
+      "name": "Thread details in Tempo",
+      "entryPoint": "Open a thread from Overview or Activity → Exact run drilldown and select Open thread waterfall.",
+      "expectedResult": "See command intervals and exactly linked CI attempts, jobs, and steps on one native Tempo time axis. Select a span to inspect its retained evidence.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }

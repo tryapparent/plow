@@ -3,6 +3,7 @@ import ./activity-spans.bend as S
 import ./activity-report.bend as R
 import ./activity-ci.bend as CI
 import ./activity-summary.bend as Summary
+import ./thread-trace.bend as Trace
 
 type Receipt is Data:
   Missing{}
@@ -22,18 +23,7 @@ type Activity is Data:
     buckets: List<&2, R.Bucket>, findings: List<&2, R.Issue>}
 
 def operation_query(limit: Nat) -> String:
-  +number : String = "(?:0|[1-9][0-9]{0,14})"
-  +nullable = String.concat(["(?:null|",number,")"])
-  String.concat([
-    " | drop plow_prefix, plow_seen, plow_suffix",
-    " | regexp `^(?P<plow_prefix>\\{\"kind\":\"operation\",\"eventId\":\"[A-Za-z0-9_:%-]+\",",
-    "\"threadId\":\"[A-Za-z0-9_:%-]+\",\"t3RunId\":\"[A-Za-z0-9_:%-]+\",",
-    "\"operation\":\"command_execution\",\"timestampMs\":",number,",\"revisionMs\":",number,"),",
-    "\"observedMs\":(?P<plow_seen>",number,")(?P<plow_suffix>,\"startedMs\":",nullable,
-    ",\"completedMs\":",nullable,"\\})$`",
-    " | plow_seen=\"\" or plow_seen <= ",Nat.show(limit),
-    " | line_format `{{ if .plow_seen }}{{.plow_prefix}}{{.plow_suffix}}{{ else }}{{ __line__ }}{{ end }}`",
-    " | drop plow_prefix, plow_seen, plow_suffix"])
+  S.operation_query(limit)
 
 type Overview is Data:
   Overview{from: Nat, cutoff: Nat, oldest: Nat, t3Coverage: String, codexCoverage: String,
@@ -264,3 +254,20 @@ def summaries(records: List<&2,S.Evidence>, +to: Nat, observed: Nat, +partial: B
 
 def activity_summary(items: List<&2,Summary.Snapshot>, period: String, to: Nat, partial: Bool) -> Summary.Selection:
   Summary.select(items,period,to,partial)
+
+def thread_trace_rows(indexed: Indexed, thread: String, from: Nat, to: Nat, partial: Bool, +ci_partial: Bool) -> Trace.ThreadTrace:
+  match indexed:
+    case Indexed{+rows,+conflicts}:
+      +incomplete = Bool.or(partial,Nat.is_gt(conflicts,0n))
+      +ci_gap = Bool.or(ci_partial,Nat.is_gt(conflicts,0n))
+      +attempts = classifiers(rows,"github_actions_attempt")
+      +links = S.concat(~S.Evidence,[classifiers(rows,"t3_ci_link"),classifiers(rows,"t3_pr_link")])
+      +ci = CI.join(S.concat(~S.Evidence,[attempts,classifiers(rows,"github_actions_job"),classifiers(rows,"github_actions_step")]),links,attempts)
+      +local = S.concat(~S.Evidence,[classifiers(rows,"run"),classifiers(rows,"operation")])
+      Trace.collect(S.concat(~S.Evidence,[local,Bool.pick(List<&2,S.Evidence>,ci_gap,[],ci)]),
+        thread,from,to,[],0n,incomplete,ci_gap)
+
+def thread_trace(records: List<&2,S.Evidence>, thread: String, from: Nat, +to: Nat, observed: Nat,
+    partial: Bool, ci_partial: Bool) -> Trace.ThreadTrace:
+  thread_trace_rows(selected(Map.values(&2,Receipt,index(records,to,observed,Map.new(&2,Receipt))),[],0n),
+    thread,from,to,partial,ci_partial)

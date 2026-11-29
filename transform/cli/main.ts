@@ -111,25 +111,24 @@ function nat(value: unknown): number {
 
 const field = (value: unknown) => typeof value === "string" && value.length <= 768 ? value : "";
 
-function evidence(source: string, value: unknown, traceBinding: boolean) {
+function evidence(source: string, value: unknown, view: unknown) {
   const row = object(value, "evidence record");
   const run = object(row.run ?? {}, "run");
   const kind = field(row.kind);
-  const wireKinds: Record<string, Record<string, string>> = {
-    t3: { t3_run: "run" },
-    t3_history: { t3_activity_run: "run", t3_coverage: "t3_coverage", operation: "operation",
-      t3_ci_link: "t3_ci_link", t3_pr_link: "t3_pr_link", confirmed_delay: "confirmed_delay" },
-    github_history: { github_pr: "github_pr", github_actions_attempt: "github_actions_attempt",
-      github_actions_job: "github_actions_job", github_actions_step: "github_actions_step", github_release: "github_release", github_coverage: "github_coverage" },
-    codex_history: { codex_coverage: "codex_coverage" },
+  const kinds: Record<string, string[]> = {
+    t3: ["t3_run"],
+    t3_history: ["t3_activity_run", "t3_coverage", "operation", "t3_ci_link", "t3_pr_link", "confirmed_delay"],
+    github_history: ["github_pr", "github_actions_attempt", "github_actions_job", "github_actions_step", "github_release", "github_coverage"],
+    codex_history: ["codex_coverage"],
   };
   return {
     $: "Evidence", source,
-    kind: Object.hasOwn(wireKinds[source] ?? {}, kind) ? wireKinds[source][kind] : "",
+    kind: kinds[source]?.includes?.(kind) ? (kind === "t3_run" || kind === "t3_activity_run" ? "run" : kind) : "",
     id: field(row.eventId ?? run.id),
     thread: field(row.threadKey ?? run.threadId ?? row.threadId),
     run: field(run.id ?? row.t3RunId ?? String(row.runId ?? "")), session: field(run.sessionId ?? row.sessionId ?? row.program),
-    group: field(traceBinding ? run.codexTurnId : row.operation ?? row.action ?? String(row.prNumber ?? "")),
+    group: field(view === "traceBinding" ? run.codexTurnId :
+      (view === "threadTrace" && kind === "github_actions_job" ? row.jobName : row.operation ?? row.action ?? String(row.prNumber ?? ""))),
     status: field(run.status ?? row.conclusion ?? row.status),
     stamp: nat(row.timestampMs ?? run.completedMs), seen: nat(row.observedMs),
     revision: nat(row.revisionMs ?? row.sourceUpdatedMs ?? row.updatedMs ?? row.observedMs),
@@ -142,8 +141,9 @@ function evidence(source: string, value: unknown, traceBinding: boolean) {
 }
 
 async function activity(request: Record<string, unknown>, module: string) {
+  const { view } = request;
   const { default: policy } = await import(pathToFileURL(module).href);
-  if (request.view === "operationQuery") {
+  if (view === "operationQuery") {
     process.stdout.write(JSON.stringify(policy.operation_query(nat(request.to))));
     return;
   }
@@ -155,7 +155,7 @@ async function activity(request: Record<string, unknown>, module: string) {
     if (!Array.isArray(lines)) throw Error("Expected a bounded list of source records");
     for (const line of lines) {
       try {
-        const head = evidence(source, JSON.parse(line), request.view === "traceBinding");
+        const head = evidence(source, JSON.parse(line), view);
         input = { $: "Con", head, tail: input };
       } catch {
         decodeGap = true;
@@ -163,18 +163,21 @@ async function activity(request: Record<string, unknown>, module: string) {
     }
   }
   const partial = request.partial === true || decodeGap;
-  const lookup = request.view === "lookup" || request.view === "traceBinding";
-  const summaries = request.view === "summaries";
+  const threadTrace = view === "threadTrace";
+  const lookup = view === "lookup" || view === "traceBinding";
+  const summaries = view === "summaries";
   const report = summaries
     ? policy.summaries(input, nat(request.to), nat(request.observedMs), partial)
+    : threadTrace
+    ? policy.thread_trace(input, string(request, "threadId"), nat(request.from), nat(request.to), nat(request.observedMs), partial, request.ciPartial === true || decodeGap)
     : lookup
     ? policy.lookup(input, nat(request.to), string(request, "runId"), partial)
     : policy.activity(input, string(request, "range"), nat(request.to), partial, string(request, "operation"));
-  const result = lookup || summaries || !decodeGap ? report : { ...report, decodeGap };
+  const result = lookup || summaries || threadTrace || !decodeGap ? report : { ...report, decodeGap };
   process.stdout.write(JSON.stringify(result, (_key, value) => {
-    if (_key === "turn" && request.view === "lookup") return undefined;
+    if (_key === "turn" && view === "lookup") return undefined;
     if (typeof value === "bigint") return Number(value);
-    if (request.view === "activity" && value?.$ === "Span") {
+    if (view === "activity" && value?.$ === "Span") {
       return { a: value.first, b: value.last, n: value.operation, u: value.category === "CI" ? value.run : undefined };
     }
     return serialize(_key, value);
@@ -295,7 +298,7 @@ async function main() {
   }
   if (mode !== undefined) throw Error("Expected --compile DIRECTORY or a JSON request on stdin");
   const request = object(JSON.parse(readFileSync(0, "utf8")), "request");
-  const range = typeof request.range === "string" || request.view === "summaries";
+  const range = typeof request.range === "string" || request.view === "summaries" || request.view === "threadTrace";
   const transform = request.mode === "transform-v1";
   const overview = request.mode === "transform-overview-v1";
   const configured = overview ? process.env.PLOW_OVERVIEW_MODULE : transform ? process.env.PLOW_TRANSFORM_MODULE :

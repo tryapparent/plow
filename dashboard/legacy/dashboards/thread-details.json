@@ -1,0 +1,130 @@
+{
+  "uid": "plow-thread-details",
+  "title": "Plow Thread Details",
+  "description": "Inspect observed agent runs, command executions and linked GitHub Actions attempts, jobs and steps on one Tempo waterfall.",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "timezone": "utc",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Activity",
+      "url": "d/plow-activity/activity",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Codex traces",
+      "url": "d/plow-codex-traces/plow-codex-traces",
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "thread",
+        "label": "Thread key",
+        "type": "textbox",
+        "description": "Open a thread from Activity or enter its scoped thread key. Select a range of up to seven days.",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "name": "traceId",
+        "type": "query",
+        "hide": 2,
+        "skipUrlSync": true,
+        "datasource": {
+          "type": "plow-agent-observability-datasource",
+          "uid": "plow-agent-observability"
+        },
+        "refresh": 2,
+        "query": "$thread",
+        "definition": "$thread",
+        "current": {
+          "text": "Open a thread from Overview or Activity, or enter its thread key.",
+          "value": "{ span.plow.unavailable = true }"
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 2,
+      "type": "marcusolsson-dynamictext-panel",
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Thread details</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 4px 24px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }"
+      },
+      "transparent": true
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "${traceId:text}"
+      }
+    },
+    {
+      "id": 1,
+      "title": "Thread waterfall",
+      "description": "Select a span and expand Span attributes to inspect its source, evidence ID and available GitHub URL. The root shows coverage and the count of records with unknown clocks.",
+      "type": "traces",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 18
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "plow-tempo"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "plow-tempo"
+          },
+          "queryType": "traceql",
+          "query": "${traceId:raw}"
+        }
+      ]
+    }
+  ]
+}

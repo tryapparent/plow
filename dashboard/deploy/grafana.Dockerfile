@@ -2,9 +2,9 @@ FROM golang:1.26.5-bookworm@sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d
 WORKDIR /src
 COPY dashboard/datasource/go.mod dashboard/datasource/go.sum ./
 RUN go mod download
-COPY dashboard/datasource/ ./
+COPY dashboard/datasource/*.go ./
 ARG GOMAXPROCS=2
-RUN CGO_ENABLED=0 go test -mod=readonly ./...
+RUN CGO_ENABLED=0 go test -mod=readonly -trimpath ./...
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o "/out/gpx_plow_linux_$(go env GOARCH)" .
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags=-X=main.buildMode=activity-refresh -o /plow-activity-refresh .
 
@@ -35,13 +35,13 @@ FROM grafana/grafana:12.3.0-ubuntu@sha256:cee936306135e1925ab21dffa16f8a411535d1
 COPY --from=policy /usr/local/bin/node /usr/local/bin/node
 COPY --from=plugin /out/ /opt/plow/plugins/plow-agent-observability-datasource/
 COPY --from=plugin /plow-activity-refresh /usr/local/bin/plow-activity-refresh
-COPY dashboard/datasource/plugin.json dashboard/datasource/module.js /opt/plow/plugins/plow-agent-observability-datasource/
+COPY dashboard/datasource/frontend/plugin.json dashboard/datasource/frontend/module.js /opt/plow/plugins/plow-agent-observability-datasource/
 COPY dashboard/legacy/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
 COPY --from=brand /plugins/ /opt/plow/plugins/
 COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
 COPY --from=policy /out/ /opt/plow/policy/
 COPY --from=policy /dashboards/ /opt/plow/dashboards/
-COPY dashboard/legacy/dashboards/codex-trace*.json dashboard/legacy/dashboards/collection-health.json /opt/plow/dashboards/
+COPY dashboard/legacy/dashboards/codex-trace*.json dashboard/legacy/dashboards/collection-health.json dashboard/legacy/dashboards/thread-details.json /opt/plow/dashboards/
 COPY dashboard/dashboards/ /opt/plow/etl-dashboards/
 COPY dashboard/legacy/provisioning/ /opt/plow/overview-provisioning/
 COPY dashboard/deploy/dashboards.yaml /opt/plow/overview-provisioning/dashboards/plow-etl.yaml
