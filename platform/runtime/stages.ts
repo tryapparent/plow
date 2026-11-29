@@ -4,9 +4,9 @@ import { gzipSync, gunzipSync } from "node:zlib";
 
 const threadTraceOutputLimit = 32 * 1024 * 1024;
 
-function stage(args: string[], payload: unknown, env = process.env, maxBuffer = 16 * 1024 * 1024): Promise<unknown> {
+function stage(program: string, args: string[], payload: unknown, env = process.env, maxBuffer = 16 * 1024 * 1024): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const child = execFile(process.execPath, args, {
+    const child = execFile(program, args, {
       env, encoding: "utf8", maxBuffer, timeout: 120_000,
     }, (error, output) => {
       if (error) {
@@ -21,9 +21,16 @@ function stage(args: string[], payload: unknown, env = process.env, maxBuffer = 
   });
 }
 
+function runTransform(payload: unknown, maxBuffer?: number) {
+  const binary = process.env.PLOW_TRANSFORM_BINARY;
+  return binary
+    ? stage(binary, [], payload, process.env, maxBuffer)
+    : stage(process.execPath, ["transform/cli/main.ts"], payload, process.env, maxBuffer);
+}
+
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
     mode: "transform-v1" | "transform-overview-v1" = "transform-v1") {
-  return stage(["transform/cli/main.ts"], {
+  return runTransform({
     mode,
     cutoffMs,
     evidence: result.evidence,
@@ -33,9 +40,9 @@ export function transform(cutoffMs: number, result: { evidence: unknown[]; parti
 
 export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
     result: { evidence: unknown[]; partial: boolean; t3Partial: boolean; ciPartial: boolean }) {
-  const prepared = await stage(["transform/cli/main.ts"], {
+  const prepared = await runTransform({
     mode: "transform-thread-traces", cutoffMs, windowStartMs, observedMs, ...result,
-  }, process.env, threadTraceOutputLimit);
+  }, threadTraceOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
@@ -49,5 +56,5 @@ export function publish(operation: "upsert" | "publish" | "publish-overview" | "
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }
     : process.env;
-  return stage(["load/postgres/publish.ts", operation], prepared, env);
+  return stage(process.execPath, ["load/postgres/publish.ts", operation], prepared, env);
 }
