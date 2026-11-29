@@ -1,5 +1,5 @@
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 job=$(mktemp -d /tmp/apparent-dev-plow-self-host-t3-XXXXXX)
 suffix=${job##*-}
 project=plow-self-host-t3-${suffix,,}

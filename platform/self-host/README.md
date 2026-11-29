@@ -60,8 +60,8 @@ Use `docker compose stop` to stop the stack, then `docker compose up -d --wait` 
 
 The startup jobs use shell for filesystem and process I/O. A credential job creates four independent random passwords, with one named volume per credential. The database owns its schema initialization through the tracked SQL migrations. Compose waits for migration before starting the worker, and waits for Restate registration before starting Grafana. Ranking and Overview publish every five minutes. Thread Details publishes every 15 minutes. The [hosted Access deployment](../../dashboard/access/README.md) has its own configuration.
 
-Run `bash platform/self-host/verify.sh` to check a fresh isolated Compose project, Grafana sign-in, scheduled publication, Codex collection and reapplication. The check follows a synthetic Codex rollout through Alloy and Loki to a classified thread interval in PostgreSQL alongside timing-only evidence.
+Run `bash platform/enablement/self-host/verify.sh` to check a fresh isolated Compose project, Grafana sign-in, scheduled publication, Codex collection and reapplication. The check follows a synthetic Codex rollout through Alloy and Loki to a classified thread interval in PostgreSQL alongside timing-only evidence.
 
-Run `bash platform/self-host/verify-github.sh` to check GitHub profile startup and evidence delivery to Loki using a synthetic API.
+Run `bash platform/enablement/self-host/verify-github.sh` to check GitHub profile startup and evidence delivery to Loki using a synthetic API.
 
-Run `bash platform/self-host/verify-t3.sh` to check both T3 collectors and live observation delivery to Loki using a synthetic T3 endpoint.
+Run `bash platform/enablement/self-host/verify-t3.sh` to check both T3 collectors and live observation delivery to Loki using a synthetic T3 endpoint.
