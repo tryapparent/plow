@@ -154,7 +154,7 @@
         {
           "targetBlank": false,
           "title": "View category details as a table",
-          "url": "../../d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}"
+          "url": "d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}"
         }
       ],
       "options": {
@@ -291,7 +291,7 @@
         {
           "targetBlank": false,
           "title": "View thread observation times",
-          "url": "../../d/plow-runtime-breakdown/runtime-breakdown?viewPanel=13&var-overview=${overview:raw}"
+          "url": "d/plow-runtime-breakdown/runtime-breakdown?viewPanel=13&var-overview=${overview:raw}"
         }
       ]
     }
