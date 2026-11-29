@@ -20,7 +20,7 @@
     },
     {
       "name": "Linked GitHub CI steps on loopback",
-      "command": "bash infra/lgtm/check.sh",
+      "command": "bash platform/enablement/legacy.sh",
       "evidence": "Run the synthetic exact-attempt fixture and inspect the provisioned Linked CI timeline for the measured step and its runner-log link.",
       "fixture": "dashboard/legacy/README.md#github-actions-step-drill-down"
     },

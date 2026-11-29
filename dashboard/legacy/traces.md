@@ -28,7 +28,7 @@ Tempo searches for both identities on the same `plow.codex` span. Two seven-day 
 
 ## Optional live fan-out
 
-The pinned legacy Codex Collector authenticates loopback OTLP on its existing port, minimizes incoming spans and sends them to the existing authenticated SQLite evidence receiver. The [Collector overlay](../../extract/alloy/codex-collector-fanout.yaml) fans out after the same authenticated, processed traces pipeline. The secondary pipeline restores the already-allowlisted event name to Alloy’s ingress marker so Alloy’s second redaction can retain it. The original sink receives the base pipeline’s output. Adopt the Collector through the [tracked Compose profile](../../infra/lgtm/README.md#optional-codex-trace-fan-out).
+The pinned legacy Codex Collector authenticates loopback OTLP on its existing port, minimizes incoming spans and sends them to the existing authenticated SQLite evidence receiver. The [Collector overlay](../../extract/alloy/codex-collector-fanout.yaml) fans out after the same authenticated, processed traces pipeline. The secondary pipeline restores the already-allowlisted event name to Alloy’s ingress marker so Alloy’s second redaction can retain it. The original sink receives the base pipeline’s output. Adopt the Collector through the [tracked Compose profile](../../platform/legacy/README.md#optional-codex-trace-fan-out).
 
 Check `otelcol_receiver_accepted_spans_total{job="plow-collection-alloy",receiver=~".*codex_live",transport="http"}` in Mimir. A rising counter confirms Alloy accepted spans. Verify their trace IDs and span IDs in Tempo to establish how much reached storage. A missing counter leaves receipt unobserved.
 

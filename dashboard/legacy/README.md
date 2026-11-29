@@ -6,7 +6,7 @@ Open `/d/plow-run-breakdown/plow-historical-runs`. The Run ID textbox defaults t
 
 Use the native table's selector to switch between intervals, findings, and coverage. The fixture includes a two-second tool call and a call with a missing result. Unobserved timestamps and durations are shown as **Unknown**. The findings table explains the missing result. Coverage describes the bounded source read.
 
-The [datasource plugin](../datasource/) interpolates the textbox variable, reads bounded Loki evidence, invokes the compiled Bend2 policy, and encodes its output as Grafana data frames. Follow the [loopback candidate instructions](../../infra/lgtm/README.md) to run the integrated stack.
+The [datasource plugin](../datasource/) interpolates the textbox variable, reads bounded Loki evidence, invokes the compiled Bend2 policy, and encodes its output as Grafana data frames. Follow the [loopback candidate instructions](../../platform/legacy/README.md) to run the integrated stack.
 
 ## Dashboard palette
 
@@ -82,7 +82,7 @@ separate file provider pointing at its provisioned directory.
 
 Run `node --test transform/cli/main.test.ts` for source-clock edge cases,
 replay, nullable buckets, provider and admission overlap, unrelated CI, and
-exact detail links. `bash infra/lgtm/check.sh` exercises both dashboard
+exact detail links. `bash platform/enablement/legacy.sh` exercises both dashboard
 query contracts through Grafana and Grafana MCP.
 
 

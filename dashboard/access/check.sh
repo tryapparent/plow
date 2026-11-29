@@ -7,7 +7,7 @@ project="plow-access-${job,,}"
 export PLOW_ACCESS_IMAGE="$project:local"
 export PLOW_TAILNET_ORIGIN=https://candidate.example.ts.net:19480
 compose() {
-  docker compose -p "$project" -f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml "$@"
+  docker compose -p "$project" -f platform/legacy/compose.yaml -f dashboard/access/compose.yaml "$@"
 }
 cleanup() {
   status=$?
@@ -53,5 +53,5 @@ grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"
 bash dashboard/enablement/verify.sh --mcp-probe "$PLOW_LGTM_WORKDIR/query.json" \
   "$PLOW_LGTM_WORKDIR/direct.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact \
-  -p "$project" -f infra/lgtm/compose.yaml -f dashboard/access/compose.yaml
+  -p "$project" -f platform/legacy/compose.yaml -f dashboard/access/compose.yaml
 rm -- "$PLOW_MCP_TOKEN_FILE"
