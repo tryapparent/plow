@@ -53,7 +53,7 @@
       "expectedEvidence": [
         "The previous publication remains readable, and replay returns its original receipt. Legacy spans read back with empty tool details.",
         "A mixed publication reads back sanitized tool name and input under the Dashboard reader role while old-style spans stay readable.",
-        "Invalid types, values above the byte limit, and same-cutoff conflicts preserve the prior publication."
+        "Invalid types, values above the byte limit, invalid critical-path intervals and same-cutoff conflicts preserve the prior publication. The reader sees critical-path intervals replaced atomically at the next cutoff, and legacy payloads require no critical path."
       ],
       "limits": ["The runner uses synthetic prepared tool details and exercises Load independently of source extraction and Grafana."]
     }

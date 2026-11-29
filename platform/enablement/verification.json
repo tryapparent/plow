@@ -25,6 +25,7 @@
     "extract/readers/t3/policy/thread.bend",
     "transform/runtime/",
     "transform/overview/",
+    "transform/critical-path/",
     "load/postgres/migrations/",
     "load/postgres/publish.ts",
     "load/enablement/deploy/",

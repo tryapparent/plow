@@ -1,6 +1,7 @@
 import Base
 import ./activity-spans.bend as S
 import ./activity-ci.bend as CI
+import ./critical-path/main.bend as Critical
 import ./thread-lifecycle.bend as Life
 import ./thread-command-links.bend as Link
 import ./thread-command-spans.bend as Command
@@ -13,12 +14,15 @@ import ./runtime/transform-v1.bend as V
 type ThreadTrace is Data:
   ThreadTrace{threadKey: String, spans: List<&2, Link.Span>, unknown: Nat}
 
+type PublishedThread is Data:
+  PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>}
+
 type PreparedRows is Data:
   PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool}
 
 type Publication is Data:
   Publication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool,
-    unlinkedCodex: Nat, threads: List<&2,ThreadTrace>}
+    unlinkedCodex: Nat, threads: List<&2,PublishedThread>}
 
 type Timelines is Data:
   Timelines{threads: Map<&2,ThreadTrace>, unlinked: Nat}
@@ -193,11 +197,23 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
 def empty_codex() -> V.Input:
   V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
 
-def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,ThreadTrace>) -> List<&2,ThreadTrace>:
+def waterfall_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+  match spans:
+    case []: List.reverse(&2,Link.Span,out)
+    case +span <> rest:
+      match span:
+        case Link.Span{id,_,_,source,_,_,_,_,_,_,_,_,_}:
+          +operation = String.starts_with(id,"operation:")
+          +local = Bool.or(String.eq(source,"t3_history"),String.eq(source,"transform"))
+          waterfall_spans(rest,Bool.pick(List<&2,Link.Span>,Bool.and(operation,local),out,span <> out))
+
+def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
-    case []: List.reverse(&2,ThreadTrace,out)
+    case []: List.reverse(&2,PublishedThread,out)
     case ThreadTrace{_,[],0n} <> rest: finalize(rest,out)
-    case ThreadTrace{key,spans,unknown} <> rest: finalize(rest,ThreadTrace{key,Link.link(spans),unknown} <> out)
+    case ThreadTrace{key,spans,unknown} <> rest:
+      +linked = Link.link(spans)
+      finalize(rest,PublishedThread{key,linked,unknown,Critical.intervals(waterfall_spans(linked,[]))} <> out)
 
 def report(result: Timelines, from: Nat, to: Nat, partial: Bool, ci_partial: Bool) -> Publication:
   match result:

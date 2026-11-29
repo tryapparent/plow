@@ -94,3 +94,5 @@ The isolated verification suite asks the PostgreSQL process to exit without issu
 ## PR cycle time
 
 `publish-pr-cycle-time` accepts the prepared Bend2 report. PostgreSQL publishes the 28 days atomically through `plow_read.pr_cycle_time`. Each row supplies a UTC day, measured merge count, nullable p50, p90 and p95 in milliseconds, the source cutoff and a scan partial flag. Older cutoffs leave the latest report intact. Repeating a cutoff with different contents fails visibly.
+
+The thread trace publication also exposes `plow_read.thread_critical_path` with `thread_key`, `classification`, `start_ms`, and `end_ms`. Its rows are replaced within the trace publication transaction. Readers intersect intervals with their selected time range before summing elapsed time across threads. Concurrent threads each contribute their own elapsed time.

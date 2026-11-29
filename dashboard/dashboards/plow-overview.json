@@ -120,7 +120,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Tile area shows measured time. Command tiles use published invocation runtimes. CI tiles use observed GitHub job intervals. Concurrent jobs and invocations can overlap. Other tiles use the overview timing partition.",
+      "description": "Each tile shows time attributed to a classification on the critical path, clipped to the selected range and summed across observed threads. Active threads contribute through their latest observed timestamp.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -174,38 +174,28 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Runtime"
+              "options": "Elapsed time"
             },
             "properties": [
               {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Zoom into category",
-                    "url": "d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}&var-category=${__data.fields[\"_category\"]}",
-                    "targetBlank": false
-                  }
-                ]
-              },
-              {
                 "id": "unit",
                 "value": "dtdurationms"
-              },
-              {
-                "id": "decimals",
-                "value": 1
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Count"
+              "options": "Share of elapsed time"
             },
             "properties": [
               {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
                 "id": "decimals",
-                "value": 0
+                "value": 1
               }
             ]
           }
@@ -218,23 +208,13 @@
         "y": 4
       },
       "id": 12,
-      "links": [
-        {
-          "targetBlank": false,
-          "title": "View runtime as a table",
-          "url": "d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}"
-        }
-      ],
       "options": {
         "colorByField": "_color",
-        "sizeField": "Runtime",
-        "textField": "Path",
+        "sizeField": "Elapsed time",
+        "textField": "Classification",
         "tiling": "treemapSquarify",
-        "groupByField": "_group",
         "labelFields": [
-          "Category",
-          "Timing source",
-          "Count"
+          "Share of elapsed time"
         ]
       },
       "targets": [
@@ -246,11 +226,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH overview AS (\n  SELECT snapshot_id, cutoff_ms FROM plow_read.overview_snapshots\n  WHERE snapshot_id = (${overview:sqlstring})::bigint\n), command_ranking AS (\n  SELECT r.category, r.runtime_ms, r.execution_count, s.cutoff_ms\n  FROM overview o\n  JOIN LATERAL (\n    SELECT snapshot_id, cutoff_ms FROM plow_read.snapshots\n    WHERE cutoff_ms <= o.cutoff_ms\n    ORDER BY cutoff_ms DESC, snapshot_id DESC\n    LIMIT 1\n  ) s ON true\n  JOIN plow_read.rankings r ON r.snapshot_id = s.snapshot_id\n  WHERE r.runtime_ms > 0\n), tiles AS (\n  SELECT category, CASE category WHEN 'Provider run' THEN 'Run time'\n                        WHEN 'Command execution' THEN 'Unsplit command time'\n                        ELSE operation END AS label,\n         runtime_ms, execution_count,\n         CASE category WHEN 'CI' THEN 'GitHub job intervals' ELSE 'Overview intervals' END AS clock\n  FROM overview o JOIN plow_read.overview_operations USING (snapshot_id)\n  WHERE runtime_ms > 0 AND (category, operation) <> ('Outside runs', 'Between recorded runs')\n    AND (category <> 'Command execution' OR NOT EXISTS (SELECT 1 FROM command_ranking))\n  UNION ALL\n  SELECT 'Command execution',\n         CASE category WHEN 'Compound shell invocation' THEN 'Compound shell'\n                       WHEN 'GitHub Actions operation' THEN 'GitHub Actions' ELSE category END,\n         runtime_ms, execution_count,\n         'Invocation ranking · ' || to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC · ' || category\n  FROM command_ranking\n), grouped AS (\n  SELECT *, CASE WHEN category IN ('CI', 'Command execution', 'Tool activity') THEN 'Commands and jobs'\n                 ELSE category END AS group_name\n  FROM tiles\n)\nSELECT CASE WHEN count(*) OVER (PARTITION BY group_name, label) > 1\n            THEN category || ' · ' || label ELSE label END AS \"Path\",\n       category AS \"Category\", group_name AS \"_group\", runtime_ms AS \"Runtime\",\n       execution_count AS \"Count\", clock AS \"Timing source\",\n       CASE WHEN category = 'Provider run' THEN 0\n            WHEN category = 'Command execution' AND label IN ('Rust test', 'JavaScript test') THEN 2\n            WHEN category = 'Command execution' AND label = 'Rust build' THEN 3\n            WHEN category IN ('Command execution', 'CI', 'Tool activity', 'T3 admission') THEN 1\n            ELSE 4 END AS \"_color\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM grouped\nORDER BY category, runtime_ms DESC, label",
+          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), totals AS (\n  SELECT classification, sum(least(end_ms, hi) - greatest(start_ms, lo)) AS elapsed_ms\n  FROM plow_read.thread_critical_path CROSS JOIN bounds\n  WHERE end_ms > lo AND start_ms < hi AND lo < hi\n  GROUP BY classification\n)\nSELECT classification AS \"Classification\", elapsed_ms::double precision AS \"Elapsed time\",\n       (elapsed_ms / sum(elapsed_ms) OVER ())::double precision AS \"Share of elapsed time\",\n       CASE WHEN classification = 'Agent run' THEN 0\n            WHEN classification IN ('Rust test', 'JavaScript test') THEN 2\n            WHEN classification = 'Rust build' THEN 3\n            ELSE 1 END AS \"_color\"\nFROM totals\nORDER BY elapsed_ms DESC, classification",
           "refId": "A"
         }
       ],
-      "title": "Measured runtime · 24 hours",
+      "title": "Delivery critical path",
       "type": "marcusolsson-treemap-panel"
     },
     {

@@ -18,8 +18,8 @@ jq -e '
   and any(.dashboard.links[]; .title == "Plow health")
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
-  and any(.dashboard.panels[]; .id == 12 and .options.groupByField == "_group"
-    and (.options.labelFields | index("Category") != null))
+  and any(.dashboard.panels[]; .id == 12 and .title == "Delivery critical path"
+    and .options.textField == "Classification" and .options.sizeField == "Elapsed time")
   and ([.dashboard.panels[] | [.id, .gridPos.x, .gridPos.y]] ==
     [[10,0,0],[11,0,4],[12,8,4],[15,0,14],[13,9,14],[14,0,23]])
   and (.dashboard.panels as $panels |
@@ -39,15 +39,20 @@ jq -e '.meta.provisioned and .meta.folderTitle == "Drill-downs"' "$job/plow-runt
 overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] == [0.61,0.59,0.71,0.66,0.625,null,0.75]' > /dev/null
 overview_query plow-overview 11 overview-share-day 63 "" now-24h |
   jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
-overview_query plow-overview 12 overview-runtime | jq -e '
-  .Category == ["CI","CI","Command execution","Command execution","Command execution","Command execution","Provider run","Tool activity"]
-  and ._group == ["Commands and jobs","Commands and jobs","Commands and jobs","Commands and jobs","Commands and jobs","Commands and jobs","Provider run","Commands and jobs"]
-  and .Path == ["verify · Job execution","verify · Job queue","Compound shell","GitHub Actions","Git inspection","File inspection","Run time","Tool call"]
-  and .Runtime == [2160000,420000,54000,26000,8000,3000,720000,900000]
-  and ._color == [1,1,1,1,1,1,0,1] and .Count == [2,2,2,1,1,1,3,3]
-  and ._category[2] == "436f6d6d616e6420657865637574696f6e"
-  and (.["Timing source"][2] | startswith("Invocation ranking"))
+overview_query plow-overview 12 overview-critical-path | jq -e '
+  .Classification == ["Agent run","unlabeled","Rust test","Rust build"]
+  and .["Elapsed time"] == [180000,180000,120000,60000]
+  and (.["Share of elapsed time"] as $share | ($share | length == 4) and ($share[0] == $share[1]) and ($share | add | . > 0.999999 and . < 1.000001))
+  and ._color == [0,1,2,3]
 ' > /dev/null
+critical_cutoff=$(sql -c 'SELECT cutoff_ms FROM plow_read.thread_trace_publication')
+overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$((critical_cutoff-210000))" | jq -e '
+  .Classification == ["unlabeled","Rust test","Rust build","Agent run"]
+  and .["Elapsed time"] == [180000,90000,60000,30000]
+  and (.["Share of elapsed time"][0] == 0.5 and .["Share of elapsed time"][1] == 0.25)
+' > /dev/null
+overview_query plow-overview 12 overview-critical-path-empty 63 "" "$critical_cutoff" |
+  jq -e 'length == 0' > /dev/null
 overview_query plow-overview 14 overview-command-breakdown | jq -e '
   .Rank == [1,2,3,4]
   and .Category == ["Compound shell invocation","GitHub Actions operation","Git inspection","File inspection"]
@@ -58,8 +63,6 @@ overview_query plow-overview 14 overview-command-breakdown | jq -e '
 ' > /dev/null
 overview_query plow-overview 14 overview-command-breakdown-before-ranking 56 |
   jq -e 'length == 0' > /dev/null
-overview_query plow-overview 12 overview-runtime-before-ranking 60 |
-  jq -e '.Path == ["Unsplit command time"] and .Runtime == [180000]' > /dev/null
 overview_query plow-overview 13 overview-threads | jq -e '
   .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown","fixture-b","fixture-missing"]
   and .Thread == ["Fixture thread","Fixture thread","Fixture thread · Ongoing","Fixture thread without a phase · Status unknown","Fixture thread · Ongoing","Fixture thread missing a start · Timing unknown"]
@@ -117,11 +120,6 @@ sql -c "INSERT INTO plow_read.rankings VALUES
   INSERT INTO plow_read.overview_operations VALUES
   (63, 'CI', 'verify · Job failed', 600000, 1),
   (63, 'Tool activity', 'Rust test', 700000, 1)" > /dev/null
-overview_query plow-overview 12 overview-palette |
-  jq -e '[.Path, .Category, ._group, ._color, ._category] | transpose |
-    any(.[]; . == ["Command execution · Rust test", "Command execution", "Commands and jobs", 2, "436f6d6d616e6420657865637574696f6e"])
-    and any(.[]; . == ["Tool activity · Rust test", "Tool activity", "Commands and jobs", 1, "546f6f6c206163746976697479"])
-    and any(.[]; . == ["Rust build", "Command execution", "Commands and jobs", 3, "436f6d6d616e6420657865637574696f6e"])' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-command-palette 63 436f6d6d616e6420657865637574696f6e |
   jq -e '[.Path, ._color] | transpose |
     any(.[]; . == ["Rust test", 2]) and any(.[]; . == ["Rust build", 3])

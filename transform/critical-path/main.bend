@@ -1,0 +1,98 @@
+import Base
+import ../activity-spans.bend as S
+import ../thread-command-links.bend as Link
+
+type Interval is Data:
+  Interval{classification: String, start: Nat, end: Nat}
+
+type Child is Data:
+  Child{id: String, classification: String, start: Nat, end: Nat}
+
+type Index is Data:
+  Index{children: Map<&2,List<&2,Child>>, lo: Nat, hi: Nat}
+
+def insert(found: Map<&2,List<&2,Child>> & List<&2,Child>, parent: String, child: Child) -> Map<&2,List<&2,Child>>:
+  match found:
+    case (index,children): Map.set(&2,List<&2,Child>,index,parent,child <> children)
+
+def add_child(found: Set & Bool, +raw_parent: String, child: Child, out: Index) -> Set & Index:
+  match found out:
+    case Tuple{ids,known} Index{table,lo,hi}:
+      +parent = Bool.pick(String,known,raw_parent,"")
+      (ids,Index{insert(Map.get(List<&2,Child>,[],table,parent),parent,child),lo,hi})
+
+def index(spans: List<&2,Link.Span>, state: Set & Index) -> Index:
+  match spans state:
+    case [] Tuple{_,out}: out
+    case Link.Span{id,+raw_parent,_,_,_,_,+a,+b,_,_,_,_,label} <> rest Tuple{ids,Index{table,lo,hi}}:
+      index(rest,add_child(Set.has(ids,raw_parent),raw_parent,Child{id,label,a,b},Index{table,Nat.min(lo,a),Nat.max(hi,b)}))
+
+def identify(spans: List<&2,Link.Span>, +ids: Set) -> Set:
+  match spans:
+    case []: ids
+    case Link.Span{id,_,_,_,_,_,_,_,_,_,_,_,_} <> rest: identify(rest,Set.add(ids,id))
+
+def clip(children: List<&2,Child>, +lo: Nat, +hi: Nat, +out: List<&2,Child>) -> List<&2,Child>:
+  match children:
+    case []: out
+    case Child{id,label,start,end} <> rest:
+      +a = Nat.max(lo,start)
+      +b = Nat.min(hi,end)
+      clip(rest,lo,hi,Bool.pick(List<&2,Child>,Nat.is_lt(a,b),Child{id,label,a,b} <> out,out))
+
+def later(a: Child, b: Child) -> Bool:
+  match a b:
+    case Child{x,_,+s,+e} Child{y,_,+t,+f}:
+      Bool.pick(Bool,Nat.is_eq(e,f),
+        Bool.pick(Bool,Nat.is_eq(s,t),String.is_lt(x,y),Nat.is_lt(s,t)),Nat.is_gt(e,f))
+
+def append_interval(+label: String, +a: Nat, +b: Nat, +out: List<&2,Interval>) -> List<&2,Interval>:
+  match out:
+    case Interval{+next,+start,+end} <> rest:
+      Bool.pick(List<&2,Interval>,Bool.and(String.eq(label,next),Nat.is_eq(b,start)),
+        Interval{label,a,end} <> rest,Interval{label,a,b} <> out)
+    case []: [Interval{label,a,b}]
+
+def section(+label: String, +a: Nat, +b: Nat, +out: List<&2,Interval>) -> List<&2,Interval>:
+  Bool.pick(List<&2,Interval>,Nat.is_lt(a,b),append_interval(label,a,b,out),out)
+
+type Frame is Data:
+  Frame{children: List<&2,Child>, classification: String, start: Nat, cursor: Nat}
+
+def frame(found: Map<&2,List<&2,Child>> & List<&2,Child>, label: String, +lo: Nat, +hi: Nat) -> Map<&2,List<&2,Child>> & Frame:
+  match found:
+    case (table,children):
+      (table,Frame{S.sort(~Child,~later,clip(children,lo,hi,[])),label,lo,hi})
+
+type Walk is Data:
+  Walk{index: Map<&2,List<&2,Child>>, pending: List<&2,Frame>, output: List<&2,Interval>}
+
+def push(found: Map<&2,List<&2,Child>> & Frame, pending: List<&2,Frame>, out: List<&2,Interval>) -> Walk:
+  match found:
+    case (table,next): Walk{table,next <> pending,out}
+
+def next_step(eligible: Bool, child: Child, +parent: Frame, +rest: List<&2,Frame>,
+    state: Map<&2,List<&2,Child>> & List<&2,Interval>) -> Walk:
+  match eligible child parent state:
+    case True{} Child{id,+classification,+a,+b} Frame{children,+label,lo,hi} Tuple{table,out}:
+      +named = Bool.pick(String,String.is_empty(classification),"unlabeled",classification)
+      push(frame(Map.get(List<&2,Child>,[],table,id),named,a,b),Frame{children,label,lo,a} <> rest,section(label,b,hi,out))
+    case _ _ _ Tuple{table,out}: Walk{table,parent <> rest,out}
+
+def walk(fuel: Nat, state: Walk) -> List<&2,Interval>:
+  match fuel state:
+    case 0n Walk{_,_,out}: out
+    case 1n+_ Walk{_,[],out}: out
+    case 1n+remaining Walk{table,Frame{[],label,lo,hi} <> rest,out}: walk(remaining,Walk{table,rest,section(label,lo,hi,out)})
+    case 1n+remaining Walk{table,Frame{Child{id,classification,a,+b} <> children,label,lo,+hi} <> rest,out}:
+      walk(remaining,next_step(Nat.is_le(b,hi),Child{id,classification,a,b},Frame{children,label,lo,hi},rest,(table,out)))
+
+def indexed_intervals(value: Index, count: Nat) -> List<&2,Interval>:
+  match value:
+    case Index{children,lo,hi}: walk(Nat.add(Nat.mul(2n,count),1n),push(frame(Map.get(List<&2,Child>,[],children,""),"unlabeled",lo,hi),[],[]))
+
+def intervals(+spans: List<&2,Link.Span>) -> List<&2,Interval>:
+  match spans:
+    case []: []
+    case Link.Span{_,_,_,_,_,_,start,_,_,_,_,_,_} <> _:
+      indexed_intervals(index(spans,(identify(spans,Set.new()),Index{Map.new(&2,List<&2,Child>),start,0n})),S.count(~Link.Span,spans,0n))

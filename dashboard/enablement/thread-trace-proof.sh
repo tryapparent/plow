@@ -118,6 +118,34 @@ db() {
         JOIN plow_read.thread_trace_spans call ON (call.thread_key, call.id) = (command.thread_key, command.parent)
         WHERE command.source = 't3_history' AND command.evidence_id IN ('command-digest', 'command-digest-second')
           AND call.evidence_id = 'call-digest' AND command.start_ms < call.end_ms AND command.end_ms > call.end_ms") == 2 ]]
+[[ $(db "WITH ordered AS (
+  SELECT thread_key, classification, start_ms, end_ms,
+         lag(end_ms) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_end,
+         lag(classification) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_class
+  FROM plow_read.thread_critical_path
+), bounds AS (
+  SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms FROM plow_read.thread_trace_spans
+  WHERE source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%'
+  GROUP BY thread_key HAVING min(start_ms) < max(end_ms)
+), path AS (
+  SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms
+  FROM ordered GROUP BY thread_key
+)
+SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
+  AND EXISTS (SELECT FROM ordered WHERE classification <> 'unlabeled')
+  AND NOT EXISTS (SELECT FROM ordered WHERE classification = 'File inspection')
+  AND NOT EXISTS (SELECT FROM ordered WHERE prior_end IS NOT NULL
+                  AND (prior_end <> start_ms OR prior_class = classification))
+  AND NOT EXISTS (SELECT FROM bounds FULL JOIN path USING (thread_key, start_ms, end_ms) WHERE bounds.thread_key IS NULL OR path.thread_key IS NULL)") == t ]]
+[[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:critical-a' ORDER BY start_ms") == $'unlabeled|7000|8000\nRust test|8000|22000\nRust build|22000|30000\nunlabeled|30000|38000' ]]
+[[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:critical-b' ORDER BY start_ms") == $'unlabeled|8000|12000\nRust build|12000|29000' ]]
+[[ $(db "SELECT classification, sum(least(end_ms, $((start+27000))) - greatest(start_ms, $((start+11000))))
+         FROM plow_read.thread_critical_path
+         WHERE thread_key IN ('fixture:critical-a','fixture:critical-b')
+           AND end_ms > $((start+11000)) AND start_ms < $((start+27000))
+         GROUP BY classification ORDER BY classification") == $'Rust build|20000\nRust test|11000\nunlabeled|1000' ]]
 compose stop loki
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
