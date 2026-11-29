@@ -12,7 +12,7 @@
     {
       "name": "PR cycle time on loopback",
       "command": "bash platform/enablement/verify.sh",
-      "evidence": "Read known daily p50, p90 and p95 and merge counts in the provisioned Grafana dashboard. The fixture tests repeated PR revisions, repository-scoped identity, missing and reversed clocks, conflicting clocks, a day with no merges, out-of-order publication, replay and automatic scheduling.",
+      "evidence": "Read known daily p50, p90 and p95 and merge counts in the provisioned Grafana dashboard. In Plow and Grafana Dark, check solid slate-blue percentile lines, fills below p50 and between percentiles, and a gap where no PRs merged. The fixture tests repeated PR revisions, repository-scoped identity, missing and reversed clocks, conflicting clocks, a day with no merges, out-of-order publication, replay and automatic scheduling.",
       "fixture": "dashboard/README.md#pr-cycle-time"
     },
     {

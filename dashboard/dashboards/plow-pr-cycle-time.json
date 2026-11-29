@@ -20,15 +20,16 @@
         "defaults": {
           "min": 0,
           "unit": "ms",
-        "decimals": 1,
+          "decimals": 1,
           "custom": {
             "axisLabel": "Elapsed time",
-          "axisWidth": 92,
+            "axisWidth": 92,
             "drawStyle": "line",
             "lineWidth": 2,
             "pointSize": 5,
             "showPoints": "always",
-            "spanNulls": false
+            "spanNulls": false,
+            "fillOpacity": 45
           }
         },
         "overrides": [
@@ -42,7 +43,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#FFF4DF"
+                  "fixedColor": "#6D7FAA"
                 }
               }
             ]
@@ -57,18 +58,12 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#92A5D5"
+                  "fixedColor": "#828BAF"
                 }
               },
               {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    8,
-                    4
-                  ]
-                }
+                "id": "custom.fillBelowTo",
+                "value": "p50"
               }
             ]
           },
@@ -82,18 +77,12 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#C685C6"
+                  "fixedColor": "#9196AE"
                 }
               },
               {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    2,
-                    4
-                  ]
-                }
+                "id": "custom.fillBelowTo",
+                "value": "p90"
               }
             ]
           }
@@ -151,7 +140,7 @@
           },
           "custom": {
             "axisLabel": "Pull requests",
-          "axisWidth": 92,
+            "axisWidth": 92,
             "drawStyle": "bars",
             "lineWidth": 0,
             "fillOpacity": 62,

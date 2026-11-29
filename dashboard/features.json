@@ -68,7 +68,7 @@
       "id": "pr-cycle-time",
       "name": "PR cycle time percentiles",
       "entryPoint": "Open PR cycle time from Plow overview.",
-      "expectedResult": "See daily p50, p90 and p95 for PR open to merge, with a daily merge count, visible gaps and partial evidence.",
+      "expectedResult": "See daily p50, p90 and p95 for PR open to merge as solid slate-blue lines with shaded bands, plus a daily merge count and visible evidence gaps.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]
