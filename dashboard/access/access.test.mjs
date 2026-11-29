@@ -8,6 +8,7 @@ import test from 'node:test'
 import { createRemoteJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { plan, probeDenied, transition } from './cloudflare.mjs'
 import { accessIdentity, gateway, publicHost } from './gateway.mjs'
+import { verifySourceReports } from './source-reports.mjs'
 
 const caller = 'viewer@example.invalid'
 const accessEmail = 'access@example.invalid'
@@ -221,25 +222,7 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
       assert.ok(frame.data.values.some(column => column.includes('Compound shell invocation')))
 
       const health = await call(entry, '/app/api/dashboards/uid/plow-health')
-      const queries = JSON.parse(health.body).dashboard.panels
-        .find(panel => panel.datasource?.uid === 'plow-collection-status').targets
-        .map(query => ({ ...query, expr: query.expr.replace('$__range', '1h') }))
-      const healthPayload = JSON.stringify({ from: 'now-1h', to: 'now', queries })
-      const healthPost = { ...post, headers: { ...post.headers, 'content-length': Buffer.byteLength(healthPayload) } }
-      let results
-      for (let attempt = 0; attempt < 20; attempt++) {
-        const response = await call(healthPost, '/app/api/ds/query', healthPayload)
-        assert.equal(response.code, 200, response.body.toString())
-        results = JSON.parse(response.body).results
-        if (results.B.frames.length === 2) break
-        await new Promise(resolve => setTimeout(resolve, 500))
-      }
-      const samples = ref => Object.fromEntries(results[ref].frames.map(frame => [
-        frame.schema.fields[1].labels.lane, frame.data.values[1][0],
-      ]))
-      assert.deepEqual(samples('B'), { backfill: 2, live: 3 })
-      assert.equal(samples('C').live, -1)
-      assert.deepEqual(samples('D'), { backfill: 0, live: -1 })
+      await verifySourceReports(JSON.parse(health.body).dashboard, call, post)
 
       const volume = JSON.parse(health.body).dashboard.panels
         .find(panel => panel.datasource?.uid === 'plow-source-evidence')

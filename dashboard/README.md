@@ -77,7 +77,7 @@ The authenticated `/app/` route opens Overview. Verify it, Runtime ranking and P
 
 ## Plow health
 
-Open **Plow health** from the overview in protected Grafana. **Extract · Source reports** shows the latest collector report per source scope and lane within the selected time range. Report age, last successful read and ingested records describe different things. An absent lane has no report in that range.
+Open **Plow health** from the overview in protected Grafana. **Extract · Source reports** shows the latest collector report per source scope and lane within the selected time range. **Records staged** is the cumulative count written to the local spool as of that report. **Unknown** means the report omitted the count. An absent lane has no report in that range.
 
 The source table takes the last sample per collector, scope and lane for each display column. Loki groups on the lane identity, so changing clocks and counts do not create new series. Grafana merges the four instant results on those shared keys and their common evaluation time. The health spool uses each report’s observation clock as its Loki timestamp. Status values map to numeric samples for Loki and back to display labels in Grafana. Optional clocks and counts use `-1` as an unknown display value so a newer report with missing fields replaces previously reported values and zero remains visible.
 

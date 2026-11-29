@@ -142,12 +142,14 @@ jq -nc --argjson end "$PLOW_SOURCE_VOLUME_END" '
   --data-binary @- "http://$loki/loki/api/v1/push"
 mkdir -p "$PLOW_LGTM_WORKDIR/spool/health"
 jq -nc --argjson now "$now" '
-  def report($lane; $observed; $status; $success; $count):
-    {kind:"collector_health",schemaVersion:1,collector:"t3",scope:"fixture",lane:$lane,
+  def report($collector; $lane; $observed; $status; $success; $count):
+    {kind:"collector_health",schemaVersion:1,collector:$collector,scope:"fixture",lane:$lane,
      status:$status,observedMs:$observed,lastSuccessMs:$success,ingestedRecords:$count};
-  report("live"; $now-5000; "working"; $now-6000; 10),
-  report("live"; $now-4000; "retrying"; null; null),
-  report("backfill"; $now-3000; "idle"; $now-5000; 0)
+  report("t3"; "live"; $now-5000; "working"; $now-6000; 10),
+  report("t3"; "live"; $now-4000; "retrying"; null; null),
+  report("t3"; "backfill"; $now-3000; "idle"; $now-5000; 0),
+  report("github"; "live"; $now-2000; "idle"; $now-3000; 17),
+  report("github"; "backfill"; $now-1000; "working"; $now-2000; 23)
 ' > "$PLOW_LGTM_WORKDIR/spool/health/fixture.jsonl"
 compose up -d --no-build --wait --wait-timeout 120 alloy grafana
 assert_retired() {
