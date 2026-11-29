@@ -22,7 +22,7 @@
     {
       "name": "Agent work share and active thread phases",
       "command": "node --test transform/cli/overview.test.ts",
-      "expectedResult": "The packaged overview CLI publishes the per-measured-thread mean, clipped runtime totals, and source-bound thread phases from stock T3 receipts. Replayed evidence is byte-identical. Distinct runs keep separate clocks, and capped polls surface partial coverage."
+      "expectedResult": "The packaged overview CLI publishes provider run share without observed tool time in its numerator, clipped T3 and CI runtime totals, and source-bound thread phases from stock T3 receipts. Replayed evidence is byte-identical. Distinct runs keep separate clocks, and capped polls surface partial coverage."
     },
     {
       "name": "Packaged Transform policy and legacy Grafana queries",
