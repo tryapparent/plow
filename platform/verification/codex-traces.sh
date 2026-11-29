@@ -11,7 +11,7 @@ job=${proof##*-}
 project=plow-traces-${job,,}
 unset COMPOSE_PROFILES PLOW_CODEX_TRACE_BASE_CONFIG PLOW_CODEX_TRACE_ENV_FILE
 export PLOW_GRAFANA_IMAGE="$project:local" PLOW_GRAFANA_PORT=0 PLOW_GRAFANA_TAILNET_AUTH=false PLOW_LGTM_RESTART=no
-compose() { docker compose -p "$project" "$@"; }
+compose() { docker compose -f platform/legacy/compose.yaml -p "$project" "$@"; }
 cleanup() {
   local status=$?
   if (( status != 0 )); then compose --profile codex-trace-fanout logs > "$proof/compose.log" 2>&1 || true; fi

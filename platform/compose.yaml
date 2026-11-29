@@ -1,6 +1,6 @@
 include:
   - runtime/restate.compose.yaml
-  - ../compose.yaml
+  - legacy/compose.yaml
   - ../load/enablement/deploy/compose.yaml
   - ../dashboard/deploy/etl.compose.yaml
 services:

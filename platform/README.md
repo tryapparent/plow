@@ -31,7 +31,7 @@ Recurring ticks use five-minute cutoffs. The Grafana candidate treats a cutoff o
 
 Run `bash platform/enablement/verify.sh` from a checkout containing the stage entry points. Docker Compose, Node, curl, jq, and OpenSSL are required. The script creates an isolated project, provisions ephemeral local credentials, and exercises source acknowledgement, reconciliation, publication retry and replay, and the provisioned Grafana query. It removes the candidate containers and volumes on exit and reports the private evidence directory.
 
-The candidate uses `platform/compose.yaml` explicitly. The root Compose entry point continues to own legacy deployments.
+The candidate uses `platform/compose.yaml` explicitly. The legacy assembly uses `platform/legacy/compose.yaml`.
 
 ## Restate dashboard on Clanker
 

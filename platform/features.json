@@ -4,16 +4,16 @@
     {
       "id": "loopback-stack",
       "name": "Loopback evidence stack",
-      "entryPoint": "Run the isolated Compose check from the stack guide.",
+      "entryPoint": "Run bash platform/enablement/legacy.sh from the repository root.",
       "expectedResult": "Verify synthetic evidence through Alloy, Loki, Grafana and Grafana MCP, plus Tempo and Mimir readback.",
-      "verification": "infra/lgtm/README.md"
+      "verification": "platform/enablement/verification.json"
     },
     {
       "id": "private-grafana",
       "name": "Private Grafana access",
       "entryPoint": "Open the provisioned Grafana endpoint from an authenticated viewer device.",
       "expectedResult": "The intended Viewer can open the imported run in its original time range.",
-      "verification": "infra/lgtm/README.md#private-clanker-deployment"
+      "verification": "platform/legacy/README.md#private-clanker-deployment"
     },
     {
       "id": "durable-etl",
