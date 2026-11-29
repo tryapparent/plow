@@ -41,7 +41,7 @@ overview_query plow-overview 12 overview-runtime | jq -e '
   .Category == ["CI","CI","Command execution","Command execution","Command execution","Command execution","Provider run","Tool activity"]
   and .Path == ["verify · Job execution","verify · Job queue","Compound shell","GitHub Actions","Git inspection","File inspection","Run time","Tool call"]
   and .Runtime == [2160000,420000,54000,26000,8000,3000,720000,900000]
-  and ._color == [2,2,1,1,1,1,0,3] and .Count == [2,2,2,1,1,1,3,3]
+  and ._color == [1,1,1,1,1,1,0,1] and .Count == [2,2,2,1,1,1,3,3]
   and ._category[2] == "436f6d6d616e6420657865637574696f6e"
   and (.["Timing source"][2] | startswith("Invocation ranking"))
 ' > /dev/null
@@ -100,6 +100,24 @@ overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1
 printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links and unmeasured states.\n'
 overview_query plow-runtime-breakdown 14 overview-command-zoom 63 436f6d6d616e6420657865637574696f6e |
   jq -e '.Path == ["Compound shell invocation","GitHub Actions operation","Git inspection","File inspection"]' > /dev/null
+sql -c "INSERT INTO plow_read.rankings VALUES
+  (41, 5, 'Rust test', 1500000, 1, 1),
+  (41, 6, 'Rust build', 1200000, 1, 1),
+  (41, 7, 'JavaScript test', 600000, 1, 1);
+  INSERT INTO plow_read.overview_operations VALUES
+  (63, 'CI', 'verify · Job failed', 600000, 1)" > /dev/null
+for route in "plow-overview 12" "plow-runtime-breakdown 14"; do
+  read -r dashboard panel <<< "$route"
+  overview_query "$dashboard" "$panel" "$dashboard-palette" 63 436f6d6d616e6420657865637574696f6e |
+    jq -e '[.Path, ._color] | transpose |
+      index(["Rust test", 2]) != null and index(["Rust build", 3]) != null
+      and index(["JavaScript test", 2]) != null' > /dev/null
+done
+overview_query plow-runtime-breakdown 14 overview-ci-failure 63 4349 |
+  jq -e '[.Path, ._color] | transpose | index(["verify · Job failed", 1]) != null' > /dev/null
+sql -c "DELETE FROM plow_read.rankings WHERE snapshot_id = 41 AND rank BETWEEN 5 AND 7;
+  DELETE FROM plow_read.overview_operations
+  WHERE snapshot_id = 63 AND category = 'CI' AND operation = 'verify · Job failed'" > /dev/null
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/plow-thread-details.json"
 jq -e '{

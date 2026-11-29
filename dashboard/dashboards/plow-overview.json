@@ -29,7 +29,7 @@
       "id": 10,
       "options": {
         "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"></h1><span class=\"plow-cutoff\">Overview cutoff unavailable</span></div>",
-        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #241A12; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-heading--field { background-image: linear-gradient(90deg, #241A12 0%, #241A12ed 30%, #241A1252 61%, #241A1200 85%), url('public/build/plow-brand/field.jpg'); background-size: cover; background-position: right 86%; }\n.plow-heading { align-items: flex-start; flex-direction: column; justify-content: center; gap: 3px; }\n.plow-cutoff { color: #FFF4DF; font-size: 12px; }",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-heading--field { background-image: linear-gradient(90deg, #1A130D 0%, #1A130Ded 30%, #1A130D52 61%, #1A130D00 85%), url('public/build/plow-brand/field.jpg'); background-size: cover; background-position: right 86%; }\n.plow-heading { align-items: flex-start; flex-direction: column; justify-content: center; gap: 3px; }\n.plow-cutoff { color: #FFF4DF; font-size: 12px; }",
         "content": "<div class=\"plow-heading plow-heading--field\"><h1><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"></h1><span class=\"plow-cutoff\">Overview cutoff · {{cutoff}}</span></div>"
       },
       "targets": [
@@ -57,7 +57,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "#7a9b56",
+            "fixedColor": "#6A934F",
             "mode": "fixed"
           },
           "custom": {
@@ -118,7 +118,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "semi-dark-green",
+            "fixedColor": "#A3B395",
             "mode": "fixed"
           }
         },
@@ -142,19 +142,19 @@
                   "steps": [
                     {
                       "value": null,
-                      "color": "semi-dark-green"
+                      "color": "#6A934F"
                     },
                     {
                       "value": 1,
-                      "color": "purple"
+                      "color": "#A3B395"
                     },
                     {
                       "value": 2,
-                      "color": "blue"
+                      "color": "#92A5D5"
                     },
                     {
                       "value": 3,
-                      "color": "text"
+                      "color": "#C685C6"
                     },
                     {
                       "value": 4,
@@ -239,7 +239,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH overview AS (\n  SELECT snapshot_id, cutoff_ms FROM plow_read.overview_snapshots\n  WHERE snapshot_id = (${overview:sqlstring})::bigint\n), command_ranking AS (\n  SELECT r.category, r.runtime_ms, r.execution_count, s.cutoff_ms\n  FROM overview o\n  JOIN LATERAL (\n    SELECT snapshot_id, cutoff_ms FROM plow_read.snapshots\n    WHERE cutoff_ms <= o.cutoff_ms\n    ORDER BY cutoff_ms DESC, snapshot_id DESC\n    LIMIT 1\n  ) s ON true\n  JOIN plow_read.rankings r ON r.snapshot_id = s.snapshot_id\n  WHERE r.runtime_ms > 0\n), tiles AS (\n  SELECT category, CASE category WHEN 'Provider run' THEN 'Run time'\n                        WHEN 'Command execution' THEN 'Unsplit command time'\n                        ELSE operation END AS label,\n         runtime_ms, execution_count,\n         CASE category WHEN 'CI' THEN 'GitHub job intervals' ELSE 'Overview intervals' END AS clock\n  FROM overview o JOIN plow_read.overview_operations USING (snapshot_id)\n  WHERE runtime_ms > 0 AND (category, operation) <> ('Outside runs', 'Between recorded runs')\n    AND (category <> 'Command execution' OR NOT EXISTS (SELECT 1 FROM command_ranking))\n  UNION ALL\n  SELECT 'Command execution',\n         CASE category WHEN 'Compound shell invocation' THEN 'Compound shell'\n                       WHEN 'GitHub Actions operation' THEN 'GitHub Actions' ELSE category END,\n         runtime_ms, execution_count,\n         'Invocation ranking · ' || to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC · ' || category\n  FROM command_ranking\n)\nSELECT label AS \"Path\", category AS \"Category\", runtime_ms AS \"Runtime\",\n       execution_count AS \"Count\", clock AS \"Timing source\",\n       CASE category WHEN 'Provider run' THEN 0 WHEN 'Command execution' THEN 1\n                     WHEN 'CI' THEN 2 WHEN 'Tool activity' THEN 3 ELSE 4 END AS \"_color\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM tiles\nORDER BY category, runtime_ms DESC, label",
+          "rawSql": "WITH overview AS (\n  SELECT snapshot_id, cutoff_ms FROM plow_read.overview_snapshots\n  WHERE snapshot_id = (${overview:sqlstring})::bigint\n), command_ranking AS (\n  SELECT r.category, r.runtime_ms, r.execution_count, s.cutoff_ms\n  FROM overview o\n  JOIN LATERAL (\n    SELECT snapshot_id, cutoff_ms FROM plow_read.snapshots\n    WHERE cutoff_ms <= o.cutoff_ms\n    ORDER BY cutoff_ms DESC, snapshot_id DESC\n    LIMIT 1\n  ) s ON true\n  JOIN plow_read.rankings r ON r.snapshot_id = s.snapshot_id\n  WHERE r.runtime_ms > 0\n), tiles AS (\n  SELECT category, CASE category WHEN 'Provider run' THEN 'Run time'\n                        WHEN 'Command execution' THEN 'Unsplit command time'\n                        ELSE operation END AS label,\n         runtime_ms, execution_count,\n         CASE category WHEN 'CI' THEN 'GitHub job intervals' ELSE 'Overview intervals' END AS clock\n  FROM overview o JOIN plow_read.overview_operations USING (snapshot_id)\n  WHERE runtime_ms > 0 AND (category, operation) <> ('Outside runs', 'Between recorded runs')\n    AND (category <> 'Command execution' OR NOT EXISTS (SELECT 1 FROM command_ranking))\n  UNION ALL\n  SELECT 'Command execution',\n         CASE category WHEN 'Compound shell invocation' THEN 'Compound shell'\n                       WHEN 'GitHub Actions operation' THEN 'GitHub Actions' ELSE category END,\n         runtime_ms, execution_count,\n         'Invocation ranking · ' || to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC · ' || category\n  FROM command_ranking\n)\nSELECT label AS \"Path\", category AS \"Category\", runtime_ms AS \"Runtime\",\n       execution_count AS \"Count\", clock AS \"Timing source\",\n       CASE WHEN category = 'Provider run' THEN 0\n            WHEN category = 'Command execution' AND label IN ('Rust test', 'JavaScript test') THEN 2\n            WHEN category = 'Command execution' AND label = 'Rust build' THEN 3\n            WHEN category IN ('Command execution', 'CI', 'Tool activity', 'T3 admission') THEN 1\n            ELSE 4 END AS \"_color\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM tiles\nORDER BY category, runtime_ms DESC, label",
           "refId": "A"
         }
       ],
@@ -277,7 +277,7 @@
           "unit": "percentunit",
           "decimals": 1,
           "color": {
-            "fixedColor": "#8da46d",
+            "fixedColor": "#6A934F",
             "mode": "fixed"
           },
           "min": 0,
@@ -301,22 +301,22 @@
                   {
                     "options": {
                       "admission": {
-                        "color": "#98775c",
+                        "color": "#A3B395",
                         "index": 0,
                         "text": "Admission wait"
                       },
                       "provider": {
-                        "color": "#8da46d",
+                        "color": "#6A934F",
                         "index": 1,
                         "text": "Provider active"
                       },
                       "waiting_for_approval": {
-                        "color": "#d6ae68",
+                        "color": "#D1C66B",
                         "index": 2,
                         "text": "Waiting for approval"
                       },
                       "waiting_for_input": {
-                        "color": "#a58eb1",
+                        "color": "#D1C66B",
                         "index": 3,
                         "text": "Waiting for input"
                       },
@@ -336,7 +336,7 @@
                         "text": "Waiting"
                       },
                       "waiting_on_thread": {
-                        "color": "#a58eb1",
+                        "color": "#A3B395",
                         "index": 7,
                         "text": "Waiting on thread"
                       }
@@ -428,7 +428,7 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "#8da46d",
+            "fixedColor": "#6A934F",
             "mode": "fixed"
           },
           "custom": {
@@ -447,22 +447,22 @@
             {
               "options": {
                 "admission": {
-                  "color": "#98775c",
+                  "color": "#A3B395",
                   "index": 0,
                   "text": "Admission wait"
                 },
                 "provider": {
-                  "color": "#8da46d",
+                  "color": "#6A934F",
                   "index": 1,
                   "text": "Provider active"
                 },
                 "waiting_for_approval": {
-                  "color": "#d6ae68",
+                  "color": "#D1C66B",
                   "index": 2,
                   "text": "Waiting for approval"
                 },
                 "waiting_for_input": {
-                  "color": "#a58eb1",
+                  "color": "#D1C66B",
                   "index": 3,
                   "text": "Waiting for input"
                 },
@@ -482,7 +482,7 @@
                   "text": "Waiting"
                 },
                 "waiting_on_thread": {
-                  "color": "#a58eb1",
+                  "color": "#A3B395",
                   "index": 7,
                   "text": "Waiting on thread"
                 }

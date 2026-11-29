@@ -5,7 +5,7 @@
       "id": "plow-theme",
       "name": "Plow dashboard theme",
       "entryPoint": "Open Overview with the Plow theme selected.",
-      "expectedResult": "Dashboard cards use Deep brown on the Ink canvas.",
+      "expectedResult": "Dashboard cards and the surrounding canvas use Ink in the Plow theme.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
@@ -40,7 +40,7 @@
       "id": "etl-overview",
       "name": "Plow overview",
       "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect provider-share history and active-thread phases. Open Runtime ranking for invocation detail.",
-      "expectedResult": "The field banner starts at the same Deep brown as the cards in the Plow theme and has no green outline. See provider run share over time and 24-hour measured runtime with command categories and CI job phases in the first row. Compare active-thread phase percentages with their matching colors and timeline intervals for the dashboard's selected time range in the second row. Use the inline command ranking below to open invocations.",
+      "expectedResult": "The field banner fades from Ink and has no green outline. See provider run share over time and measured runtime by command category and CI job phase. Meadow marks provider run, Slate Blue published tests, Muted Orchid published builds, Pale Sage other measured operations, and Golden Wheat waits on a person. Compare matching phase colors and durations in the phase share and timeline. Use the inline command ranking to open invocations.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

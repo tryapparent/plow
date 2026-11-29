@@ -84,13 +84,56 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "semi-dark-green",
+            "fixedColor": "#A3B395",
             "mode": "fixed"
           },
           "decimals": 1,
           "unit": "suffix: min"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_color"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "#6A934F"
+                    },
+                    {
+                      "value": 1,
+                      "color": "#A3B395"
+                    },
+                    {
+                      "value": 2,
+                      "color": "#92A5D5"
+                    },
+                    {
+                      "value": 3,
+                      "color": "#C685C6"
+                    },
+                    {
+                      "value": 4,
+                      "color": "text"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 7,
@@ -107,7 +150,7 @@
         }
       ],
       "options": {
-        "colorByField": "Runtime",
+        "colorByField": "_color",
         "sizeField": "Runtime",
         "textField": "Path",
         "tiling": "treemapSquarify"
@@ -121,7 +164,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH overview AS (\n  SELECT snapshot_id, cutoff_ms FROM plow_read.overview_snapshots\n  WHERE snapshot_id = (CASE\n    WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n    WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview)\n  END)::bigint\n), command_ranking AS (\n  SELECT r.category AS operation, r.runtime_ms\n  FROM overview o\n  JOIN LATERAL (\n    SELECT snapshot_id FROM plow_read.snapshots WHERE cutoff_ms <= o.cutoff_ms\n    ORDER BY cutoff_ms DESC, snapshot_id DESC LIMIT 1\n  ) s ON true\n  JOIN plow_read.rankings r ON r.snapshot_id = s.snapshot_id\n  WHERE ${category:sqlstring} = '436f6d6d616e6420657865637574696f6e' AND r.runtime_ms > 0\n)\nSELECT operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\"\nFROM (\n  SELECT operation, runtime_ms FROM overview JOIN plow_read.overview_operations USING (snapshot_id)\n  WHERE (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n    AND runtime_ms > 0 AND (category, operation) <> ('Outside runs', 'Between recorded runs')\n    AND NOT EXISTS (SELECT 1 FROM command_ranking)\n  UNION ALL\n  SELECT operation, runtime_ms FROM command_ranking\n) AS tiles\nORDER BY runtime_ms DESC, operation",
+          "rawSql": "WITH overview AS (\n  SELECT snapshot_id, cutoff_ms FROM plow_read.overview_snapshots\n  WHERE snapshot_id = (CASE\n    WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n    WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview)\n  END)::bigint\n), command_ranking AS (\n  SELECT r.category AS operation, r.runtime_ms\n  FROM overview o\n  JOIN LATERAL (\n    SELECT snapshot_id FROM plow_read.snapshots WHERE cutoff_ms <= o.cutoff_ms\n    ORDER BY cutoff_ms DESC, snapshot_id DESC LIMIT 1\n  ) s ON true\n  JOIN plow_read.rankings r ON r.snapshot_id = s.snapshot_id\n  WHERE ${category:sqlstring} = '436f6d6d616e6420657865637574696f6e' AND r.runtime_ms > 0\n)\nSELECT operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\",\n       CASE WHEN category = 'Provider run' THEN 0\n            WHEN category = 'Command execution' AND operation IN ('Rust test', 'JavaScript test') THEN 2\n            WHEN category = 'Command execution' AND operation = 'Rust build' THEN 3\n            WHEN category IN ('Command execution', 'CI', 'Tool activity', 'T3 admission') THEN 1\n            ELSE 4 END AS \"_color\"\nFROM (\n  SELECT category, operation, runtime_ms FROM overview JOIN plow_read.overview_operations USING (snapshot_id)\n  WHERE (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n    AND runtime_ms > 0 AND (category, operation) <> ('Outside runs', 'Between recorded runs')\n    AND NOT EXISTS (SELECT 1 FROM command_ranking)\n  UNION ALL\n  SELECT 'Command execution', operation, runtime_ms FROM command_ranking\n) AS tiles\nORDER BY runtime_ms DESC, operation",
           "refId": "A"
         }
       ],
