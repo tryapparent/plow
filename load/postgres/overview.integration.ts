@@ -119,6 +119,16 @@ assert.deepEqual(receipt(revised), revisedReceipt);
 assert.deepEqual(receipt(overview), original);
 assert.equal(read("SELECT concat_ws('|', version, work_share_ratio) FROM plow_read.latest_overview"), "2|0.5");
 
+const jobDetail = {
+  ...revised, version: 3,
+  operations: [{ category: "CI", operation: "verify · Job execution", runtimeMs: 2400, executionCount: 1 }],
+};
+const jobDetailReceipt = receipt(jobDetail);
+assert.deepEqual(receipt(jobDetail), jobDetailReceipt);
+assert.deepEqual(receipt(revised), revisedReceipt);
+assert.equal(read(`SELECT operation FROM plow_read.latest_overview JOIN plow_read.overview_operations
+  USING (snapshot_id) WHERE version = 3`), "verify · Job execution");
+
 const unmeasured = {
   ...overview, cutoffMs: cutoff + 2,
   workShare: { ratio: null, measuredThreadCount: 0, buckets: [] },
