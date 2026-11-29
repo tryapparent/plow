@@ -50,7 +50,7 @@ System.register(['react', '@grafana/data', '@grafana/runtime', '@grafana/ui'], f
           const empty = (text) => [{ text, value: '{ span.plow.unavailable = true }' }];
           const threadId = getTemplateSrv().replace(query, options?.scopedVars);
           if (!threadId || threadId === '$thread' || !options?.range) {
-            return empty('Open a thread from Overview or Activity, or enter its thread key.');
+            return empty('Select a thread by title or open one from Overview or Activity.');
           }
           const { from, to } = options.range;
           try {
