@@ -2,7 +2,7 @@ include:
   - runtime/restate.compose.yaml
   - legacy/compose.yaml
   - ../load/enablement/deploy/compose.yaml
-  - ../dashboard/deploy/etl.compose.yaml
+  - ../dashboard/enablement/deploy/etl.compose.yaml
 services:
   plow-etl:
     extends:
