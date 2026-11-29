@@ -181,10 +181,30 @@ Codex reads newline-complete records from active, rotated and archived
 identity, byte offset and a boundary fingerprint. Archive resume decodes from
 the beginning and skips to the saved uncompressed offset. Replacements and
 forked copies replay stable call event identities. A truncated tail stays
-pending. Unsupported compressed formats are a coverage gap. Filenames and
-source content stay in the private checkpoint and input roots. Historical
-JSONL preserves function and custom tool call envelope clocks. Live OTLP continues independently
-through the existing sanitized Tempo route.
+pending. Unsupported compressed formats are a coverage gap. Historical JSONL
+preserves function and custom tool call envelope clocks. Request rows include
+`toolName` when the tool identity passes validation and `toolInput` when a safe
+input projection is available. For direct shell requests, the projection
+preserves a recognized program and, where recognized, its literal action
+such as `cargo test`. It appends `[arguments omitted]` when additional shell
+arguments are excluded. A static single-call `text(await tools.…({…}))` wrapper
+can contribute the same shell facts or report whether `write_stdin` received
+empty input. The reader decodes that structure without evaluating it.
+Argument values, paths, arbitrary custom code, stdin content and tool
+results stay in the private source. Tools with unsupported input shapes keep
+their validated name. Live OTLP continues independently through the existing
+sanitized Tempo route.
+
+Existing checkpoints resume where they left off. For a targeted retained
+replay, set `PLOW_CODEX_ROOTS` to one absolute `rollout-*.jsonl` file or its
+supported compressed equivalent. Set `PLOW_CAPTURE_STATE` to a separate private
+directory, retain the authorized source alias in `PLOW_CAPTURE_SCOPE`, and
+set `PLOW_CAPTURE_SPOOL` to an isolated candidate spool. Run
+`node extract/readers/fixture.ts --capture backfill --once`. Each invocation
+processes up to 8 MiB of that file and resumes from its dedicated checkpoint.
+Use the same replay checkpoint for any remaining chunks. Replay preserves
+the existing event and call identities and clocks while adding the optional
+request metadata. The production collector checkpoint is independent.
 
 The Activity streams use `plow_source=t3_history|codex_history|github_history`.
 Alloy preserves event time in Loki when it exists. It assigns the UTC event
