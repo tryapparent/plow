@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
 type List<T> = { $: "Nil" } | { $: "Con"; head: T; tail: List<T> };
@@ -47,10 +48,15 @@ function evidence(source: string, value: unknown) {
   };
 }
 
-async function threadTrace(request: Record<string, unknown>, module: string) {
+function traceWindow(request: Record<string, unknown>) {
   const from = nat(request.windowStartMs);
   const to = nat(request.cutoffMs);
-  if (from >= to || !Array.isArray(request.evidence)) throw Error("Expected a bounded thread evidence window");
+  if (from >= to) throw Error("Expected a bounded thread evidence window");
+  return [from, to, nat(request.observedMs)] as const;
+}
+
+function traceBatch(request: Record<string, unknown>) {
+  if (!Array.isArray(request.evidence)) throw Error("Expected a thread evidence array");
   const rows: ReturnType<typeof evidence>[] = [];
   const codex: { $: string; encoded: string; value: object }[] = [];
   for (const value of request.evidence) {
@@ -58,15 +64,38 @@ async function threadTrace(request: Record<string, unknown>, module: string) {
     const reference = object(row.reference, "reference");
     const source = field(object(reference.labels, "source labels").plow_source);
     if (source === "codex_history") {
-      codex.push({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) });
+      codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record: row.record }) });
     } else {
       rows.push(evidence(source, row.record));
     }
   }
+  return { rows: bendList(rows), codex: bendList(codex), coverage: [
+    request.partial === true, request.t3Partial === true, request.ciPartial === true,
+  ] as const };
+}
+
+async function threadTrace(module: string, request?: Record<string, unknown>) {
   const { default: policy } = await import(pathToFileURL(module).href);
-  const result = policy.thread_traces(bendList(rows), bendList(codex), from, to, nat(request.observedMs),
-    request.partial === true, request.t3Partial === true, request.ciPartial === true);
-  process.stdout.write(JSON.stringify(result, serialize) + "\n");
+  const accept = (state: unknown, frame: Record<string, unknown>) => {
+    const { rows, codex, coverage } = traceBatch(frame);
+    return policy.trace_accept(state, rows, codex, ...coverage);
+  };
+  if (request) {
+    const state = accept(policy.trace_start(...traceWindow(request)), request);
+    process.stdout.write(JSON.stringify(policy.trace_finish(state), serialize) + "\n");
+    return;
+  }
+  let state: unknown;
+  let complete = false;
+  for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+    if (complete) throw Error("Unexpected frame after thread evidence completion");
+    const frame = object(JSON.parse(line), "thread evidence frame");
+    if (state === undefined) state = policy.trace_start(...traceWindow(frame));
+    else if (frame.complete === true) complete = true;
+    else state = accept(state, frame);
+  }
+  if (!complete) throw Error("Incomplete thread evidence stream");
+  process.stdout.write(JSON.stringify(policy.trace_finish(state), serialize) + "\n");
 }
 
 type CompileMode = "--compile-thread-trace" | "--compile-transform" | "--compile-overview";
@@ -116,6 +145,16 @@ function serialize(key: string, value: any) {
   return value;
 }
 
+async function withPolicy(mode: CompileMode, configured: string | undefined, run: (module: string) => Promise<void>) {
+  const scratch = configured ? undefined : mkdtempSync("/tmp/apparent-dev-plow-policy-");
+  try {
+    const module = scratch ? (await compile(scratch, mode))[0] : configured!;
+    await run(module);
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
   if (mode === "--compile-native" && directory && !extra.length) {
@@ -127,6 +166,9 @@ async function main() {
     await compile(directory, mode);
     return;
   }
+  if (mode === "--thread-trace-stream" && directory === undefined) {
+    return withPolicy("--compile-thread-trace", process.env.PLOW_THREAD_TRACE_MODULE, threadTrace);
+  }
   if (mode !== undefined) throw Error("Expected a compile command with an output directory or a JSON request on stdin");
   const request = object(JSON.parse(readFileSync(0, "utf8")), "request");
   const trace = request.mode === "transform-thread-traces";
@@ -135,15 +177,10 @@ async function main() {
   }
   const overview = request.mode === "transform-overview-v1";
   const configured = trace ? process.env.PLOW_THREAD_TRACE_MODULE : overview ? process.env.PLOW_OVERVIEW_MODULE : process.env.PLOW_TRANSFORM_MODULE;
-  const scratch = configured ? undefined : mkdtempSync("/tmp/apparent-dev-plow-policy-");
-  try {
-    const compileMode = trace ? "--compile-thread-trace" : overview ? "--compile-overview" : "--compile-transform";
-    const module = scratch ? (await compile(scratch, compileMode))[0] : configured!;
-    if (trace) return await threadTrace(request, module);
-    await etl(request, module, overview ? "overview_v1" : "transform_v1");
-  } finally {
-    if (scratch) rmSync(scratch, { recursive: true, force: true });
-  }
+  const compileMode = trace ? "--compile-thread-trace" : overview ? "--compile-overview" : "--compile-transform";
+  return withPolicy(compileMode, configured, module => trace
+    ? threadTrace(module, request)
+    : etl(request, module, overview ? "overview_v1" : "transform_v1"));
 }
 
 try {

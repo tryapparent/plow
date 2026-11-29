@@ -53,12 +53,40 @@ token=$(curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/js
   -d '{"name":"proof","secondsToLive":600}' "$origin/api/serviceaccounts/$account/tokens" | jq -er .key)
 api() { curl -sS --fail-with-body --max-time 20 -H "Authorization: Bearer $token" "$@"; }
 
-start=$(( $(date +%s) * 1000 - 120000 ))
+start=$(( (($(date +%s) - 120) / 3600 * 3600 - 20) * 1000 ))
 node dashboard/enablement/thread-trace-evidence.mjs "$start" > "$job/evidence.json"
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: application/json' \
   --data-binary @"$job/evidence.json" "http://$loki/loki/api/v1/push"
 
 cutoff=$((start + 110000))
+compose exec -T plow-etl node --input-type=module - "$start" "$cutoff" <<'JS'
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readThreadTraceHours } from "./extract/loki.ts";
+
+const [start, cutoffMs] = process.argv.slice(2).map(Number);
+const ns = ms => String(BigInt(ms) * 1_000_000n);
+const endpoint = { origin: process.env.PLOW_ETL_LOKI_ORIGIN, tenant: process.env.PLOW_ETL_LOKI_TENANT };
+const header = { windowStartMs: cutoffMs - 48 * 3_600_000, cutoffMs, observedMs: cutoffMs };
+const hours = [];
+for await (const hour of readThreadTraceHours({ startNs: ns(start), endNs: ns(cutoffMs) }, endpoint)) hours.push(hour);
+assert.equal(hours.length, 2);
+assert.ok(hours[0].evidence.some(({record}) => record.callId === "call-local" && record.kind === "function_call"));
+assert.ok(hours[1].evidence.some(({record}) => record.callId === "call-local" && record.kind === "function_call_output"));
+hours[0].partial = true;
+const run = (input, ...args) => spawnSync(process.execPath, ["transform/cli/main.ts", ...args], { input, encoding: "utf8" });
+const batch = run(JSON.stringify({ mode: "transform-thread-traces", ...header, partial: true,
+  evidence: hours.flatMap(hour => hour.evidence) }));
+assert.equal(batch.status, 0, batch.stderr);
+const frames = [header, ...hours].map(frame => JSON.stringify(frame)).join("\n") + "\n";
+const stream = run(frames + '{"complete":true}\n', "--thread-trace-stream");
+assert.equal(stream.status, 0, stream.stderr);
+assert.equal(stream.stdout, batch.stdout);
+const incomplete = run(frames, "--thread-trace-stream");
+assert.equal(incomplete.status, 1, incomplete.stderr);
+assert.equal(incomplete.stdout, "");
+assert.match(incomplete.stderr, /Incomplete thread evidence stream/);
+JS
 jq -n --argjson cutoff "$cutoff" '{cutoffMs:$cutoff}' > "$job/roll.json"
 for publication in published republished; do
   curl -fsS --max-time 80 --json @"$job/roll.json"     "http://$restate/PlowThreadTraces/roll" > "$job/$publication.json"

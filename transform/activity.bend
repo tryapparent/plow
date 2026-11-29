@@ -4,6 +4,7 @@ import ./activity-ci.bend as CI
 import ./thread-trace.bend as Trace
 import ./thread-lifecycle.bend as Life
 import ./runtime/json.bend as W
+import ./runtime/transform-v1.bend as V
 
 type Receipt is Data:
   Missing{}
@@ -185,13 +186,32 @@ def prepare_trace_rows(indexed: Indexed, disputed_attempts: List<&2,S.Evidence>,
       +local = S.concat(~S.Evidence,[runs,classifiers(rows,"operation"),triggers,gaps])
       Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,ci]),incomplete,ci_gap}
 
-def prepare_local(records: List<&2,S.Evidence>, to: Nat, observed: Nat, partial: Bool,
+def prepare_local(table: Map<&2,Receipt>, partial: Bool,
     t3_partial: Bool, ci_partial: Bool) -> Trace.PreparedRows:
-  +receipts = Map.values(&2,Receipt,index(records,to,observed,Map.new(&2,Receipt)))
+  +receipts = Map.values(&2,Receipt,table)
   +indexed = selected(receipts,[],0n,False{},False{},False{})
   prepare_trace_rows(indexed,witnesses(receipts,[]),partial,t3_partial,ci_partial)
 
-def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, +from: Nat, +to: Nat, observed: Nat,
+type TraceState is Data:
+  TraceState{from: Nat, to: Nat, observed: Nat, receipts: Map<&2,Receipt>, codex: V.Input,
+    partial: Bool, t3Partial: Bool, ciPartial: Bool}
+
+def trace_start(from: Nat, to: Nat, observed: Nat) -> TraceState:
+  TraceState{from,to,observed,Map.new(&2,Receipt),Trace.empty_codex(),False{},False{},False{}}
+
+def trace_accept(state: TraceState, records: List<&2,S.Evidence>, native: List<&2,W.InputRow>,
+    partial: Bool, t3_partial: Bool, ci_partial: Bool) -> TraceState:
+  match state:
+    case TraceState{+from,+to,+observed,receipts,codex,prior,prior_t3,prior_ci}:
+      local calls = index(records,to,observed,receipts) V.index_rows(native,from,to,codex)
+      TraceState{from,to,observed,local,calls,Bool.or(prior,partial),Bool.or(prior_t3,t3_partial),Bool.or(prior_ci,ci_partial)}
+
+def trace_finish(state: TraceState) -> Trace.Publication:
+  match state:
+    case TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial}:
+      local calls = prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
+      Trace.publication(local,calls,from,to)
+
+def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, to: Nat, observed: Nat,
     partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:
-  local codex = prepare_local(records,to,observed,partial,t3_partial,ci_partial) Trace.prepare_codex(native,from,to)
-  Trace.publication(local,codex,from,to)
+  trace_finish(trace_accept(trace_start(from,to,observed),records,native,partial,t3_partial,ci_partial))

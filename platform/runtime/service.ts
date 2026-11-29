@@ -1,5 +1,5 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readOverview, readThreadTraces, validReference } from "../../extract/loki.ts";
+import { read, readOverview, readThreadTraceHours, validReference } from "../../extract/loki.ts";
 import { publish, publishThreadTraces, transform, transformThreadTraces } from "./stages.ts";
 
 const intervalMs = 5 * 60 * 1000;
@@ -90,10 +90,8 @@ const threadTraces = restate.service({
       if (cutoff < threadWindowMs + threadLookbackMs) throw new restate.TerminalError("Cutoff precedes the thread trace window", { errorCode: 400 });
       const start = cutoff - threadWindowMs;
       const observed = await ctx.date.now();
-      const prepared = await ctx.run("prepare-thread-traces", async () => {
-        const evidence = await readThreadTraces(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint);
-        return transformThreadTraces(cutoff, start, observed, evidence);
-      }, retry);
+      const prepared = await ctx.run("prepare-thread-traces", () => transformThreadTraces(cutoff, start, observed,
+        readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint)), retry);
       return ctx.run("publish-thread-traces", () => publishThreadTraces(prepared), retry);
     },
   },
