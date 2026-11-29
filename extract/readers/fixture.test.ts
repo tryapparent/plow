@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { after, test } from "node:test";
+import { buildPolicy } from "../../platform/enablement/bend/compiler.ts";
 import { fixturePolicy, projectRollout } from "../harness/codex/read.ts";
 import { fixtureRunPolicy, projectRun } from "./fixture.ts";
 import { capturePolicy, publish } from "./spool.ts";
@@ -94,9 +95,10 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   const state = join(workdir, "state");
   mkdirSync(root);
   await capturePolicy(workdir);
+  const codexModule = await buildPolicy(workdir, new URL("../harness/codex/receipt.bend", import.meta.url), "codex.mjs");
   const env = { ...process.env, PLOW_CODEX_ROOTS: root, PLOW_CAPTURE_SCOPE: "fixture",
     PLOW_CAPTURE_STATE: state, PLOW_CAPTURE_SPOOL: spool,
-    PLOW_CAPTURE_MODULE: join(workdir, "capture.mjs"), PLOW_COLLECT_MODULE: join(workdir, "collect.mjs") };
+    PLOW_CODEX_MODULE: codexModule, PLOW_CAPTURE_MODULE: join(workdir, "capture.mjs"), PLOW_COLLECT_MODULE: join(workdir, "collect.mjs") };
   function capture(lane: string) {
     return execFileSync(process.execPath, [fileURLToPath(new URL("./fixture.ts", import.meta.url)), "--capture", lane, "--once"],
       { env, timeout: 15_000, encoding: "utf8" });
