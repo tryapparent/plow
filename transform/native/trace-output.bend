@@ -4,6 +4,7 @@ import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
 import ../thread-trace.bend as T
 import ../thread-command-links.bend as Link
+import ../critical-path/main.bend as Critical
 
 def span(value: Link.Span) -> V.Json:
   match value:
@@ -22,13 +23,19 @@ def span(value: Link.Span) -> V.Json:
         ("toolInput",J.str(tool_input)),
         ("classification",J.str(classification))])
 
-def thread_trace(value: T.ThreadTrace) -> V.Json:
+def interval(value: Critical.Interval) -> V.Json:
   match value:
-    case T.ThreadTrace{threadKey,spans,unknown}:
+    case Critical.Interval{classification,start,end}:
+      J.obj([("classification",J.str(classification)),("start",O.number(start)),("end",O.number(end))])
+
+def thread_trace(value: T.PublishedThread) -> V.Json:
+  match value:
+    case T.PublishedThread{threadKey,spans,unknown,critical_path}:
       J.obj([
         ("threadKey",J.str(threadKey)),
         ("spans",O.array(~Link.Span,~span,spans)),
-        ("unknown",O.number(unknown))])
+        ("unknown",O.number(unknown)),
+        ("criticalPath",O.array(~Critical.Interval,~interval,critical_path))])
 
 def publication(value: T.Publication) -> V.Json:
   match value:
@@ -40,4 +47,4 @@ def publication(value: T.Publication) -> V.Json:
         ("partial",J.bool(partial)),
         ("ciPartial",J.bool(ciPartial)),
         ("unlinkedCodex",O.number(unlinkedCodex)),
-        ("threads",O.array(~T.ThreadTrace,~thread_trace,threads))])
+        ("threads",O.array(~T.PublishedThread,~thread_trace,threads))])
