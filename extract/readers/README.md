@@ -186,12 +186,15 @@ preserves function and custom tool call envelope clocks. Request rows include
 `toolName` when the tool identity passes validation and `toolInput` when a safe
 input projection is available. For direct shell requests, the projection
 preserves a recognized program and, where recognized, its literal action
-such as `cargo test`. It appends `[arguments omitted]` when additional shell
-arguments are excluded. A static single-call `text(await tools.…({…}))` wrapper
-can contribute the same shell facts or report whether `write_stdin` received
-empty input. The reader decodes that structure without evaluating it.
-Argument values, paths, arbitrary custom code, stdin content and tool
-results stay in the private source. Tools with unsupported input shapes keep
+such as `cargo test`. For reviewed literal command forms, the projection also
+keeps recognized switches, such as `npm ci --ignore-scripts`, including the
+standard `t3-build -- npm ci` wrapper. It appends `[arguments omitted]` when
+additional shell arguments are excluded. A static single-call
+`text(await tools.…({…}))` wrapper accepts quoted strings and literal template
+strings without interpolation or escapes. It can also report whether
+`write_stdin` received empty input. The reader never evaluates the wrapper.
+Unreviewed argument values and paths, arbitrary custom code, stdin content and
+tool results stay in the private source. Tools with unsupported input shapes keep
 their validated name. Live OTLP continues independently through the existing
 sanitized Tempo route.
 

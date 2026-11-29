@@ -82,10 +82,49 @@ def shell_preview(words: List<&2,String>) -> String:
       Bool.pick(String,permitted_action(program,action),String.concat([program," ",action]),
         Bool.pick(String,permitted_program(program),program,""))
 
-def shell_input(words: List<&2,String>, exact: String) -> String:
+def reviewed_flag(program: String, flag: String) -> Bool:
+  match program flag:
+    case "npm" "--ignore-scripts": True{}
+    case "npm" "--no-audit": True{}
+    case "npm" "--no-fund": True{}
+    case "cargo" "--locked": True{}
+    case "cargo" "--release": True{}
+    case "cargo" "--offline": True{}
+    case "cargo" "--workspace": True{}
+    case "cargo" "--all-features": True{}
+    case "git" "--short": True{}
+    case "git" "--branch": True{}
+    case "git" "--stat": True{}
+    case "git" "--oneline": True{}
+    case _ _: False{}
+
+def reviewed_flags(+program: String, flags: List<&2,String>) -> Bool:
+  match flags:
+    case []: True{}
+    case flag <> rest: Bool.and(reviewed_flag(program,flag),reviewed_flags(program,rest))
+
+def reviewed_runner(parts: List<&2,String>) -> Bool:
+  match parts:
+    case "" <> "home" <> user <> ".local" <> "bin" <> "t3-build" <> []:
+      Bool.not(String.is_empty(tool_name(user)))
+    case "t3-build" <> []: True{}
+    case _: False{}
+
+def reviewed_command(words: List<&2,String>) -> Bool:
+  match words:
+    case runner <> "--" <> "npm" <> "ci" <> flags:
+      Bool.and(reviewed_runner(String.split(runner,'/')),reviewed_flags("npm",flags))
+    case +program <> action <> flags:
+      Bool.and(permitted_action(program,action),reviewed_flags(program,flags))
+    case _: False{}
+
+def projected_shell(words: List<&2,String>, exact: String) -> String:
   +preview = shell_preview(words)
   +trimmed = Bool.and(Bool.not(String.is_empty(preview)),Bool.not(String.eq(preview,exact)))
   Bool.pick(String,trimmed,String.append(preview," [arguments omitted]"),preview)
+
+def shell_input(+words: List<&2,String>, +exact: String) -> String:
+  Bool.pick(String,Bool.and(Bool.not(String.is_empty(exact)),reviewed_command(words)),exact,projected_shell(words,exact))
 
 def stdin_input(value: String) -> String:
   match value:
