@@ -2,27 +2,6 @@
   "stream": "Transform",
   "features": [
     {
-      "id": "run-breakdown",
-      "name": "Historical run breakdown",
-      "entryPoint": "Select a run and its original time range in Historical Runs.",
-      "expectedResult": "Tool intervals, findings and coverage describe the evidence available for that run. Missing clocks remain unknown.",
-      "verification": "transform/cli/README.md"
-    },
-    {
-      "id": "activity-analysis",
-      "name": "Activity timing and attribution",
-      "entryPoint": "Select Last 24h or Last 7 days in Activity.",
-      "expectedResult": "Timings distinguish provider activity, tools and linked CI, with coverage and timing gaps visible.",
-      "verification": "transform/cli/README.md"
-    },
-    {
-      "id": "file-read-ranking",
-      "name": "Most-read files",
-      "entryPoint": "Enable local T3 file actions and open Most-read files in Activity.",
-      "expectedResult": "The ranking reports files observed in supported read operations.",
-      "verification": "extract/readers/README.md#local-t3-file-actions"
-    },
-    {
       "id": "invocation-runtime-ranking",
       "name": "Invocation runtime ranking",
       "entryPoint": "Submit a transform-v1 request through the documented analysis CLI.",
@@ -32,8 +11,8 @@
     {
       "id": "github-ci-step-timing",
       "name": "GitHub Actions step timing",
-      "entryPoint": "Query Activity or a Transform v1 snapshot with GitHub step evidence.",
-      "expectedResult": "Linked CI steps carry their source clocks and recognized command categories. Agent invocation totals remain separate.",
+      "entryPoint": "Query a Transform v1 snapshot with GitHub step evidence.",
+      "expectedResult": "CI steps retain their source clocks and recognized command categories. Agent invocation totals remain separate.",
       "verification": "transform/enablement/verification.json"
     },
     {
