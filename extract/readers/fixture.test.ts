@@ -113,6 +113,10 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
       event.payload = { type: "custom_tool_call", name: "exec", call_id: "fixture-call",
         input: '// @exec: {"yield_time_ms":500}\ntext(await tools.write_stdin({session_id:123,chars:"",yield_time_ms:1000}))\n' };
     }
+    if (event.payload.call_id === "fixture-incomplete") {
+      event.payload = { type: "custom_tool_call", name: "exec", call_id: "fixture-incomplete",
+        input: '// @exec: {"yield_time_ms":1000}\ntext(await tools.exec_command({cmd:`/home/fixture/.local/bin/t3-build -- npm ci --ignore-scripts`,yield_time_ms:1000}))\n' };
+    }
     return JSON.stringify(event);
   }).join("\n") + "\n";
   writeFileSync(zstd, zstdCompressSync(customRollout));
@@ -142,6 +146,8 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   const custom = projected.find(row => row.sessionId === "zstd-synthetic-session" && row.callId === "fixture-call" && row.kind === "function_call");
   assert.equal(custom?.toolName, "exec");
   assert.equal(custom?.toolInput, "write_stdin (empty input)");
+  assert.equal(projected.find(row => row.sessionId === "zstd-synthetic-session" && row.callId === "fixture-incomplete")?.toolInput,
+    "exec_command: /home/fixture/.local/bin/t3-build -- npm ci --ignore-scripts");
   assert.ok(projected.filter(row => row.kind === "function_call_output").every(row => !row.toolName && !row.toolInput));
   assert.doesNotMatch(JSON.stringify(projected), /PRIVATE_FIXTURE/);
   assert.ok(projected.filter(row => row.eventId === firstRow.eventId).length > 1);

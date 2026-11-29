@@ -49,11 +49,12 @@ function nestedCall(input: unknown) {
   const [, name, body] = call;
   const fields = body.trim();
   const values: Fields = Object.create(null);
-  const property = /\s*(?:([a-zA-Z_]\w*)|"([a-zA-Z_]\w*)")\s*:\s*("(?:[^"\\\u0000-\u001f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"|'[^'\\\r\n]*'|-?(?:0|[1-9]\d*)(?:\.\d+)?|true|false|null)\s*(?:,|$)/gy;
+  const property = /\s*(?:([a-zA-Z_]\w*)|"([a-zA-Z_]\w*)")\s*:\s*("(?:[^"\\\u0000-\u001f]|\\["\\/bfnrt]|\\u[0-9a-fA-F]{4})*"|'[^'\\\r\n]*'|`(?:[^`\\$]|\$(?!\{))*`|-?(?:0|[1-9]\d*)(?:\.\d+)?|true|false|null)\s*(?:,|$)/gy;
   for (const item of fields.matchAll(property)) {
     const key = item[1] ?? item[2];
     if (Object.hasOwn(values, key)) return undefined;
-    values[key] = item[3].startsWith("'") ? item[3].slice(1, -1) : JSON.parse(item[3]);
+    const literal = item[3];
+    values[key] = literal.startsWith("'") || literal.startsWith("`") ? literal.slice(1, -1) : JSON.parse(literal);
     if (item.index + item[0].length === fields.length) return { name, values };
   }
   return undefined;
@@ -61,6 +62,10 @@ function nestedCall(input: unknown) {
 
 function shellWords(value: unknown) {
   if (typeof value !== "string" || value.length > maxInputLength || /[\r\n;|&<>]/.test(value)) return [];
+  const literal = value.trim();
+  if (literal.length <= 256 && /^[a-zA-Z0-9_./+\-]+(?:[ \t]+[a-zA-Z0-9_./+\-]+){0,15}$/.test(literal)) {
+    return literal.split(/[ \t]+/);
+  }
   const words = /^[ \t]*([a-z][a-z0-9-]{0,31})(?:[ \t]+([-+a-z0-9]{1,32}))?(?:[ \t]+([-a-z0-9]{1,32}))?(?=[ \t]|$)/.exec(value);
   return words ? words.slice(1).filter((word): word is string => word !== undefined) : [];
 }
