@@ -37,7 +37,7 @@ const timing = {
   id: "old", parent: "", name: "Codex tool call", source: "codex_history", evidenceId: "fixture-old",
   status: "", start: cutoff - 30, end: cutoff - 10, url: "",
 };
-const mixed = { ...timing, id: "new", evidenceId: "fixture-new", toolName: "exec_command", toolInput: "cargo test" };
+const mixed = { ...timing, id: "new", evidenceId: "fixture-new", toolName: "exec_command", toolInput: "cargo test", classification: "Rust test" };
 
 function batch(cutoffMs: number, spans: unknown[]) {
   return {
@@ -46,7 +46,7 @@ function batch(cutoffMs: number, spans: unknown[]) {
   };
 }
 
-const metadata = `SELECT json_agg(json_build_array(id, tool_name, tool_input) ORDER BY id)
+const metadata = `SELECT json_agg(json_build_array(id, tool_name, tool_input, classification) ORDER BY id)
   FROM plow_read.thread_trace_spans`;
 const previous = batch(cutoff, [timing]);
 const previousReceipt = receipt(previous);
@@ -54,13 +54,13 @@ for (let attempt = 0; attempt < 2; attempt++) {
   execFileSync("bash", [migrate, "--schema-only", "-f", process.env.PLOW_LOAD_COMPOSE!], {
     stdio: "inherit",
   });
-  assert.deepEqual(JSON.parse(read(metadata)), [["old", "", ""]]);
+  assert.deepEqual(JSON.parse(read(metadata)), [["old", "", "", ""]]);
   assert.deepEqual(receipt(previous), previousReceipt);
 }
 
 const update = batch(cutoff + 1, [timing, mixed]);
 const current = receipt(update);
-const currentDetails = [["new", "exec_command", "cargo test"], ["old", "", ""]];
+const currentDetails = [["new", "exec_command", "cargo test", "Rust test"], ["old", "", "", ""]];
 assert.deepEqual(JSON.parse(read(metadata)), currentDetails);
 assert.deepEqual(receipt(previous), current);
 assert.deepEqual(receipt(update), current);
@@ -69,6 +69,8 @@ for (const [invalid, state] of [
   [batch(cutoff + 1, [mixed]), /23505/],
   [batch(cutoff + 2, [{ ...mixed, toolInput: { cmd: "cargo test" } }]), /23502/],
   [batch(cutoff + 2, [{ ...mixed, toolInput: "é".repeat(1025) }]), /23514/],
+  [batch(cutoff + 2, [{ ...mixed, classification: [] }]), /23502/],
+  [batch(cutoff + 2, [{ ...mixed, classification: "x".repeat(129) }]), /23514/],
 ] as const) {
   const result = publish(invalid);
   assert.equal(result.status, 1);
