@@ -44,6 +44,11 @@ def hex(text: String) -> Bool:
 def valid_fingerprint(+value: String) -> Bool:
   Bool.and(Nat.is_eq(String.length(value),64n),hex(value))
 
+def has_fingerprint(values: List<&2,String>, +value: String) -> Bool:
+  match values:
+    case []: False{}
+    case item <> rest: Bool.or(String.eq(item,value),has_fingerprint(rest,value))
+
 def append(found: Map<&2,List<&2,Candidate>> & List<&2,Candidate>, run: String, entry: Candidate) -> Map<&2,List<&2,Candidate>>:
   match found:
     case (table, candidates): Map.set(&2,List<&2,Candidate>,table,run,entry <> candidates)
@@ -81,7 +86,7 @@ def match_call(candidates: List<&2,Candidate>, +a: Nat, +b: Nat, +input: String,
       +starts_inside = Bool.and(Nat.is_le(c,a),Nat.is_lt(a,d))
       +both = Bool.and(W.named(fingerprint),W.named(other))
       +disputed = Bool.or(String.eq(fingerprint,"!"),String.eq(other,"!"))
-      +strong = Bool.and(starts_inside,Bool.and(valid_fingerprint(fingerprint),String.eq(fingerprint,other)))
+      +strong = Bool.and(starts_inside,Bool.and(valid_fingerprint(fingerprint),has_fingerprint(String.split(other,','),fingerprint)))
       +legacy = Bool.and(Bool.and(starts_inside,Nat.is_le(b,d)),Bool.not(Bool.or(both,disputed)))
       +next = Bool.pick(Matches,strong,strong_match(id,found),
         Bool.pick(Matches,legacy,consider(id,command_input,input,is_shell,found),found))
