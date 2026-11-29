@@ -12,7 +12,7 @@
       "id": "t3-thread-observations",
       "name": "Current T3 thread observations",
       "entryPoint": "Run the existing T3 live reader and include thread observations in Extract readback.",
-      "expectedResult": "Successful shell polls publish fresh versioned thread receipts with native status and phase facts. Overview reads can give observations an independent time window and query budget.",
+      "expectedResult": "Stock T3 shell polls publish bounded run observations with native identities and clocks, plus a coverage receipt that reports omitted candidates.",
       "verification": "extract/enablement/verification.json"
     },
     {

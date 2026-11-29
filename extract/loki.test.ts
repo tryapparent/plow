@@ -246,4 +246,16 @@ test("real Loki pagination preserves boundaries and exposes undecodable and satu
     result => result.evidence.some(row => row.record.eventId === "after-observation-collision"));
   assert.equal(partialObservations.partial, true);
   assert(partialObservations.evidence.some(row => row.record.eventId === "after-dense"));
+
+  const stockWindow = { startNs: String(base + 410n), endNs: String(base + 412n) };
+  await push(tenant, "t3_thread_observation", [
+    ...Array.from({ length: 511 }, (_, index) => row(410, "stock-thread-" + index)),
+    [String(base + 410n), JSON.stringify({ kind: "t3_thread_observation_coverage", schemaVersion: 2,
+      observedMs: Number(base / 1_000_000n), scannedCount: 6794, candidateCount: 512, emittedCount: 511, partial: true })],
+    row(411, "next-stock-poll"),
+  ]);
+  const stock = await eventually(() => read({ ...stockWindow, includeThreadObservations: true,
+    threadObservationStartNs: stockWindow.startNs }, endpoint), result => result.evidence.length === 513);
+  assert.equal(stock.partial, true);
+  assert(stock.evidence.some(row => row.record.eventId === "next-stock-poll"));
 });
