@@ -3,7 +3,7 @@ import Base
 type Evidence is Data:
   Evidence{source: String, kind: String, id: String, thread: String, run: String, session: String,
     group: String, status: String, stamp: Nat, seen: Nat, revision: Nat, first: Nat, start: Nat, end: Nat,
-    repository: String, attempt: String, sha: String, job: String}
+    repository: String, attempt: String, sha: String, job: String, toolInput: String}
 
 type Span is Data:
   Span{first: Nat, last: Nat, category: String, operation: String, run: String}
@@ -165,7 +165,7 @@ def first_clock(+a: Nat, +b: Nat, c: Nat) -> Nat:
 
 def run_before(a: Evidence,b: Evidence) -> Bool:
   match a b:
-    case Evidence{_,_,x,_,_,_,_,_,_,_,_,r,s,e,_,_,_,_} Evidence{_,_,y,_,_,_,_,_,_,_,_,u,v,w,_,_,_,_}:
+    case Evidence{_,_,x,_,_,_,_,_,_,_,_,r,s,e,_,_,_,_,_} Evidence{_,_,y,_,_,_,_,_,_,_,_,u,v,w,_,_,_,_,_}:
       +lo = first_clock(r,s,e)
       +hi = first_clock(u,v,w)
       Bool.or(Nat.is_lt(lo,hi),Bool.and(Nat.is_eq(lo,hi),String.is_lt(x,y)))
@@ -179,7 +179,7 @@ def safe_operation(group: String) -> String:
 def operations(items: List<&2, Evidence>, +id: String, +link: String, +s: Nat, +e: Nat, +tail: List<&2, Span>) -> List<&2, Span>:
   match items:
     case []: tail
-    case Evidence{_,_,_,_,run,_,group,_,_,_,_,_,+a,+b,_,_,_,_} <> rest:
+    case Evidence{_,_,_,_,run,_,group,_,_,_,_,_,+a,+b,_,_,_,_,_} <> rest:
       +name = safe_operation(group)
       +matches = Bool.and(String.eq(run,id),Bool.and(Bool.not(String.is_empty(name)),
         Bool.and(Nat.is_le(s,a),Nat.is_le(b,e))))
@@ -188,7 +188,7 @@ def operations(items: List<&2, Evidence>, +id: String, +link: String, +s: Nat, +
 def from_runs(runs: List<&2, Evidence>, +ops: List<&2, Evidence>, +frontier: Nat, +completion: Nat) -> List<&2, Span>:
   match runs:
     case []: []
-    case Evidence{_,_,_,_,+id,+session,_,_,_,_,_,+r,+s,+e,_,_,_,_} <> rest:
+    case Evidence{_,_,_,_,+id,+session,_,_,_,_,_,+r,+s,+e,_,_,_,_,_} <> rest:
       +edge = first_clock(r,s,e)
       +last = Nat.max(r,Nat.max(s,e))
       +has_end = Nat.is_gt(e,0n)

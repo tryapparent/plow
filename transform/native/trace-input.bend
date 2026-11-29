@@ -76,7 +76,7 @@ def record(+source: String, +row: W.Value) -> S.Evidence:
     I.value(W.nat(coalesce([W.at(run,"startedMs"),W.at(row,"executionStartedMs"),W.at(row,"startedMs"),start_clock(row,label,has(row,"cutoffMs"))]))),
     I.value(W.nat(coalesce([W.at(run,"completedMs"),W.at(row,"executionCompletedMs"),W.at(row,"completedMs")]))),
     field(W.at(row,"repository")),W.text(text_id(W.at(row,"attempt"))),
-    field(W.at(row,"headSha")),W.text(text_id(W.at(row,"jobId")))}
+    field(W.at(row,"headSha")),W.text(text_id(W.at(row,"jobId"))),field(W.at(row,"toolInput"))}
 
 type Rows is Data:
   Rows{records: List<&2,S.Evidence>, codex: List<&2,W.InputRow>}

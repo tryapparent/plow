@@ -44,7 +44,7 @@ function evidence(source: string, value: unknown) {
     start: nat(run.startedMs ?? row.executionStartedMs ?? row.startedMs ?? (Object.hasOwn(row, "cutoffMs") ? row.cutoffMs : (kind.endsWith("_coverage") ? row.timestampMs : null))),
     end: nat(run.completedMs ?? row.executionCompletedMs ?? row.completedMs),
     repository: field(row.repository), attempt: String(row.attempt ?? ""),
-    sha: field(row.headSha), job: String(row.jobId ?? ""),
+    sha: field(row.headSha), job: String(row.jobId ?? ""), toolInput: field(row.toolInput),
   };
 }
 
