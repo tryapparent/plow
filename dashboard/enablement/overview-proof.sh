@@ -96,3 +96,14 @@ overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1
 printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links and unmeasured states.\n'
 overview_query plow-runtime-breakdown 14 overview-command-zoom 63 436f6d6d616e6420657865637574696f6e |
   jq -e '.Path == ["Compound shell invocation","GitHub Actions operation","Git inspection","File inspection"]' > /dev/null
+
+jq -e '{
+  from:"now-2h",to:"now",
+  queries:[.templating.list[] | select(.name == "thread" and .type == "query" and .allowCustomValue) |
+    {refId:"A",datasource,rawSql:.query,format:"table",rawQuery:true}]
+} | select(.queries | length == 1)' dashboard/legacy/dashboards/thread-details.json > "$job/thread-picker-request.json"
+api -H 'Content-Type: application/json' --data-binary @"$job/thread-picker-request.json" "$origin/api/ds/query" |
+  jq -e '.results.A.frames[0] |
+    .schema.fields[0].name == "__text" and .schema.fields[1].name == "__value"
+    and (.data.values[0] | index("Fixture thread · fixture-a") != null and index("Fixture thread · fixture-b") != null)
+    and (.data.values[1] | index("fixture-a") != null and index("fixture-b") != null and index("fixture-old") == null)' > /dev/null
