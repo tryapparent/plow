@@ -1,6 +1,5 @@
 import Base
 import ../activity-spans.bend as S
-import ../activity-report.bend as R
 import ../runtime/json.bend as W
 
 type Operation is Data:
@@ -19,6 +18,16 @@ type WorkShare is Data:
 type Share is Data:
   Share{provider: Nat, admission: Nat, threads: Nat, shareWhole: Nat, shareRemainder: Nat}
 
+type Score is Data:
+  Score{providerRun: Nat, providerTotal: Nat, admission: Nat}
+
+def category_for(category: String, operation: String) -> String:
+  match category operation:
+    case "Provider" "Provider run": "Provider run"
+    case "Provider" "Command execution": "Command execution"
+    case "Provider" _: "Tool activity"
+    case _ _: category
+
 def increment(found: Map<&2,Operation> & Operation, key: String, ms: Nat) -> Map<&2,Operation>:
   match found:
     case (table,Operation{category,operation,total,count}):
@@ -27,7 +36,8 @@ def increment(found: Map<&2,Operation> & Operation, key: String, ms: Nat) -> Map
 def tally(spans: List<&2,S.Span>, table: Map<&2,Operation>) -> Map<&2,Operation>:
   match spans:
     case []: table
-    case S.Span{a,b,+category,+operation,_} <> rest:
+    case S.Span{a,b,source_category,+operation,_} <> rest:
+      +category = category_for(source_category,operation)
       +key = W.key(category,operation)
       tally(rest,increment(Map.get(Operation,Operation{category,operation,0n,0n},table,key),key,Nat.sub(b,a)))
 
@@ -53,22 +63,33 @@ def add_part(+work: Nat, wait: Nat, total: Nat, current: Share, part: Nat & Nat)
           +extra = Nat.div(Nat.mul(remainder,1000000n),total)
           Share{Nat.add(provider,work),Nat.add(admission,wait),1n+threads,Nat.add(whole,units),Nat.add(fraction,extra)}
 
-def add_measured(+work: Nat, wait: Nat, +total: Nat, current: Share) -> Share:
+def add_measured(run: Nat, work: Nat, wait: Nat, +total: Nat, current: Share) -> Share:
   match total:
     case 0n: current
     case 1n+rest:
       +count = Nat.add(1n,rest)
-      add_part(work,wait,count,current,Nat.divmod(Nat.mul(work,1000000n),count))
+      add_part(work,wait,count,current,Nat.divmod(Nat.mul(run,1000000n),count))
 
-def add(score: R.Score, current: Share) -> Share:
-  match score:
-    case R.Score{+work,+wait}: add_measured(work,wait,Nat.add(work,wait),current)
+def score(spans: List<&2,S.Span>, current: Score) -> Score:
+  match spans current:
+    case [] _: current
+    case S.Span{a,b,+kind,operation,_} <> rest Score{run,work,wait}:
+      +ms = Nat.sub(b,a)
+      +provider = String.eq(kind,"Provider")
+      +provider_run = Bool.and(provider,String.eq(operation,"Provider run"))
+      score(rest,Score{Nat.add(run,Bool.pick(Nat,provider_run,ms,0n)),
+        Nat.add(work,Bool.pick(Nat,provider,ms,0n)),
+        Nat.add(wait,Bool.pick(Nat,String.eq(kind,"T3 admission"),ms,0n))})
 
-def sum_shares(threads: List<&2,S.Thread>, +from: Nat, +to: Nat, share: Share) -> Share:
+def add(result: Score, current: Share) -> Share:
+  match result:
+    case Score{run,+work,+wait}: add_measured(run,work,wait,Nat.add(work,wait),current)
+
+def sum_shares(threads: List<&2,S.Thread>, share: Share) -> Share:
   match threads:
     case []: share
     case S.Thread{_,spans} <> rest:
-      sum_shares(rest,from,to,add(R.score(spans,from,to,R.Score{0n,0n}),share))
+      sum_shares(rest,add(score(spans,Score{0n,0n,0n}),share))
 
 def outside(rows: List<&2,Operation>, +total: Nat) -> Nat:
   match rows:
@@ -109,5 +130,5 @@ def build(share: Share, +gap: Nat) -> WorkShare:
         [Bucket{"Provider",provider},Bucket{"T3 admission",admission},Bucket{"Outside runs",gap}],[])
       WorkShare{denominator,measured_ms,gap_ms,buckets,fraction,threads}
 
-def work_share(threads: List<&2,S.Thread>, from: Nat, to: Nat, rows: List<&2,Operation>) -> WorkShare:
-  build(sum_shares(threads,from,to,Share{0n,0n,0n,0n,0n}),outside(rows,0n))
+def work_share(threads: List<&2,S.Thread>, rows: List<&2,Operation>) -> WorkShare:
+  build(sum_shares(threads,Share{0n,0n,0n,0n,0n}),outside(rows,0n))

@@ -109,6 +109,16 @@ assert.equal(read("SELECT count(*) FROM plow_read.overview_snapshots"), "1");
 assert.equal(read("SELECT count(*) FROM plow_read.overview_work_share"), "2");
 assert.equal(read("SELECT count(*) FROM plow_read.overview_thread_phases"), "2");
 
+const revised = {
+  ...overview, version: 2,
+  workShare: { ...overview.workShare, ratio: 0.5 },
+};
+const revisedReceipt = receipt(revised);
+assert.notEqual(revisedReceipt.snapshotId, original.snapshotId);
+assert.deepEqual(receipt(revised), revisedReceipt);
+assert.deepEqual(receipt(overview), original);
+assert.equal(read("SELECT concat_ws('|', version, work_share_ratio) FROM plow_read.latest_overview"), "2|0.5");
+
 const unmeasured = {
   ...overview, cutoffMs: cutoff + 2,
   workShare: { ratio: null, measuredThreadCount: 0, buckets: [] },

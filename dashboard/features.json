@@ -33,7 +33,7 @@
       "id": "runtime-ranking",
       "name": "Runtime Ranking",
       "entryPoint": "Open Runtime Ranking in the ETL candidate and select a category, then an invocation.",
-      "expectedResult": "See the top three categories by observed tool runtime, their coverage and cutoff, and the source receipts for an invocation in the selected snapshot.",
+      "expectedResult": "See the top three categories by observed tool runtime and coverage. Open a category or invocation in Drill-downs to inspect its pinned snapshot and source receipts.",
       "verification": "dashboard/README.md#verification"
     },
     {
@@ -61,7 +61,7 @@
       "id": "etl-overview",
       "name": "Plow overview",
       "entryPoint": "Open Plow overview and follow the panel link for operation details.",
-      "expectedResult": "See measured agent work share over time, runtime by category and operation excluding time between recorded runs, and ongoing phases through their last observation.",
+      "expectedResult": "See provider run share over time, separate provider, command, CI and tool groups in the runtime treemap, and the latest observed thread phases. The table opens the same publication.",
       "verification": "dashboard/README.md#verify-the-overview"
     },
     {

@@ -25,7 +25,7 @@ Extract may retry a source request with the same Restate idempotency key. Restat
 
 Recurring ticks use five-minute cutoffs. The Grafana candidate treats a cutoff older than 15 minutes as stale. A later cutoff can pick up evidence that arrived after an earlier read. Operators can reconcile older retained evidence with an explicit bounded range. Extract and Bend2 govern evidence coverage, and the orchestrator passes their partial flags through to publication.
 
-`POST /PlowOverview/roll` publishes prepared work share, operation totals, and observed thread lifecycle at a fixed cutoff. Its history read covers 24 hours plus one hour for crossing intervals. A separately bounded observation read covers the five minutes through the cutoff. Bend2 owns the 60-second freshness rule and the observation, clock, and coverage semantics. The overview schedule publishes every five minutes independently of ranking.
+`POST /PlowOverview/roll` publishes prepared work share, operation totals, and observed thread lifecycle at a fixed cutoff. The T3 activity and GitHub job reads each cover 24 hours plus one hour for crossing intervals and use separate scan budgets. A separately bounded observation read covers the five minutes through the cutoff. Bend2 owns the 60-second freshness rule and the observation, clock, and coverage semantics. The overview schedule publishes every five minutes independently of ranking.
 
 ## Verify on loopback
 

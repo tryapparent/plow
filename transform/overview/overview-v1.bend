@@ -1,6 +1,7 @@
 import Base
 import ../activity.bend as A
 import ../activity-spans.bend as S
+import ../activity-ci.bend as CI
 import ../runtime/json.bend as W
 import ./activity-input.bend as I
 import ./runtime.bend as R
@@ -21,12 +22,13 @@ def combine(+activity: A.Indexed, lifecycle: L.Lifecycle, +from: Nat, +cutoff: N
     case A.Indexed{+rows,+activity_conflicts} L.Lifecycle{threads,fresh,stale,+observation_conflicts,observed,poll_partial}:
       +batches = Map.values(&2,A.Batch,A.batches(rows,Map.new(&2,A.Batch)))
       +timing = S.sort(~S.Thread,~A.thread_before,A.prepare(batches,from,cutoff))
-      +ops = R.operations(timing)
+      +ci = CI.timeline(A.classifiers(rows,"github_actions_job"),from,cutoff)
+      +ops = R.operations(S.concat(~S.Thread,[timing,ci]))
       +unknown = A.clock_gaps(A.classifiers(rows,"run"),from,cutoff)
       +conflict = Nat.is_gt(Nat.add(activity_conflicts,observation_conflicts),0n)
       +liveness = Bool.pick(String,observed,"observed","unknown")
-      Report{1n,from,cutoff,Coverage{Bool.or(Bool.or(partial,poll_partial),conflict),unknown,activity_conflicts,
-        fresh,stale,observation_conflicts,liveness,60000n},R.work_share(timing,from,cutoff,ops),ops,threads}
+      Report{2n,from,cutoff,Coverage{Bool.or(Bool.or(partial,poll_partial),conflict),unknown,activity_conflicts,
+        fresh,stale,observation_conflicts,liveness,60000n},R.work_share(timing,ops),ops,threads}
 
 def window(+cutoff: Nat, partial: Bool, +rows: List<&2,W.InputRow>, valid: Bool) -> Report:
   match valid:

@@ -35,6 +35,12 @@ test("compiled overview publishes per-thread work share and observed active life
       startedMs: from + 15, completedMs: from + 25, observedMs: from + 25, revisionMs: from + 25,
       eventId: "command", timestampMs: from + 25,
     });
+    const ciJob = receipt("github_history", {
+      kind: "github_actions_job", eventId: "ci-job", repository: "fixture/repo",
+      runId: "123", attempt: "1", jobId: "456", conclusion: "success",
+      createdMs: from + 25, startedMs: from + 35, completedMs: from + 75,
+      timestampMs: from + 75, observedMs: from + 100,
+    });
     const observation = (threadKey: string, observedMs: number, fields = {}) => receipt("t3_thread_observation", {
       schemaVersion: 2, kind: "t3_thread_observation", threadKey, title: threadKey, observedMs, ...fields,
       eventId: threadKey + ":" + observedMs, timestampMs: observedMs,
@@ -49,6 +55,7 @@ test("compiled overview publishes per-thread work share and observed active life
       run("b", from + 100, from + 180, from + 260),
       run("future-receipt", cutoff - 5000, cutoff - 4000, cutoff + 1),
       command,
+      ciJob,
       poll(cutoff - 2000, true),
       poll(cutoff - 1000),
       observation("live", cutoff - 2000, { status: "starting", latestRunId: "current" }),
@@ -70,16 +77,18 @@ test("compiled overview publishes per-thread work share and observed active life
     ];
     const output = overview(rows);
     const report = JSON.parse(output);
-    assert.equal(report.version, 1);
+    assert.equal(report.version, 2);
     assert.equal(report.cutoffMs, cutoff);
     assert.equal(report.windowStartMs, from);
-    assert.equal(report.workShare.ratio, 0.625);
+    assert.equal(report.workShare.ratio, 0.5);
     assert.equal(report.workShare.measuredThreadCount, 2);
     assert.equal(report.workShare.measuredMs, 200);
     assert.deepEqual(report.operations, [
-      { category: "Provider", operation: "Provider run", runtimeMs: 100, executionCount: 3 },
+      { category: "Provider run", operation: "Provider run", runtimeMs: 100, executionCount: 3 },
       { category: "T3 admission", operation: "Request to provider start", runtimeMs: 90, executionCount: 2 },
-      { category: "Provider", operation: "Command execution", runtimeMs: 10, executionCount: 1 },
+      { category: "CI", operation: "Job execution", runtimeMs: 40, executionCount: 1 },
+      { category: "CI", operation: "Job queue", runtimeMs: 10, executionCount: 1 },
+      { category: "Command execution", operation: "Command execution", runtimeMs: 10, executionCount: 1 },
     ]);
     assert.deepEqual(report.activeThreads.map(({ threadKey, status }: { threadKey: string; status: string }) => [threadKey,status]),
       [["different","running"],["input","waiting_for_input"],["live","running"],["old","unknown"],["thread-wait","waiting_on_thread"]]);
