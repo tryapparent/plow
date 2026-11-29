@@ -56,20 +56,27 @@ INSERT INTO plow_read.overview_operations VALUES
   (63, 'Agent work', 'Shell work', 2880000, 6),
   (63, 'Agent work', 'Editing', 720000, 3),
   (63, 'CI', 'Hosted execution', 2160000, 2),
+  (63, 'Outside runs', 'Between recorded runs', 8640000, 2),
   (63, 'CI', 'Unmeasured operation', NULL, 1);
 
-INSERT INTO plow_read.overview_active_threads VALUES
-  (61, 'fixture-old', 'Old thread', 'running', now() - interval '3 hours'),
-  (63, 'fixture-a', 'Fixture thread', 'running', now() - interval '1 second'),
-  (63, 'fixture-b', 'Fixture thread', 'waiting_for_approval', now() - interval '1 second'),
-  (63, 'fixture-unknown', 'Fixture thread without a phase', 'unknown', now() - interval '70 seconds');
+INSERT INTO plow_read.overview_active_threads
+SELECT snapshot_id, thread_key, title, status, to_timestamp((cutoff_ms - delay) / 1000.0)
+FROM (VALUES
+  (61, 'fixture-old', 'Old thread', 'running', 0),
+  (63, 'fixture-a', 'Fixture thread', 'running', 0),
+  (63, 'fixture-b', 'Fixture thread', 'waiting_for_approval', 0),
+  (63, 'fixture-missing', 'Fixture thread missing a start', 'running', 1000),
+  (63, 'fixture-unknown', 'Fixture thread without a phase', 'unknown', 69000)
+) AS fixture(snapshot_id, thread_key, title, status, delay)
+JOIN plow_read.overview_snapshots USING (snapshot_id);
 
 INSERT INTO plow_read.overview_thread_phases VALUES
   (61, 'fixture-old', 'provider', now() - interval '20 minutes', now() - interval '10 minutes', 1),
   (63, 'fixture-a', 'admission', now() - interval '20 minutes', now() - interval '15 minutes', 1),
   (63, 'fixture-a', 'provider', now() - interval '12 minutes', now() - interval '1 minute', 2),
   (63, 'fixture-b', 'provider', now() - interval '9 minutes', now() - interval '2 minutes', 1),
-  (63, 'fixture-b', 'waiting_for_approval', now() - interval '1 minute', NULL, 2);
+  (63, 'fixture-b', 'waiting_for_approval', now() - interval '1 minute', NULL, 2),
+  (63, 'fixture-missing', 'provider', NULL, NULL, 1);
 
 GRANT SELECT ON plow_read.overview_snapshots, plow_read.latest_overview, plow_read.overview_operations,
   plow_read.overview_active_threads, plow_read.overview_thread_phases TO plow_reader;

@@ -179,7 +179,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT category || '␟' || operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM plow_read.overview_operations\nWHERE snapshot_id = (${overview:sqlstring})::bigint AND runtime_ms > 0\nORDER BY category, runtime_ms DESC, operation",
+          "rawSql": "SELECT category || '␟' || operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM plow_read.overview_operations\nWHERE snapshot_id = (${overview:sqlstring})::bigint AND runtime_ms > 0\n  AND (category, operation) <> ('Outside runs', 'Between recorded runs')\nORDER BY category, runtime_ms DESC, operation",
           "refId": "A"
         }
       ],
@@ -191,7 +191,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Threads active at the displayed cutoff and last-seen threads whose status is unknown. Bands show only phases with observed start and end times. The panel link shows individual observation times.",
+      "description": "Threads active at the displayed cutoff and last-seen threads whose status is unknown. Ongoing bands stop at the last observation. Rows with unknown timing show no band for that phase. The panel link shows individual observation times.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -235,6 +235,16 @@
                   "color": "#8391a0",
                   "index": 5,
                   "text": "Background monitoring"
+                },
+                "waiting": {
+                  "color": "#d6ae68",
+                  "index": 6,
+                  "text": "Waiting"
+                },
+                "waiting_on_thread": {
+                  "color": "#a58eb1",
+                  "index": 7,
+                  "text": "Waiting on thread"
                 }
               },
               "type": "value"
@@ -275,7 +285,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT coalesce(p.phase_start, t.observed_at) AS time, coalesce(p.phase_end, t.observed_at) AS timeend,\n       t.thread_key AS \"Thread key\", coalesce(nullif(t.title, ''), t.thread_key)\n       || CASE WHEN t.status = 'unknown' THEN ' · Status unknown' ELSE '' END AS \"Thread\", p.phase AS \"Phase\"\nFROM plow_read.overview_active_threads t\nLEFT JOIN plow_read.overview_thread_phases p\n  ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n AND p.phase_end >= $__timeFrom() AND p.phase_start <= $__timeTo()\nWHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  AND (p.phase_start IS NOT NULL OR t.observed_at BETWEEN $__timeFrom() AND $__timeTo())\nORDER BY time, t.thread_key, p.phase_index",
+          "rawSql": "WITH phases AS (\n  SELECT t.thread_key, t.title, t.status, t.observed_at, p.phase, p.phase_index,\n         p.phase_start, p.phase_end, coalesce(p.phase_end, t.observed_at) AS observed_through,\n         bool_or(p.phase_start IS NULL) OVER thread AS missing_start,\n         bool_or(p.phase_start <= t.observed_at AND p.phase_end IS NULL) OVER thread AS ongoing\n  FROM plow_read.overview_active_threads t\n  LEFT JOIN plow_read.overview_thread_phases p\n    ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n  WHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  WINDOW thread AS (PARTITION BY t.thread_key)\n)\nSELECT coalesce(phase_start, observed_at) AS time, CASE WHEN phase_start IS NULL THEN observed_at ELSE observed_through END AS timeend,\n       thread_key AS \"Thread key\", coalesce(nullif(title, ''), thread_key)\n       || CASE WHEN status = 'unknown' THEN ' · Status unknown'\n               WHEN missing_start THEN ' · Timing unknown'\n               WHEN ongoing THEN ' · Ongoing'\n               ELSE '' END AS \"Thread\",\n       CASE WHEN phase_start < observed_through THEN phase END AS \"Phase\"\nFROM phases\nWHERE (phase_start <= observed_through AND observed_through >= $__timeFrom() AND phase_start <= $__timeTo())\n   OR (phase_start IS NULL AND observed_at BETWEEN $__timeFrom() AND $__timeTo())\nORDER BY time, thread_key, phase_index",
           "refId": "A"
         }
       ],

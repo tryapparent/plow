@@ -61,7 +61,7 @@
       "id": "etl-overview",
       "name": "Plow overview",
       "entryPoint": "Open Plow overview and follow the panel link for operation details.",
-      "expectedResult": "See measured agent work share over time, runtime by category and operation, and observed phases for currently active threads.",
+      "expectedResult": "See measured agent work share over time, runtime by category and operation excluding time between recorded runs, and ongoing phases through their last observation.",
       "verification": "dashboard/README.md#verify-the-overview"
     },
     {

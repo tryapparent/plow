@@ -121,7 +121,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE version = 1 AND snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n  AND runtime_ms > 0\nORDER BY runtime_ms DESC, operation",
+          "rawSql": "SELECT operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE version = 1 AND snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n  AND runtime_ms > 0\n  AND (category, operation) <> ('Outside runs', 'Between recorded runs')\nORDER BY runtime_ms DESC, operation",
           "refId": "A"
         }
       ],
@@ -152,7 +152,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT category AS \"Category\", operation AS \"Operation\", runtime_ms AS \"Runtime\", execution_count AS \"Executions\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE version = 1 AND snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\nORDER BY runtime_ms DESC NULLS LAST, category, operation"
+          "rawSql": "SELECT category AS \"Category\", operation AS \"Operation\", runtime_ms AS \"Runtime\", execution_count AS \"Executions\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE version = 1 AND snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n  AND (category, operation) <> ('Outside runs', 'Between recorded runs')\nORDER BY runtime_ms DESC NULLS LAST, category, operation"
         }
       ],
       "description": "Measured runtime and execution counts from the latest overview publication.",
