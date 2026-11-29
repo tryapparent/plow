@@ -70,6 +70,13 @@
       "entryPoint": "Open Plow health from the overview.",
       "expectedResult": "See the latest collector reports per lane and the freshness, coverage and publication clocks of the prepared overview and runtime ranking.",
       "verification": "dashboard/README.md#plow-health"
+    },
+    {
+      "id": "thread-details",
+      "name": "Thread details in Tempo",
+      "entryPoint": "Open a thread from Overview or Activity → Exact runs and select Open thread waterfall.",
+      "expectedResult": "See command intervals and exactly linked CI attempts, jobs, and steps on one native Tempo time axis. Select a span to inspect its retained evidence.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }

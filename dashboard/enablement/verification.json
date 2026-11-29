@@ -54,6 +54,12 @@
       "command": "bash dashboard/enablement/verify.sh",
       "evidence": "Viewer sees both output rows and the distinct cutoff, publication, freshness and coverage fields for recent, stale and missing fixtures. In protected Grafana, open Plow health from the overview, inspect the source lanes and follow the link for Collection Health details. Send more than 500 synthetic reports with changing clocks and counts for one lane, then report a newer status with missing values. The table shows a single row for the lane with the new status and unknown values, and still shows a real zero on another lane.",
       "fixture": "dashboard/README.md#plow-health"
+    },
+    {
+      "name": "Thread commands and linked CI in Tempo",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh",
+      "evidence": "A Grafana Viewer can resolve a scoped thread to one Tempo trace, replay the request, and read through the native Tempo datasource. Two overlapping commands retain their clocks and run parent. CI jobs and steps keep exact ancestry and GitHub log URLs. An unrelated head, rerun and thread are excluded. An incomplete command is counted and a missing thread reports no measured spans. Open the same route in Grafana and exercise span selection in Plow and Light.",
+      "fixture": "dashboard/legacy/traces.md#thread-details"
     }
   ]
 }

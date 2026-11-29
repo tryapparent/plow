@@ -9,3 +9,4 @@ datasources:
       lokiUrl: http://loki:3100
       lokiTenant: plow-fixture
       tempoUrl: http://tempo:3200
+      tempoIngestUrl: http://tempo:4318

@@ -443,6 +443,12 @@
             "lineWidth": 0
           },
           "displayName": "${__field.labels.Thread}",
+          "links": [
+            {
+              "title": "Open thread waterfall",
+              "url": "d/plow-thread-details/plow-thread-details?var-thread=${__field.labels[\"Thread key\"]:percentencode}&from=${__from}&to=${__to}"
+            }
+          ],
           "mappings": [
             {
               "options": {
