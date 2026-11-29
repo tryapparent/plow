@@ -35,7 +35,7 @@ jq -c --arg from "$cycle_fixture_day" --arg to "$((cycle_fixture_day + 345600000
 ' "$job/pr-cycle-dashboard.json" > "$job/pr-cycle-query.json"
 grafana_api ds/query --json @"$job/pr-cycle-query.json" > "$job/pr-cycle-grafana.json"
 jq -e '
-  any(.results.A.frames[]; (.schema.fields | map(.name)) == ["time","p50","p90","p95"] and
+  any(.results.A.frames[]; (.schema.fields | map(.name)) == ["Time","p50","p90","p95"] and
     .data.values[1:] == [[3000000,3600000,null,1800000],[5400000,6480000,null,1800000],[5700000,6840000,null,1800000]]) and
   any(.results.B.frames[]; .schema.fields[1].name == "Merged PRs (partial evidence)" and .data.values[1] == [20,20,0,1])
 ' "$job/pr-cycle-grafana.json"
