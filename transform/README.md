@@ -4,11 +4,11 @@ Transform v1 pairs source evidence, publishes canonical execution records, and r
 
 ## Run or package the policy
 
-The Platform worker runs a native Bend2 executable for ranking, Overview, and thread traces. Build it with `node transform/cli/main.ts --compile-native "$out"` using Node 22.18 or later and Clang 14 or later. Run `"$out/transform" +RTS --threads 2 -RTS` with one JSON request on stdin. The worker sets a two-thread budget per invocation. Overview divides larger groups of independent thread batches across the CPU pool and sorts the combined result before publishing.
+The Platform worker runs a native Bend2 executable for ranking and Overview. Build it with `node transform/cli/main.ts --compile-native "$out"` using Node 22.18 or later and Clang 14 or later. Run `"$out/transform" +RTS --threads 2 -RTS` with one JSON request on stdin. The worker sets a two-thread budget per invocation. Overview divides larger groups of independent thread batches across the CPU pool and sorts the combined result before publishing.
 
 The native build pins the MIT-licensed [ezjson package](https://bendlib.github.io/bendlib/pkg/0x597f8af3f77d8983aacfa076df42d235/index.html) by content in the shared compiler bundle. The small [stdin effect](native/stdin.c) reads the inherited descriptor directly because the worker can supply a socket as stdin and the pinned Bend2 File API opens handles by path. Bend2 handles the JSON conversion and policy execution.
 
-The JavaScript commands below provide a development and comparison path. To compare ranking and Overview against a compiled native binary, set `PLOW_TRANSFORM_BINARY` to its absolute path and run `bash transform/enablement/verify.sh`.
+The Platform worker uses `thread-trace.mjs` for its full thread evidence window. Build it with `node transform/cli/main.ts --compile-thread-trace "$out"` and set `PLOW_THREAD_TRACE_MODULE` to its absolute path. To compare ranking and Overview against a compiled native binary, set `PLOW_TRANSFORM_BINARY` to its absolute path and run `bash transform/enablement/verify.sh`.
 
 Use Node 22.18 or newer. From the checkout, run `node transform/cli/main.ts` with one request on stdin. Build the reusable artifact with `node transform/cli/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
 
