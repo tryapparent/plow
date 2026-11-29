@@ -1,4 +1,20 @@
 {
+  "inputs": [
+    "platform/legacy/compose.yaml",
+    "platform/legacy/loki.yaml",
+    "extract/alloy/",
+    "load/enablement/deploy/compose.yaml",
+    ".dockerignore",
+    "transform/cli/main.ts",
+    "transform/enablement/policy.sh",
+    "platform/enablement/bend/compiler.ts",
+    "platform/legacy/tempo.yaml",
+    "public/assets/plow-cream.png",
+    "public/assets/youngserif.woff2",
+    "public/assets/youngserif-ofl.txt",
+    "public/assets/field.jpg",
+    "transform/*.bend"
+  ],
   "recipes": [
     {
       "name": "Verified protected Dashboard delivery",
