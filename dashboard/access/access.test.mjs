@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createServer, request } from 'node:http'
 import { once } from 'node:events'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createRemoteJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose'
@@ -156,11 +156,12 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
     const spoof = { 'tailscale-user-login': caller, 'x-plow-viewer': 'admin', 'cf-access-authenticated-user-email': accessEmail,
       authorization: 'Basic ' + Buffer.from('admin:' + adminPass).toString('base64'), cookie: 'grafana_session=unused' }
     const verify = accessIdentity(keys, issuer, audience, accessEmail)
-    const open = await listen(t, gateway({ origin: publicOrigin, viewer: caller, socketPath,
+    const homeFile = join(dir, 'grafana-home')
+    const open = await listen(t, gateway({ origin: publicOrigin, viewer: caller, socketPath, homeFile,
       authenticate: headers => verify(headers['cf-access-jwt-assertion']),
     }))
     const privateSocket = join(dir, 'fixture-serve.sock')
-    const local = await listen(t, gateway({ origin: tailnet, viewer: caller, socketPath, privateRoute: true,
+    const local = await listen(t, gateway({ origin: tailnet, viewer: caller, socketPath, homeFile, privateRoute: true,
       authenticate: headers => headers['tailscale-user-login'] === caller && Infinity,
     }), privateSocket)
     const options = (jwt, origin = publicOrigin) => ({ ...open, headers: { ...spoof, host: publicHost, origin,
@@ -189,6 +190,12 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
       const home = await call(entry, '/app/')
       assert.equal(home.code, 302)
       assert.equal(home.headers.location, origin + '/app/d/plow-activity/activity')
+      await writeFile(homeFile, 'overview\n', { mode: 0o600 })
+      const switchedHome = await call(entry, '/app/?from=now-1h')
+      assert.equal(switchedHome.code, 302)
+      assert.equal(switchedHome.headers.location, origin + '/app/d/plow-overview/plow-overview?from=now-1h')
+      await writeFile(homeFile, 'activity\n', { mode: 0o600 })
+      assert.equal((await call(entry, '/app/')).headers.location, home.headers.location)
       const dashboard = await call(entry, new URL(home.headers.location).pathname)
       assert.equal(dashboard.code, 200)
       const html = dashboard.body.toString()

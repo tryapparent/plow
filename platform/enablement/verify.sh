@@ -120,6 +120,36 @@ jq -e 'any(.results[].frames[];
    .data.values[$names | index("Runtime")] == [2300] and
    .data.values[$names | index("Executions")] == [2]))' "$job/grafana.json"
 
+overview_threads=fixture:overview-thread
+jq -nc --arg thread "$overview_threads" --argjson cutoff "$rolling_cutoff" '
+  ($cutoff - 300000) as $done | ($cutoff - 1000) as $observed |
+  {streams:[
+    {stream:{plow_source:"t3_history"},values:[[($done|tostring)+"000000",
+      ({kind:"t3_activity_run",eventId:"overview-run",threadKey:$thread,timestampMs:$done,
+        observedMs:$done,revisionMs:$done,run:{id:"overview-run",requestedMs:($done-60000),
+          startedMs:($done-30000),completedMs:$done}}|tojson)]]},
+    {stream:{plow_source:"t3_thread_observation"},values:[[($observed|tostring)+"000000",
+      ({schemaVersion:1,kind:"t3_thread_observation",eventId:"overview-observation",threadKey:$thread,
+        observedMs:$observed,timestampMs:$observed,status:"running",turnId:"fixture-turn",turnState:"running",
+        turnRequestedMs:($cutoff-6000),turnStartedMs:($cutoff-3000)}|tojson)],
+      [($observed|tostring)+"000000",({schemaVersion:2,kind:"t3_thread_observation",
+        eventId:"fixture:overview-stock",threadKey:$thread,observedMs:$observed,timestampMs:$observed,
+        status:"completed",latestRunId:"prior-fixture-run",latestRunCompletedMs:($cutoff-9000),
+        activeRunId:"active-fixture-run",activityRunStatus:"running",activityRunStartedMs:($cutoff-3000)}|tojson)],
+      [($observed|tostring)+"000000",({schemaVersion:2,kind:"t3_thread_observation_coverage",
+        eventId:"fixture:shell-coverage",scope:"fixture",observedMs:$observed,timestampMs:$observed,
+        scannedCount:6794,candidateCount:1,emittedCount:1,partial:false}|tojson)]]}
+  ]}' > "$job/overview-evidence.json"
+loki_http loki/api/v1/push --json @"$job/overview-evidence.json"
+invoke PlowOverview/roll "$roll" overview-first > "$job/overview-first.json"
+invoke PlowOverview/roll "$roll" overview-replay > "$job/overview-replay.json"
+diff -u <(jq -S . "$job/overview-first.json") <(jq -S . "$job/overview-replay.json")
+overview=$(compose exec -T postgres sh -ec 'export PGPASSWORD=$(cat /run/secrets/plow_pg_reader); exec psql -h 127.0.0.1 -X -wAt -U plow_dashboard -d plow -c "$1"' _ \
+  "SELECT count(*) FROM plow_read.overview_snapshots s JOIN plow_read.overview_active_threads t USING (snapshot_id)
+   WHERE s.cutoff_ms=$rolling_cutoff AND s.work_share_ratio=0.5 AND s.measured_thread_count=1
+     AND t.thread_key='$overview_threads' AND t.status='running'")
+[[ $overview == 1 ]]
+
 before=$(compose ps -q)
 compose up -d --wait --wait-timeout 120 loki postgres grafana-etl plow-etl
 [[ $(compose ps -q) == "$before" ]]
@@ -127,19 +157,22 @@ bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 compose run --rm --no-deps plow-etl-register
 compose run --rm --no-deps plow-etl-register
 curl -fsS --max-time 10 "http://$admin/deployments" |
-  jq -e '.deployments | map(.id) | select(length == 1 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
+  jq -e '.deployments | map(.id) | sort | select(length == 2 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
   postgres "SELECT cutoff_ms FROM plow_load.snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
     > "$job/scheduled-cutoff.txt"
-  if [[ -s $job/scheduled-cutoff.txt ]]; then break; fi
+  postgres "SELECT cutoff_ms FROM plow_load.overview_snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
+    > "$job/scheduled-overview.txt"
+  if [[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt ]]; then break; fi
   sleep 1
 done
-[[ -s $job/scheduled-cutoff.txt ]]
+[[ -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt ]]
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
 admin=$(compose port restate 9070)
 [[ $admin == 127.0.0.1:* ]]
 curl -fsS --max-time 5 --retry 15 --retry-all-errors --retry-delay 1 "http://$admin/deployments" |
-  jq -e '.deployments | map(.id)' > "$job/recovered-deployments.json"
+  jq -e '.deployments | map(.id) | sort' > "$job/recovered-deployments.json"
 diff -u "$job/registered-deployments.json" "$job/recovered-deployments.json"
 curl -fsS --max-time 5 "http://$admin/services/PlowEtl" >/dev/null
+curl -fsS --max-time 5 "http://$admin/services/PlowOverview" >/dev/null
 printf 'ETL candidate evidence: %s\n' "$job"

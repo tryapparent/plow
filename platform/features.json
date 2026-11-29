@@ -23,6 +23,13 @@
       "verification": "platform/enablement/verification.json"
     },
     {
+      "id": "durable-overview",
+      "name": "Scheduled Grafana overview publication",
+      "entryPoint": "Inspect the latest overview snapshot from the registered production worker.",
+      "expectedResult": "Restate publishes the prepared work-share ratio, operation totals, and observed thread lifecycle independently of ranking at a confirmed cutoff.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "private-restate",
       "name": "Private Restate dashboard",
       "entryPoint": "Open the Restate dashboard from the approved Tailscale identity.",

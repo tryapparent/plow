@@ -1,0 +1,342 @@
+{
+  "editable": false,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 10,
+      "options": {
+        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"></h1><span class=\"plow-cutoff\">Overview cutoff unavailable</span></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-heading--field { background-image: linear-gradient(90deg, #1A130D 0%, #1A130Ded 30%, #1A130D52 61%, #1A130D00 85%), url('public/build/plow-brand/field.jpg'); background-size: cover; background-position: right 86%; }\n.plow-heading { align-items: flex-start; flex-direction: column; justify-content: center; gap: 3px; }\n.plow-cutoff { color: #FFF4DF; font-size: 12px; }",
+        "content": "<div class=\"plow-heading plow-heading--field\"><h1><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"></h1><span class=\"plow-cutoff\">Overview cutoff · {{cutoff}}</span></div>"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS \"UTC\"')\n       || CASE WHEN to_timestamp(cutoff_ms / 1000.0) <\n                    now() - make_interval(mins => coalesce(nullif(current_setting('plow.stale_after_minutes', true), ''), '15')::int)\n               THEN ' · Stale' ELSE '' END AS cutoff\nFROM plow_read.overview_snapshots\nWHERE version = 1 AND snapshot_id = (${overview:sqlstring})::bigint",
+          "refId": "A"
+        }
+      ],
+      "transparent": true,
+      "type": "marcusolsson-dynamictext-panel"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Average across measured threads. Each share uses provider run time divided by run time plus admission wait. Gaps show unmeasured batches.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#7a9b56",
+            "mode": "fixed"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": false
+          },
+          "decimals": 0,
+          "max": 1,
+          "min": 0,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "id": 11,
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH points AS (\n  SELECT to_timestamp(cutoff_ms / 1000.0) AS time, work_share_ratio::double precision AS \"Agent work share\"\n  FROM plow_read.overview_snapshots\n  WHERE version = 1 AND cutoff_ms <= (\n    SELECT cutoff_ms FROM plow_read.overview_snapshots\n    WHERE version = 1 AND snapshot_id = (${overview:sqlstring})::bigint\n  )\n)\nSELECT time, \"Agent work share\" FROM points WHERE $__timeFilter(time) ORDER BY time",
+          "refId": "A"
+        }
+      ],
+      "title": "Agent work share",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Measured runtime by category and operation. Tile area shows minutes of runtime. Select an operation tile to zoom into its category.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "semi-dark-green",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "unit": "suffix: min"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Path"
+            },
+            "properties": [
+              {
+                "id": "custom.separator",
+                "value": "␟"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Runtime"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Zoom into category",
+                    "url": "/d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}&var-category=${__data.fields[\"_category\"]}",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "id": 12,
+      "links": [
+        {
+          "targetBlank": false,
+          "title": "View category details as a table",
+          "url": "d/plow-runtime-breakdown/runtime-breakdown?var-overview=${overview:raw}"
+        }
+      ],
+      "options": {
+        "colorByField": "Runtime",
+        "sizeField": "Runtime",
+        "textField": "Path",
+        "tiling": "treemapSquarify"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT category || '␟' || operation AS \"Path\", runtime_ms / 60000.0 AS \"Runtime\",\n       encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM plow_read.overview_operations\nWHERE snapshot_id = (${overview:sqlstring})::bigint AND runtime_ms > 0\nORDER BY category, runtime_ms DESC, operation",
+          "refId": "A"
+        }
+      ],
+      "title": "Where time went",
+      "type": "marcusolsson-treemap-panel"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Threads active at the displayed cutoff and last-seen threads whose status is unknown. Bands show only phases with observed start and end times. The panel link shows individual observation times.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#8da46d",
+            "mode": "fixed"
+          },
+          "custom": {
+            "fillOpacity": 92,
+            "lineWidth": 0
+          },
+          "displayName": "${__field.labels.Thread}",
+          "mappings": [
+            {
+              "options": {
+                "admission": {
+                  "color": "#98775c",
+                  "index": 0,
+                  "text": "Admission wait"
+                },
+                "provider": {
+                  "color": "#8da46d",
+                  "index": 1,
+                  "text": "Agent work"
+                },
+                "waiting_for_approval": {
+                  "color": "#d6ae68",
+                  "index": 2,
+                  "text": "Waiting for approval"
+                },
+                "waiting_for_input": {
+                  "color": "#a58eb1",
+                  "index": 3,
+                  "text": "Waiting for input"
+                },
+                "background_working": {
+                  "color": "#69959a",
+                  "index": 4,
+                  "text": "Background work"
+                },
+                "background_monitoring": {
+                  "color": "#8391a0",
+                  "index": 5,
+                  "text": "Background monitoring"
+                }
+              },
+              "type": "value"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "hideTimeOverride": false,
+      "id": 13,
+      "options": {
+        "alignValue": "center",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": true,
+        "rowHeight": 0.54,
+        "showValue": "never",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT coalesce(p.phase_start, t.observed_at) AS time, coalesce(p.phase_end, t.observed_at) AS timeend,\n       t.thread_key AS \"Thread key\", coalesce(nullif(t.title, ''), t.thread_key)\n       || CASE WHEN t.status = 'unknown' THEN ' · Status unknown' ELSE '' END AS \"Thread\", p.phase AS \"Phase\"\nFROM plow_read.overview_active_threads t\nLEFT JOIN plow_read.overview_thread_phases p\n  ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n AND p.phase_end >= $__timeFrom() AND p.phase_start <= $__timeTo()\nWHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  AND (p.phase_start IS NOT NULL OR t.observed_at BETWEEN $__timeFrom() AND $__timeTo())\nORDER BY time, t.thread_key, p.phase_index",
+          "refId": "A"
+        }
+      ],
+      "timeFrom": "1h",
+      "title": "Active threads",
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "Thread key",
+              "Thread"
+            ],
+            "keepFields": false
+          }
+        }
+      ],
+      "type": "state-timeline",
+      "links": [
+        {
+          "targetBlank": false,
+          "title": "View thread observation times",
+          "url": "d/plow-runtime-breakdown/runtime-breakdown?viewPanel=13&var-overview=${overview:raw}"
+        }
+      ]
+    }
+  ],
+  "refresh": "5m",
+  "schemaVersion": 42,
+  "tags": [
+    "plow",
+    "runtime"
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "overview",
+        "type": "query",
+        "hide": 2,
+        "skipUrlSync": true,
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "query": "SELECT coalesce((SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1), '0')",
+        "definition": "SELECT coalesce((SELECT snapshot_id::text FROM plow_read.latest_overview WHERE version = 1), '0')",
+        "refresh": 2,
+        "current": {
+          "text": "0",
+          "value": "0"
+        },
+        "options": []
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "timezone": "utc",
+  "title": "Plow overview",
+  "uid": "plow-overview"
+}
