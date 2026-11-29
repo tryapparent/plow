@@ -29,15 +29,19 @@ func openPostgres(host, database, user, mode, password string) (*sql.DB, error) 
 
 func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRange, thread string) (threadTrace, *backend.DataResponse) {
 	const query = `
-WITH RECURSIVE visible(id) AS (
-    (SELECT id FROM plow_read.thread_trace_spans
-     WHERE thread_key = $1 AND start_ms <= $3 AND end_ms >= $2
+WITH RECURSIVE waterfall AS NOT MATERIALIZED (
+    SELECT * FROM plow_read.thread_trace_spans
+    WHERE thread_key = $1
+      AND (source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%')
+), visible(id) AS (
+    (SELECT id FROM waterfall
+     WHERE start_ms <= $3 AND end_ms >= $2
      LIMIT 1001)
     UNION
     SELECT span.parent
     FROM visible
-    JOIN plow_read.thread_trace_spans AS span ON span.thread_key = $1 AND span.id = visible.id
-    WHERE span.parent <> ''
+    JOIN waterfall AS span ON span.id = visible.id
+    JOIN waterfall AS parent ON parent.id = span.parent
 )
 SELECT publication.window_start_ms, publication.cutoff_ms, publication.partial, publication.ci_partial,
        coalesce(thread.unknown, 0),
@@ -47,7 +51,7 @@ SELECT publication.window_start_ms, publication.cutoff_ms, publication.partial, 
                   coalesce(to_jsonb(source_span)->>'tool_input', '') AS "toolInput",
                   coalesce(to_jsonb(source_span)->>'classification', '') AS classification
            FROM visible
-           JOIN plow_read.thread_trace_spans AS source_span ON source_span.thread_key = $1 AND source_span.id = visible.id
+           JOIN waterfall AS source_span ON source_span.id = visible.id
            LIMIT 1001
        ) AS span), '[]'::jsonb)
 FROM plow_read.thread_trace_publication AS publication
