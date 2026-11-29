@@ -6,7 +6,7 @@
     "public/assets/youngserif-ofl.txt",
     "public/assets/field.jpg",
     "platform/enablement/deploy/recover-dashboard.py",
-    "platform/verification/dashboard-recovery.py"
+    "platform/enablement/verification/dashboard-recovery.py"
   ],
   "recipes": [
     {
@@ -30,7 +30,7 @@
     },
     {
       "name": "Dashboard recovery boundaries",
-      "command": "python3 platform/verification/dashboard-recovery.py",
+      "command": "python3 platform/enablement/verification/dashboard-recovery.py",
       "evidence": "Synthetic Docker state checks exact duplicate-ID recovery, operator stops, volume identity and repeat execution. Real loopback Unix sockets and kernel PID handles verify that active managed and unrecognized peers are preserved, a retired orphan receives graceful shutdown, and a socket without a listener is cleared. Docker and orphan identity data are fixture inputs.",
       "requires": ["Linux 6.5 or newer", "Python 3.9 or newer"]
     },

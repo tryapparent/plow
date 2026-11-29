@@ -25,7 +25,7 @@ services:
     ports: !override []
     restart: unless-stopped
     extends:
-      file: platform/legacy/alloy.compose.yaml
+      file: extract/enablement/deploy/alloy.compose.yaml
       service: alloy
     environment:
       PLOW_HOST_ALIAS: ${PLOW_HOST_ALIAS:-self-host}

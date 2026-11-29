@@ -5,7 +5,7 @@ if [[ ${1:-} == --mcp-probe ]]; then
   shift
   exec node dashboard/enablement/grafana-mcp.ts "$@"
 fi
-python3 platform/verification/dashboard-recovery.py
+python3 platform/enablement/verification/dashboard-recovery.py
 root=$PWD
 job=$(mktemp -d /tmp/apparent-dev-plow-runtime-XXXXXX)
 suffix=${job##*-}

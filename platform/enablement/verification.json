@@ -4,6 +4,8 @@
     "verify/",
     "compose.yaml",
     "extract/alloy/",
+    "extract/enablement/deploy/",
+    "extract/readers/github/enablement/legacy.compose.yaml",
     "extract/handoff.ts",
     "extract/loki.ts",
     "extract/syntax.ts",
@@ -54,17 +56,17 @@
     },
     {
       "name": "Standalone self-host installation",
-      "command": "bash platform/self-host/verify.sh",
+      "command": "bash platform/enablement/self-host/verify.sh",
       "checks": ["fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview and thread trace publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all three Restate deployments"]
     },
     {
       "name": "Standalone GitHub collection",
-      "command": "bash platform/self-host/verify-github.sh",
+      "command": "bash platform/enablement/self-host/verify-github.sh",
       "checks": ["GitHub stays disabled by default", "credentials directory mounts read-only", "the collector authenticates to a synthetic GitHub API and Alloy delivers a pull request record to Loki"]
     },
     {
       "name": "Standalone T3 collection",
-      "command": "bash platform/self-host/verify-t3.sh",
+      "command": "bash platform/enablement/self-host/verify-t3.sh",
       "checks": ["T3 stays disabled by default", "the bearer file mounts read-only", "both lanes authenticate and emit successful collector reports", "a live T3 thread observation reaches Loki through Alloy"]
     },
     {

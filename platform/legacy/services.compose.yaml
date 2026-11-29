@@ -97,6 +97,9 @@ services:
       timeout: 2s
       retries: 20
   alloy:
+    extends:
+      file: ../../extract/enablement/deploy/alloy.compose.yaml
+      service: alloy
     volumes:
       - ${PLOW_LGTM_WORKDIR:?Set a private fixture work directory}/spool:/spool:ro
   codex-live:
