@@ -45,6 +45,7 @@ COPY dashboard/deploy/collection-status.yaml /opt/plow/provisioning/datasources/
 COPY dashboard/deploy/retired-datasources.yaml /opt/plow/provisioning/datasources/retired.yaml
 COPY dashboard/deploy/thread-trace.yaml /opt/plow/provisioning/datasources/thread-trace.yaml
 ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
+    GF_SECURITY_DATA_SOURCE_PROXY_WHITELIST=tempo:3200 \
     PLOW_THREAD_TRACE_COMMAND=/opt/plow/policy/analyze \
     PLOW_THREAD_TRACE_MODULE=/opt/plow/policy/thread-trace.mjs
 

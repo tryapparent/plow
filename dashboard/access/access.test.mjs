@@ -243,6 +243,13 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
 
       const volume = JSON.parse(health.body).dashboard.panels
         .find(panel => panel.datasource?.uid === 'plow-source-evidence')
+      const sourceUid = volume.datasource.uid
+      const source = await call(entry, '/app/api/datasources/uid/' + sourceUid)
+      assert.equal(source.code, 200)
+      const sourceId = JSON.parse(source.body).id
+      for (const route of ['uid/' + sourceUid, sourceId]) {
+        assert.equal((await call(entry, '/app/api/datasources/proxy/' + route + '/ready')).code, 403)
+      }
       const hour = 3_600_000
       const end = Number(process.env.PLOW_SOURCE_VOLUME_END)
       const volumeQueries = volume.targets.map(query => ({ ...query, intervalMs: hour, maxDataPoints: volume.maxDataPoints }))
