@@ -21,9 +21,11 @@ overview_query plow-overview 12 overview-runtime | jq -e '
   and .Runtime == [48,12,36] and ._category == ["4167656e7420776f726b","4167656e7420776f726b","4349"]
 ' > /dev/null
 overview_query plow-overview 13 overview-threads | jq -e '
-  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown"]
-  and .Thread == ["Fixture thread","Fixture thread","Fixture thread","Fixture thread without a phase · Status unknown"]
-  and .Phase == ["admission","provider","provider",null] and (.time[1] > .timeend[0])
+  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown","fixture-b","fixture-missing"]
+  and .Thread == ["Fixture thread","Fixture thread","Fixture thread · Ongoing","Fixture thread without a phase · Status unknown","Fixture thread · Ongoing","Fixture thread missing a start · Timing unknown"]
+  and .Phase == ["admission","provider","provider",null,"waiting_for_approval",null]
+  and (.time[1] > .timeend[0]) and (.time[4] < .timeend[4])
+  and .time[3] == .timeend[3] and .time[5] == .timeend[5]
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
   .Operation == ["Shell work","Hosted execution","Editing","Unmeasured operation"]
@@ -31,11 +33,18 @@ overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
 ' > /dev/null
 overview_query plow-overview 10 overview-cutoff | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Partial coverage"))' > /dev/null
 overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
-  .["Status at cutoff"] == ["running","waiting_for_approval","unknown"]
-  and (.["Observed at"] | length == 3) and (.["Overview cutoff"] | unique | length == 1)
+  .["Status at cutoff"] == ["running","waiting_for_approval","running","unknown"]
+  and (.["Observed at"] | length == 4) and (.["Overview cutoff"] | unique | length == 1)
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-pinned 61 | jq -e '.Operation == ["Old operation"] and .Runtime == [1200000]' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-default "" | jq -e '.Operation[0] == "Shell work" and .Runtime[0] == 2880000' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-category 63 4167656e7420776f726b | jq -e '.Path == ["Shell work","Editing"] and .Runtime == [48,12]' > /dev/null
+overview_query plow-runtime-breakdown 14 overview-excluded-category 63 4f7574736964652072756e73 |
+  jq -e 'length == 0' > /dev/null
+jq -e --slurpfile observations "$job/overview-observations.json" '
+  .results.A.frames[0].data.values[1][4] as $end |
+  $observations[0].results.A.frames[0].data.values as $columns |
+  $columns[2][$columns[1] | index("waiting_for_approval")] == $end
+' "$job/overview-threads.json" > /dev/null
 overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Stale"))' > /dev/null
 printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links and unmeasured states.\n'
