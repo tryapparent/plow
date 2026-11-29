@@ -122,6 +122,14 @@ def prepare(groups: List<&2, Batch>, +lo: Nat, +hi: Nat) -> List<&2, S.Thread>:
     case Batch{id,runs,ops} <> rest:
       add_thread(S.thread(id,runs,ops,lo,hi),prepare(rest,lo,hi))
 
+def prepare_parallel(+depth: Nat, +groups: List<&2,Batch>, +count: Nat, +lo: Nat, +hi: Nat) -> List<&2,S.Thread>:
+  match depth:
+    case 0n: prepare(groups,lo,hi)
+    case 1n+d:
+      +half = Nat.div(count,2n)
+      left right = prepare_parallel(d,List.take(&2,Batch,groups,half),half,lo,hi) prepare_parallel(d,List.drop(&2,Batch,groups,half),Nat.sub(count,half),lo,hi)
+      List.append(&2,S.Thread,left,right)
+
 def thread_before(a: S.Thread,b: S.Thread) -> Bool:
   match a b:
     case S.Thread{x,_} S.Thread{y,_}: String.is_lt(x,y)

@@ -9,7 +9,7 @@ The candidate is an opt-in Compose project for validating the handoff from ackno
 | Stage | Interface |
 | --- | --- |
 | Extract | The exported `read` and `discover` functions in `extract/loki.ts`. Supply a bounded half-open range of decimal nanosecond timestamps and the Loki origin and tenant. Reads return evidence rows and a partial flag. Reads for a source reference confirm whether Loki contains that exact row. |
-| Transform | The versioned JSON stdin/stdout interface in `transform/cli/main.ts`, backed by the compiled Bend2 module. Supply `mode: "transform-v1"`, `cutoffMs`, `evidence` and `partial`. |
+| Transform | The native Bend2 `transform` executable consumes and emits the versioned JSON interface on stdin/stdout. Supply `mode: "transform-v1"`, `cutoffMs`, `evidence` and `partial`. |
 | Load | The JSON stdin/stdout interface in `load/postgres/publish.ts`. `upsert` writes canonical executions. `publish` writes both executions and a coherent ranking snapshot in one transaction. PostgreSQL provides the read interface to Dashboard. |
 | Dashboard | A dashboard-owned Compose fragment provisions Grafana with a read-only PostgreSQL credential. The latest ranking query uses the prepared snapshot, cutoff and coverage. |
 

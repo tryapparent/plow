@@ -1,12 +1,11 @@
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2 AS build
 WORKDIR /opt/plow
 COPY package.json package-lock.json ./
+RUN apt-get update && apt-get install -y --no-install-recommends clang libc6-dev && rm -rf /var/lib/apt/lists/*
 RUN npm ci --ignore-scripts
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/ transform/
-RUN mkdir policy && node transform/cli/main.ts --compile-transform policy
-RUN node transform/cli/main.ts --compile-overview policy
-RUN node transform/cli/main.ts --compile-thread-trace policy
+RUN mkdir policy && node transform/cli/main.ts --compile-native policy
 
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 WORKDIR /opt/plow
@@ -14,13 +13,11 @@ COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
 COPY --from=build /opt/plow/policy ./policy
-COPY --from=build /opt/plow/transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/syntax.ts ./extract/
 COPY load/postgres/publish.ts ./load/postgres/publish.ts
 COPY platform/runtime/ ./platform/runtime/
-ENV PLOW_TRANSFORM_MODULE=/opt/plow/policy/transform-v1.mjs \
-    PLOW_OVERVIEW_MODULE=/opt/plow/policy/overview-v1.mjs \
-    PLOW_THREAD_TRACE_MODULE=/opt/plow/policy/thread-trace.mjs
+ENV PLOW_TRANSFORM_BINARY=/opt/plow/policy/transform \
+    BENDRTS="--threads 2"
 USER postgres
 ENTRYPOINT ["node"]
 CMD ["platform/runtime/service.ts"]

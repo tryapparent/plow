@@ -118,6 +118,11 @@ function serialize(key: string, value: any) {
 
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
+  if (mode === "--compile-native" && directory && !extra.length) {
+    const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
+    await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), "transform"]], undefined, true);
+    return;
+  }
   if ((mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
     await compile(directory, mode);
     return;

@@ -14,12 +14,20 @@ test("compiled Transform publishes a replay-stable runtime snapshot", () => {
   const dir = mkdtempSync(parent ? join(parent, "transform-") : "/tmp/apparent-dev-plow-transform-test-");
   try {
     execFileSync(process.execPath, [cli, "--compile-transform", dir], { timeout: 60_000 });
-    const transform = (evidence: unknown[], partial = false) => execFileSync(process.execPath, [cli], {
-      input: JSON.stringify({ mode: "transform-v1", cutoffMs: cutoff, partial, evidence }),
-      env: { ...process.env, PLOW_TRANSFORM_MODULE: join(dir, "transform-v1.mjs") },
-      encoding: "utf8",
-      timeout: 30_000,
-    });
+    const transform = (evidence: unknown[], partial = false) => {
+      const input = JSON.stringify({ mode: "transform-v1", cutoffMs: cutoff, partial, evidence });
+      const output = execFileSync(process.execPath, [cli], {
+        input, encoding: "utf8", timeout: 30_000,
+        env: { ...process.env, PLOW_TRANSFORM_MODULE: join(dir, "transform-v1.mjs") },
+      });
+      const binary = process.env.PLOW_TRANSFORM_BINARY;
+      if (!binary) return output;
+      const native = execFileSync(binary, ["+RTS", "--threads", "2", "-RTS"], {
+        input, encoding: "utf8", timeout: 30_000,
+      });
+      assert.deepEqual(JSON.parse(native), JSON.parse(output));
+      return native;
+    };
 
     const start = (id: string, atMs: number | null, threadId: string, facts = {}) => ({
       source: "fixture", sessionId: "session", invocationId: id, eventId: id + "-start",

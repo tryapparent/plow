@@ -1,0 +1,51 @@
+import Base
+import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
+import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
+import ../runtime/json.bend as W
+import ../runtime/transform-v1.bend as Ranking
+import ../overview/overview-v1.bend as Overview
+import ./input.bend as I
+import ./ranking-output.bend as R
+import ./overview-output.bend as O
+import ./trace-input.bend as TI
+import ./trace-output.bend as TO
+import ../overview/activity-input.bend as Clocks
+
+def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
+  import "./stdin.c"
+
+def report(value: V.Json) -> IO(Unit):
+  match value:
+    case V.JNull{}: IO.die(Unit,1,"Invalid Transform cutoff")
+    case _: IO.print(J.print(value))
+
+def trace(valid: Bool, doc: W.Value, rows: List<&2,W.InputRow>) -> IO(Unit):
+  match valid:
+    case False{}: IO.die(Unit,1,"Expected a bounded thread evidence window")
+    case True{}: report(TO.publication(TI.run(doc,rows)))
+
+def transform(mode: String, +doc: W.Value, rows: List<&2,W.InputRow>) -> IO(Unit):
+  match mode:
+    case "transform-v1": report(R.report(Ranking.transform_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),rows)))
+    case "transform-overview-v1": report(O.report(Overview.overview_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),rows)))
+    case "transform-thread-traces":
+      trace(Nat.is_lt(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs")),doc,rows)
+    case _: IO.die(Unit,1,"Expected a Transform mode")
+
+def request(evidence: V.Json, doc: W.Value) -> IO(Unit):
+  match evidence doc:
+    case V.JArr{_} +doc:
+      +mode = W.field(doc,"mode")
+      transform(mode,doc,I.rows(String.eq(mode,"transform-v1"),J.items(evidence)))
+    case _ _: IO.die(Unit,1,"Expected an evidence array")
+
+def run(parsed: Maybe<&2,V.Json>) -> IO(Unit):
+  match parsed:
+    case Some{+doc}: request(J.get(doc,"evidence"),I.metadata(doc))
+    case None{}: IO.die(Unit,1,"Invalid JSON request")
+
+def main() -> IO(Unit):
+  do IO<Unit>:
+    read : Result<&1,&1,U32 & String,String> <- read_stdin()
+    input : String <- IO.pass(String,read)
+    run(J.parse(input))
