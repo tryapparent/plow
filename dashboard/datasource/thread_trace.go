@@ -178,12 +178,18 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		case "failure", "failed", "timed_out":
 			span.Status = &trace.Status{Code: trace.Status_STATUS_CODE_ERROR}
 		}
-		spans = append(spans, span)
+		if row.Source == "github_history" {
+			ciSpans = append(ciSpans, span)
+		} else {
+			t3Spans = append(t3Spans, span)
+		}
 	}
-	envelope := &collector.ExportTraceServiceRequest{ResourceSpans: []*trace.ResourceSpans{{
-		Resource:   &resource.Resource{Attributes: []*common.KeyValue{traceAttribute("service.name", "plow.thread")}},
-		ScopeSpans: []*trace.ScopeSpans{{Scope: &common.InstrumentationScope{Name: "plow.thread"}, Spans: spans}},
-	}}}
+	envelope := &collector.ExportTraceServiceRequest{
+		ResourceSpans: []*trace.ResourceSpans{threadTraceResource("T3", t3Spans)},
+	}
+	if len(ciSpans) != 0 {
+		envelope.ResourceSpans = append(envelope.ResourceSpans, threadTraceResource("GitHub Actions", ciSpans))
+	}
 	content, err := proto.Marshal(envelope)
 	if err != nil {
 		return "", nil, err

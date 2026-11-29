@@ -95,7 +95,8 @@ jq -e --argjson start "$start" '
   (one("Agent run").spanId) as $run | (one("CI attempt 2").spanId) as $attempt |
   (one("CI job · Test and build").spanId) as $job | one("CI step 2") as $step |
   [$spans[] | select(.name == "Command execution")] as $commands |
-  ($commands | length == 2 and all(.parentSpanId == $run))
+  ([.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | sort == ["GitHub Actions","T3"])
+  and ($commands | length == 2 and all(.parentSpanId == $run))
   and one("CI job · Test and build").parentSpanId == $attempt and $step.parentSpanId == $job
   and $step.name == "CI step 2 · Rust build"
   and ($step.startTimeUnixNano | tonumber) == (($start+31000)*1000000)

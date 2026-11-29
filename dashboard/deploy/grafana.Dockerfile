@@ -2,9 +2,9 @@ FROM golang:1.26.5-bookworm@sha256:53eeac89074db483fdf0ab3be1df32bf6e47562263d2d
 WORKDIR /src
 COPY dashboard/datasource/go.mod dashboard/datasource/go.sum ./
 RUN go mod download
-COPY dashboard/datasource/ ./
+COPY dashboard/datasource/*.go ./
 ARG GOMAXPROCS=2
-RUN CGO_ENABLED=0 go test -mod=readonly ./...
+RUN CGO_ENABLED=0 go test -mod=readonly -trimpath ./...
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -o "/out/gpx_plow_linux_$(go env GOARCH)" .
 RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags=-X=main.buildMode=activity-refresh -o /plow-activity-refresh .
 
