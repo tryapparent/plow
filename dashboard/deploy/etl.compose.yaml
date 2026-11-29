@@ -1,35 +1,4 @@
-services:
-  grafana-etl-mcp:
-    profiles: [grafana-etl-mcp]
-    build:
-      context: ../..
-      dockerfile: dashboard/deploy/grafana.Dockerfile
-      target: grafana-mcp
-    user: "65534:65534"
-    init: true
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    environment:
-      PLOW_MCP_GRAFANA_ETL: "1"
-    volumes:
-      - type: bind
-        source: ${PLOW_MCP_TOKEN_FILE:-/dev/null}
-        target: /run/plow-mcp-token
-        read_only: true
-        bind:
-          create_host_path: false
-  grafana-etl:
-    extends:
-      file: grafana.compose.yaml
-      service: grafana-etl
-    secrets:
-      - plow_dashboard_password
-      - plow_etl_grafana_password
-secrets:
-  plow_dashboard_password:
-    file: ${PLOW_PG_READER_FILE:?Set the PostgreSQL reader password file}
-  plow_etl_grafana_password:
-    file: ${PLOW_ETL_GRAFANA_PASSWORD_FILE:?Set the candidate Grafana password file}
-volumes:
-  grafana-etl-data:
+include:
+  - path:
+      - grafana.compose.yaml
+      - etl-secrets.compose.yaml
