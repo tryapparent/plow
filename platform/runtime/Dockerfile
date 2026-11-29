@@ -2,7 +2,7 @@ FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac645
 WORKDIR /opt/plow
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
-COPY tooling/bend.ts tooling/bend.ts
+COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/ transform/
 RUN mkdir policy && node transform/cli/main.ts --compile-transform policy
 RUN node transform/cli/main.ts --compile-overview policy
