@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -105,8 +105,25 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
 
     write(compiler, readFileSync(join(cwd, compiler), "utf8") + "\n");
     pass("add", compiler);
-    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "dashboard", "platform"]);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "platform"]);
     pass("restore", "--staged", "--worktree", compiler);
+
+    for (const [path, expected] of [
+      ["extract/alloy/config.txt", ["extract", "platform"]],
+      ["load/enablement/deploy/postgres.compose.yaml", ["load", "platform"]],
+      ["platform/legacy/loki.yaml", ["extract", "platform"]],
+      ["platform/legacy/tempo.yaml", ["platform"]],
+      ["dashboard/dashboards/plow-health.json", ["dashboard", "platform"]],
+      ["dashboard/enablement/overview-proof.sh", ["dashboard"]],
+      ["transform/thread-trace.bend", ["transform", "platform"]],
+      ["public/assets/plow-cream.png", ["dashboard", "platform", "public"]],
+    ] as const) {
+      mkdirSync(dirname(join(cwd, path)), { recursive: true });
+      write(path, "");
+      pass("add", path);
+      assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), expected, path);
+      pass("rm", "--force", path);
+    }
 
     write("extract/readers/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
     commit("extract/readers/source/attempt.test.ts");

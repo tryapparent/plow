@@ -23,6 +23,13 @@
       "verification": "platform/legacy/README.md#private-clanker-deployment"
     },
     {
+      "id": "grafana-integration",
+      "name": "Grafana verification on the assembled stack",
+      "entryPoint": "Run bash platform/enablement/grafana.sh from the repository root.",
+      "expectedResult": "Verify protected Viewer and MCP access, collector health queries, and Thread Details trace readback using the deployed service wiring.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "durable-etl",
       "name": "Durable evidence processing and ranking publication",
       "entryPoint": "Run the isolated ETL stack or inspect a registered production worker.",
