@@ -12,7 +12,7 @@
       "id": "brand-guide",
       "name": "Plow brand guide",
       "entryPoint": "Open the brand page at /brand/ on the public site.",
-      "expectedResult": "Find the Plow wordmark, typography, and palette, including Deep brown for dark dashboard cards and Ink for the canvas.",
+      "expectedResult": "Find the Plow wordmark, typography, brand palette, and Baltic Light colors and failure label for the dark dashboard.",
       "verification": "public/enablement/verification.json"
     }
   ]

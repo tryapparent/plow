@@ -8,7 +8,7 @@
 <style>
 @font-face{font-family:"Young Serif";src:url("../assets/youngserif.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"Source Serif 4";src:url("../assets/source-serif-4.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
-:root{--ink:#1a130d;--white:#ffffff;--earth:#392820;--deep-brown:#241a12;--meadow:#6a934f;--cream:#fff4df;--rule:color-mix(in srgb,var(--white) 78%,var(--earth));--display:"Young Serif",Georgia,serif}
+:root{--ink:#1a130d;--white:#ffffff;--earth:#392820;--meadow:#6a934f;--cream:#fff4df;--rule:color-mix(in srgb,var(--white) 78%,var(--earth));--display:"Young Serif",Georgia,serif}
 *{box-sizing:border-box}
 .guide{width:min(100%,1120px);margin-inline:auto;padding-inline:clamp(16px,5vw,56px);color:var(--ink);background:var(--white);font:400 16px/1.55 "Young Serif",Georgia,serif;font-synthesis:none}
 :root{--small:"Source Serif 4",Georgia,serif}
@@ -47,7 +47,7 @@
 .type-grid .specimen{margin-block:14px}
 .type-grid .usage,.art-note{color:var(--earth);font-size:14px}
 .type-grid .license{display:inline-flex;align-items:center;min-height:44px;font-size:14px}
-.swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(14px,3vw,30px);padding:0;list-style:none}
+.swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(14px,3vw,30px);padding:0;list-style:none}
 .swatch{display:block;min-height:50px;height:clamp(50px,9vw,96px);background:var(--sample);border:1px solid var(--rule)}
 .swatches strong{display:block;margin-block-start:7px;font-weight:600}
 .swatches small{display:block;color:var(--earth);font-size:13px}
@@ -62,8 +62,18 @@
 .sample .sample-head{font:400 clamp(27px,5vw,55px)/1.08 var(--display);letter-spacing:-.035em}
 .sample .sample-body{margin-block-start:12px;max-width:45ch}
 .sample .sample-action{display:inline-block;margin-block-start:18px;padding:7px 14px;background:var(--meadow);color:var(--ink)}
+.guide .data-palette{--signal-red:#c52d20;display:grid;gap:16px;margin-block-start:clamp(22px,4vw,42px);padding:clamp(12px,2.5vw,24px);background:var(--ink);color:var(--cream);font:400 14px/1.4 var(--small)}
+.data-palette ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));gap:6px;padding:0;list-style:none}
+.data-palette li{padding:8px;background:var(--sample);color:var(--ink)}
+.data-palette small{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+.data-palette .palette-groups{display:grid;grid-template-columns:3fr 2fr 2fr;gap:6px}
+.data-palette .palette-group{min-width:0;padding:8px;background:var(--earth)}
+.data-palette .palette-heading{margin-block-end:5px}
+.data-palette .palette-groups ul{grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
+.data-palette .failure-label{display:inline-block;margin-block-start:5px;padding:2px 5px 2px 8px;border:1px solid var(--ink);border-radius:2px;background:var(--cream);box-shadow:inset 3px 0 var(--signal-red);color:var(--ink);font-weight:600}
 @media(max-width:760px){
  .swatches{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .data-palette .palette-groups{grid-template-columns:1fr}
 }
 @media(max-width:600px){
  .intro,.art{grid-template-columns:1fr}
@@ -71,6 +81,9 @@
  .type-grid{grid-template-columns:1fr}
  .swatches{grid-template-columns:repeat(2,minmax(0,1fr))}
  .art .detail{aspect-ratio:1.85}
+}
+@media(max-width:410px){
+ .data-palette .palette-groups ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,96px),1fr))}
 }
 </style>
 </head>
@@ -139,8 +152,7 @@
   <p class="lead">Use Ink for labels on Meadow. Meadow clears 3:1 against White, Original Cream, and Wet Earth for graphical accents.</p>
   <ul class="swatches">
    <li><span class="swatch" style="--sample:var(--earth)"></span><strong>Wet Earth</strong><small class="hex">#392820</small><small>Dark supporting surfaces</small></li>
-   <li><span class="swatch" style="--sample:var(--ink)"></span><strong>Ink</strong><small class="hex">#1A130D</small><small>Text on light and accent fills, dark dashboard canvas</small></li>
-   <li><span class="swatch" style="--sample:var(--deep-brown)"></span><strong>Deep brown</strong><small class="hex">#241A12</small><small>Dark dashboard cards</small></li>
+   <li><span class="swatch" style="--sample:var(--ink)"></span><strong>Ink</strong><small class="hex">#1A130D</small><small>Text on light and accent fills, dark dashboard canvas and cards</small></li>
    <li><span class="swatch" style="--sample:var(--white)"></span><strong>White</strong><small class="hex">#FFFFFF</small><small>Main light background</small></li>
    <li><span class="swatch" style="--sample:var(--meadow)"></span><strong>Meadow</strong><small class="hex">#6A934F</small><small>Primary accent and action fill</small></li>
    <li><span class="swatch" style="--sample:var(--cream)"></span><strong>Original Cream</strong><small class="hex">#FFF4DF</small><small>Warm text and accents on Wet Earth</small></li>
@@ -174,7 +186,43 @@
 
  <section class="section" id="data-visualization" aria-labelledby="data-heading">
   <h2 id="data-heading">Data visualization</h2>
-  <p class="lead">Plow’s chart component baseline is under review. Use Meadow for graphical accents and give stages and measured wait times direct labels. Distinguish publication from verified access.</p>
+  <p class="lead">The dark dashboard uses Baltic Light. Use the family colors for summaries and the quieter shades for treemap subtypes. Give stages and measured waits direct labels. Distinguish publication from verified access.</p>
+  <figure class="data-palette">
+   <figcaption>Ink (#1A130D) for dashboard cards and Wet Earth (#392820) for treemap groups. Use Ink for tile labels and Original Cream for group headings.</figcaption>
+   <ul aria-label="Summary colors">
+    <li style="--sample:var(--meadow)"><strong>Provider run</strong><small>Meadow · #6A934F</small></li>
+    <li style="--sample:#92a5d5"><strong>Tests</strong><small>Slate Blue · #92A5D5</small></li>
+    <li style="--sample:#c685c6"><strong>Builds</strong><small>Muted Orchid · #C685C6</small></li>
+    <li style="--sample:#a3b395"><strong>Other operations and system waits</strong><small>Pale Sage · #A3B395</small></li>
+    <li style="--sample:#d1c66b"><strong>Waiting on a person</strong><small>Golden Wheat · #D1C66B</small></li>
+   </ul>
+   <div class="palette-groups">
+    <div class="palette-group" style="--columns:3">
+     <h4 class="palette-heading" id="test-shades">Tests</h4>
+     <ul aria-labelledby="test-shades">
+      <li style="--sample:#6d7faa"><strong>Unit</strong><small>#6D7FAA</small></li>
+      <li style="--sample:#828baf"><strong>Integration</strong><small>#828BAF</small></li>
+      <li style="--sample:#9196ae"><strong>End-to-end</strong><small>#9196AE</small></li>
+     </ul>
+    </div>
+    <div class="palette-group" style="--columns:2">
+     <h4 class="palette-heading" id="build-shades">Builds</h4>
+     <ul aria-labelledby="build-shades">
+      <li style="--sample:#a36e9d"><strong>Compile</strong><small>#A36E9D</small></li>
+      <li style="--sample:#ae82a5"><strong>Package</strong><small>#AE82A5</small><span class="failure-label">Failed</span></li>
+     </ul>
+    </div>
+    <div class="palette-group" style="--columns:2">
+     <h4 class="palette-heading" id="wait-shades">Other waits</h4>
+     <ul aria-labelledby="wait-shades">
+      <li style="--sample:#7c826b"><strong>Runner wait</strong><small>#7C826B</small></li>
+      <li style="--sample:#95977f"><strong>Registry wait</strong><small>#95977F</small></li>
+     </ul>
+    </div>
+   </div>
+   <p>Use the same operation color for local commands and CI jobs. Keep the queued or running phase and exact operation or wait cause in the label or details.</p>
+   <p>For confirmed failures, keep the tile’s operation color. Use a Failed label with Original Cream fill, Ink text and outline, and an inset Signal Red (#C52D20) side rule.</p>
+  </figure>
  </section>
  <section class="section" id="stable-layout" aria-labelledby="stable-layout-heading">
   <h2 id="stable-layout-heading">Stable layout</h2>

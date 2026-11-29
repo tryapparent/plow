@@ -25,15 +25,44 @@ Open the [visual brand guide](brand/) for examples and downloadable wordmarks.
 | Color | Hex | Role |
 | --- | --- | --- |
 | Wet Earth | `#392820` | Dark supporting surfaces |
-| Ink | `#1A130D` | Text on light and accent fills, dark dashboard canvas |
-| Deep brown | `#241A12` | Dark dashboard cards |
+| Ink | `#1A130D` | Text on light and accent fills, dark dashboard canvas and cards |
 | White | `#FFFFFF` | Main light background |
 | Meadow | `#6A934F` | Primary accent and action fill |
 | Original Cream | `#FFF4DF` | Warm text and accents on Wet Earth |
 
 Ink labels reach 5.16:1 on Meadow. Meadow reaches 3.56:1 on White, 3.26:1 on Original Cream, and 3.94:1 on Wet Earth for graphical accents. Original Cream reaches 12.85:1 on Wet Earth and 1.09:1 on White. Use Ink or Wet Earth where a meaningful edge needs contrast on a light surface. Plow chart component choices are open.
 
-In the dark dashboard, use Ink for the canvas and headers, Deep brown for cards, Original Cream for text, and Meadow for primary actions. Use Wet Earth sparingly to mark evidence states.
+Plow supports the dark dashboard theme. Use Ink as the main background and for dashboard cards and headers. Use lighter Ink tones for navigation, Original Cream for text, and Meadow for primary actions.
+
+### Baltic Light dashboard palette
+
+Use Ink (`#1A130D`) for the treemap card and Wet Earth (`#392820`) for the Tests, Builds, and Other waits group backgrounds.
+
+| Data role | Color | Hex |
+| --- | --- | --- |
+| Provider run | Meadow | `#6A934F` |
+| Tests | Slate Blue | `#92A5D5` |
+| Builds | Muted Orchid | `#C685C6` |
+| Other operations and system waits | Pale Sage | `#A3B395` |
+| Waiting on a person | Golden Wheat | `#D1C66B` |
+
+Use the family colors for summaries. Use the quieter shades below for treemap subtypes. Meadow and Golden Wheat are single fills for provider activity and waits on a person.
+
+| Treemap group | Subtype | Hex |
+| --- | --- | --- |
+| Tests | Unit | `#6D7FAA` |
+| Tests | Integration | `#828BAF` |
+| Tests | End-to-end | `#9196AE` |
+| Builds | Compile | `#A36E9D` |
+| Builds | Package | `#AE82A5` |
+| Other waits | Runner wait | `#7C826B` |
+| Other waits | Registry wait | `#95977F` |
+
+Use the same operation color for local commands and CI jobs. Keep the queued or running phase and the exact operation or wait cause in the label or details. Use Ink for tile labels and Original Cream for group headings.
+
+### Confirmed failures
+
+Keep the operation's category color on its tile. Use a **Failed** label with an Original Cream fill (`#FFF4DF`), Ink text and outline (`#1A130D`), and an inset Signal Red side rule (`#C52D20`). Ink text reaches 16.85:1 against Original Cream, and Signal Red reaches 5.11:1 against it.
 
 ## Art and composition
 

@@ -16,6 +16,13 @@
       "fixture": "dashboard/README.md#verify-the-overview"
     },
     {
+      "name": "Dashboard palette measurements",
+      "command": "node dashboard/enablement/colors/measure.ts --surface '#392820' --label '#1A130D' 'runner=#7C826B' 'registry=#95977F' 'meadow=#6A934F' 'neutral=#909090'",
+      "evidence": "Runner and Registry report Wet Earth contrast of 3.51:1 and 4.68:1 and Ink label contrast of 4.60:1 and 6.13:1 when rounded. Their OKLab pair distance rounds to 0.073. Meadow reports an approximately 87.75 degree hue distance from Wet Earth. The neutral swatch and its pairs report null hue distance.",
+      "requires": ["Node 22.18 or newer", "Pinned Bend2 compiler bundle or its download endpoints"],
+      "fixture": "dashboard/enablement/colors/README.md"
+    },
+    {
       "name": "Verified protected Dashboard delivery",
       "command": "systemctl --user start plow-dashboard-delivery.service",
       "evidence": "The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open the provisioned Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged. The controller checks dependency state before skipping a delivered release.",
