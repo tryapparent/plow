@@ -15,7 +15,14 @@ fi
 compose() { docker compose -p "$project" -f platform/legacy/compose.yaml "$@"; }
 cleanup() {
   local status=$?
-  if (( status != 0 )); then compose logs > "$job/compose.log" 2>&1 || true; fi
+  if (( status != 0 )); then
+    compose logs > "$job/compose.log" 2>&1 || true
+    for report in first replay grafana-tempo empty-result; do
+      if [[ -s "$job/$report.json" ]]; then
+        jq -c --arg stage "$report" '{stage:$stage,message,queries:[.results[]? | {status,error}]}' "$job/$report.json" || true
+      fi
+    done
+  fi
   compose down --volumes > "$job/cleanup.log" 2>&1 || status=1
   rm -f "$job/grafana-password"
   printf 'Thread trace verification evidence in %s\n' "$job"
@@ -30,13 +37,19 @@ loki=$(compose port loki 3100)
 grafana=$(compose port grafana 3000)
 tempo=$(compose port tempo 3200)
 [[ $loki == 127.0.0.1:* && $grafana == 127.0.0.1:* && $tempo == 127.0.0.1:* ]]
+for endpoint in "$loki" "$tempo"; do
+  if ! curl -fs --retry 40 --retry-delay 1 --retry-max-time 45 --max-time 2 "http://$endpoint/ready" > /dev/null; then
+    printf 'Telemetry endpoint %s failed its readiness check.\n' "$endpoint" >&2
+    exit 1
+  fi
+done
 admin="admin:$(cat "$job/grafana-password")"
 origin="http://$grafana"
 account=$(curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/json' \
   -d '{"name":"thread-proof","role":"Viewer"}' "$origin/api/serviceaccounts" | jq -er .id)
 token=$(curl -fsS --max-time 10 --user "$admin" -H 'Content-Type: application/json' \
   -d '{"name":"proof","secondsToLive":600}' "$origin/api/serviceaccounts/$account/tokens" | jq -er .key)
-api() { curl -fsS --max-time 20 -H "Authorization: Bearer $token" "$@"; }
+api() { curl -sS --fail-with-body --max-time 20 -H "Authorization: Bearer $token" "$@"; }
 
 start=$(( $(date +%s) * 1000 - 120000 ))
 node --input-type=module - "$start" > "$job/evidence.json" <<'JS'

@@ -212,7 +212,7 @@ func threadTraceResource(service string, spans []*trace.Span) *trace.ResourceSpa
 }
 
 func (ds *datasource) threadTraceExists(ctx context.Context, id string) (bool, *backend.DataResponse) {
-	lookup := ds.tempo.JoinPath("..", "traces", id)
+	lookup := ds.tempo.JoinPath("..", "v2", "traces", id)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, lookup.String(), nil)
 	if err != nil {
 		return false, policyFailure(backend.StatusInternal, "Could not build the Tempo lookup")
@@ -256,5 +256,18 @@ func (ds *datasource) publishThreadTrace(ctx context.Context, thread string, rep
 		receipt.GetPartialSuccess().GetRejectedSpans() > 0 {
 		return "", policyFailure(backend.StatusBadGateway, "Tempo did not accept the complete thread trace")
 	}
-	return id, nil
+	readyCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	tick := time.NewTicker(150 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if exists, failure := ds.threadTraceExists(readyCtx, id); exists || failure != nil {
+			return id, failure
+		}
+		select {
+		case <-tick.C:
+		case <-readyCtx.Done():
+			return "", policyFailure(backend.StatusTimeout, "Tempo accepted the thread trace but it is not yet readable. Refresh to retry.")
+		}
+	}
 }
