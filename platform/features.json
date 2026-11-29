@@ -12,7 +12,7 @@
       "id": "standalone-self-host",
       "name": "Standalone Plow installation",
       "entryPoint": "From a clean checkout on Linux, run docker compose up -d --wait.",
-      "expectedResult": "Sign in to loopback Grafana using the generated credential. Scheduled ranking, Overview and Thread Details publications start automatically. The optional Codex profile supplies timing, tool names and redacted input previews for eligible calls.",
+      "expectedResult": "Sign in to loopback Grafana using the generated credential. Scheduled ranking, Overview, Thread Details and PR cycle time publications start automatically. The optional Codex profile supplies timing, tool names and redacted input previews for eligible calls.",
       "verification": "platform/enablement/verification.json"
     },
     {
