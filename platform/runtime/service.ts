@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
 import { read, readOverview, readThreadTraces, validReference } from "../../extract/loki.ts";
-import { publish, transform, transformThreadTraces } from "./stages.ts";
+import { publish, publishThreadTraces, transform, transformThreadTraces } from "./stages.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const dayMs = 24 * 60 * 60 * 1000;
@@ -93,7 +93,7 @@ const threadTraces = restate.service({
         const evidence = await readThreadTraces(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint);
         return transformThreadTraces(cutoff, start, observed, evidence);
       }, retry);
-      return ctx.run("publish-thread-traces", () => publish("publish-thread-traces", prepared), retry);
+      return ctx.run("publish-thread-traces", () => publishThreadTraces(prepared), retry);
     },
   },
 });
