@@ -10,7 +10,10 @@ compose() {
     PLOW_GRAFANA_PORT=0 PLOW_CODEX_SESSIONS="$job/sessions" \
     docker compose --env-file /dev/null -p "$project" "$@"
 }
-compose config --quiet
+compose config --format json | jq -e '
+  [.services | to_entries[] | select(.value.ports != null) | .key] == ["grafana"] and
+  .services.grafana.ports[0].host_ip == "127.0.0.1"
+' >/dev/null
 compose --profile codex config --quiet
 if [[ ${1:-} == --push ]]; then exit 0; fi
 
@@ -50,7 +53,9 @@ await_sql "$scheduled"
 
 compose --profile codex up -d --wait --wait-timeout 180 codex-live
 cutoff=$(date +%s%3N)
-jq -c --arg start "$(date -u -d '10 seconds ago' +%FT%TZ)" --arg end "$(date -u -d '8 seconds ago' +%FT%TZ)" '
+start=$((cutoff / 1000 - 10))
+end=$((start + 2))
+jq -c --arg start "$(date -u -d "@$start" +%FT%TZ)" --arg end "$(date -u -d "@$end" +%FT%TZ)" '
   .timestamp = (if .payload.type == "function_call_output" then $end else $start end)
 ' extract/readers/fixtures/codex.jsonl > "$job/sessions/rollout-self-host.jsonl"
 compose exec -T plow-etl node --input-type=module - "$cutoff" <<'JS'

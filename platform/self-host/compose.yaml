@@ -1,0 +1,164 @@
+x-postgres-tools: &postgres-tools
+  file: load/enablement/deploy/postgres.compose.yaml
+  service: postgres-tools
+
+services:
+  loki:
+    ports: !override []
+    restart: unless-stopped
+    extends:
+      file: platform/legacy/telemetry.compose.yaml
+      service: loki
+  tempo:
+    ports: !override []
+    restart: unless-stopped
+    extends:
+      file: platform/legacy/telemetry.compose.yaml
+      service: tempo
+  mimir:
+    ports: !override []
+    restart: unless-stopped
+    extends:
+      file: platform/legacy/telemetry.compose.yaml
+      service: mimir
+  alloy:
+    ports: !override []
+    restart: unless-stopped
+    extends:
+      file: platform/legacy/alloy.compose.yaml
+      service: alloy
+    environment:
+      PLOW_HOST_ALIAS: ${PLOW_HOST_ALIAS:-self-host}
+    volumes:
+      - spool:/spool:ro
+  restate:
+    ports: !override []
+    restart: unless-stopped
+    extends:
+      file: platform/runtime/restate.compose.yaml
+      service: restate
+
+  plow-credentials:
+    extends: *postgres-tools
+    profiles: !override []
+    network_mode: none
+    entrypoint: [sh, /opt/plow/credentials.sh]
+    volumes:
+      - ./platform/self-host/credentials.sh:/opt/plow/credentials.sh:ro
+      - postgres-admin:/credentials/postgres-admin
+      - postgres-writer:/credentials/postgres-writer
+      - postgres-reader:/credentials/postgres-reader
+      - grafana-admin:/credentials/grafana-admin
+  postgres:
+    extends:
+      file: load/enablement/deploy/postgres.compose.yaml
+      service: postgres
+    environment:
+      POSTGRES_PASSWORD_FILE: /credentials/postgres-admin/password
+    volumes:
+      - postgres-admin:/credentials/postgres-admin:ro
+    depends_on:
+      plow-credentials:
+        condition: service_completed_successfully
+  plow-migrate:
+    extends: *postgres-tools
+    profiles: !override []
+    entrypoint: [sh, /opt/plow/load/enablement/deploy/migrate.sh, --local]
+    environment:
+      PGHOST: postgres
+      PLOW_PG_ADMIN_FILE: /credentials/postgres-admin/password
+      PLOW_PG_WRITER_FILE: /credentials/postgres-writer/password
+      PLOW_PG_READER_FILE: /credentials/postgres-reader/password
+    volumes:
+      - ./load/enablement/deploy/migrate.sh:/opt/plow/load/enablement/deploy/migrate.sh:ro
+      - ./load/postgres/migrations:/opt/plow/load/postgres/migrations:ro
+      - postgres-admin:/credentials/postgres-admin:ro
+      - postgres-writer:/credentials/postgres-writer:ro
+      - postgres-reader:/credentials/postgres-reader:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+  plow-etl:
+    extends:
+      file: platform/runtime/worker.compose.yaml
+      service: plow-etl
+    image: &etl-image plow-self-host-etl:local
+    pull_policy: build
+    restart: unless-stopped
+    environment:
+      PLOW_ETL_WRITER_PASSWORD_FILE: /credentials/postgres-writer/password
+    volumes:
+      - postgres-writer:/credentials/postgres-writer:ro
+    depends_on:
+      plow-migrate:
+        condition: service_completed_successfully
+      loki:
+        condition: service_started
+  plow-etl-register:
+    image: *etl-image
+    pull_policy: never
+    command: ["platform/runtime/register.ts", "--schedule"]
+    depends_on:
+      plow-etl:
+        condition: service_started
+      restate:
+        condition: service_started
+  grafana:
+    extends:
+      file: dashboard/deploy/grafana.compose.yaml
+      service: grafana-etl
+    image: plow-self-host-grafana:local
+    pull_policy: build
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:${PLOW_GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SERVER_ROOT_URL: http://localhost:${PLOW_GRAFANA_PORT:-3000}/
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /credentials/grafana-admin/password
+      PLOW_ETL_PG_PASSWORD_FILE: /credentials/postgres-reader/password
+    volumes:
+      - grafana-admin:/credentials/grafana-admin:ro
+      - postgres-reader:/credentials/postgres-reader:ro
+    depends_on:
+      plow-etl-register:
+        condition: service_completed_successfully
+
+  codex-live:
+    image: plow-self-host-capture:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: extract/readers/Dockerfile
+      target: capture
+    profiles: [codex]
+    restart: unless-stopped
+    command: [node, extract/readers/fixture.ts, --capture, live]
+    environment:
+      PLOW_CAPTURE_SCOPE: ${PLOW_CODEX_SCOPE:-codex-local}
+      PLOW_CAPTURE_STATE: /state
+      PLOW_CAPTURE_SPOOL: /spool
+      PLOW_CODEX_ROOTS: /input/sessions
+    volumes:
+      - type: bind
+        source: ${PLOW_CODEX_SESSIONS:-${HOME}/.codex/sessions}
+        target: /input/sessions
+        read_only: true
+        bind:
+          create_host_path: false
+      - spool:/spool
+      - capture-state:/state
+
+volumes:
+  spool:
+  capture-state:
+  alloy-data:
+  loki-data:
+  tempo-data:
+  mimir-data:
+  restate-data:
+  plow_pg_data:
+  grafana-etl-data:
+  postgres-admin:
+  postgres-writer:
+  postgres-reader:
+  grafana-admin:
