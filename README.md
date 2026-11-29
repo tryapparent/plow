@@ -37,12 +37,12 @@ For coding agents, [set up extraction for your own runs](extract/agent-setup.md)
 
 ## Try the local demo
 
-[Open the synthetic run in your browser](infra/lgtm/README.md)
+[Open the synthetic run in your browser](platform/legacy/README.md)
 
 For an automated check, run this from the repository root with Node 22.18+, Docker Compose, curl, jq, and OpenSSL. It starts an isolated Grafana stack, checks the same fixture through Grafana and Grafana MCP, and cleans up the stack.
 
 ```sh
-bash infra/lgtm/check.sh
+bash platform/enablement/legacy.sh
 ```
 
 ## Contribute
