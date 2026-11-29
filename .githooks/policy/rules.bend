@@ -71,7 +71,7 @@ def node_inputs() -> List<&2, String>:
   ["package.json", "package-lock.json", "tooling/bend.ts", "tooling/verification.bend", "tooling/verify.ts", "tooling/check-boundaries.ts"]
 
 def grafana_inputs() -> List<&2, String>:
-  ["infra/access/", "analyze/policy/main.ts", "tooling/bend.ts", ".dockerignore",
+  ["dashboard/access/gateway.mjs", "analyze/policy/main.ts", "tooling/bend.ts", ".dockerignore",
     "public/assets/youngserif.woff2", "public/assets/source-serif-4.woff2", "public/assets/youngserif-ofl.txt",
     "public/assets/source-serif-4-ofl.txt", "public/assets/field.jpg"]
 
