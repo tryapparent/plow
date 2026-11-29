@@ -83,11 +83,11 @@ def stream_inputs(scope: String) -> List<&2, String>:
     case "transform": node_inputs()
     case "load": ["package.json"]
     case "dashboard": List.append(&2, String,
-      ["platform/legacy/compose.yaml", "platform/legacy/loki.yaml", "extract/alloy/", "load/enablement/deploy/compose.yaml"],
+      ["platform/legacy/compose.yaml", "platform/legacy/loki.yaml", "extract/alloy/", "extract/harness/codex/alloy.txt", "load/enablement/deploy/compose.yaml"],
       grafana_inputs())
     case "platform": List.append(&2, String,
       ["infra/", "verify/", "compose.yaml", "extract/alloy/", "extract/handoff.ts", "extract/loki.ts", "extract/syntax.ts",
-        "extract/harness/wire.ts", "extract/readers/Dockerfile", "extract/readers/fixture.ts", "extract/readers/capture.bend",
+        "extract/harness/", "extract/readers/Dockerfile", "extract/readers/fixture.ts", "extract/readers/spool.ts", "extract/readers/capture.bend",
         "extract/readers/history.bend", "extract/readers/project.bend", "extract/readers/turn.bend", "extract/readers/t3/history.ts",
         "extract/readers/t3/read.ts", "extract/readers/t3/observations.ts", "extract/readers/thread.bend",
         "transform/runtime/", "transform/overview/", "load/postgres/migrations/", "load/postgres/publish.ts",
