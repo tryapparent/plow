@@ -41,7 +41,7 @@ CREATE TABLE plow_read.overview_thread_phases (
 );
 
 INSERT INTO plow_read.overview_snapshots
-SELECT id, CASE WHEN id = 56 THEN 1 ELSE 2 END, cutoff - 86400000, cutoff, now(),
+SELECT id, CASE WHEN id = 56 THEN 1 WHEN id = 63 THEN 3 ELSE 2 END, cutoff - 86400000, cutoff, now(),
        CASE WHEN id = 63 THEN '{"partial":true}'::jsonb ELSE '{}'::jsonb END,
        NULL, NULL, NULL, share, measured_count
 FROM (VALUES
@@ -51,13 +51,19 @@ FROM (VALUES
 ) AS fixture(id, age, share, measured_count)
 CROSS JOIN LATERAL (SELECT (extract(epoch FROM now()) * 1000)::bigint - age AS cutoff) AS clock;
 
+INSERT INTO plow_read.overview_snapshots
+SELECT 55, 2, window_start_ms, cutoff_ms, published_at, coverage, denominator_ms,
+       measured_ms, gap_ms, 0.98, measured_thread_count
+FROM plow_read.overview_snapshots WHERE snapshot_id = 63;
+
 INSERT INTO plow_read.overview_operations VALUES
+  (60, 'Command execution', 'Command execution', 180000, 2),
   (61, 'Agent work', 'Old operation', 1200000, 7),
   (63, 'Command execution', 'Command execution', 2880000, 6),
   (63, 'Provider run', 'Provider run', 720000, 3),
-  (63, 'CI', 'Job queue', 420000, 2),
+  (63, 'CI', 'verify · Job queue', 420000, 2),
   (63, 'Tool activity', 'Tool call', 900000, 3),
-  (63, 'CI', 'Job execution', 2160000, 2),
+  (63, 'CI', 'verify · Job execution', 2160000, 2),
   (63, 'Outside runs', 'Between recorded runs', 8640000, 2),
   (63, 'CI', 'Unmeasured operation', NULL, 1);
 

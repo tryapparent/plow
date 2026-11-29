@@ -25,10 +25,12 @@ overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] 
 overview_query plow-overview 11 overview-share-day 63 "" now-24h |
   jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
 overview_query plow-overview 12 overview-runtime | jq -e '
-  .Category == ["CI","CI","Command execution","Provider run","Tool activity"]
-  and .Path == ["Job execution","Job queue","24-hour total","Run time","Tool call"]
-  and .Runtime == [36,7,48,12,15] and ._color == [2,2,1,0,3]
-  and .Intervals == [2,2,6,3,3] and ._category[2] == "436f6d6d616e6420657865637574696f6e"
+  .Category == ["CI","CI","Command execution","Command execution","Command execution","Command execution","Provider run","Tool activity"]
+  and .Path == ["verify · Job execution","verify · Job queue","Compound shell","GitHub Actions","Git inspection","File inspection","Run time","Tool call"]
+  and .Runtime == [2160000,420000,54000,26000,8000,3000,720000,900000]
+  and ._color == [2,2,1,1,1,1,0,3] and .Count == [2,2,2,1,1,1,3,3]
+  and ._category[2] == "436f6d6d616e6420657865637574696f6e"
+  and (.["Timing source"][2] | startswith("Invocation ranking"))
 ' > /dev/null
 overview_query plow-overview 14 overview-command-breakdown | jq -e '
   .Rank == [1,2,3,4]
@@ -40,6 +42,8 @@ overview_query plow-overview 14 overview-command-breakdown | jq -e '
 ' > /dev/null
 overview_query plow-overview 14 overview-command-breakdown-before-ranking 56 |
   jq -e 'length == 0' > /dev/null
+overview_query plow-overview 12 overview-runtime-before-ranking 60 |
+  jq -e '.Path == ["Unsplit command time"] and .Runtime == [180000]' > /dev/null
 overview_query plow-overview 13 overview-threads | jq -e '
   .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown","fixture-b","fixture-missing"]
   and .Thread == ["Fixture thread","Fixture thread","Fixture thread · Ongoing","Fixture thread without a phase · Status unknown","Fixture thread · Ongoing","Fixture thread missing a start · Timing unknown"]
@@ -48,7 +52,7 @@ overview_query plow-overview 13 overview-threads | jq -e '
   and .time[3] == .timeend[3] and .time[5] == .timeend[5]
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
-  .Operation == ["Command execution","Job execution","Tool call","Provider run","Job queue","Unmeasured operation"]
+  .Operation == ["Command execution","verify · Job execution","Tool call","Provider run","verify · Job queue","Unmeasured operation"]
   and .Runtime == [2880000,2160000,900000,720000,420000,null] and .Intervals == [6,2,3,3,2,1]
 ' > /dev/null
 overview_query plow-overview 10 overview-cutoff | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Partial coverage"))' > /dev/null
@@ -58,7 +62,7 @@ overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
 ' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-pinned 61 | jq -e '.Operation == ["Old operation"] and .Runtime == [1200000]' > /dev/null
 overview_query plow-runtime-breakdown 12 overview-default "" | jq -e '.Operation[0] == "Command execution" and .Runtime[0] == 2880000' > /dev/null
-overview_query plow-runtime-breakdown 14 overview-category 63 4349 | jq -e '.Path == ["Job execution","Job queue"] and .Runtime == [36,7]' > /dev/null
+overview_query plow-runtime-breakdown 14 overview-category 63 4349 | jq -e '.Path == ["verify · Job execution","verify · Job queue"] and .Runtime == [36,7]' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-excluded-category 63 4f7574736964652072756e73 |
   jq -e 'length == 0' > /dev/null
 jq -e --slurpfile observations "$job/overview-observations.json" '
@@ -68,3 +72,5 @@ jq -e --slurpfile observations "$job/overview-observations.json" '
 ' "$job/overview-threads.json" > /dev/null
 overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Stale"))' > /dev/null
 printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links and unmeasured states.\n'
+overview_query plow-runtime-breakdown 14 overview-command-zoom 63 436f6d6d616e6420657865637574696f6e |
+  jq -e '.Path == ["Compound shell invocation","GitHub Actions operation","Git inspection","File inspection"]' > /dev/null
