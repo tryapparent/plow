@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { execute } from "./test-cli.ts";
 
-const cli = fileURLToPath(new URL("./main.ts", import.meta.url));
 const epoch = 1_700_000_000_000;
 const run = { id: "run-fixture", threadId: "thread-fixture", sessionId: "session-fixture",
   startedMs: epoch, completedMs: epoch + 10_000 };
@@ -11,14 +9,6 @@ const run = { id: "run-fixture", threadId: "thread-fixture", sessionId: "session
 function event(eventId: string, callId: string, offset: number, output = false, sessionId = run.sessionId) {
   return { eventId, sessionId, callId, kind: output ? "function_call_output" : "function_call",
     timestampMs: epoch + offset };
-}
-
-function execute(input: unknown) {
-  return spawnSync(process.execPath, [cli], {
-    input: JSON.stringify(input),
-    encoding: "utf8",
-    timeout: 30_000,
-  });
 }
 
 function policyOutput(input: unknown) {

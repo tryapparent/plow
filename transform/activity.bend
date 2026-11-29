@@ -68,9 +68,11 @@ def update(entry: Map<&2, Receipt> & Receipt, id: String, record: S.Evidence, re
 
 def entity(item: S.Evidence) -> String:
   match item:
-    case S.Evidence{source,+kind,id,_,run,_,_,_,_,_,_,_,_,_,repo,attempt,_,job}:
+    case S.Evidence{source,+kind,id,_,run,_,_,_,_,_,_,first,_,_,repo,attempt,_,job}:
       +action = Bool.or(String.eq(kind,"github_actions_job"),String.eq(kind,"github_actions_attempt"))
-      key(source,key(kind,Bool.pick(String,action,key(repo,key(run,key(attempt,job))),id)))
+      +step = String.eq(kind,"github_actions_step")
+      +job_key = key(repo,key(run,key(attempt,job)))
+      key(source,key(kind,Bool.pick(String,step,key(job_key,Nat.show(first)),Bool.pick(String,action,job_key,id))))
 
 def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<&2, Receipt>) -> Map<&2, Receipt>:
   match items:
@@ -230,7 +232,7 @@ def report(mark: Watermark, +rows: List<&2, S.Evidence>, conflicts: Nat, +range:
       +runs = classifiers(rows,"run")
       +threads = List.sort(~S.Thread,~thread_before,prepare(Map.values(&2,Batch,batches(rows,Map.new(&2,Batch))),start,end))
       +attempts = classifiers(rows,"github_actions_attempt")
-      +ci = CI.join(S.concat(~S.Evidence,[attempts,classifiers(rows,"github_actions_job")]),
+      +ci = CI.join(S.concat(~S.Evidence,[attempts,classifiers(rows,"github_actions_job"),classifiers(rows,"github_actions_step")]),
         S.concat(~S.Evidence,[classifiers(rows,"t3_ci_link"),classifiers(rows,"t3_pr_link")]),attempts)
       +lanes = S.sort(~S.Thread,~thread_before,CI.timeline(ci,start,end))
       +ci_status = Bool.pick(String,List.is_empty(&2,S.Thread,lanes),

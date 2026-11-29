@@ -360,3 +360,63 @@ func pushSummary(ctx context.Context, sink lokiClient, content summaryContent, p
 	}
 	return nil
 }
+
+type activityRead struct {
+	window backend.TimeRange
+	source string
+	kinds  string
+	latest bool
+	query  string
+}
+
+func (r activityRead) selector() string {
+	expr := `{plow_source="` + r.source + `"}`
+	if r.kinds != "" {
+		expr += " |~ `\"(" + r.kinds + ")\"`" +
+			` | json plow_kind="kind" | plow_kind=~"` + r.kinds + `"`
+	}
+	return expr + r.query + ` | drop plow_kind, event_id, observed_timestamp, detected_level, run_id, session_id, call_id`
+}
+
+func activityReads(cutoff time.Time, operationQuery string) []activityRead {
+	window := backend.TimeRange{From: cutoff.Add(-maxRange - activityDay), To: cutoff}
+	if window.From.Before(minTime) {
+		window.From = minTime
+	}
+	reads := []activityRead{
+		{window, "t3_history", "t3_coverage", true, ""},
+		{window, "codex_history", "codex_coverage", true, ""},
+		{window, "t3", "", false, ""},
+	}
+	for to := cutoff; !to.Before(window.From); {
+		from := to.Truncate(activityDay)
+		if from.Before(window.From) {
+			from = window.From
+		}
+		shard := backend.TimeRange{From: from, To: to}
+		reads = append(reads,
+			activityRead{shard, "t3_history", "t3_activity_run|t3_pr_link|t3_ci_link|confirmed_delay|operation", false, operationQuery},
+			activityRead{shard, "github_history", "github_actions_attempt|github_actions_job|github_actions_step", false, ""})
+		to = from.Add(-time.Nanosecond)
+	}
+	return reads
+}
+
+func renderTimeline(lanes []activityLane) data.Frames {
+	frames := make(data.Frames, 0, len(lanes))
+	for _, lane := range lanes {
+		frame := data.NewFrame(lane.ID,
+			data.NewField("Start time", nil, []time.Time{}),
+			data.NewField("End time", nil, []time.Time{}),
+			data.NewField(lane.ID, nil, []string{}))
+		frame.Fields[2].Config = &data.FieldConfig{DisplayName: lane.ID}
+		for _, span := range lane.Spans {
+			if strings.HasPrefix(span.URL, "https://github.com/") {
+				frame.Fields[2].Config.Links = []data.DataLink{{Title: "Open GitHub step log", URL: span.URL}}
+			}
+			frame.AppendRow(time.UnixMilli(span.First).UTC(), time.UnixMilli(span.Last).UTC(), span.Operation)
+		}
+		frames = append(frames, frame)
+	}
+	return frames
+}

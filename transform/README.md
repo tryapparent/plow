@@ -30,7 +30,8 @@ The CLI also accepts Extract's retained evidence envelopes in the same array. A 
 | `t3_file_actions` | Provider `item/started` and `item/completed` for a command execution. The invocation key uses the native item ID, with the provider thread and turn as its session scope. Only `item.startedAtMs` and `item.completedAtMs` provide endpoint clocks. The fallback observation clock can place an incomplete receipt in the window. |
 | `codex_history` | Session and call IDs pair `function_call` with `function_call_output`. The elapsed clock describes the tool envelope. These rows contribute execution and coverage evidence. |
 | `t3`, `t3_history` | Run receipts supply observed thread activity and session bindings. A session claimed by different threads leaves a Codex envelope unattributed. |
-| Other retained records in those streams, and `github_history` | The current policy ignores these records. |
+| `github_history` | `github_actions_step` supplies observed CI step clocks and allowlisted shell facts. Step durations are retained separately from measured agent invocation rankings. |
+| Other retained records | The current policy ignores these records. |
 
 Provider command and Codex envelope receipts use a unique native-session-to-T3-thread binding when present. A provider receipt with no matching run binding retains its native thread ID. Conflicting bindings leave the receipt unattributed. Pass `partial: true` when the evidence read was incomplete. Submit revised evidence for the same cutoff as a distinct publication revision. The policy observes no wall clock of its own.
 

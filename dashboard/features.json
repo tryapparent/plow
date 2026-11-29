@@ -42,6 +42,13 @@
       "entryPoint": "Connect the managed Grafana MCP client to the ETL candidate and read the Runtime Ranking dashboard.",
       "expectedResult": "The Viewer can query the same ranking and coverage, follow the snapshot-pinned invocation and source evidence, and identify an empty publication.",
       "verification": "dashboard/README.md#grafana-mcp"
+    },
+    {
+      "id": "github-ci-step-details",
+      "name": "GitHub Actions step drill-down",
+      "entryPoint": "Open Linked CI timeline in Activity and select a step.",
+      "expectedResult": "See the measured GitHub step interval and open the runner log on GitHub.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }

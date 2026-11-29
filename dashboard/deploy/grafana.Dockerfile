@@ -17,6 +17,7 @@ WORKDIR /src
 COPY tooling/bend.ts tooling/bend.ts
 COPY analyze/policy/main.ts analyze/policy/main.ts
 COPY transform/*.bend transform/
+COPY transform/runtime/classify.bend transform/runtime/json.bend transform/runtime/
 RUN mkdir -p /out /dashboards && node analyze/policy/main.ts --compile /out
 COPY dashboard/legacy/dashboards/run-breakdown.json /src/dashboards.json
 RUN node -e 'const fs = require("node:fs"); for (const d of require("/src/dashboards.json")) fs.writeFileSync("/dashboards/" + d.uid + ".json", JSON.stringify(d))'

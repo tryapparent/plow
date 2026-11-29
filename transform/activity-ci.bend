@@ -1,5 +1,6 @@
 import Base
 import ./activity-spans.bend as S
+import ./runtime/classify.bend as C
 
 def same(repo: String, run: String, attempt: String, sha: String, record: S.Evidence) -> Bool:
   match record:
@@ -78,8 +79,21 @@ def joined(rows: List<&2,S.Evidence>, +table: Map<&2,Link>, result: List<&2,S.Ev
 def join(rows: List<&2,S.Evidence>, links: List<&2,S.Evidence>, attempts: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   joined(rows,attempt_links(attempts,links,Map.new(&2,Link)),[])
 
+def step_lane(+repo: String, +run: String, attempt: String, +job: String, +number: Nat, program: String, action: String,
+    +status: String, start: Nat, end: Nat, lo: Nat, hi: Nat, +tail: List<&2,S.Thread>) -> List<&2,S.Thread>:
+  +category = C.category(program,action)
+  +label = Bool.pick(String,String.is_empty(category),"Step execution",category)
+  +failed = Bool.or(String.eq(status,"failure"),String.eq(status,"timed_out"))
+  +operation = Bool.pick(String,failed,String.concat([label," failed"]),label)
+  +id = String.concat(["Step ",Nat.show(number)," · Job ",job," · ",repo," #",run,"/",attempt])
+  +url = String.concat(["https://github.com/",repo,"/actions/runs/",run,"/job/",job,"#step:",Nat.show(number),":1"])
+  +spans = S.clip(S.span(start,end,"CI",operation,url,[]),lo,hi)
+  Bool.pick(List<&2,S.Thread>,List.is_empty(&2,S.Span,spans),tail,S.Thread{id,spans} <> tail)
+
 def lane(record: S.Evidence, +lo: Nat, +hi: Nat, +tail: List<&2,S.Thread>) -> List<&2,S.Thread>:
   match record:
+    case S.Evidence{_,"github_actions_step",_,_,run,program,action,status,_,_,_,number,start,end,repo,attempt,_,job}:
+      step_lane(repo,run,attempt,job,number,program,action,status,start,end,lo,hi,tail)
     case S.Evidence{_,kind,_,_,run,_,_,+status,_,_,_,created,+start,end,repo,attempt,job_sha,job}:
       +attempt_lane = String.eq(kind,"github_actions_attempt")
       +label = Bool.pick(String,attempt_lane,"Attempt",String.concat(["Job ",job]))

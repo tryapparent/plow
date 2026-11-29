@@ -84,3 +84,10 @@ Run `node --test analyze/policy/main.test.ts` for source-clock edge cases,
 replay, nullable buckets, provider and admission overlap, unrelated CI, and
 exact detail links. `bash infra/lgtm/check.sh` exercises both dashboard
 query contracts through Grafana and Grafana MCP.
+
+
+### GitHub Actions step drill-down
+
+In Activity, open **Linked CI timeline** over a window containing a linked Actions attempt. Individual step lanes sit alongside attempt and job clocks. Hover a step for its interval and select it to open **Open GitHub step log**. GitHub checks repository access and log retention. Step colors follow the native timeline and step labels use recognized command categories when available.
+
+Run `node --test analyze/policy/transform.test.ts` for a synthetic four-second Rust build step attached through an exact T3 CI link. The same fixture includes another head SHA that must remain excluded. In a loopback candidate, submit the fixture records to Loki under `t3_history` and `github_history` using their source clocks. Open Activity over the fixture range and check that the step shows the four-second interval and the expected job and step link.

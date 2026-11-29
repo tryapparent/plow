@@ -1,0 +1,4 @@
+{
+  "command": "node --test analyze/policy/transform.test.ts",
+  "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category. Activity links the exact attempt and ignores a conflicting SHA."
+}

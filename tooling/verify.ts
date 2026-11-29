@@ -25,7 +25,11 @@ try {
         .map((file) => join(directory, file)).sort();
     });
     if (!tests.length) throw Error("No tests found for the selected scopes");
-    execFileSync(process.execPath, ["--test", ...tests], { cwd, env, stdio: "inherit" });
+    const admitted = Number(env.T3_BUILD_JOBS);
+    const concurrency = Number.isInteger(admitted) && admitted > 0
+      ? ["--test-concurrency=" + Math.max(1, Math.floor(admitted / 2))]
+      : [];
+    execFileSync(process.execPath, ["--test", ...concurrency, ...tests], { cwd, env, stdio: "inherit" });
   }
 } catch (error) {
   const status = (error as { status?: number }).status;

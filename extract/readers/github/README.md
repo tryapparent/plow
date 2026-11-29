@@ -44,7 +44,7 @@ Immutable batches land in `/spool/github/*.jsonl`. Each JSON object has `kind`, 
 | github_actions_job | Decimal strings `runId`, `attempt`, `jobId`, full `headSha`, reviewed `jobName`, nullable `status`, `conclusion`, `createdMs`, `startedMs`, `completedMs`. Start and end require worker allocation and ordered source values. Anchor uses completion, start or creation in that order. |
 | github_coverage | `lane`, `status`, `availability` (available, partial, unavailable or unknown), nullable `gapCode`, `windowStartMs`, `windowEndMs`, `remainingThroughMs` and `page`, count `pendingAttempts`, nullable `runId` and `attempt`. Lanes are pulls_live, pulls_backfill, actions_live, actions_backfill and actions_retention. Window exhaustion refers to an enumerated time window. Lane completion additionally requires drained pending attempts and no detected scan gap. Retention gaps are visible independently. |
 
-Records omit PR content, actors, commit messages, ref names, raw job names, runner names, steps and logs. Release evidence awaits an explicit delivery mapping. This collector leaves publication, shipping and verified external access unknown.
+Records omit PR content, actors, commit messages, ref names, raw job names, runner names and raw workflow output. Workflow step evidence is optional. Release evidence awaits an explicit delivery mapping. This collector leaves publication, shipping and verified external access unknown.
 
 Health uses `/spool/health/github-<alias>-<unique>.jsonl` with `kind=collector_health`, `schemaVersion=1`, `collector=github`, configured `scope`, `lane=live|backfill` and `status=working|idle|retrying|blocked|complete`. Both lanes emit after each cycle, including rate-limit backoff and after backfill catches up. `observedMs` is the heartbeat clock. `lastSuccessMs` is the latest successful source checkpoint in that lane. `newestSourceMs` and `oldestScannedMs` preserve known source clocks and scan bounds. `scannedUnits`, `eligibleUnits` and `ingestedRecords` stay null because these lanes mix pages, windows and attempts and the producer cannot see Loki acknowledgements.
 
@@ -93,3 +93,14 @@ npm run verify -- collect
 ```
 
 The CLI test restarts independent Node processes over the same private spool and checkpoint and reads a synthetic loopback API. It expands a legacy checkpoint to two aliases, verifies that an over-permissive file is rejected and confirms that the other alias still reports successful live and backfill reads. Set PLOW_GITHUB_KEEP_PROOF=1 with the direct test command to retain the generated synthetic proof in a private temporary directory.
+
+
+## Workflow steps and runner logs
+
+Step evidence is collected by default for terminal attempts with complete job inventories. Set `PLOW_GITHUB_WORKFLOW_LOGS=0` to disable workflow-step collection. Each eligible attempt needs at most one GitHub API request for its archive and one download from the returned URL. The API token stays on the GitHub API request and the archive shares the request deadline and byte cap. Existing terminal receipts stay intact. Log-enabled collection uses its own receipt identity when configured scans rediscover an attempt.
+
+The Node adapter handles HTTPS, UTF-8 and ZIP decompression. The [Extract Bend2 projection](../../github/evidence.bend) decides which shell facts to retain. The collector reads step start and end clocks from GitHub and uses the archive to recover shell facts for matching job names, step numbers and step names. Ambiguous names, missing logs, and unsupported archive entries leave command facts unknown. The spool carries step identity, nullable clocks, status, log coverage and allowlisted literal program/action facts. It omits raw runner lines, environment output and step names. The compressed body is capped at 8 MiB, each parsed entry at 1 MiB and parsed data at 32 MiB. Step clocks include shell step overhead, and compound or wrapped commands retain a whole-step clock.
+
+The existing Grafana Linked CI timeline shows matching steps and links to the original runner log, subject to GitHub access and retention. Transform v1 also carries each source step as a `ci_step` execution. CI step time stays outside the agent invocation ranking.
+
+Run `node --test extract/readers/github/logs/workflow.test.ts analyze/policy/transform.test.ts` for the synthetic collector, replay, coverage and drill-down checks.
