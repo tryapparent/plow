@@ -169,7 +169,7 @@ async function main() {
         const context = contextFor(target, unavailable);
         const record = progress.coverage(target.repository, "actions_retention", "limited", "retention_unknown",
           context.floor, 0, 0, 0, 0, "", 0);
-        context.records.push({ record, backfill: true });
+        context.records.push({ record, stagingLane: "coverage" });
         stage(context, spool, observed);
         publishHealth(health, target.scope, healthLines(context, target, spool, observed, transportGap));
       }

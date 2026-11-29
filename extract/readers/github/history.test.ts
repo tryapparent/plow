@@ -120,7 +120,7 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   const healthAt = (at: number) => records(healthSpool).filter(row => row.observedMs === at);
   const countsAt = (at: number, scope = "fixture") => Object.fromEntries(healthAt(at)
     .filter(row => row.scope === scope).map(row => [row.lane, row.ingestedRecords]));
-  const staged = (repository = repo) => records(githubSpool).filter(row => row.repository === repository).length;
+  const staged = (repository = repo) => evidence().filter(row => row.repository === repository).length;
   await cycle(base, 5);
   const first = state();
   assert.equal(first.cursors.pulls_backfill.page, 1);
@@ -189,9 +189,7 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
 
   await cycle(base + 480_000, 100);
   assert.deepEqual(evidence().map(row => row.eventId).sort(), beforeReplay);
-  const afterReplayCounts = countsAt(base + 480_000);
-  assert(afterReplayCounts.live >= beforeReplayCounts.live && afterReplayCounts.backfill >= beforeReplayCounts.backfill);
-  assert.equal(afterReplayCounts.live + afterReplayCounts.backfill, staged());
+  assert.deepEqual(countsAt(base + 480_000), beforeReplayCounts);
   assert.equal(new Set(beforeReplay).size, beforeReplay.length);
   const serialized = JSON.stringify([records(githubSpool), records(healthSpool)]);
   for (const value of [secret, unrelated, "/private/path", root, "log_url", "runner_name", "actor", "pull_requests"]) {
@@ -228,6 +226,7 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   await cycle(at, 45, expanded);
   assert.equal(healthAt(at).filter(row => row.scope === "fixture" && row.gapCode === "access_denied").length, 2);
   assert.equal(healthAt(at).filter(row => row.scope === "other" && row.lastSuccessMs === at).length, 2);
+  assert.deepEqual(countsAt(at, "other"), { live: 0, backfill: 0 });
   for (const [scope, repository] of [["fixture", repo], ["other", "example/other"]]) {
     const counts = countsAt(at, scope);
     assert.equal(counts.live + counts.backfill, staged(repository));

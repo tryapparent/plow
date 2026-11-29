@@ -81,14 +81,14 @@ export function stagedCounts(spool: EvidenceSpool, repository: string) {
 }
 
 export function publishEvidence(spool: EvidenceSpool, repository: string,
-  variants: Map<string, { backfill: boolean; render: () => string }>,
-  advance: (counts: Counts, lanes: boolean[]) => Counts) {
+  variants: Map<string, { stagingLane: string; render: () => string }>,
+  advance: (counts: Counts, lanes: string[]) => Counts) {
   const fresh = [...variants].filter(([key]) => !existsSync(join(spool.staged, key)));
   if (!fresh.length) return;
-  const counts = advance(stagedCounts(spool, repository), fresh.map(([, variant]) => variant.backfill));
+  const { live, backfill } = advance(stagedCounts(spool, repository), fresh.map(([, variant]) => variant.stagingLane));
   const batch: Batch = { keys: fresh.map(([key]) => key),
     content: fresh.map(([, variant]) => variant.render()).join("\n") + "\n",
-    totals: { repositoryKey: digest(repository), counts } };
+    totals: { repositoryKey: digest(repository), counts: { live, backfill } } };
   atomic(spool.outbox, JSON.stringify(batch));
   flush(spool);
 }
