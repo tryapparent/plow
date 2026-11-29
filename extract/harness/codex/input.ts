@@ -2,6 +2,8 @@ import { wireList, type WireList } from "../../readers/spool.ts";
 import { bashCommand } from "../../shell.ts";
 
 type Fields = Record<string, unknown>;
+type NestedCall = { name: string; values: Fields; commands?: string[] };
+type NestedCalls = (input: unknown) => NestedCall | undefined;
 
 type CodexToolInput = {
   name: string;
@@ -28,7 +30,7 @@ export function decode(line: string) {
 export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", command: { $: "Nil" }, exact: "", stdin: "", commandMatch: "" };
 
 export function toolDetails(payload: Fields, match: (command?: string) => string = () => "",
-    calls?: (input: unknown) => ReturnType<typeof nestedCall>): ToolDetails {
+    calls?: NestedCalls): ToolDetails {
   if (payload.type !== "function_call" && payload.type !== "custom_tool_call") return noToolDetails;
   const { command, ...details } = codexToolInput(payload, match, calls);
   return { $: "ToolDetails", ...details, command: wireList(command) };
@@ -99,7 +101,7 @@ export function inspectionFacts(input: unknown, script = bashCommand(input)) {
 }
 
 function codexToolInput(payload: Fields, match: (command?: string) => string,
-    calls?: (input: unknown) => ReturnType<typeof nestedCall>): CodexToolInput {
+    calls?: NestedCalls): CodexToolInput {
   const name = typeof payload.name === "string" && payload.name.length <= 128 ? payload.name : "";
   const wrapper = name === "exec" || name === "functions.exec";
   const nested = payload.type === "custom_tool_call" ? (calls ?? nestedCall)(payload.input) : undefined;
@@ -107,11 +109,12 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
   const chars = values?.chars;
   const command = values?.cmd ?? values?.command;
   const shell = wrapper ? nested?.name === "exec_command" : /^(?:functions\.|unified_exec\.)?(?:exec_command|shell_command)$/.test(name);
+  const commands = wrapper && nested?.commands ? nested.commands : shell && typeof command === "string" ? [command] : [];
   return {
     name,
     nested: nested?.name ?? "",
     ...shellFacts(command),
     stdin: typeof chars !== "string" ? "" : chars.length === 0 ? "empty" : "nonempty",
-    commandMatch: shell && typeof command === "string" ? match(command) : "",
+    commandMatch: [...new Set(commands.map(match).filter(Boolean))].sort().join(","),
   };
 }
