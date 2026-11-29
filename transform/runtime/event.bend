@@ -9,7 +9,7 @@ type Receipt is Data:
   Receipt{eventId: String, kind: String, reference: Maybe<&2, Reference>}
 
 type ToolDetail is Data:
-  ToolDetail{name: String, input: String}
+  ToolDetail{name: String, input: String, commandMatch: String}
 
 type InvocationEvent is Data:
   InvocationEvent{source: String, session: String, invocation: String, thread: String,
@@ -47,4 +47,4 @@ def tool_receipt(source: String, session: String, +row: W.Value, +ref: Reference
   +ending = String.eq(kind, "end")
   make(source, session, W.field(row, "callId"), "", W.field(row, "eventId"), kind, Some{ref},
     W.fallback(clock, observed(ref)), Bool.pick(Maybe<&2, Nat>, ending, None{}, clock),
-    Bool.pick(Maybe<&2, Nat>, ending, clock, None{}), None{}, "tool_envelope", "", C.Syntax{"", []}, ToolDetail{W.field(row, "toolName"), ""})
+    Bool.pick(Maybe<&2, Nat>, ending, clock, None{}), None{}, "tool_envelope", "", C.Syntax{"", []}, ToolDetail{W.field(row, "toolName"), "", ""})

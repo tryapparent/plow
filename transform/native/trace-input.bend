@@ -60,7 +60,7 @@ def has(row: W.Value, key: String) -> Bool:
     case W.ObjectValue{fields}: has_field(fields,key)
     case _: False{}
 
-def record(+source: String, +row: W.Value) -> S.Evidence:
+def record(+source: String, +row: W.Value, syntax: W.Value) -> S.Evidence:
   +label = field(W.at(row,"kind"))
   +run = W.at(row,"run")
   S.Evidence{source,kind(source,label),
@@ -76,7 +76,7 @@ def record(+source: String, +row: W.Value) -> S.Evidence:
     I.value(W.nat(coalesce([W.at(run,"startedMs"),W.at(row,"executionStartedMs"),W.at(row,"startedMs"),start_clock(row,label,has(row,"cutoffMs"))]))),
     I.value(W.nat(coalesce([W.at(run,"completedMs"),W.at(row,"executionCompletedMs"),W.at(row,"completedMs")]))),
     field(W.at(row,"repository")),W.text(text_id(W.at(row,"attempt"))),
-    field(W.at(row,"headSha")),W.text(text_id(W.at(row,"jobId"))),field(W.at(row,"toolInput"))}
+    field(W.at(row,"headSha")),W.text(text_id(W.at(row,"jobId"))),field(W.at(row,"toolInput")),S.ToolEvidence{field(W.at(row,"commandMatch")),syntax}}
 
 type Rows is Data:
   Rows{records: List<&2,S.Evidence>, codex: List<&2,W.InputRow>}
@@ -86,18 +86,18 @@ def codex_record(+record: Json.Json) -> W.Value:
     Input.selected_field(record,"kind"),Input.selected_field(record,"sessionId"),
     Input.selected_field(record,"callId"),Input.selected_field(record,"eventId"),
     Input.selected_field(record,"timestampMs"),Input.selected_field(record,"toolName"),
-    Input.selected_field(record,"toolInput")]}
+    Input.selected_field(record,"toolInput"),Input.selected_field(record,"commandMatch")]}
 
-def add_row(source: String, ref: W.Value, raw: Json.Json, rows: Rows) -> Rows:
+def add_row(source: String, ref: W.Value, raw: Json.Json, syntax: W.Value, rows: Rows) -> Rows:
   match source rows:
     case "codex_history" Rows{records,codex}:
       Rows{records,W.InputRow{"",W.ObjectValue{[W.Field{"reference",ref},W.Field{"record",codex_record(raw)}]}} <> codex}
     case source Rows{records,codex}:
-      Rows{record(source,Input.wire(33n,raw)) <> records,codex}
+      Rows{record(source,Input.wire(33n,raw),syntax) <> records,codex}
 
 def append_row(+row: Json.Json, rows: Rows) -> Rows:
   +ref = Input.wire(33n,J.get(row,"reference"))
-  add_row(field(W.at(W.at(ref,"labels"),"plow_source")),ref,J.get(row,"record"),rows)
+  add_row(field(W.at(W.at(ref,"labels"),"plow_source")),ref,J.get(row,"record"),Input.wire(33n,J.get(row,"syntax")),rows)
 
 def split(rows: Json.Json, collected: Rows) -> Rows:
   match rows:

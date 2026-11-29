@@ -43,9 +43,9 @@
       "expectedResult": "The packaged overview CLI publishes provider run share without observed tool time in its numerator, clipped T3 and CI runtime totals, and source-bound thread phases from stock T3 receipts. Replayed evidence is byte-identical. Distinct runs keep separate clocks, and capped polls surface partial coverage."
     },
     {
-      "name": "Codex tool call details in the prepared waterfall",
+      "name": "Linked and classified commands in the prepared waterfall",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "expectedResult": "Hourly streaming and the one-shot CLI return identical publications for evidence spanning two UTC hours. A stream without the completion frame emits no publication. The prepared spans retain tool names and safe input on paired requests. Shell commands with recognized input receive an action label, empty stdin polling is labeled as a wait, and old timing-only records still produce Codex tool call spans. Replaying matching old and enriched requests yields one measured span."
+      "expectedResult": "Hourly streaming and the one-shot CLI return identical publications for evidence spanning two UTC hours. A stream without completion emits no publication. An unambiguous Codex request parents the associated T3 execution even when fingerprint-linked execution outlives the call. Ambiguous candidates stay siblings. Recognized command categories appear on measured simple commands and estimated children. Sequences divide the parent interval evenly and pipelines overlap within their stage. Replay preserves one span per measured execution."
     }
   ]
 }

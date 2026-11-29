@@ -22,7 +22,7 @@ function nat(value: unknown): number {
 
 const field = (value: unknown) => typeof value === "string" && value.length <= 768 ? value : "";
 
-function evidence(source: string, value: unknown) {
+function evidence(source: string, value: unknown, syntax?: unknown) {
   const row = object(value, "evidence record");
   const run = object(row.run ?? {}, "run");
   const kind = field(row.kind);
@@ -45,6 +45,7 @@ function evidence(source: string, value: unknown) {
     end: nat(run.completedMs ?? row.executionCompletedMs ?? row.completedMs),
     repository: field(row.repository), attempt: String(row.attempt ?? ""),
     sha: field(row.headSha), job: String(row.jobId ?? ""), toolInput: field(row.toolInput),
+    command: { $: "ToolEvidence", commandMatch: field(row.commandMatch), syntax: wire(syntax ?? null) },
   };
 }
 
@@ -66,7 +67,7 @@ function traceBatch(request: Record<string, unknown>) {
     if (source === "codex_history") {
       codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record: row.record }) });
     } else {
-      rows.push(evidence(source, row.record));
+      rows.push(evidence(source, row.record, row.syntax));
     }
   }
   return { rows: bendList(rows), codex: bendList(codex), coverage: [
@@ -136,7 +137,7 @@ async function etl(request: Record<string, unknown>, module: string, entry: "tra
 }
 
 function serialize(key: string, value: any) {
-  if (key === "$") return undefined;
+  if (key === "$" || key === "commandMatch") return undefined;
   if (typeof value === "bigint") return JSON.rawJSON(String(value));
   if (value?.$ === "Decimal") return JSON.rawJSON(value.number);
   if (value?.$ === "None") return null;
