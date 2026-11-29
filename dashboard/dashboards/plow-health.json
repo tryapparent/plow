@@ -8,7 +8,7 @@
     "plow",
     "health"
   ],
-  "version": 1,
+  "version": 2,
   "refresh": "1m",
   "time": {
     "from": "now-24h",
@@ -70,63 +70,70 @@
             "type": "loki",
             "uid": "plow-collection-status"
           },
-          "expr": "topk by (collector, scope, lane) (1, max_over_time({plow_source=\"collector_health\"} | json collector, scope, lane, status, observedMs, lastSuccessMs, newestSourceMs, oldestScannedMs, scannedUnits, eligibleUnits, ingestedRecords, unit, gapCode | label_format lastSuccessMs=`{{ default \"Unknown\" .lastSuccessMs }}`, newestSourceMs=`{{ default \"Unknown\" .newestSourceMs }}`, oldestScannedMs=`{{ default \"Unknown\" .oldestScannedMs }}`, scannedUnits=`{{ default \"Unknown\" .scannedUnits }}`, eligibleUnits=`{{ default \"Unknown\" .eligibleUnits }}`, ingestedRecords=`{{ default \"Unknown\" .ingestedRecords }}` | unwrap observedMs | __error__=\"\" [$__range]) by (collector, scope, lane, status, lastSuccessMs, newestSourceMs, oldestScannedMs, scannedUnits, eligibleUnits, ingestedRecords, unit, gapCode))",
+          "expr": "last_over_time({plow_source=\"collector_health\"} | json collector, scope, lane, observedMs | label_format sample=`{{ .observedMs }}` | keep collector, scope, lane, sample | unwrap sample | __error__=\"\" [$__range]) by (collector, scope, lane)",
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "plow-collection-status"
+          },
+          "expr": "last_over_time({plow_source=\"collector_health\"} | json collector, scope, lane, status | label_format sample=`{{ if eq .status \"working\" }}1{{ else if eq .status \"idle\" }}2{{ else if eq .status \"retrying\" }}3{{ else if eq .status \"blocked\" }}4{{ else if eq .status \"complete\" }}5{{ else }}-1{{ end }}` | keep collector, scope, lane, sample | unwrap sample | __error__=\"\" [$__range]) by (collector, scope, lane)",
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "plow-collection-status"
+          },
+          "expr": "last_over_time({plow_source=\"collector_health\"} | json collector, scope, lane, lastSuccessMs | label_format sample=`{{ default \"-1\" .lastSuccessMs }}` | keep collector, scope, lane, sample | unwrap sample | __error__=\"\" [$__range]) by (collector, scope, lane)",
+          "queryType": "instant",
+          "editorMode": "code"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "plow-collection-status"
+          },
+          "expr": "last_over_time({plow_source=\"collector_health\"} | json collector, scope, lane, ingestedRecords | label_format sample=`{{ default \"-1\" .ingestedRecords }}` | keep collector, scope, lane, sample | unwrap sample | __error__=\"\" [$__range]) by (collector, scope, lane)",
           "queryType": "instant",
           "editorMode": "code"
         }
       ],
       "transformations": [
         {
-          "id": "labelsToFields",
-          "options": {
-            "mode": "columns"
-          }
+          "id": "merge",
+          "options": {}
         },
         {
           "id": "organize",
           "options": {
             "excludeByName": {
-              "Time": true,
-              "oldestScannedMs": true,
-              "scannedUnits": true,
-              "eligibleUnits": true,
-              "unit": true,
-              "gapCode": true,
-              "newestSourceMs": true
+              "Time": true
             },
             "indexByName": {
               "collector": 0,
               "scope": 1,
               "lane": 2,
-              "status": 3,
+              "Value #B": 3,
               "Value #A": 4,
-              "lastSuccessMs": 5,
-              "ingestedRecords": 6
+              "Value #C": 5,
+              "Value #D": 6
             },
             "renameByName": {
               "collector": "Collector",
               "scope": "Scope",
               "lane": "Lane",
-              "status": "Status",
               "Value #A": "Report age",
-              "lastSuccessMs": "Last read",
-              "ingestedRecords": "Records ingested"
+              "Value #B": "Status",
+              "Value #C": "Last read",
+              "Value #D": "Records ingested"
             }
-          }
-        },
-        {
-          "id": "convertFieldType",
-          "options": {
-            "conversions": [
-              {
-                "targetField": "Last read",
-                "destinationType": "number"
-              },
-              {
-                "targetField": "Records ingested",
-                "destinationType": "number"
-              }
-            ]
           }
         }
       ],
@@ -241,25 +248,32 @@
                 "value": 100
               },
               {
+                "id": "custom.align",
+                "value": "left"
+              },
+              {
                 "id": "mappings",
                 "value": [
                   {
                     "type": "value",
                     "options": {
-                      "working": {
+                      "1": {
                         "text": "Working"
                       },
-                      "idle": {
+                      "2": {
                         "text": "Idle"
                       },
-                      "retrying": {
+                      "3": {
                         "text": "Retrying"
                       },
-                      "blocked": {
+                      "4": {
                         "text": "Blocked"
                       },
-                      "complete": {
+                      "5": {
                         "text": "Complete"
+                      },
+                      "-1": {
+                        "text": "Unknown"
                       }
                     }
                   }
@@ -296,6 +310,40 @@
               {
                 "id": "custom.width",
                 "value": 155
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "Unknown"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Records ingested"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "-1": {
+                        "text": "Unknown"
+                      }
+                    }
+                  }
+                ]
               }
             ]
           }
