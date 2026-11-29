@@ -91,7 +91,7 @@ Run `bash dashboard/enablement/verify.sh` to check recent, missing and stale pub
 
 ## Thread Details
 
-Select a thread in **Active threads** on Overview and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs and command intervals, paired Codex tool calls, and linked GitHub Actions attempts, jobs and steps. The published data covers the latest 48 hours. Use the time picker to narrow the waterfall to the interval you want to inspect. The line above the waterfall shows the source cutoff and flags incomplete coverage and unknown timing.
+Select a thread in **Active threads** on Overview and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs and command intervals, paired Codex tool calls, and linked GitHub Actions attempts, jobs and steps. Open Span attributes on a T3 command to see its reviewed input when available. The published data covers the latest 48 hours. Use the time picker to narrow the waterfall to the interval you want to inspect. The line above the waterfall shows the source cutoff and flags incomplete coverage and unknown timing.
 
 Lifecycle markers show the end of a T3 run and recorded human input or T3 notifications. An interval between two runs is labeled by the next trigger when its timestamp matches the run request. With complete T3 evidence, unattributed gaps show that the trigger is unknown. With partial T3 evidence, a matched trigger shows the time since the observed run end. The gap measures time before the trigger and leaves admission wait as its own interval.
 
