@@ -1,0 +1,54 @@
+const start = Number(process.argv[2]);
+const thread = 'fixture:thread-selected';
+const ci = { repository: 'fixture/repo', runId: '72', attempt: '2', headSha: 'a'.repeat(40) };
+const attempt = { ...ci, kind: 'github_actions_attempt', eventId: 'attempt', prNumber: '78', createdMs: start + 10_000,
+  executionStartedMs: start + 20_000, executionCompletedMs: start + 100_000, timestampMs: start + 100_000 };
+const job = { ...ci, kind: 'github_actions_job', eventId: 'job', jobId: '733', jobName: 'Test and build',
+  createdMs: start + 22_000, startedMs: start + 30_000, completedMs: start + 90_000, timestampMs: start + 90_000 };
+const step = { ...ci, kind: 'github_actions_step', eventId: 'step', jobId: '733', stepNumber: 2, program: 'cargo', action: 'build',
+  startedMs: start + 31_000, completedMs: start + 60_000, timestampMs: start + 60_000, conclusion: 'failure' };
+const op = { kind: 'operation', eventId: 'command-a', threadId: thread, t3RunId: 'fixture-run',
+  operation: 'command_execution', startedMs: start + 14_000, completedMs: start + 55_000, timestampMs: start + 55_000 };
+const t3 = [
+  { kind: 't3_activity_run', eventId: 'fixture:fixture-run', threadKey: thread, timestampMs: start + 70_000,
+    run: { id: 'fixture-run', threadId: 'thread-selected', sessionId: 'fixture-session', status: 'completed',
+      requestedMs: start + 1_000, startedMs: start + 7_000, completedMs: start + 70_000 } },
+  op, { ...op, eventId: 'command-b', startedMs: start + 20_000, completedMs: start + 48_000, timestampMs: start + 48_000 },
+  { ...op, eventId: 'command-incomplete', completedMs: null, timestampMs: start + 14_000 },
+  { ...op, eventId: 'command-unrelated', threadId: 'fixture:other-thread' },
+  { kind: 't3_pr_link', eventId: 'link', repository: ci.repository, prNumber: '78', threadId: thread,
+    timestampMs: start + 15_000 },
+  { kind: 't3_pr_link', eventId: 'shared-a', repository: ci.repository, prNumber: '83', threadId: thread,
+    timestampMs: start + 15_000 },
+  { kind: 't3_pr_link', eventId: 'shared-b', repository: ci.repository, prNumber: '83', threadId: 'fixture:other-thread',
+    timestampMs: start + 15_000 },
+];
+const run = (n, requested, started, completed) => ({
+  kind: 't3_activity_run', eventId: 'fixture:run-' + n, threadKey: thread, timestampMs: start + completed,
+  run: { id: 'run-' + n, status: 'completed', requestedMs: start + requested, startedMs: start + started, completedMs: start + completed },
+});
+const trigger = (n, kind, time) => ({ kind, eventId: 'trigger-' + n + '-' + time, threadKey: thread,
+  t3RunId: 'run-' + n, timestampMs: start + time, startedMs: start + time });
+t3.push(run(2, 76_000, 78_000, 84_000), run(3, 85_000, 87_000, 92_000), run(4, 96_000, 97_000, 100_000),
+  trigger(2, 't3_human_input', 76_000), trigger(3, 't3_notification', 85_000), trigger(4, 't3_human_input', 98_000));
+const github = [attempt, job, step, step,
+  { ...step, headSha: 'b'.repeat(40), eventId: 'other-head', stepNumber: 3 },
+  { ...attempt, eventId: 'other-attempt', attempt: '1', prNumber: null },
+  { ...attempt, eventId: 'shared-attempt', runId: '81', prNumber: '83' },
+  { ...attempt, eventId: 'disputed', runId: '92' },
+  { ...attempt, eventId: 'disputed', runId: '92', executionStartedMs: start + 21_000 },
+  { ...step, eventId: 'disputed-child', runId: '92', stepNumber: 4 },
+  { ...job, eventId: 'other-job', attempt: '1', jobId: '734' }];
+const codex = [
+  {kind: 'function_call', eventId: 'codex-start', sessionId: 'fixture-session', callId: 'call-local', timestampMs: start + 12_000},
+  {kind: 'function_call_output', eventId: 'codex-end', sessionId: 'fixture-session', callId: 'call-local', timestampMs: start + 30_000},
+  {kind: 'function_call', eventId: 'unlinked-start', sessionId: 'different-session', callId: 'call-unlinked', timestampMs: start + 12_000},
+  {kind: 'function_call_output', eventId: 'unlinked-end', sessionId: 'different-session', callId: 'call-unlinked', timestampMs: start + 30_000},
+];
+const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId: 'thread-title',
+  threadKey: thread, title: 'Verify deploy workflow', observedMs: start + 105_000, timestampMs: start + 105_000, status: 'running',
+  activeRunId: 'fixture-follow-up', activityRunStatus: 'running', activityRunStartedMs: start + 103_000 }];
+const stream = (source, rows) => ({stream: {plow_source: source},
+  values: rows.sort((a,b) => a.timestampMs - b.timestampMs).map(row => [String(BigInt(row.timestampMs) * 1000000n), JSON.stringify(row)])});
+console.log(JSON.stringify({streams: [stream('t3_history', t3), stream('github_history', github), stream('codex_history', codex),
+  stream('t3_thread_observation', observations)]}));
