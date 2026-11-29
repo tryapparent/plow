@@ -18,6 +18,8 @@ jq -e '
   and any(.dashboard.links[]; .title == "Plow health")
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
+  and any(.dashboard.panels[]; .id == 12 and .options.groupByField == "_group"
+    and (.options.labelFields | index("Category") != null))
   and ([.dashboard.panels[] | [.id, .gridPos.x, .gridPos.y]] ==
     [[10,0,0],[11,0,4],[12,8,4],[15,0,14],[13,9,14],[14,0,23]])
   and (.dashboard.panels as $panels |
@@ -39,6 +41,7 @@ overview_query plow-overview 11 overview-share-day 63 "" now-24h |
   jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
 overview_query plow-overview 12 overview-runtime | jq -e '
   .Category == ["CI","CI","Command execution","Command execution","Command execution","Command execution","Provider run","Tool activity"]
+  and ._group == ["Commands and jobs","Commands and jobs","Commands and jobs","Commands and jobs","Commands and jobs","Commands and jobs","Provider run","Commands and jobs"]
   and .Path == ["verify · Job execution","verify · Job queue","Compound shell","GitHub Actions","Git inspection","File inspection","Run time","Tool call"]
   and .Runtime == [2160000,420000,54000,26000,8000,3000,720000,900000]
   and ._color == [1,1,1,1,1,1,0,1] and .Count == [2,2,2,1,1,1,3,3]
@@ -105,19 +108,23 @@ sql -c "INSERT INTO plow_read.rankings VALUES
   (41, 6, 'Rust build', 1200000, 1, 1),
   (41, 7, 'JavaScript test', 600000, 1, 1);
   INSERT INTO plow_read.overview_operations VALUES
-  (63, 'CI', 'verify · Job failed', 600000, 1)" > /dev/null
-for route in "plow-overview 12" "plow-runtime-breakdown 14"; do
-  read -r dashboard panel <<< "$route"
-  overview_query "$dashboard" "$panel" "$dashboard-palette" 63 436f6d6d616e6420657865637574696f6e |
-    jq -e '[.Path, ._color] | transpose |
-      index(["Rust test", 2]) != null and index(["Rust build", 3]) != null
-      and index(["JavaScript test", 2]) != null' > /dev/null
-done
+  (63, 'CI', 'verify · Job failed', 600000, 1),
+  (63, 'Tool activity', 'Rust test', 700000, 1)" > /dev/null
+overview_query plow-overview 12 overview-palette |
+  jq -e '[.Path, .Category, ._group, ._color, ._category] | transpose |
+    any(.[]; . == ["Command execution · Rust test", "Command execution", "Commands and jobs", 2, "436f6d6d616e6420657865637574696f6e"])
+    and any(.[]; . == ["Tool activity · Rust test", "Tool activity", "Commands and jobs", 1, "546f6f6c206163746976697479"])
+    and any(.[]; . == ["Rust build", "Command execution", "Commands and jobs", 3, "436f6d6d616e6420657865637574696f6e"])' > /dev/null
+overview_query plow-runtime-breakdown 14 overview-command-palette 63 436f6d6d616e6420657865637574696f6e |
+  jq -e '[.Path, ._color] | transpose |
+    any(.[]; . == ["Rust test", 2]) and any(.[]; . == ["Rust build", 3])
+    and any(.[]; . == ["JavaScript test", 2])' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-ci-failure 63 4349 |
-  jq -e '[.Path, ._color] | transpose | index(["verify · Job failed", 1]) != null' > /dev/null
+  jq -e '[.Path, ._color] | transpose | any(.[]; . == ["verify · Job failed", 1])' > /dev/null
 sql -c "DELETE FROM plow_read.rankings WHERE snapshot_id = 41 AND rank BETWEEN 5 AND 7;
   DELETE FROM plow_read.overview_operations
-  WHERE snapshot_id = 63 AND category = 'CI' AND operation = 'verify · Job failed'" > /dev/null
+  WHERE snapshot_id = 63 AND (category, operation) IN
+  (('CI', 'verify · Job failed'), ('Tool activity', 'Rust test'))" > /dev/null
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/plow-thread-details.json"
 jq -e '{

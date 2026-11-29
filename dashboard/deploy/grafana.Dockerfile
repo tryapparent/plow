@@ -80,13 +80,18 @@ const profileFilter = 'filter(u=>u.isExtra?y.includes(u.id):!0)';
 if (asset.split(profileFilter).length !== 2) {
   throw new Error('Expected one Grafana theme picker filter.');
 }
+const themeLookup = '(M.getIfExists(y)??M.get("dark")).build()';
+if (asset.split(themeLookup).length !== 2) {
+  throw new Error('Expected one Grafana theme lookup.');
+}
 const themeBuilder = 'build:()=>(0,e.a)(c),isExtra:!0';
 if (asset.split(themeBuilder).length !== 2) {
   throw new Error('Expected one Grafana experimental theme builder.');
 }
 const patched = asset.replace(definition, 's=' + JSON.stringify(theme) + ',M={name:"Desert bloom"')
   .replace(themeBuilder, 'build:()=>{const theme=(0,e.a)(c);if(y==="debug"){theme.components.panel.background=' + JSON.stringify(ink) + ';theme.components.panel.padding=1.5;theme.components.panel.headerHeight=4.5}return theme},isExtra:!0')
-  .replace(profileFilter, 'filter(u=>u.isExtra?u.id==="debug"||y.includes(u.id):!0)')
+  .replace(profileFilter, 'filter(u=>u.id==="debug"||u.id==="dark")')
+  .replace(themeLookup, '(M.getIfExists(y==="dark"?"dark":"debug")??M.get("dark")).build()')
   .split('\n//# sourceMappingURL=')[0] + '\n';
 const replacement = '5923.' + hash('sha256', patched).slice(0, 20) + '.js';
 const oldSource = 'public/build/' + original;
