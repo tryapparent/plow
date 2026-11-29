@@ -198,21 +198,19 @@ export async function readThreadTraces(input: Window, endpoint: LokiEndpoint) {
 }
 
 async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
-  const [activity, commands, links, github, codex] = await Promise.all([
-    readEvidence(input, endpoint, traceActivitySelection, overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind="operation" or __error__!=""',
-      overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""',
-      overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""',
-      overviewPageLimit),
-    readEvidence(input, endpoint,
-      '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""',
-      overviewPageLimit),
-  ]);
+  const activity = await readEvidence(input, endpoint, traceActivitySelection, overviewPageLimit);
+  const commands = await readEvidence(input, endpoint,
+    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind="operation" or __error__!=""',
+    overviewPageLimit);
+  const links = await readEvidence(input, endpoint,
+    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""',
+    overviewPageLimit);
+  const github = await readEvidence(input, endpoint,
+    '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""',
+    overviewPageLimit);
+  const codex = await readEvidence(input, endpoint,
+    '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""',
+    overviewPageLimit);
   const ciPartial = links.partial || github.partial;
   return {
     evidence: [...activity.evidence, ...commands.evidence, ...links.evidence, ...github.evidence, ...codex.evidence],
