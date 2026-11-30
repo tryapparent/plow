@@ -47,7 +47,7 @@
       "id": "etl-overview",
       "name": "Plow overview",
       "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect provider-share history and active-thread phases. Open Runtime ranking for invocation detail.",
-      "expectedResult": "The field banner fades from Ink and has no green outline. See the trailing mean of measured provider run share and a Delivery critical path treemap in the upper right of Overview. The treemap sums classified critical-path time across ended and active threads within the dashboard range. See matching phase colors and durations in the phase share and timeline. Use the inline command ranking to open invocations.",
+      "expectedResult": "The field banner fades from Ink and has no green outline. See the trailing mean of measured provider run share and a Delivery critical path treemap in the upper right of Overview. The treemap sums classified critical-path time across ended and active threads within the dashboard range. Compare 28 days of PR cycle time percentiles and merge counts beside the Active threads timeline. Use the inline command ranking to open invocations.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
@@ -67,7 +67,7 @@
     {
       "id": "pr-cycle-time",
       "name": "PR cycle time percentiles",
-      "entryPoint": "Open PR cycle time from Plow overview.",
+      "entryPoint": "Find PR Cycle Time on Plow Overview, or open its full-width view using the PR cycle time link.",
       "expectedResult": "See daily p50, p90 and p95 for PR open to merge as solid slate-blue lines without point markers and with shaded bands, with daily merge count bars on the right axis and visible evidence gaps.",
       "verification": "dashboard/enablement/verification.json"
     }

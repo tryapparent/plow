@@ -12,7 +12,8 @@ overview_query() {
 
 api "$origin/api/dashboards/uid/plow-overview" > "$job/plow-overview.json"
 api "$origin/api/dashboards/uid/plow-runtime-breakdown" > "$job/plow-runtime-breakdown.json"
-jq -e '
+api "$origin/api/dashboards/uid/plow-pr-cycle-time" > "$job/plow-pr-cycle-time.json"
+jq -e --slurpfile cycle "$job/plow-pr-cycle-time.json" '
   .meta.provisioned and .dashboard.time == {from:"now-24h",to:"now"}
   and .dashboard.timepicker.hidden == false
   and any(.dashboard.links[]; .title == "Plow health")
@@ -27,18 +28,14 @@ jq -e '
   and any(.dashboard.panels[]; .id == 12 and .title == "Delivery critical path"
     and .options.textField == "Classification" and .options.sizeField == "Elapsed time")
   and ([.dashboard.panels[] | [.id, .gridPos.x, .gridPos.y]] ==
-    [[10,0,0],[11,0,4],[12,8,4],[15,0,14],[13,9,14],[14,0,23]])
+    [[10,0,0],[11,0,4],[12,8,4],[15,0,14],[13,13,14],[14,0,26]])
   and (.dashboard.panels as $panels |
     ($panels[] | select(.id == 13)) as $timeline |
-    ($panels[] | select(.id == 15)) as $share |
+    ($panels[] | select(.id == 15)) as $embedded |
     $timeline.timeFrom == null and $timeline.timeShift == null
-    and $share.timeFrom == null and $share.timeShift == null
-    and $share.datasource.uid == "-- Dashboard --" and $share.targets[0].panelId == $timeline.id
-    and $share.targets[0].withTransforms == false
-    and $share.options.xField == "Phase" and $share.options.colorByField == "Phase"
-    and ($timeline.fieldConfig.defaults.mappings ==
-      ($share.fieldConfig.overrides[] | select(.matcher.options == "Phase") |
-        .properties[] | select(.id == "mappings") | .value)))
+    and $embedded.timeFrom == "28d"
+    and ($embedded | del(.id, .gridPos, .timeFrom)) ==
+      ($cycle[0].dashboard.panels[0] | del(.id, .gridPos)))
 ' "$job/plow-overview.json" > /dev/null
 jq -e '.meta.provisioned and .meta.folderTitle == "Drill-downs"' "$job/plow-runtime-breakdown.json" > /dev/null
 
