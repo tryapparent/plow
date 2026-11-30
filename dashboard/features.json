@@ -46,8 +46,8 @@
     {
       "id": "etl-overview",
       "name": "Plow overview",
-      "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect model call time history and active-thread phases. Open Runtime ranking for invocation detail.",
-      "expectedResult": "The field banner fades from Ink and has no green outline. See Time spent on model calls (%) as a smooth trailing average without point markers, and a Delivery critical path treemap in the upper right of Overview. The treemap sums classified critical-path time across ended and active threads within the dashboard range. Compare 28 days of PR cycle time percentiles and merge counts beside the Active threads timeline. Use the inline command ranking to open invocations.",
+      "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect model call time history and the critical path of active threads. Open Runtime ranking for invocation detail.",
+      "expectedResult": "The field banner fades from Ink and has no green outline. See Time spent on model calls (%) as a smooth trailing average without point markers, and a Delivery critical path treemap in the upper right of Overview. The treemap sums classified critical-path time across ended and active threads within the dashboard range. Compare 28 days of PR cycle time percentiles and merge counts beside the Active threads timeline, which shows the same classified critical-path intervals for active threads in individual lanes. Use the inline command ranking to open invocations.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
