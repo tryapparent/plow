@@ -220,6 +220,15 @@ def codex_call(+tool: String, input: String) -> CodexLabel:
   +wrapper = String.eq(leaf, "exec")
   codex_label(shell, stdin, wrapper, input, leaf, Wire.prefer(tool, "Codex tool call"))
 
+def codex_activity(tool: String, +input: String, +fingerprint: String) -> String:
+  +leaf = tool_leaf(tool)
+  +shell = Bool.or(String.eq(leaf,"exec_command"),String.eq(leaf,"shell_command"))
+  +preview = Bool.or(String.starts_with(input,"exec_command: "),String.starts_with(input,"exec_commands:"))
+  +matched = Bool.and(Wire.named(fingerprint),Bool.not(String.eq(fingerprint,"!")))
+  +wrapped = Bool.and(String.eq(leaf,"exec"),Bool.or(preview,matched))
+  +wait = String.eq(input,"write_stdin (empty input)")
+  Bool.pick(String,Bool.or(shell,wrapped),"command_execution",Bool.pick(String,wait,"process_wait","tool_call"))
+
 def receipt_category(tool: String, actions: List<&2, Wire.Value>) -> String:
   tool_category(action_categories(actions), tool)
 

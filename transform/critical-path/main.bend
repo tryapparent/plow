@@ -24,13 +24,13 @@ def add_child(found: Set & Bool, +raw_parent: String, child: Child, out: Index) 
 def index(spans: List<&2,Link.Span>, state: Set & Index) -> Index:
   match spans state:
     case [] Tuple{_,out}: out
-    case Link.Span{id,+raw_parent,_,_,_,_,+a,+b,_,_,_,_,label} <> rest Tuple{ids,Index{table,lo,hi}}:
+    case Link.Span{id,+raw_parent,_,_,_,_,+a,+b,_,_,_,_,_,label} <> rest Tuple{ids,Index{table,lo,hi}}:
       index(rest,add_child(Set.has(ids,raw_parent),raw_parent,Child{id,label,a,b},Index{table,Nat.min(lo,a),Nat.max(hi,b)}))
 
 def identify(spans: List<&2,Link.Span>, +ids: Set) -> Set:
   match spans:
     case []: ids
-    case Link.Span{id,_,_,_,_,_,_,_,_,_,_,_,_} <> rest: identify(rest,Set.add(ids,id))
+    case Link.Span{id,_,_,_,_,_,_,_,_,_,_,_,_,_} <> rest: identify(rest,Set.add(ids,id))
 
 def clip(children: List<&2,Child>, +lo: Nat, +hi: Nat, +out: List<&2,Child>) -> List<&2,Child>:
   match children:
@@ -94,5 +94,5 @@ def indexed_intervals(value: Index, count: Nat) -> List<&2,Interval>:
 def intervals(+spans: List<&2,Link.Span>) -> List<&2,Interval>:
   match spans:
     case []: []
-    case Link.Span{_,_,_,_,_,_,start,_,_,_,_,_,_} <> _:
+    case Link.Span{_,_,_,_,_,_,start,_,_,_,_,_,_,_} <> _:
       indexed_intervals(index(spans,(identify(spans,Set.new()),Index{Map.new(&2,List<&2,Child>),start,0n})),S.count(~Link.Span,spans,0n))
