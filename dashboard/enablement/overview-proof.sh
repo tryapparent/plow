@@ -20,11 +20,12 @@ jq -e --slurpfile cycle "$job/plow-pr-cycle-time.json" '
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
   and any(.dashboard.panels[]; .id == 11 and (.transformations | map(.id)) == ["filterByValue","calculateField"]
+    and .title == "Time spent on model calls (%)"
     and .fieldConfig.defaults.custom.lineInterpolation == "smooth"
     and .fieldConfig.defaults.custom.showPoints == "never"
     and .transformations[0].options.filters[0].config.id == "isNotNull"
     and .transformations[0].options.filters[0].fieldName == "Provider run share"
-    and .transformations[1].options == {mode:"windowFunctions",replaceFields:true,
+    and .transformations[1].options == {alias:"5% trailing average",mode:"windowFunctions",replaceFields:true,
       window:{field:"Provider run share",reducer:"mean",windowAlignment:"trailing",
         windowSize:0.05,windowSizeMode:"percentage"}})
   and any(.dashboard.panels[]; .id == 12 and .title == "Delivery critical path"
