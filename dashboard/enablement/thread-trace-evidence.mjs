@@ -66,13 +66,16 @@ const codexCall = (callId, requested, completed, metadata = {}, sessionId = 'fix
   { kind: 'function_call', eventId: callId + '-start', sessionId, callId, timestampMs: start + requested, ...metadata },
   { kind: 'function_call_output', eventId: callId + '-end', sessionId, callId, timestampMs: start + completed },
 ];
-const localCall = codexCall('call-local', 12_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo test' });
+const localCall = codexCall('call-local', 12_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo test', toolInputRevision: 1 });
+const [shortLocalCall] = codexCall('call-local', 12_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo test [arguments omitted]' });
 const [legacyLocalCall] = codexCall('call-local', 12_000, 30_000);
-const codex = [legacyLocalCall, ...localCall,
-  ...codexCall('call-mismatch', 11_000, 31_000, { toolName: 'exec_command', toolInput: 'cargo fmt' }),
+const codex = [legacyLocalCall, ...localCall, shortLocalCall,
+  codexCall('call-mismatch', 11_000, 31_000, { toolName: 'exec_command', toolInput: 'cargo check', toolInputRevision: 1 })[0],
+  ...codexCall('call-mismatch', 11_000, 31_000, { toolName: 'exec_command', toolInput: 'cargo fmt', toolInputRevision: 1 }),
   ...codexCall('call-wait', 32_000, 32_513, { toolName: 'exec', toolInput: 'write_stdin (empty input)' }),
   ...codexCall('call-named', 33_000, 34_000, { toolName: 'fixture_tool' }),
   ...codexCall('call-legacy', 35_000, 36_000),
+  ...codexCall('call-max-preview', 36_000, 36_031, { toolName: 'exec', toolInput: 'exec_command: echo ' + 'x'.repeat(1019), toolInputRevision: 1 }),
   ...codexCall('call-ambiguous-a', 37_000, 45_000, { toolName: 'exec_command', toolInput: 'cargo build', commandMatch: ambiguous }),
   ...codexCall('call-ambiguous-b', 37_000, 45_000, { toolName: 'exec_command', toolInput: 'cargo build', commandMatch: ambiguous }),
   ...codexCall('call-digest', 46_000, 46_037, { toolName: 'exec', commandMatch: digest }),
