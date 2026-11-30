@@ -29,7 +29,7 @@ jq -e --slurpfile cycle "$job/plow-pr-cycle-time.json" '
       window:{field:"Provider run share",reducer:"mean",windowAlignment:"trailing",
         windowSize:0.05,windowSizeMode:"percentage"}})
   and any(.dashboard.panels[]; .id == 12 and .title == "Delivery critical path"
-    and .options.textField == "Classification" and .options.sizeField == "Elapsed time")
+    and .options.textField == "Activity" and .options.sizeField == "Elapsed time")
   and ([.dashboard.panels[] | [.id, .gridPos.x, .gridPos.y]] ==
     [[10,0,0],[11,0,4],[12,8,4],[15,0,14],[13,13,14],[14,0,26]])
   and (.dashboard.panels as $panels |
@@ -46,14 +46,14 @@ overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] 
 overview_query plow-overview 11 overview-share-day 63 "" now-24h |
   jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
 overview_query plow-overview 12 overview-critical-path | jq -e '
-  .Classification == ["Agent run","unlabeled","Rust test","Rust build"]
+  .Activity == ["Model call","unlabeled","Waiting for human input","Command execution"]
   and .["Elapsed time"] == [180000,180000,120000,60000]
   and (.["Share of elapsed time"] as $share | ($share | length == 4) and ($share[0] == $share[1]) and ($share | add | . > 0.999999 and . < 1.000001))
-  and ._color == [0,1,2,3]
+  and ._color == [0,1,2,1]
 ' > /dev/null
 critical_cutoff=$(sql -c 'SELECT cutoff_ms FROM plow_read.thread_trace_publication')
 overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$((critical_cutoff-210000))" | jq -e '
-  .Classification == ["unlabeled","Rust test","Rust build","Agent run"]
+  .Activity == ["unlabeled","Waiting for human input","Command execution","Model call"]
   and .["Elapsed time"] == [180000,90000,60000,30000]
   and (.["Share of elapsed time"][0] == 0.5 and .["Share of elapsed time"][1] == 0.25)
 ' > /dev/null
