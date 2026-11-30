@@ -159,13 +159,13 @@ def codex_row(label: C.CodexLabel, id: String, parent: String, invocation: Strin
       Link.Span{id,parent,name,"codex_history",invocation,"",a,b,"",tool,input,fingerprint,classification}
 
 def codex_span(+key: String, +session: String, +invocation: String, start: P.Claim, end: P.Claim, conflict: Bool,
-    name_claim: P.TextClaim, input_claim: P.TextClaim, match_claim: P.TextClaim,
+    name_claim: P.TextClaim, input_claim: P.Preview, match_claim: P.TextClaim,
     rows: List<&2,S.Evidence>, from: Nat, to: Nat, entry: Map<&2,ThreadTrace> & ThreadTrace) -> Map<&2,ThreadTrace>:
   match start end conflict entry:
     case P.Known{+a} P.Known{+b} False{} Tuple{table, ThreadTrace{_,spans,unknown}}:
       +id = String.concat(["codex:",W.key(session,invocation)])
       +tool = P.text_value(name_claim)
-      +input = Bool.pick(String,named(tool),P.text_value(input_claim),"")
+      +input = Bool.pick(String,named(tool),P.preview_value(input_claim),"")
       +placed = add(codex_row(C.codex_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
         P.fingerprint_value(match_claim)),from,to,spans)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,V.increment(unknown,Nat.is_gt(a,b))})
