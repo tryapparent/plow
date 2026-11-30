@@ -35,7 +35,7 @@
       "id": 10,
       "options": {
         "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1></div>",
-        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #1A130D; background: #FFF4DF url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; -webkit-text-stroke: 1.5px #FFF4DF; paint-order: stroke fill; }"
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #1A130D; background: #FFF4DF url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }"
       },
       "targets": [
         {
