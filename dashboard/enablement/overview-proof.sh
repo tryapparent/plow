@@ -19,6 +19,9 @@ jq -e --slurpfile cycle "$job/plow-pr-cycle-time.json" '
   and any(.dashboard.links[]; .title == "Plow health")
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
+  and any(.dashboard.panels[]; .id == 10 and .datasource.uid == "grafana"
+    and .targets == [{refId:"A",queryType:"snapshot",snapshot:[]}]
+    and (.options.defaultContent | contains("<h1>plow</h1>")))
   and any(.dashboard.panels[]; .id == 11 and (.transformations | map(.id)) == ["filterByValue","calculateField"]
     and .title == "Time spent on model calls (%)"
     and .fieldConfig.defaults.custom.lineInterpolation == "smooth"
@@ -112,7 +115,6 @@ overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
   .Operation == ["Command execution","verify · Job execution","Tool call","Provider run","verify · Job queue","Unmeasured operation"]
   and .Runtime == [2880000,2160000,900000,720000,420000,null] and .Intervals == [6,2,3,3,2,1]
 ' > /dev/null
-overview_query plow-overview 10 overview-cutoff | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Partial coverage"))' > /dev/null
 overview_query plow-runtime-breakdown 13 overview-observations | jq -e '
   .["Status at cutoff"] == ["running","waiting_for_approval","running","unknown"]
   and (.["Observed at"] | length == 4) and (.["Overview cutoff"] | unique | length == 1)
@@ -129,7 +131,6 @@ overview_query plow-runtime-breakdown 15 overview-command-classes-ci 63 4349 | j
 overview_query plow-runtime-breakdown 14 overview-category 63 4349 | jq -e '.Path == ["verify · Job execution","verify · Job queue"] and .Runtime == [36,7]' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-excluded-category 63 4f7574736964652072756e73 |
   jq -e 'length == 0' > /dev/null
-overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Stale"))' > /dev/null
 printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links and unmeasured states.\n'
 overview_query plow-runtime-breakdown 14 overview-command-zoom 63 436f6d6d616e6420657865637574696f6e |
   jq -e '.Path == ["Compound shell invocation","GitHub Actions operation","Git inspection","File inspection"]' > /dev/null

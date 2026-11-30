@@ -23,8 +23,8 @@
   "panels": [
     {
       "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
+        "type": "grafana",
+        "uid": "grafana"
       },
       "gridPos": {
         "h": 4,
@@ -34,21 +34,14 @@
       },
       "id": 10,
       "options": {
-        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"></h1><span class=\"plow-cutoff\">Overview cutoff unavailable</span></div>",
-        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-heading--field { background-image: linear-gradient(90deg, #1A130D 0%, #1A130Ded 30%, #1A130D52 61%, #1A130D00 85%), url('public/build/plow-brand/field.jpg'); background-size: cover; background-position: right 86%; }\n.plow-heading { align-items: flex-start; flex-direction: column; justify-content: center; gap: 3px; }\n.plow-cutoff { color: #FFF4DF; font-size: 12px; }",
-        "content": "<div class=\"plow-heading plow-heading--field\"><h1><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"></h1><span class=\"plow-cutoff\">Overview cutoff · {{cutoff}}</span></div>"
+        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-end; align-items: flex-start; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #1A130D; background: #FFF4DF url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }"
       },
       "targets": [
         {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS \"UTC\"')\n       || CASE WHEN to_timestamp(cutoff_ms / 1000.0) <\n                    now() - make_interval(mins => coalesce(nullif(current_setting('plow.stale_after_minutes', true), ''), '15')::int)\n               THEN ' · Stale' ELSE '' END\n       || CASE coverage->>'partial' WHEN 'true' THEN ' · Partial coverage' ELSE '' END AS cutoff\nFROM plow_read.overview_snapshots\nWHERE snapshot_id = (${overview:sqlstring})::bigint",
-          "refId": "A"
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
         }
       ],
       "transparent": true,
