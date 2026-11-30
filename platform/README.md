@@ -57,7 +57,7 @@ Apply the thread trace schema migration before updating the worker. Registration
 
 For Codex tool metadata, apply the Load migration before rebuilding the worker and restarting the existing collector from the landed release. Verify `tool_name` and `tool_input` on a newly published Codex span in `plow_read.thread_trace_spans`. Calls collected before the upgrade have timing-only evidence unless the source is replayed.
 
-The worker sends each UTC hour to the JavaScript build of the Bend2 thread trace policy through a pipe. The policy retains the indexes needed to pair calls and attach T3 and CI evidence across hour boundaries. It emits one prepared snapshot when all hours have arrived. The worker image compiles and includes this policy at build time. The worker build uses an 8 GiB JavaScript heap ceiling for lowering the combined ranking, overview, cycle-time and thread-trace policy.
+The worker sends each UTC hour to the JavaScript build of the Bend2 thread trace policy through a pipe. The policy retains the indexes needed to pair calls and attach T3 and CI evidence across hour boundaries. It emits one prepared snapshot when all hours have arrived. The worker image compiles and includes this policy at build time.
 
 ## Scheduled PR cycle time
 
