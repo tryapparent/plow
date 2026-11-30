@@ -9,9 +9,18 @@ type Merge is Data:
 type Day is Data:
   Day{dayMs: Nat, mergedCount: Nat, p50Ms: Maybe<&2,Nat>, p90Ms: Maybe<&2,Nat>, p95Ms: Maybe<&2,Nat>}
 
+type Hour is Data:
+  Hour{hourMs: Nat, mergedCount: Nat, p50Ms: Maybe<&2,Nat>, p90Ms: Maybe<&2,Nat>, p95Ms: Maybe<&2,Nat>}
+
+type Daily is Data:
+  Daily{dayMs: Nat, mergedCount: Nat, p50Ms: Maybe<&2,Nat>, p90Ms: Maybe<&2,Nat>, p95Ms: Maybe<&2,Nat>, hours: List<&2,Hour>}
+
+type Sample is Data:
+  Sample{mergedMs: Nat, durationMs: Nat}
+
 type Report is Data:
   Rejected{}
-  Report{cutoffMs: Nat, partial: Bool, days: List<&2,Day>}
+  Report{cutoffMs: Nat, partial: Bool, days: List<&2,Daily>}
 
 def retain(previous: Merge, +opened: Nat, +merged: Nat) -> Merge:
   match previous:
@@ -24,7 +33,7 @@ type Index is Data:
   Index{merges: Map<&2,Merge>, partial: Bool}
 
 type Buckets is Data:
-  Buckets{days: Map<&2,List<&2,Nat>>, partial: Bool}
+  Buckets{days: Map<&2,List<&2,Sample>>, partial: Bool}
 
 def replace_merge(found: Map<&2,Merge> & Merge, key: String, opened: Nat, merged: Nat, partial: Bool) -> Index:
   match found:
@@ -63,18 +72,37 @@ def index(rows: List<&2,W.InputRow>, +from: Nat, +to: Nat, indexed: Index) -> In
 def day_start(at: Nat) -> Nat:
   Nat.mul(Nat.div(at,86400000n),86400000n)
 
-def add_duration(found: Map<&2,List<&2,Nat>> & List<&2,Nat>, key: String, duration: Nat, partial: Bool) -> Buckets:
+def add_sample(found: Map<&2,List<&2,Sample>> & List<&2,Sample>, key: String, sample: Sample, partial: Bool) -> Buckets:
   match found:
-    case (table,values): Buckets{Map.set(&2,List<&2,Nat>,table,key,duration <> values),partial}
+    case (table,values): Buckets{Map.set(&2,List<&2,Sample>,table,key,sample <> values),partial}
 
 def group(merges: List<&2,Merge>, buckets: Buckets) -> Buckets:
   match merges buckets:
     case [] buckets: buckets
     case Merge{openedMs,+mergedMs} <> tail Buckets{days,partial}:
       +key = Nat.show(day_start(mergedMs))
-      group(tail,add_duration(Map.get(List<&2,Nat>,[],days,key),key,Nat.sub(mergedMs,openedMs),partial))
+      group(tail,add_sample(Map.get(List<&2,Sample>,[],days,key),key,Sample{mergedMs,Nat.sub(mergedMs,openedMs)},partial))
     case Conflict{} <> tail Buckets{days,_}: group(tail,Buckets{days,True{}})
     case _ <> tail buckets: group(tail,buckets)
+
+def hour_start(at: Nat) -> Nat:
+  Nat.mul(Nat.div(at,3600000n),3600000n)
+
+def add_hour(found: Map<&2,List<&2,Nat>> & List<&2,Nat>, key: String, duration: Nat) -> Map<&2,List<&2,Nat>>:
+  match found:
+    case (table,values): Map.set(&2,List<&2,Nat>,table,key,duration <> values)
+
+def group_hours(samples: List<&2,Sample>, hours: Map<&2,List<&2,Nat>>) -> Map<&2,List<&2,Nat>>:
+  match samples:
+    case []: hours
+    case Sample{merged,duration} <> tail:
+      +key = Nat.show(hour_start(merged))
+      group_hours(tail,add_hour(Map.get(List<&2,Nat>,[],hours,key),key,duration))
+
+def durations(samples: List<&2,Sample>) -> List<&2,Nat>:
+  match samples:
+    case []: []
+    case Sample{_,duration} <> tail: duration <> durations(tail)
 
 def at(values: List<&2,Nat>, rank: Nat) -> Maybe<&2,Nat>:
   match values rank:
@@ -91,21 +119,42 @@ def summarize(+values: List<&2,Nat>, day: Nat) -> Day:
   +sorted = List.sort(~Nat,~Nat.is_lt,values)
   Day{day,count,percentile(sorted,count,50n),percentile(sorted,count,90n),percentile(sorted,count,95n)}
 
-def series(count: Nat, found: Map<&2,List<&2,Nat>> & List<&2,Nat>, +day: Nat) -> List<&2,Day>:
+def hourly(summary: Day) -> Hour:
+  match summary:
+    case Day{at,count,p50,p90,p95}: Hour{at,count,p50,p90,p95}
+
+def daily(summary: Day, hours: List<&2,Hour>) -> Daily:
+  match summary:
+    case Day{at,count,p50,p90,p95}: Daily{at,count,p50,p90,p95,hours}
+
+def hours(count: Nat, found: Map<&2,List<&2,Nat>> & List<&2,Nat>, +at: Nat) -> List<&2,Hour>:
+  match count found:
+    case 0n _: []
+    case 1n+n Tuple{table,values}:
+      +next = Nat.add(at,3600000n)
+      hourly(summarize(values,at)) <> hours(n,Map.get(List<&2,Nat>,[],table,Nat.show(next)),next)
+
+def summarize_day(+samples: List<&2,Sample>, +day: Nat, cutoff: Nat) -> Daily:
+  end = Nat.min(Nat.add(day,86400000n),cutoff)
+  count = Nat.div(Nat.add(Nat.sub(end,day),3599999n),3600000n)
+  grouped = group_hours(samples,Map.new(&2,List<&2,Nat>))
+  daily(summarize(durations(samples),day),hours(count,Map.get(List<&2,Nat>,[],grouped,Nat.show(day)),day))
+
+def series(count: Nat, found: Map<&2,List<&2,Sample>> & List<&2,Sample>, +day: Nat, +cutoff: Nat) -> List<&2,Daily>:
   match count found:
     case 0n _: []
     case 1n+n Tuple{table,values}:
       +next = Nat.add(day,86400000n)
-      summarize(values,day) <> series(n,Map.get(List<&2,Nat>,[],table,Nat.show(next)),next)
+      summarize_day(values,day,cutoff) <> series(n,Map.get(List<&2,Sample>,[],table,Nat.show(next)),next,cutoff)
 
-def summarize_days(buckets: Buckets, +start: Nat, cutoff: Nat) -> Report:
+def summarize_days(buckets: Buckets, +start: Nat, +cutoff: Nat) -> Report:
   match buckets:
-    case Buckets{days,partial}: Report{cutoff,partial,series(28n,Map.get(List<&2,Nat>,[],days,Nat.show(start)),start)}
+    case Buckets{days,partial}: Report{cutoff,partial,series(28n,Map.get(List<&2,Sample>,[],days,Nat.show(start)),start,cutoff)}
 
 def summarize_index(indexed: Index, start: Nat, cutoff: Nat) -> Report:
   match indexed:
     case Index{merges,partial}:
-      summarize_days(group(Map.values(&2,Merge,merges),Buckets{Map.new(&2,List<&2,Nat>),partial}),start,cutoff)
+      summarize_days(group(Map.values(&2,Merge,merges),Buckets{Map.new(&2,List<&2,Sample>),partial}),start,cutoff)
 
 def checked(valid: Bool, +start: Nat, +cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>) -> Report:
   match valid:

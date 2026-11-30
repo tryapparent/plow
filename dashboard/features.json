@@ -68,7 +68,7 @@
       "id": "pr-cycle-time",
       "name": "PR cycle time percentiles",
       "entryPoint": "Find PR Cycle Time on Plow Overview, or open its full-width view using the PR cycle time link.",
-      "expectedResult": "See daily p50, p90 and p95 for PR open to merge as solid slate-blue lines with shaded bands and no point markers. The lines show a trailing mean over 10% of the selected range and leave gaps on days without measurements. Daily merge counts appear as bars on the right axis.",
+      "expectedResult": "See p50, p90 and p95 for PR open to merge as solid slate-blue lines with shaded bands and no point markers. The lines show a trailing mean over 10% of the selected range and leave gaps on days without measurements. Merge counts appear as bars on the right axis. Ranges up to 48 hours use hourly buckets, and wider ranges use daily buckets.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

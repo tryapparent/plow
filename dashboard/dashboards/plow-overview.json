@@ -256,7 +256,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Elapsed time from PR creation to merge, grouped by UTC merge day. Daily p50, p90 and p95 use nearest rank. The lines show a trailing mean over 10% of the selected time range, with gaps on days without measurements. Background bars show daily merge counts on the right axis.",
+      "description": "Elapsed time from PR creation to merge. Ranges up to 48 hours use UTC hours, and wider ranges use UTC days. p50, p90 and p95 use nearest rank, then a trailing mean over 10% of the selected range. Gaps indicate missing measurements. Background bars count merges per bucket.",
       "fieldConfig": {
         "defaults": {
           "min": 0,
@@ -431,7 +431,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT day_utc AS time, merged_count AS value,\n       CASE WHEN partial THEN 'Merged PRs (partial evidence)' ELSE 'Merged PRs' END AS metric\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
+          "rawSql": "WITH days AS (\n  SELECT day_utc, merged_count, p50_ms, p90_ms, p95_ms, partial,\n         to_jsonb(daily)->'hours' AS hours\n  FROM plow_read.pr_cycle_time AS daily\n  WHERE day_utc >= date_trunc('day', $__timeFrom()::timestamptz, 'UTC')\n    AND day_utc <= $__timeTo()::timestamptz\n), buckets AS (\n  SELECT day_utc AS time, merged_count, p50_ms, p90_ms, p95_ms, partial\n  FROM days\n  WHERE $__unixEpochTo() - $__unixEpochFrom() > 172800 OR jsonb_typeof(hours) IS DISTINCT FROM 'array'\n  UNION ALL\n  SELECT to_timestamp(hour.\"hourMs\" / 1000.0), hour.\"mergedCount\", hour.\"p50Ms\", hour.\"p90Ms\", hour.\"p95Ms\", days.partial\n  FROM days\n  CROSS JOIN LATERAL jsonb_to_recordset(NULLIF(days.hours, 'null'::jsonb)) AS hour(\n    \"hourMs\" bigint, \"mergedCount\" bigint, \"p50Ms\" bigint, \"p90Ms\" bigint, \"p95Ms\" bigint\n  )\n  WHERE $__unixEpochTo() - $__unixEpochFrom() <= 172800\n)\nSELECT time, merged_count AS value,\n       CASE WHEN partial THEN 'Merged PRs (partial evidence)' ELSE 'Merged PRs' END AS metric\nFROM buckets\nWHERE $__timeFilter(time)\nORDER BY time",
           "refId": "B"
         },
         {
@@ -442,7 +442,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT day_utc AS time,\n       CASE WHEN p50_ms IS NOT NULL THEN (avg(p50_ms) OVER trailing_window)::double precision END AS \"p50\",\n       CASE WHEN p90_ms IS NOT NULL THEN (avg(p90_ms) OVER trailing_window)::double precision END AS \"p90\",\n       CASE WHEN p95_ms IS NOT NULL THEN (avg(p95_ms) OVER trailing_window)::double precision END AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nWINDOW trailing_window AS (\n  ORDER BY day_utc\n  RANGE BETWEEN ($__unixEpochTo() - $__unixEpochFrom()) * interval '0.1 second' PRECEDING AND CURRENT ROW\n)\nORDER BY time",
+          "rawSql": "WITH days AS (\n  SELECT day_utc, merged_count, p50_ms, p90_ms, p95_ms, partial,\n         to_jsonb(daily)->'hours' AS hours\n  FROM plow_read.pr_cycle_time AS daily\n  WHERE day_utc >= date_trunc('day', $__timeFrom()::timestamptz, 'UTC')\n    AND day_utc <= $__timeTo()::timestamptz\n), buckets AS (\n  SELECT day_utc AS time, merged_count, p50_ms, p90_ms, p95_ms, partial\n  FROM days\n  WHERE $__unixEpochTo() - $__unixEpochFrom() > 172800 OR jsonb_typeof(hours) IS DISTINCT FROM 'array'\n  UNION ALL\n  SELECT to_timestamp(hour.\"hourMs\" / 1000.0), hour.\"mergedCount\", hour.\"p50Ms\", hour.\"p90Ms\", hour.\"p95Ms\", days.partial\n  FROM days\n  CROSS JOIN LATERAL jsonb_to_recordset(NULLIF(days.hours, 'null'::jsonb)) AS hour(\n    \"hourMs\" bigint, \"mergedCount\" bigint, \"p50Ms\" bigint, \"p90Ms\" bigint, \"p95Ms\" bigint\n  )\n  WHERE $__unixEpochTo() - $__unixEpochFrom() <= 172800\n)\nSELECT time,\n       CASE WHEN p50_ms IS NOT NULL THEN (avg(p50_ms) OVER trailing_window)::double precision END AS \"p50\",\n       CASE WHEN p90_ms IS NOT NULL THEN (avg(p90_ms) OVER trailing_window)::double precision END AS \"p90\",\n       CASE WHEN p95_ms IS NOT NULL THEN (avg(p95_ms) OVER trailing_window)::double precision END AS \"p95\"\nFROM buckets\nWHERE $__timeFilter(time)\nWINDOW trailing_window AS (\n  ORDER BY time\n  RANGE BETWEEN ($__unixEpochTo() - $__unixEpochFrom()) * interval '0.1 second' PRECEDING AND CURRENT ROW\n)\nORDER BY time",
           "refId": "A"
         }
       ],
