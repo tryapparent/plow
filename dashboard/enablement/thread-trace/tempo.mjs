@@ -27,7 +27,8 @@ and (call("call-local") | attribute("plow.command.classification") == "Rust test
 and (call("call-max-preview") | timing(36000; 36031) and (attribute("plow.tool.input") | length == 1038))
 and (call("call-mismatch") | timing(11000; 31000) and attribute("plow.tool.input") == null)
 and (call("call-wait") | .name == "Wait for process output" and timing(32000; 32513)
-  and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == "write_stdin (empty input)")
+  and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == "write_stdin (empty input)"
+  and attribute("plow.activity.classification") == "process_wait" and attribute("plow.command.classification") == null)
 and (call("call-named") | .name == "fixture_tool" and attribute("plow.tool.name") == "fixture_tool"
   and attribute("plow.tool.input") == null)
 and (call("call-legacy") | attribute("plow.command.classification") == null and .name == "Codex tool call" and attribute("plow.tool.name") == null
@@ -47,6 +48,12 @@ and (one("Thread ").attributes | any(.key == "plow.evidence.unknown_timing" and 
 and (one("Thread ").attributes | any(.key == "plow.ci.partial" and .value.stringValue == "true"))
 and one("CI step 4").parentSpanId == (first($spans[] | select(.name | endswith("#735"))).spanId)
 and ($spans | all(.name | test("CI step [35]|CI attempt 1|734|#81|#92|#93") | not))
+and (one("Idle until human input") |
+  attribute("plow.activity.classification") == "human_wait" and attribute("plow.command.classification") == null)
+and (call("call-local") | attribute("plow.activity.classification") == "command_execution"
+  and attribute("plow.command.classification") == "Rust test")
+and (first($spans[] | select(.name == "Agent run")) | attribute("plow.activity.classification") == "model_call")
+and (one("Thread activity") | attribute("plow.activity.classification") == null)
 `;
 const result = spawnSync("jq", ["-e", "--argjson", "start", start,
   expression, traceFile], { stdio: "inherit" });

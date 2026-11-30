@@ -49,7 +49,8 @@ SELECT publication.window_start_ms, publication.cutoff_ms, publication.partial, 
            SELECT source_span.id, parent, name, source, evidence_id AS "evidenceId", status, start_ms AS start, end_ms AS "end", url,
                   coalesce(to_jsonb(source_span)->>'tool_name', '') AS "toolName",
                   coalesce(to_jsonb(source_span)->>'tool_input', '') AS "toolInput",
-                  coalesce(to_jsonb(source_span)->>'classification', '') AS classification
+                  coalesce(to_jsonb(source_span)->>'classification', '') AS classification,
+                  coalesce(to_jsonb(source_span)->>'activity_classification', '') AS "activityClassification"
            FROM visible
            JOIN waterfall AS source_span ON source_span.id = visible.id
            LIMIT 1001

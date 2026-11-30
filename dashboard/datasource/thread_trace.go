@@ -22,9 +22,9 @@ import (
 )
 
 type threadSpan struct {
-	ID, Parent, Name, Source, EvidenceID, Status, URL string
-	ToolName, ToolInput, Classification               string
-	Start, End                                        int64
+	ID, Parent, Name, Source, EvidenceID, Status, URL           string
+	ToolName, ToolInput, Classification, ActivityClassification string
+	Start, End                                                  int64
 }
 
 type threadTrace struct {
@@ -142,6 +142,9 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		}
 		if row.ToolInput != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.tool.input", row.ToolInput))
+		}
+		if row.ActivityClassification != "" {
+			span.Attributes = append(span.Attributes, traceAttribute("plow.activity.classification", row.ActivityClassification))
 		}
 		if row.Classification != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.command.classification", row.Classification))

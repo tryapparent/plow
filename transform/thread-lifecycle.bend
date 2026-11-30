@@ -34,19 +34,24 @@ def triggers(rows: List<&2,S.Evidence>, +table: Map<&2,P.TextClaim>) -> Map<&2,P
       +key = trigger_key(thread,run,at)
       triggers(rest,put(Map.get(P.TextClaim,P.Absent{},table,key),key,kind))
 
-def label(found: Map<&2,P.TextClaim> & P.TextClaim, partial: Bool) -> String:
-  match found partial:
-    case Tuple{_, P.AssertedText{"t3_human_input"}} False{}: "Idle until human input"
-    case Tuple{_, P.AssertedText{"t3_notification"}} False{}: "Idle until T3 notification"
-    case Tuple{_, P.AssertedText{"t3_human_input"}} True{}: "Observed run end to human input"
-    case Tuple{_, P.AssertedText{"t3_notification"}} True{}: "Observed run end to T3 notification"
-    case _ False{}: "Between runs · trigger unknown"
-    case _ True{}: ""
+type Gap is Data:
+  Gap{name: String, activity: String}
 
-def append(+name: String, source: String, id: String, thread: String, +req: Nat,
+def label(found: Map<&2,P.TextClaim> & P.TextClaim, partial: Bool) -> Gap:
+  match found partial:
+    case Tuple{_, P.AssertedText{"t3_human_input"}} False{}: Gap{"Idle until human input","human_wait"}
+    case Tuple{_, P.AssertedText{"t3_notification"}} False{}: Gap{"Idle until T3 notification","notification_wait"}
+    case Tuple{_, P.AssertedText{"t3_human_input"}} True{}: Gap{"Observed run end to human input","human_wait"}
+    case Tuple{_, P.AssertedText{"t3_notification"}} True{}: Gap{"Observed run end to T3 notification","notification_wait"}
+    case _ False{}: Gap{"Between runs · trigger unknown",""}
+    case _ True{}: Gap{"",""}
+
+def append(gap: Gap, source: String, id: String, thread: String, +req: Nat,
     prior: Nat, valid: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  Bool.pick(List<&2,S.Evidence>,Bool.and(valid,W.named(name)),
-    S.Evidence{source,"t3_inter_run",id,thread,"","",name,"",req,0n,0n,0n,prior,req,"","","","","",S.no_tool_evidence()} <> out,out)
+  match gap:
+    case Gap{+name,activity}:
+      Bool.pick(List<&2,S.Evidence>,Bool.and(valid,W.named(name)),
+        S.Evidence{source,"t3_inter_run",id,thread,"",activity,name,"",req,0n,0n,0n,prior,req,"","","","","",S.no_tool_evidence()} <> out,out)
 
 def collect(rows: List<&2,S.Evidence>, +events: Map<&2,P.TextClaim>, +owner: String, +busy_until: Nat, +open: Bool,
     +partial: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:

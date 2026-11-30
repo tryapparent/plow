@@ -119,11 +119,11 @@ CREATE TABLE plow_read.thread_critical_path (
 INSERT INTO plow_read.thread_critical_path
 SELECT thread_key, classification, cutoff_ms + start_delta, cutoff_ms + end_delta
 FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
-  ('fixture-a', 'Agent run', -360000, -240000),
-  ('fixture-a', 'Rust test', -240000, -120000),
+  ('fixture-a', 'model_call', -360000, -240000),
+  ('fixture-a', 'human_wait', -240000, -120000),
   ('fixture-a', 'unlabeled', -120000, -60000),
-  ('fixture-b', 'Agent run', -240000, -180000),
-  ('fixture-b', 'Rust build', -180000, -120000),
+  ('fixture-b', 'model_call', -240000, -180000),
+  ('fixture-b', 'command_execution', -180000, -120000),
   ('fixture-b', 'unlabeled', -120000, 0)
 ) AS fixture(thread_key, classification, start_delta, end_delta);
 

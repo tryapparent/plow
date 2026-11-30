@@ -17,7 +17,7 @@ def parts(values: List<&2,Shell.CommandPart>, +parent: String, +evidence: String
     case Shell.CommandPart{input,+program,+category} <> rest:
       +id = String.concat([parent,"/part/",Nat.show(index)])
       +label = String.append(W.prefer(category,program)," · estimated")
-      +span : Link.Span = Link.Span{id,parent,label,"transform",evidence,method,a,b,"",program,input,"",category}
+      +span : Link.Span = Link.Span{id,parent,label,"transform",evidence,method,a,b,"",program,input,"",category,"command_execution"}
       parts(rest,parent,evidence,a,b,method,Nat.add(index,1n),span <> out)
 
 def parallel(values: List<&2,Shell.CommandPart>) -> Bool:
@@ -49,12 +49,12 @@ def project(plan: Shell.CommandPlan, measured: Link.Span, out: List<&2,Link.Span
   match plan measured:
     case Shell.CommandPlan{[]} _: measured <> out
     case Shell.CommandPlan{Shell.CommandStage{Shell.CommandPart{_,program,+category} <> []} <> []}
-         Link.Span{id,parent,name,source,evidence,method,a,b,url,_,input,fingerprint,_}:
-      Link.Span{id,parent,classified(category,name),source,evidence,method,a,b,url,program,input,fingerprint,category} <> out
-    case Shell.CommandPlan{+values} Link.Span{+id,_,_,_,+evidence,_,+a,+b,_,_,_,_,_}:
+         Link.Span{id,parent,name,source,evidence,method,a,b,url,_,input,fingerprint,_,_}:
+      Link.Span{id,parent,classified(category,name),source,evidence,method,a,b,url,program,input,fingerprint,category,"command_execution"} <> out
+    case Shell.CommandPlan{+values} Link.Span{+id,_,_,_,+evidence,_,+a,+b,_,_,_,_,_,_}:
       stages(values,id,evidence,a,Nat.sub(b,a),stage_count(values,0n),1n,(1n,measured <> out))
 
 def command(+syntax: W.Value, +measured: Link.Span, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match measured:
-    case Link.Span{_,_,_,_,_,_,_,_,_,_,input,_,_}:
+    case Link.Span{_,_,_,_,_,_,_,_,_,_,input,_,_,_}:
       Bool.pick(List<&2,Link.Span>,W.named(input),project(Shell.command_plan(syntax),measured,out),measured <> out)
