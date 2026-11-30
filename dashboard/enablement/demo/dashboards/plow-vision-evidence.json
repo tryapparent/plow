@@ -1,0 +1,81 @@
+{
+  "uid": "plow-vision-evidence",
+  "title": "Delivery evidence",
+  "description": "Synthetic evidence behind the delivery demo.",
+  "tags": [
+    "Synthetic demo"
+  ],
+  "editable": false,
+  "schemaVersion": 41,
+  "timezone": "utc",
+  "timepicker": {
+    "hidden": true
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## What proves the change reached users?\n**Synthetic demo.** Each row represents a separate observation. The two runner scenarios use the same 09:00 starting clock."
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Milestone receipts · UTC",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 12
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "plow-demo-fixtures"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "plow-demo-fixtures"
+          },
+          "refId": "A",
+          "scenarioId": "csv_content",
+          "csvContent": "Milestone,Evidence source,Before runner change,After runner change,Missing access receipt\nThread started,T3 thread event,09:00,09:00,09:00\nPR opened,GitHub pull request,09:25,09:25,09:25\nCI job queued,GitHub Actions job,09:25,09:25,09:25\nCI runner started,GitHub Actions job,11:00,09:40,09:40\nPR merged,GitHub pull request,11:40,10:20,10:20\nLanded CI passed,GitHub Actions run,12:04,10:44,10:44\nRelease published,Deployment record,12:10,10:50,10:50\nAccess verified,Customer surface check,12:12,10:52,Unknown"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### Published, with access unknown\nThe third delivery has a release record. Its customer surface check is missing, so its time to verified access is unknown.\n\n[Back to delivery comparison](/d/plow-vision-demo/delivery-demo)"
+      }
+    }
+  ],
+  "links": []
+}

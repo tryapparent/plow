@@ -1,0 +1,199 @@
+{
+  "uid": "plow-vision-demo",
+  "title": "Delivery demo",
+  "description": "A synthetic walkthrough of Plow’s long-term vision.",
+  "tags": [
+    "Synthetic demo"
+  ],
+  "editable": false,
+  "schemaVersion": 41,
+  "timezone": "utc",
+  "timepicker": {
+    "hidden": true
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## From agent request to verified customer access\n**Synthetic demo.** Follow one feature from its first thread to production. Then see what changes when a team reduces CI queue time."
+      }
+    },
+    {
+      "id": 2,
+      "type": "barchart",
+      "title": "Thread start to verified access",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 16,
+        "h": 8
+      },
+      "options": {
+        "orientation": "horizontal",
+        "stacking": "normal",
+        "xField": "Scenario",
+        "showValue": "never",
+        "groupWidth": 0.55,
+        "barWidth": 0.85,
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "plow-demo-fixtures"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "plow-demo-fixtures"
+          },
+          "refId": "A",
+          "scenarioId": "csv_content",
+          "csvContent": "Scenario,Before PR,CI queue,Checks & merge,Release & access\nBefore runner change,25,95,40,32\nAfter runner change,25,15,40,32"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: min",
+          "min": 0,
+          "custom": {
+            "axisLabel": "Elapsed time",
+            "fillOpacity": 88,
+            "lineWidth": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Before PR"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B6CE91"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CI queue"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#7C826B"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Checks & merge"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9196AE"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Release & access"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#AE82A5"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 16,
+        "y": 3,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### 80 minutes sooner\nWith more runners, the CI queue shrinks from 95 to 15 minutes. Total delivery time falls from 192 to 112 minutes.\n\n[Inspect delivery evidence](/d/plow-vision-evidence/delivery-evidence)"
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Delivery outcomes",
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 6
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "plow-demo-fixtures"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "plow-demo-fixtures"
+          },
+          "refId": "A",
+          "scenarioId": "csv_content",
+          "csvContent": "Scenario,PR merged (UTC),Published (UTC),Access verified (UTC),Start to access (min)\nBefore runner change,11:40,12:10,12:12,192\nAfter runner change,10:20,10:50,10:52,112\nMissing access receipt,10:20,10:50,Unknown,"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Unknown"
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "links": []
+}
