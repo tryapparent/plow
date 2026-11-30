@@ -20,36 +20,13 @@ def trigger_kind(kind: String) -> Bool:
     case "t3_agent_handoff": True{}
     case _: False{}
 
-def trigger_receipt(thread: String, run: String, at: Nat, id: String) -> String:
-  W.key(thread,W.key(run,W.key(Nat.show(at),id)))
-
-def scheduled_receipts(rows: List<&2,S.Evidence>, +out: Set) -> Set:
+def trigger_rows(rows: List<&2,S.Evidence>, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
     case []: out
-    case S.Evidence{_,"t3_scheduled_trigger",id,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_,_} <> rest:
-      scheduled_receipts(rest,Set.add(out,trigger_receipt(thread,run,at,id)))
-    case _ <> rest: scheduled_receipts(rest,out)
-
-def omit_shadowed(found: Set & Bool, +row: S.Evidence, +out: List<&2,S.Evidence>) -> Set & List<&2,S.Evidence>:
-  match found:
-    case (scheduled,shadowed):
-      (scheduled,Bool.pick(List<&2,S.Evidence>,shadowed,out,row <> out))
-
-def trigger_row(+row: S.Evidence, +scheduled: Set, +out: List<&2,S.Evidence>) -> Set & List<&2,S.Evidence>:
-  match row:
-    case S.Evidence{_,"t3_human_input",id,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_,_}:
-      omit_shadowed(Set.has(scheduled,trigger_receipt(thread,run,at,id)),row,out)
-    case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
-      (scheduled,Bool.pick(List<&2,S.Evidence>,trigger_kind(kind),row <> out,out))
-
-def trigger_rows(rows: List<&2,S.Evidence>, state: Set & List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  match rows state:
-    case [] Tuple{_,out}: out
-    case row <> rest Tuple{scheduled,out}:
-      trigger_rows(rest,trigger_row(row,scheduled,out))
-
-def observed_triggers(+rows: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  trigger_rows(rows,(scheduled_receipts(rows,Set.new()),[]))
+    case +row <> rest:
+      match row:
+        case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+          trigger_rows(rest,Bool.pick(List<&2,S.Evidence>,trigger_kind(kind),row <> out,out))
 
 def order(a: S.Evidence, b: S.Evidence) -> Bool:
   match a b:
