@@ -60,6 +60,18 @@ jq -e --slurpfile short "$job/overview-cycle-7.json" '
   and .results.B.frames[0].data.values[1] == [20,20,0,1]
   and .results.B.frames[0].data.values == $short[0].results.B.frames[0].data.values
 ' "$job/overview-cycle-28.json" > /dev/null
+cycle_hour_start=$(sql -c "SELECT extract(epoch FROM (min(day_utc) + interval '12 hours'))::bigint * 1000 FROM plow_read.pr_cycle_time")
+jq -c --arg from "$cycle_hour_start" --arg to "$((cycle_hour_start + 86400000))" '
+  {from:$from,to:$to,queries:(.dashboard.panels[] | select(.id == 15) | .targets)}
+' "$job/plow-overview.json" > "$job/overview-cycle-hours-request.json"
+api -H 'Content-Type: application/json' --data-binary @"$job/overview-cycle-hours-request.json" \
+  "$origin/api/ds/query" > "$job/overview-cycle-hours.json"
+jq -e --argjson start "$cycle_hour_start" '
+  .results.A.frames[0].data.values ==
+    [[$start+39600000,$start+43200000,$start+46800000,$start+50400000],
+     [3000000,3300000,null,3000000],[5400000,5940000,null,5340000],[5700000,6270000,null,5820000]]
+  and .results.B.frames[0].data.values[1] == [20,10,0,10]
+' "$job/overview-cycle-hours.json" > /dev/null
 
 overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] == [0.61,0.59,0.71,0.66,0.625,null,0.75]' > /dev/null
 overview_query plow-overview 11 overview-share-day 63 "" now-24h |
