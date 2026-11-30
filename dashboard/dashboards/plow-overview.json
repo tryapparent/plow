@@ -264,7 +264,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Elapsed time from PR creation to merge, grouped by UTC merge day. p50, p90 and p95 use nearest rank. A day with zero measured merges has no percentile. Background bars show daily merge counts on the right axis.",
+      "description": "Elapsed time from PR creation to merge, grouped by UTC merge day. Daily p50, p90 and p95 use nearest rank. The lines show a trailing mean over 10% of the selected time range, with gaps on days without measurements. Background bars show daily merge counts on the right axis.",
       "fieldConfig": {
         "defaults": {
           "min": 0,
@@ -450,13 +450,12 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT day_utc AS time, p50_ms::double precision AS \"p50\", p90_ms::double precision AS \"p90\",\n       p95_ms::double precision AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
+          "rawSql": "SELECT day_utc AS time,\n       CASE WHEN p50_ms IS NOT NULL THEN (avg(p50_ms) OVER trailing_window)::double precision END AS \"p50\",\n       CASE WHEN p90_ms IS NOT NULL THEN (avg(p90_ms) OVER trailing_window)::double precision END AS \"p90\",\n       CASE WHEN p95_ms IS NOT NULL THEN (avg(p95_ms) OVER trailing_window)::double precision END AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nWINDOW trailing_window AS (\n  ORDER BY day_utc\n  RANGE BETWEEN ($__unixEpochTo() - $__unixEpochFrom()) * interval '0.1 second' PRECEDING AND CURRENT ROW\n)\nORDER BY time",
           "refId": "A"
         }
       ],
       "title": "PR Cycle Time (opened -> merged)",
-      "type": "timeseries",
-      "timeFrom": "28d"
+      "type": "timeseries"
     },
     {
       "datasource": {

@@ -47,7 +47,7 @@
       "id": "etl-overview",
       "name": "Plow overview",
       "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect model call time history and the critical path of active threads. Open Runtime ranking for invocation detail.",
-      "expectedResult": "The field banner shows the Ink plow wordmark directly on the sky. See Time spent on model calls (%) as a smooth trailing average without point markers, and a Delivery critical path treemap in the upper right of Overview. The treemap sums classified critical-path time across ended and active threads within the dashboard range. Compare 28 days of PR cycle time percentiles and merge counts beside the Active threads timeline, which shows the same classified critical-path intervals for active threads in individual lanes. Use the inline command ranking to open invocations.",
+      "expectedResult": "The field banner shows the Ink plow wordmark directly on the sky. See Time spent on model calls (%) as a smooth trailing average without point markers, and a Delivery critical path treemap in the upper right of Overview. The treemap sums classified critical-path time across ended and active threads within the dashboard range. Compare PR cycle time percentiles and merge counts for the selected range beside the Active threads timeline, which shows the same classified critical-path intervals for active threads in individual lanes. Use the inline command ranking to open invocations.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
@@ -68,7 +68,7 @@
       "id": "pr-cycle-time",
       "name": "PR cycle time percentiles",
       "entryPoint": "Find PR Cycle Time on Plow Overview, or open its full-width view using the PR cycle time link.",
-      "expectedResult": "See daily p50, p90 and p95 for PR open to merge as solid slate-blue lines without point markers and with shaded bands, with daily merge count bars on the right axis and visible evidence gaps.",
+      "expectedResult": "See daily p50, p90 and p95 for PR open to merge as solid slate-blue lines with shaded bands and no point markers. The lines show a trailing mean over 10% of the selected range and leave gaps on days without measurements. Daily merge counts appear as bars on the right axis.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

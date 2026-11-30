@@ -6,13 +6,18 @@ import ../event.bend as E
 def bounded(+value: String, maximum: Nat) -> String:
   Bool.pick(String, Nat.is_le(String.length(value), maximum), value, "")
 
+def preview_revision(value: Maybe<&2,Nat>) -> Nat:
+  match value:
+    case Some{revision}: revision
+    case None{}: 0n
+
 def codex_tool(request: Bool, +row: W.Value) -> E.ToolDetail:
   match request:
-    case False{}: E.ToolDetail{"", "", ""}
+    case False{}: E.ToolDetail{"", "", "", 0n}
     case True{}:
       +name = bounded(W.field(row, "toolName"), 128n)
-      +input = Bool.pick(String, W.named(name), bounded(W.field(row, "toolInput"), 1024n), "")
-      E.ToolDetail{name, input, bounded(W.field(row, "commandMatch"), 519n)}
+      +input = Bool.pick(String, W.named(name), bounded(W.field(row, "toolInput"), 1038n), "")
+      E.ToolDetail{name, input, bounded(W.field(row, "commandMatch"), 519n), preview_revision(W.nat(W.at(row,"toolInputRevision")))}
 
 def codex_event(+row: W.Value, +kind: String, ref: E.Reference, +clock: Maybe<&2, Nat>) -> E.Row:
   +is_end = String.eq(kind, "end")
