@@ -47,7 +47,18 @@ The first start builds the Plow images, initializes PostgreSQL, and starts the r
 
 ## Try the local demo
 
-From the repository root with Node 22.18+, Docker Compose, curl, jq, and OpenSSL, run the synthetic Grafana check. It starts an isolated stack, verifies prepared results through Grafana and Grafana MCP, and cleans up the stack.
+Use the [synthetic delivery demo](dashboard/enablement/demo/README.md) to follow an agent change from its first thread to verified customer access. Compare the effect of a shorter CI queue and open the underlying delivery evidence in a local Grafana instance.
+
+From the repository root with Docker Compose, run:
+
+```sh
+docker compose -f dashboard/enablement/demo/compose.yaml up -d --build --wait
+docker compose -f dashboard/enablement/demo/compose.yaml port grafana 3000
+```
+
+Open `http://127.0.0.1:<port>/d/plow-vision-demo/delivery-demo` with the reported port.
+
+For the broader Dashboard integration check, run the following with Node 22.18+, Docker Compose, curl, jq, and OpenSSL. It verifies prepared results through Grafana and Grafana MCP and cleans up the isolated stack.
 
 ```sh
 bash dashboard/enablement/verify.sh

@@ -70,6 +70,13 @@
       "entryPoint": "Find PR Cycle Time on Plow Overview, or open its full-width view using the PR cycle time link.",
       "expectedResult": "See p50, p90 and p95 for PR open to merge as solid slate-blue lines with shaded bands and no point markers. The lines show a trailing mean over 10% of the selected range and leave gaps on days without measurements. Merge counts appear as bars on the right axis. Ranges up to 48 hours use hourly buckets, and wider ranges use daily buckets.",
       "verification": "dashboard/enablement/verification.json"
+    },
+    {
+      "id": "synthetic-delivery-demo",
+      "name": "Synthetic delivery demo",
+      "entryPoint": "Start the isolated loopback Compose project and open Delivery demo.",
+      "expectedResult": "Compare delivery stages before and after a runner capacity change and inspect the evidence from thread start to verified access. A published delivery with no access receipt has unknown time to verified access.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }
