@@ -29,7 +29,15 @@ services:
       GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        node /opt/plow/demo/prepare.mjs /opt/plow/demo/dashboards /var/lib/grafana/demo-dashboards
+        node /opt/plow/demo/prepare.mjs /opt/plow/demo/dashboards /var/lib/grafana/demo-dashboards --watch &
+        exec /run.sh
     volumes:
+      - ./prepare.mjs:/opt/plow/demo/prepare.mjs:ro
       - ./provisioning:/opt/plow/demo/provisioning:ro
       - ./dashboards:/opt/plow/demo/dashboards:ro
     tmpfs:

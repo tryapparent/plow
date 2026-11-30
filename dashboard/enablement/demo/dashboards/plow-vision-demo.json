@@ -1,7 +1,7 @@
 {
   "uid": "plow-vision-demo",
   "title": "Plow Overview · Synthetic demo",
-  "description": "Plow Overview with a fixed synthetic sample for 12 February 2025 UTC.",
+  "description": "Plow Overview with a fixed synthetic week ending at the current UTC day boundary.",
   "tags": [
     "Synthetic demo"
   ],
@@ -9,13 +9,18 @@
   "schemaVersion": 41,
   "timezone": "utc",
   "time": {
-    "from": "2025-02-12T00:00:00Z",
-    "to": "2025-02-13T00:00:00Z"
+    "from": "now-7d/d",
+    "to": "now-1d/d"
   },
   "timepicker": {
     "hidden": true
   },
   "links": [
+    {
+      "type": "link",
+      "title": "Bottlenecks",
+      "url": "/d/plow-vision-bottlenecks/bottlenecks"
+    },
     {
       "type": "link",
       "title": "Delivery comparison",
@@ -101,16 +106,16 @@
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "grafana-testdata-datasource",
             "uid": "plow-demo-fixtures"
           },
+          "refId": "A",
           "scenarioId": "csv_content",
-          "csvContent": "Time,Model call share\n2025-02-12T02:00:00Z,0.45\n2025-02-12T04:00:00Z,0.38\n2025-02-12T06:00:00Z,0.33\n2025-02-12T08:00:00Z,0.41\n2025-02-12T10:00:00Z,0.39\n2025-02-12T12:00:00Z,0.32\n2025-02-12T14:00:00Z,0.28\n2025-02-12T16:00:00Z,0.31\n2025-02-12T18:00:00Z,0.3\n2025-02-12T20:00:00Z,0.29\n2025-02-12T22:00:00Z,0.3\n2025-02-13T00:00:00Z,0.3"
+          "csvContent": "Time,Model call share\n2025-02-12T12:00:00Z,0.43\n2025-02-13T12:00:00Z,0.4\n2025-02-14T12:00:00Z,0.38\n2025-02-15T12:00:00Z,0.32\n2025-02-16T12:00:00Z,0.28\n2025-02-17T12:00:00Z,0.29\n2025-02-18T12:00:00Z,0.3\n2025-02-18T23:59:00Z,0.3"
         }
       ],
-      "title": "Model call share",
+      "title": "Model call share · 7 days",
       "type": "timeseries"
     },
     {
@@ -118,7 +123,7 @@
         "type": "grafana-testdata-datasource",
         "uid": "plow-demo-fixtures"
       },
-      "description": "Elapsed time across the synthetic sample. Human-input waits are excluded.",
+      "description": "Synthetic elapsed time across seven days. Choose a tile and open its contributors. Human-input waits are excluded.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -166,6 +171,15 @@
               {
                 "id": "unit",
                 "value": "ms"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Inspect ${__data.fields.Activity} contributors",
+                    "url": "/d/plow-vision-bottlenecks/bottlenecks?var-activity=${__data.fields.Activity:percentencode}"
+                  }
+                ]
               }
             ]
           },
@@ -205,16 +219,16 @@
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "grafana-testdata-datasource",
             "uid": "plow-demo-fixtures"
           },
+          "refId": "A",
           "scenarioId": "csv_content",
-          "csvContent": "Activity,Elapsed time,Share of elapsed time,_color\nCI queue,72000000,40,1\nModel call,54000000,30,0\nCI execution,32400000,18,1\nCommand execution,21600000,12,1"
+          "csvContent": "Activity,Elapsed time,Share of elapsed time,_color\nCI queue,72000000,40,1\nModel call,54000000,30,0\nCI execution,32400000,18,1\nCommands,21600000,12,1"
         }
       ],
-      "title": "Delivery critical path",
+      "title": "Delivery critical path · 7 days",
       "type": "marcusolsson-treemap-panel"
     },
     {
@@ -222,7 +236,7 @@
         "type": "grafana-testdata-datasource",
         "uid": "plow-demo-fixtures"
       },
-      "description": "Hourly synthetic pull request cycle time and merge counts for the sample day.",
+      "description": "Daily synthetic pull request cycle time and merge counts for the same seven-day sample.",
       "fieldConfig": {
         "defaults": {
           "min": 0,
@@ -338,25 +352,6 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "p95"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#9196AE"
-                }
-              },
-              {
-                "id": "custom.fillBelowTo",
-                "value": "p90"
-              }
-            ]
-          },
-          {
-            "matcher": {
               "id": "byType",
               "options": "time"
             },
@@ -390,16 +385,16 @@
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "grafana-testdata-datasource",
             "uid": "plow-demo-fixtures"
           },
+          "refId": "A",
           "scenarioId": "csv_content",
-          "csvContent": "Time,p50,p90,p95,Merged PRs\n2025-02-12T07:00:00Z,2400000,4080000,4680000,8\n2025-02-12T08:00:00Z,3300000,4920000,5640000,12\n2025-02-12T09:00:00Z,4620000,6300000,7560000,18\n2025-02-12T10:00:00Z,5700000,7920000,9000000,22\n2025-02-12T11:00:00Z,6180000,9000000,10560000,21\n2025-02-12T12:00:00Z,5220000,7200000,8580000,20\n2025-02-12T13:00:00Z,4380000,6360000,7680000,15\n2025-02-12T14:00:00Z,3240000,5460000,6600000,17\n2025-02-12T15:00:00Z,2700000,4500000,5400000,13\n2025-02-12T16:00:00Z,2400000,3780000,4200000,15\n2025-02-12T17:00:00Z,2580000,4380000,5040000,9\n2025-02-12T18:00:00Z,3060000,4620000,5520000,8"
+          "csvContent": "Time,p50,p90,Merged PRs\n2025-02-12T12:00:00Z,2520000,4080000,26\n2025-02-13T12:00:00Z,3300000,5220000,32\n2025-02-14T12:00:00Z,4560000,7200000,35\n2025-02-15T12:00:00Z,5520000,8100000,39\n2025-02-16T12:00:00Z,3780000,6120000,31\n2025-02-17T12:00:00Z,2820000,4740000,29\n2025-02-18T12:00:00Z,2700000,4500000,27"
         }
       ],
-      "title": "PR Cycle Time (opened -> merged)",
+      "title": "PR Cycle Time (opened → merged) · 7 days",
       "type": "timeseries"
     },
     {
@@ -407,7 +402,7 @@
         "type": "grafana-testdata-datasource",
         "uid": "plow-demo-fixtures"
       },
-      "description": "Activity for four example threads in the same synthetic day.",
+      "description": "Activity during the final UTC day of the sample. Open Export reports to inspect its synthetic waterfall.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -505,13 +500,35 @@
                   "color": "#A3B395",
                   "index": 13,
                   "text": "Unlabeled"
+                },
+                "release_verification": {
+                  "color": "#A3B395",
+                  "text": "Release verification"
                 }
               },
               "type": "value"
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Export reports"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open Export reports waterfall",
+                    "url": "/d/plow-vision-thread/export-reports"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 12,
@@ -527,7 +544,7 @@
           "placement": "bottom",
           "showLegend": true
         },
-        "mergeValues": false,
+        "mergeValues": true,
         "perPage": 10,
         "rowHeight": 0.54,
         "showValue": "never",
@@ -538,157 +555,27 @@
       },
       "targets": [
         {
-          "refId": "A",
           "datasource": {
             "type": "grafana-testdata-datasource",
             "uid": "plow-demo-fixtures"
           },
+          "refId": "A",
           "scenarioId": "csv_content",
-          "csvContent": "Time,Export reports,Update sign-in,Repair onboarding,Speed up search\n2025-02-12T08:00:00Z,,,model_call,command_execution\n2025-02-12T09:00:00Z,model_call,,command_execution,ci_queue\n2025-02-12T10:00:00Z,ci_queue,model_call,human_wait,ci_execution\n2025-02-12T11:00:00Z,ci_execution,command_execution,model_call,\n2025-02-12T12:00:00Z,command_execution,ci_queue,ci_execution,\n2025-02-12T13:00:00Z,,ci_execution,,\n2025-02-12T14:00:00Z,,,,"
+          "csvContent": "Time,Export reports,Update sign-in,Repair onboarding,Speed up search\n2025-02-18T08:00:00Z,,,model_call,command_execution\n2025-02-18T09:00:00Z,model_call,,command_execution,ci_queue\n2025-02-18T09:25:00Z,ci_queue,,command_execution,ci_queue\n2025-02-18T10:00:00Z,ci_queue,model_call,human_wait,ci_execution\n2025-02-18T11:00:00Z,ci_execution,command_execution,model_call,\n2025-02-18T12:00:00Z,ci_execution,ci_queue,ci_execution,\n2025-02-18T12:04:00Z,command_execution,ci_queue,ci_execution,\n2025-02-18T12:10:00Z,release_verification,ci_queue,ci_execution,\n2025-02-18T12:12:00Z,,ci_queue,ci_execution,\n2025-02-18T13:00:00Z,,ci_execution,,\n2025-02-18T14:00:00Z,,,,"
         }
       ],
-      "title": "Thread activity",
-      "type": "state-timeline"
-    },
-    {
-      "id": 14,
-      "type": "table",
-      "title": "Command breakdown",
-      "description": "Measured invocation runtime in synthetic active threads. Invocation clocks can overlap.",
-      "datasource": {
-        "type": "grafana-testdata-datasource",
-        "uid": "plow-demo-fixtures"
-      },
-      "targets": [
+      "title": "Thread activity · 24 hours",
+      "type": "state-timeline",
+      "timeFrom": "0d/d",
+      "links": [
         {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-testdata-datasource",
-            "uid": "plow-demo-fixtures"
-          },
-          "scenarioId": "csv_content",
-          "csvContent": "Rank,Category,Runtime,Executions,Threads,Coverage\n1,Rust test,24000000,56,18 / 24,Complete\n2,Rust build,16200000,31,12 / 24,Complete\n3,JavaScript test,12960000,48,14 / 24,Complete\n4,Git inspection,1800000,102,22 / 24,Complete"
+          "type": "link",
+          "title": "Open Export reports waterfall",
+          "url": "/d/plow-vision-thread/export-reports"
         }
       ],
-      "gridPos": {
-        "h": 7,
-        "w": 24,
-        "x": 0,
-        "y": 26
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "No ranked commands for this cutoff",
-          "custom": {
-            "minWidth": 72
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Rank"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 54
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Category"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 236
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Runtime"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              },
-              {
-                "id": "custom.cellOptions",
-                "value": {
-                  "type": "gauge",
-                  "mode": "basic",
-                  "valueDisplayMode": "text"
-                }
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#6A934F"
-                }
-              },
-              {
-                "id": "min",
-                "value": 0
-              },
-              {
-                "id": "max",
-                "value": 24000000
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Executions"
-            },
-            "properties": [
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.width",
-                "value": 91
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Threads"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 94
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Coverage"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 92
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "showHeader": true,
-        "cellHeight": "md"
-      }
+      "timeShift": "1d/d",
+      "hideTimeOverride": true
     }
   ]
 }

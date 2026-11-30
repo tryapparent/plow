@@ -5,4 +5,4 @@ providers:
     allowUiUpdates: false
     updateIntervalSeconds: 30
     options:
-      path: /opt/plow/demo/dashboards
+      path: /var/lib/grafana/demo-dashboards
