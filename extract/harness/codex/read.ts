@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { createGunzip, createZstdDecompress } from "node:zlib";
 import { setTimeout as wait } from "node:timers/promises";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
-import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg } from "../../readers/spool.ts";
+import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, type WireList } from "../../readers/spool.ts";
 
 import { decode, noToolDetails, toolDetails, type ToolDetails } from "./input.ts";
 import { commandMatcher } from "./command-match.ts";
@@ -12,7 +12,7 @@ import { loadNestedCalls } from "./script.ts";
 
 type CodexPolicy = {
   codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string;
-  wrapped_shell_input(command: ToolDetails["command"], exact: string, wrapper: string): string;
+  wrapped_shell_input(command: WireList<string>, exact: string, wrapper: string): string;
 };
 
 export async function codexPolicy(scratch: string) {

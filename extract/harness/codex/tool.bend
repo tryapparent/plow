@@ -3,9 +3,13 @@ import 0x419ec39802735c4664960ab4b9d962e5/json.bend as Json
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
 import ../../readers/project.bend as P
+import ./inspection.bend as I
+
+type ShellDetails is Data:
+  ShellDetails{words: List<&2,String>, exact: String, inspected: List<&2,List<&2,String>>, inspectionInput: String}
 
 type ToolDetails is Data:
-  ToolDetails{name: String, nested: String, command: List<&2,String>, exact: String, stdin: String, commandMatch: String}
+  ToolDetails{name: String, nested: String, shell: List<&2,ShellDetails>, stdin: String, commandMatch: String}
 
 def namespace(parts: List<&2,String>) -> Bool:
   match parts:
@@ -146,22 +150,48 @@ def stdin_input(value: String) -> String:
     case "nonempty": "write_stdin (input redacted)"
     case _: ""
 
-def exec_input(nested: String, command: List<&2,String>, exact: String, stdin: String) -> String:
+def shell_detail(detail: ShellDetails) -> String:
+  match detail:
+    case ShellDetails{words,exact,inspected,input}:
+      +preview = I.shell_inspection(inspected,input)
+      Bool.pick(String,String.is_empty(preview),shell_input(words,exact),preview)
+
+def first_shell(details: List<&2,ShellDetails>) -> String:
+  match details:
+    case detail <> _: shell_detail(detail)
+    case []: ""
+
+def previews(details: List<&2,ShellDetails>) -> String:
+  match details:
+    case []: ""
+    case detail <> rest:
+      +preview = shell_detail(detail)
+      +text = Bool.pick(String,String.is_empty(preview),"[input redacted]",preview)
+      String.concat(["\n",text,previews(rest)])
+
+def multi_input(details: List<&2,ShellDetails>) -> String:
+  match details:
+    case []: ""
+    case _:
+      +input = String.append("exec_commands:",previews(details))
+      Bool.pick(String,Nat.is_le(String.length(input),1024n),input,"")
+
+def exec_input(nested: String, details: List<&2,ShellDetails>, stdin: String) -> String:
   match nested:
     case "write_stdin": stdin_input(stdin)
     case "exec_command":
-      +input = shell_input(command,exact)
+      +input = first_shell(details)
       String.append("exec_command: ",Bool.pick(String,String.is_empty(input),"[input redacted]",input))
-    case _: ""
+    case _: multi_input(details)
 
-def tool_input(name: String, nested: String, command: List<&2,String>, exact: String, stdin: String) -> String:
+def tool_input(name: String, nested: String, details: List<&2,ShellDetails>, stdin: String) -> String:
   match name:
-    case "exec": exec_input(nested,command,exact,stdin)
-    case "functions.exec": exec_input(nested,command,exact,stdin)
-    case "exec_command": shell_input(command,exact)
-    case "functions.exec_command": shell_input(command,exact)
-    case "unified_exec.exec_command": shell_input(command,exact)
-    case "shell_command": shell_input(command,exact)
+    case "exec": exec_input(nested,details,stdin)
+    case "functions.exec": exec_input(nested,details,stdin)
+    case "exec_command": first_shell(details)
+    case "functions.exec_command": first_shell(details)
+    case "unified_exec.exec_command": first_shell(details)
+    case "shell_command": first_shell(details)
     case "write_stdin": stdin_input(stdin)
     case "functions.write_stdin": stdin_input(stdin)
     case "unified_exec.write_stdin": stdin_input(stdin)
@@ -177,8 +207,8 @@ def optional_tool_field(key: String, +value: String, tail: List<&1,Bytes.Bytes &
 
 def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match kind details:
-    case "function_call" ToolDetails{raw,nested,command,exact,stdin,commandMatch}:
+    case "function_call" ToolDetails{raw,nested,details,stdin,commandMatch}:
       +name = tool_name(raw)
-      optional_tool_field("toolName",name,optional_tool_field("toolInput",tool_input(name,nested,command,exact,stdin),
+      optional_tool_field("toolName",name,optional_tool_field("toolInput",tool_input(name,nested,details,stdin),
         optional_tool_field("commandMatch",commandMatch,tail)))
     case _ _: tail
