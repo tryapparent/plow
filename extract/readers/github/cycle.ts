@@ -122,7 +122,7 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
   const { progress, evidence, repo, now, state } = context;
   const key = evidence.attempt_key(run.run, run.attempt);
   const detailed = Boolean(context.steps && state.stepDetailSince && run.created >= state.stepDetailSince);
-  const logRevision = detailed ? ":logs-v2" : context.steps ? ":logs-v1" : "";
+  const logRevision = detailed ? ":logs-v3" : context.steps ? ":logs-v1" : "";
   const receipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
   if (existsSync(receipt)) {
     if (state.pending[key]) {

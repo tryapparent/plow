@@ -60,7 +60,8 @@ test("collector joins one archive download to step clocks without spooling raw o
     at(4000) + " env:",
     at(4000) + "  TOKEN: " + secret,
     at(4000) + " ##[endgroup]",
-  ].join("\n")], ["build/4_Build and test.txt", [
+  ].join("\n")], ["0_build.txt", [
+    at(7000) + " earlier step output",
     at(8000) + " ##[group]Run cargo build",
     at(8000) + " cargo build",
     at(8000) + " cargo test --token \"" + secret + "\" | cat",
@@ -129,6 +130,7 @@ test("collector joins one archive download to step clocks without spooling raw o
   const compound = steps.find(row => row.stepNumber === 4);
   assert.equal(compound.stepName, "Build and test");
   assert.equal(compound.toolInput, "cargo build; cargo test | cat");
+  assert.equal(compound.logCoverage, "available");
   assert.deepEqual(steps.find(row => row.stepNumber === 2) && steps.filter(row => row.stepNumber === 2)
     .map(({ program, action, startedMs, completedMs, logCoverage }) => [program, action, startedMs, completedMs, logCoverage]),
     [["cargo","build",created + 4000,created + 8000,"available"]]);

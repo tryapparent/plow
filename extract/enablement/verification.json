@@ -43,6 +43,6 @@
   },
   "workflowSteps": {
     "command": "node --test extract/readers/github/logs/workflow.test.ts",
-    "expectedResult": "One exact attempt archive supplies a named four-second cargo build step, sequential and piped command facts for a compound step, and a skipped step with unknown timing. The evidence contains neither the synthetic environment value nor the secret CLI argument. Replay makes no second archive request."
+    "expectedResult": "One exact attempt archive supplies a named four-second cargo build step from an individual archive entry, sequential and piped command facts from a combined job log, and a skipped step with unknown timing. The evidence contains neither the synthetic environment value nor the secret CLI argument. Replay makes no second archive request."
   }
 }

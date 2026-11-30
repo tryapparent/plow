@@ -1,5 +1,5 @@
 import { bashSyntax } from "../../syntax.ts";
-import { archiveSteps, shellBlock } from "./logs/archive.ts";
+import { archiveSteps, jobShellBlocks, shellBlock } from "./logs/archive.ts";
 import { clock, count, id, object, rows, seconds, SourceError, text, u32 } from "./http.ts";
 import type { Reply, Row } from "./http.ts";
 
@@ -14,6 +14,7 @@ type Bounds = { lo: number; hi: number };
 type Link = { $: "Link"; number: string; base: string };
 export type StepPolicy = {
   retry_log(status: number, invalid: boolean): boolean;
+  matches_header(start: number, end: number, at: number, exact: boolean): boolean;
   step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
     conclusion: string, start: number, end: number, log: string, script: string): Projection;
   detailed_step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
@@ -154,6 +155,21 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     inconsistent: terminal && !jobsTerminal, logsPending: detail.pending };
 }
 
+function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
+  const matched = new Map<number, ReturnType<typeof shellBlock> | null>();
+  const steps = job.steps.filter(row => text(row.conclusion) !== "skipped" && u32(row.number) > 0);
+  for (const block of jobShellBlocks(raw)) {
+    const matches = steps.filter(row => policy.matches_header(
+      clock(row.started_at), clock(row.completed_at), block.timestamp, text(row.name) === block.name));
+    const exact = matches.filter(row => text(row.name) === block.name);
+    const eligible = exact.length ? exact : matches;
+    if (eligible.length !== 1) continue;
+    const number = u32(eligible[0].number);
+    matched.set(number, matched.has(number) ? null : block);
+  }
+  return matched;
+}
+
 async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>, detailed: boolean) {
   if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
   let entries: ReturnType<typeof archiveSteps> | undefined;
@@ -174,9 +190,25 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
   const policy = await loadSteps();
   if (failure && policy.retry_log(failure.status, failure.invalid)) return { records: [], pending: true };
   const names = new Map<string, number>();
-  for (const job of jobs) names.set(job.name, (names.get(job.name) ?? 0) + 1);
+  const combinedNames = new Map<string, number>();
+  for (const job of jobs) {
+    names.set(job.name, (names.get(job.name) ?? 0) + 1);
+    const name = job.name.replaceAll("/", "_");
+    combinedNames.set(name, (combinedNames.get(name) ?? 0) + 1);
+  }
   const result: Projected[] = [];
   for (const job of jobs) {
+    const name = job.name.replaceAll("/", "_");
+    const combined = combinedNames.get(name) === 1 ? entries?.get(name) : null;
+    let matched: ReturnType<typeof combinedJobMatches> | undefined;
+    let invalidJob = false;
+    if (combined && detailed) {
+      try {
+        matched = combinedJobMatches(job, combined.raw, policy);
+      } catch {
+        invalidJob = true;
+      }
+    }
     const numbers = new Set<number>();
     const repeated = new Set<number>();
     for (const row of job.steps) {
@@ -198,8 +230,13 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
         } catch {
           coverage = "invalid";
         }
-      } else if (entry === null) {
+      } else if (entry === null || matched?.get(number) === null || (detailed && combined === null)) {
         coverage = "ambiguous_or_bounded";
+      } else if (invalidJob) {
+        coverage = "invalid";
+      } else {
+        block = matched?.get(number) ?? undefined;
+        if (block) coverage = "available";
       }
       const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
         clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;
