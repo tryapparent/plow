@@ -1,7 +1,7 @@
 overview_query() {
-  local uid=$1 panel=$2 name=$3 snapshot=${4-63} category=${5:-} from=${6:-now-7d}
-  jq -ce --argjson panel "$panel" --arg snapshot "'$snapshot'" --arg category "'$category'" --arg from "$from" '
-    {from:$from,to:"now",queries:[.dashboard.panels[]|select(.id==$panel)|.targets[0]|
+  local uid=$1 panel=$2 name=$3 snapshot=${4-63} category=${5:-} from=${6:-now-7d} to=${7:-now}
+  jq -ce --argjson panel "$panel" --arg snapshot "'$snapshot'" --arg category "'$category'" --arg from "$from" --arg to "$to" '
+    {from:$from,to:$to,queries:[.dashboard.panels[]|select(.id==$panel)|.targets[0]|
     .rawSql |= (gsub("\\$\\{overview:sqlstring\\}"; $snapshot) | gsub("\\$\\{category:sqlstring\\}"; $category))]}
   ' "$job/$uid.json" > "$job/$name-request.json"
   api -H 'Content-Type: application/json' --data-binary @"$job/$name-request.json" "$origin/api/ds/query" > "$job/$name.json"
@@ -85,26 +85,30 @@ overview_query plow-overview 14 overview-command-breakdown | jq -e '
 ' > /dev/null
 overview_query plow-overview 14 overview-command-breakdown-before-ranking 56 |
   jq -e 'length == 0' > /dev/null
-overview_query plow-overview 13 overview-threads | jq -e '
-  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-unknown","fixture-b","fixture-missing"]
-  and .Thread == ["Fixture thread","Fixture thread","Fixture thread · Ongoing","Fixture thread without a phase · Status unknown","Fixture thread · Ongoing","Fixture thread missing a start · Timing unknown"]
-  and .Phase == ["admission","provider","provider",null,"waiting_for_approval",null]
-  and (.time[1] > .timeend[0]) and (.time[4] < .timeend[4])
-  and .time[3] == .timeend[3] and .time[5] == .timeend[5]
-  and .Minutes[0:4] == [5,11,7,null] and .Minutes[5] == null
-  and (.Minutes[4] > 0 and .Minutes[4] < 1)
-  and (.Share[1] + .Share[2] > 0.75 and .Share[1] + .Share[2] < 0.79)
-  and (.Share | map(select(. != null)) | add | . > 0.999999 and . < 1.000001)
-  and .Share[3] == null and .Share[5] == null
+sql -c "INSERT INTO plow_read.thread_critical_path VALUES
+  ('fixture-ended', 'unlabeled', $((critical_cutoff-60000)), $critical_cutoff)" > /dev/null
+overview_query plow-overview 13 overview-threads | jq -e --argjson cutoff "$critical_cutoff" '
+  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-b","fixture-a","fixture-b","fixture-unknown","fixture-missing"]
+  and .Thread[0:6] == [range(6) | "Fixture thread"]
+  and (.Thread[6] | endswith("Status unknown"))
+  and (.Thread[7] | endswith("No path data"))
+  and (.Classification[0:4] == ["Agent run","Rust test","Agent run","Rust build"]
+    or .Classification[0:4] == ["model_call","human_wait","model_call","command_execution"])
+  and .Classification[4:] == ["unlabeled","unlabeled",null,null]
+  and .Minutes == [2,2,1,1,1,2,null,null]
+  and .time[0] == ($cutoff - 360000) and .timeend[5] == $cutoff
+  and .time[6:] == .timeend[6:]
 ' > /dev/null
-clip_start=$(jq -er '.results.A.frames[0].data.values[0][1] + 60000' "$job/overview-threads.json")
-overview_query plow-overview 13 overview-threads-clipped 63 "" "$clip_start" |
-  jq -e '
-    .Phase == ["provider","provider",null,"waiting_for_approval",null]
-    and (.Minutes[0] > 9.99 and .Minutes[0] < 10.01)
-    and .Minutes[1:3] == [7,null]
-    and (.Share | map(select(. != null)) | add | . > 0.999999 and . < 1.000001)
+overview_query plow-overview 13 overview-threads-clipped 63 "" "$((critical_cutoff-210000))" "$((critical_cutoff-90000))" |
+  jq -e --argjson cutoff "$critical_cutoff" '
+    .["Thread key"] == ["fixture-a","fixture-b","fixture-b","fixture-a","fixture-b"]
+    and .Minutes == [1.5,0.5,1,0.5,0.5]
+    and .time[0:2] == [($cutoff-210000),($cutoff-210000)]
+    and .timeend[3:5] == [($cutoff-90000),($cutoff-90000)]
   ' > /dev/null
+overview_query plow-overview 13 overview-threads-empty 63 "" "$((critical_cutoff-480000))" "$((critical_cutoff-360000))" |
+  jq -e 'length == 0' > /dev/null
+sql -c "DELETE FROM plow_read.thread_critical_path WHERE thread_key = 'fixture-ended'" > /dev/null
 overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
   .Operation == ["Command execution","verify · Job execution","Tool call","Provider run","verify · Job queue","Unmeasured operation"]
   and .Runtime == [2880000,2160000,900000,720000,420000,null] and .Intervals == [6,2,3,3,2,1]
@@ -126,11 +130,6 @@ overview_query plow-runtime-breakdown 15 overview-command-classes-ci 63 4349 | j
 overview_query plow-runtime-breakdown 14 overview-category 63 4349 | jq -e '.Path == ["verify · Job execution","verify · Job queue"] and .Runtime == [36,7]' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-excluded-category 63 4f7574736964652072756e73 |
   jq -e 'length == 0' > /dev/null
-jq -e --slurpfile observations "$job/overview-observations.json" '
-  .results.A.frames[0].data.values[1][4] as $end |
-  $observations[0].results.A.frames[0].data.values as $columns |
-  $columns[2][$columns[1] | index("waiting_for_approval")] == $end
-' "$job/overview-threads.json" > /dev/null
 overview_query plow-overview 10 overview-stale 61 | jq -e '.cutoff | length == 1 and all(endswith(" UTC · Stale"))' > /dev/null
 printf 'Grafana Viewer frames matched prepared overview snapshots, pinned links and unmeasured states.\n'
 overview_query plow-runtime-breakdown 14 overview-command-zoom 63 436f6d6d616e6420657865637574696f6e |
