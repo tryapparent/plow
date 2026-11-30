@@ -80,11 +80,10 @@ if [[ $mode != --github-only ]]; then
 fi
 umask 077
 if [[ $github == true ]]; then
-  : "${PLOW_BEND_BUNDLE:?Set a verified compiler bundle path}"
   : "${PLOW_GITHUB_CREDENTIAL_DIR:?Set the private GitHub credential directory}"
-  if [[ $PLOW_LGTM_WORKDIR != /* || $PLOW_BEND_BUNDLE != /* || ! -f $PLOW_BEND_BUNDLE/main.ts ||
+  if [[ $PLOW_LGTM_WORKDIR != /* ||
         $PLOW_GITHUB_CREDENTIAL_DIR != /* || ! -d $PLOW_GITHUB_CREDENTIAL_DIR ]]; then
-    printf '%s\n' 'Use absolute paths to the runtime, verified compiler bundle and private GitHub credential directory.' >&2
+    printf '%s\n' 'Use absolute paths to the runtime and private GitHub credential directory.' >&2
     exit 2
   fi
   case "${PLOW_GITHUB_CREDENTIAL_LAYOUT:-legacy}" in
@@ -104,7 +103,7 @@ fi
 if [[ $mode == --github-only ]]; then
   export PLOW_LGTM_RESTART=unless-stopped
   "${compose[@]}" config --quiet
-  "${compose[@]}" up -d --no-deps --wait --wait-timeout 120 github-collector
+  "${compose[@]}" up -d --build --no-deps --wait --wait-timeout 120 github-collector
   exit
 fi
 : "${PLOW_TAILNET_VIEWER:?Set the allowed Tailscale login}"
