@@ -1,11 +1,9 @@
 import Base
 import ./activity-spans.bend as S
 import ./activity-ci.bend as CI
-import ./thread-trace.bend as Trace
 import ./thread-lifecycle.bend as Life
 import ./runtime/json.bend as W
 import ./runtime/pair.bend as P
-import ./runtime/transform-v1.bend as V
 
 type Receipt is Data:
   Missing{}
@@ -108,7 +106,7 @@ type Indexed is Data:
   Indexed{rows: List<&2, S.Evidence>, conflicts: Nat, lifecycleDisputed: Bool, ciDisputed: Bool, ownershipDisputed: Bool}
 
 def lifecycle_kind(+kind: String) -> Bool:
-  Bool.or(String.eq(kind,"run"),Life.trigger_kind(kind))
+  Bool.or(String.eq(kind,"run"),Bool.or(Life.trigger_kind(kind),String.eq(kind,"t3_pr_watch_result")))
 
 def ci_kind(kind: String) -> Bool:
   match kind:
@@ -195,52 +193,3 @@ def clock_gaps(runs: List<&2, S.Evidence>, +lo: Nat, +hi: Nat) -> Nat:
       +unknown = Bool.or(Bool.not(S.valid(r,s)),Bool.not(S.valid(s,e)))
       +in_window = Bool.and(Nat.is_ge(stamp,lo),Nat.is_lt(stamp,hi))
       Nat.add(Bool.pick(Nat,Bool.and(unknown,in_window),1n,0n),clock_gaps(rest,lo,hi))
-
-def prepare_trace_rows(indexed: Indexed, disputed_attempts: List<&2,S.Evidence>,
-    partial: Bool, t3_partial: Bool, +ci_partial: Bool) -> Trace.PreparedRows:
-  match indexed:
-    case Indexed{+rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed}:
-      +incomplete = Bool.or(partial,Nat.is_gt(conflicts,0n))
-      +ci_gap = Bool.or(ci_partial,ci_disputed)
-      +ownership_gap = Bool.or(ci_partial,ownership_disputed)
-      +t3_gap = Bool.or(t3_partial,lifecycle_disputed)
-      +attempts = classifiers(rows,"github_actions_attempt")
-      +links = S.concat(~S.Evidence,[classifiers(rows,"t3_ci_link"),classifiers(rows,"t3_pr_link")])
-      +ci_rows = S.concat(~S.Evidence,[attempts,classifiers(rows,"github_actions_job"),classifiers(rows,"github_actions_step")])
-      +witnesses = S.concat(~S.Evidence,[attempts,disputed_attempts])
-      +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.join(ci_rows,links,witnesses))
-      +runs = classifiers(rows,"run")
-      +triggers = Life.trigger_rows(rows,[])
-      +gaps = Life.intervals(runs,triggers,t3_gap)
-      +local = S.concat(~S.Evidence,[runs,classifiers(rows,"operation"),triggers,gaps])
-      Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,ci]),incomplete,ci_gap}
-
-def prepare_local(table: Map<&2,Receipt>, partial: Bool,
-    t3_partial: Bool, ci_partial: Bool) -> Trace.PreparedRows:
-  +receipts = Map.values(&2,Receipt,table)
-  +indexed = selected(receipts,[],0n,False{},False{},False{})
-  prepare_trace_rows(indexed,witnesses(receipts,[]),partial,t3_partial,ci_partial)
-
-type TraceState is Data:
-  TraceState{from: Nat, to: Nat, observed: Nat, receipts: Map<&2,Receipt>, codex: V.Input,
-    partial: Bool, t3Partial: Bool, ciPartial: Bool}
-
-def trace_start(from: Nat, to: Nat, observed: Nat) -> TraceState:
-  TraceState{from,to,observed,Map.new(&2,Receipt),Trace.empty_codex(),False{},False{},False{}}
-
-def trace_accept(state: TraceState, records: List<&2,S.Evidence>, native: List<&2,W.InputRow>,
-    partial: Bool, t3_partial: Bool, ci_partial: Bool) -> TraceState:
-  match state:
-    case TraceState{+from,+to,+observed,receipts,codex,prior,prior_t3,prior_ci}:
-      local calls = index(records,to,observed,receipts) V.index_rows(native,from,to,codex)
-      TraceState{from,to,observed,local,calls,Bool.or(prior,partial),Bool.or(prior_t3,t3_partial),Bool.or(prior_ci,ci_partial)}
-
-def trace_finish(state: TraceState) -> Trace.Publication:
-  match state:
-    case TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial}:
-      local calls = prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
-      Trace.publication(local,calls,from,to)
-
-def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, to: Nat, observed: Nat,
-    partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:
-  trace_finish(trace_accept(trace_start(from,to,observed),records,native,partial,t3_partial,ci_partial))

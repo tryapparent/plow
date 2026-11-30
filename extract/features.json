@@ -54,7 +54,7 @@
       "id": "thread-trace-evidence",
       "name": "Bounded thread trace evidence",
       "entryPoint": "Run the scheduled Thread Details publication.",
-      "expectedResult": "T3 activity, reviewed command inputs, human, notification, scheduled-task and agent-handoff triggers, CI links, GitHub Actions intervals and Codex receipts reach Transform in UTC-hour batches with separate scan budgets and coverage.",
+      "expectedResult": "T3 activity, reviewed command inputs, human, notification, scheduled-task and agent-handoff triggers, CI links, GitHub Actions intervals and Codex receipts reach Transform in UTC-hour batches with separate scan budgets and coverage. Retained T3 PR-watch check results preserve the exact repository, PR, head and resumed run without importing message prose.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

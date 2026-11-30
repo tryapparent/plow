@@ -66,18 +66,18 @@ def label(found: Map<&2,P.TextClaim> & P.TextClaim, partial: Bool) -> Gap:
     case _ False{}: Gap{"Between runs · trigger unknown",""}
     case _ True{}: Gap{"",""}
 
-def append(gap: Gap, source: String, id: String, thread: String, +req: Nat,
+def append(gap: Gap, source: String, id: String, thread: String, run: String, +req: Nat,
     prior: Nat, valid: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match gap:
     case Gap{+name,activity}:
       Bool.pick(List<&2,S.Evidence>,Bool.and(valid,W.named(name)),
-        S.Evidence{source,"t3_inter_run",id,thread,"",activity,name,"",req,0n,0n,0n,prior,req,"","","","","",S.no_tool_evidence()} <> out,out)
+        S.Evidence{source,"t3_inter_run",id,thread,run,activity,name,"",req,0n,0n,0n,prior,req,"","","","","",S.no_tool_evidence()} <> out,out)
 
 def collect(rows: List<&2,S.Evidence>, +events: Map<&2,P.TextClaim>, +owner: String, +busy_until: Nat, +open: Bool,
     +partial: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
     case []: out
-    case S.Evidence{source,_,id,+thread,run,_,_,status,_,_,_,+req,start,+end,_,_,_,_,_,_} <> rest:
+    case S.Evidence{source,_,id,+thread,+run,_,_,status,_,_,_,+req,start,+end,_,_,_,_,_,_} <> rest:
       +same = String.eq(owner,thread)
       +prior = Bool.pick(Nat,same,busy_until,0n)
       +still_open = Bool.and(same,open)
@@ -85,7 +85,7 @@ def collect(rows: List<&2,S.Evidence>, +events: Map<&2,P.TextClaim>, +owner: Str
       +can_place = Bool.and(Nat.is_gt(prior,0n),Nat.is_lt(prior,req))
       +key = trigger_key(thread,run,req)
       +name = label(Map.get(P.TextClaim,P.Absent{},events,key),Bool.or(partial,still_open))
-      +next = append(name,source,id,thread,req,prior,can_place,out)
+      +next = append(name,source,id,thread,run,req,prior,can_place,out)
       +uncertain = Bool.and(Bool.not(clocked),Nat.is_gt(Nat.max(req,start),0n))
       +tail = Bool.pick(Nat,clocked,Nat.max(prior,end),prior)
       collect(rest,events,thread,tail,Bool.or(still_open,uncertain),partial,next)

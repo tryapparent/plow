@@ -8,6 +8,11 @@
   ],
   "recipes": [
     {
+      "name": "Verified CI waits in the thread trace",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh",
+      "expectedResult": "A PR watch with a confirmed check result appears once as Waiting for CI. A GitHub job for the matching head remains nested even when the attempt has no completion clock. Another head cannot nest under the wait. The sum of CI intervals equals the elapsed watch interval."
+    },
+    {
       "name": "Transform policy and runtime ranking",
       "command": "bash transform/enablement/verify.sh",
       "requires": [

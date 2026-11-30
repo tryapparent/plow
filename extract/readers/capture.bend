@@ -1,5 +1,6 @@
 import Base
 import ./project.bend as P
+import ./github/evidence.bend as GitHub
 import ./t3/policy/turn.bend as T
 import ./t3/policy/history.bend as H
 import ./t3/policy/thread.bend as Thread
@@ -222,6 +223,26 @@ def pr_link(+scope: String,+thread: String,host: String,+repo: String,+number: S
   row : J.Val = J.Obj{[str("kind","t3_pr_link"),str("eventId",key),str("threadId",fresh_identity(scope,thread)),
     str("repository",String.to_lower(repo)),str("prNumber",number),ms(at),num("revisionMs",at),num("observedMs",value(observed))]}
   Bool.pick(String,Bool.and(valid,Bool.and(repo_chars(repo),Bool.and(Nat.is_gt(value(number),0n),Nat.is_gt(at,0n)))),P.render(row),"")
+
+def pr_watch(+scope: String,+thread: String,+id: String,owner: String,+run: String,run_owner: String,
+    message_ref: String,requested: String,created: String,watch: String,kind: String,host: String,
+    +repo: String,+number: String,+head: String,+outcome: String,+summary: String,observed: String) -> String:
+  +at = value(created)
+  +registered = value(watch)
+  +checks = Bool.or(
+    Bool.and(String.eq(outcome,"completed"),String.eq(summary,String.concat(["#",number,": checks passed"]))),
+    Bool.and(String.eq(outcome,"failed"),String.eq(summary,String.concat(["#",number,": checks failed"]))))
+  +identity = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(H.stock_id(id),H.stock_id(run)))
+  +bound = Bool.and(Bool.and(String.eq(thread,owner),String.eq(thread,run_owner)),
+    Bool.and(String.eq(id,message_ref),String.starts_with(id,"message:pr-watch:")))
+  +clocks = Bool.and(Bool.and(Nat.is_gt(registered,0n),Nat.is_le(registered,at)),Nat.is_eq(at,value(requested)))
+  +target = Bool.and(Bool.and(String.eq(host,"github.com"),String.eq(kind,"monitor")),
+    Bool.and(GitHub.valid_repo(String.to_lower(repo)),Bool.and(GitHub.identifier(number),GitHub.sha(head))))
+  row : J.Val = J.Obj{[str("kind","t3_pr_watch_result"),str("eventId",fresh_identity(scope,id)),
+    str("threadKey",fresh_identity(scope,thread)),str("t3RunId",run),str("repository",String.to_lower(repo)),
+    str("prNumber",number),str("headSha",head),ms(at),num("startedMs",at),num("createdMs",registered),
+    num("revisionMs",at),num("observedMs",value(observed))]}
+  Bool.pick(String,Bool.and(Bool.and(identity,bound),Bool.and(clocks,Bool.and(target,checks))),P.render(row),"")
 
 def poll_priority(updated: Nat, +retry: Nat, +now: Nat) -> Nat:
   Bool.pick(Nat,Nat.is_gt(retry,0n),Nat.sub(now,retry),Nat.add(now,updated))

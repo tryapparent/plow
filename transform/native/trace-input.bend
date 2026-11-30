@@ -2,7 +2,7 @@ import Base
 import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as Json
 import ./input.bend as Input
-import ../activity.bend as A
+import ../critical-path/publication.bend as A
 import ../activity-spans.bend as S
 import ../runtime/json.bend as W
 import ../thread-trace.bend as T
@@ -36,6 +36,7 @@ def kind(source: String, label: String) -> String:
     case "t3_history" "t3_notification": "t3_notification"
     case "t3_history" "t3_scheduled_trigger": "t3_scheduled_trigger"
     case "t3_history" "t3_agent_handoff": "t3_agent_handoff"
+    case "t3_history" "t3_pr_watch_result": "t3_pr_watch_result"
     case "github_history" "github_actions_attempt": "github_actions_attempt"
     case "github_history" "github_actions_job": "github_actions_job"
     case "github_history" "github_actions_step": "github_actions_step"

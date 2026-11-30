@@ -147,6 +147,7 @@ SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
            AND end_ms > $((start+11000)) AND start_ms < $((start+27000))
          GROUP BY classification ORDER BY classification") == $'command_execution|31000\nunlabeled|1000' ]]
 source dashboard/enablement/thread-trace/path-proof.sh
+source dashboard/enablement/thread-trace/ci-wait.sh
 compose stop loki
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"

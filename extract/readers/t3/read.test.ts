@@ -1,3 +1,4 @@
+import { assertWatchResults, watchMessages } from "../../enablement/fixtures/pr-watch.ts";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
@@ -83,6 +84,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
       projection: { thread: { id, updatedAt: end ?? start, title: "private fixture title" },
         providerThreads: more ? [] : [{ id: "provider-ref", appThreadId: id, driver: "codex",
           nativeThreadRef: { driver: "codex", strength: "strong", nativeId: nativeSession } }],
+        messages: id === "thread-active" ? watchMessages(id, start, old) : [],
         turnItems: id === "thread-active" ? [
           { ...item(id, id + "-run").item, completedAt: activeItemEnd, input: activeItemInput },
           ...triggerItems(id, now),
@@ -94,7 +96,7 @@ test("T3 live head and durable opaque backfill advance independently", async () 
           nativeTurnRef: { nativeId: nativeTurn, driver: "codex", strength: "strong" },
           payload: "private turn payload" }],
         runs: [{ id: id + "-run", threadId: id, providerThreadId: "provider-ref",
-          activeAttemptId: "attempt", requestedAt: start, startedAt: start, completedAt: end, status: end ? "completed" : "running" }] } });
+          userMessageId: "message:pr-watch:fixture", activeAttemptId: "attempt", requestedAt: start, startedAt: start, completedAt: end, status: end ? "completed" : "running" }] } });
   });
   server.on("upgrade", (request, socket) => {
     const accept = createHash("sha1").update(request.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
@@ -194,6 +196,8 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.ok(output.includes('"sessionId":"' + nativeSession + '"'));
     const rows = output.trim().split("\n").map(line => JSON.parse(line));
     assertTriggers(rows, now);
+    assertWatchResults(rows, now, old);
+    assert.doesNotMatch(output, /private trigger input/);
     const runs = rows.filter(row => row.kind === "t3_activity_run");
     const traceLinks = new Set(runs.filter(row => row.run.codexTurnId).map(row => row.run.id + ":" + row.run.codexTurnId));
     assert.deepEqual([...traceLinks], ["thread-active-run:" + nativeTurn]);

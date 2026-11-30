@@ -28,7 +28,7 @@ function evidence(source: string, value: unknown, syntax?: unknown) {
   const kind = field(row.kind);
   const kinds: Record<string, string[]> = {
     t3_history: ["t3_activity_run", "operation", "t3_ci_link", "t3_pr_link", "t3_human_input", "t3_notification",
-      "t3_scheduled_trigger", "t3_agent_handoff"],
+      "t3_scheduled_trigger", "t3_agent_handoff", "t3_pr_watch_result"],
     github_history: ["github_actions_attempt", "github_actions_job", "github_actions_step"],
   };
   return {
@@ -109,7 +109,7 @@ async function compile(directory: string, mode: CompileMode) {
   const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
   switch (mode) {
     case "--compile-thread-trace":
-      return buildPolicies(directory, [[new URL("../activity.bend", import.meta.url), "thread-trace.mjs"]]);
+      return buildPolicies(directory, [[new URL("../critical-path/publication.bend", import.meta.url), "thread-trace.mjs"]]);
     case "--compile-overview":
       return buildPolicies(directory, [[new URL("../overview/overview-v1.bend", import.meta.url), "overview-v1.mjs"]]);
     case "--compile-pr-cycle-time":
