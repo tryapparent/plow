@@ -13,7 +13,7 @@ const observationSelection = '{plow_source="' + threadObservations + '"}';
 const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
 const activitySelection = '{plow_source="t3_history"} | json overview_kind="kind" | overview_kind=~"t3_activity_run|operation" or __error__!=""';
 const ciJobSelection = '{plow_source="github_history"} | json overview_kind="kind" | overview_kind="github_actions_job" or __error__!=""';
-const traceActivitySelection = '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff" or __error__!=""';
+const traceActivitySelection = '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff|t3_pr_watch_result" or __error__!=""';
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const overviewPageLimit = 512;

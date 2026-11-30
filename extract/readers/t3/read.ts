@@ -7,6 +7,7 @@ import { archived, bindings, list, missing, ms, object, read, repair, source, so
   type Binding, type HistoryPolicy } from "./history.ts";
 import { stageThreadObservations, type ThreadObservationPolicy } from "./observations.ts";
 import { historyReceipts } from "./receipts.ts";
+import { watchResults } from "./pr-watch.ts";
 import { inspectionFacts, shellFacts } from "../../harness/codex/input.ts";
 import { bashCommand } from "../../shell.ts";
 import { codexPolicy } from "../../harness/codex/read.ts";
@@ -35,6 +36,7 @@ type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & Threa
   run_trigger(...fields: string[]): string;
   operation(...fields: string[]): string;
   pr_link(...fields: string[]): string;
+  pr_watch(...fields: string[]): string;
   page(previous: string, next: string, more: boolean): boolean;
 };
 
@@ -63,6 +65,7 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
     const projection = object(input.projection);
     const head = object(projection.thread);
     if (head.id !== thread) throw Error("incomplete_projection");
+    lines.push(...watchResults(policy, scope, thread, projection, observed));
     const refs = bindings(projection);
     const runs = array(projection.runs, 4096);
     const trace = policy.trace_data(JSON.stringify(projection.attempts ?? null), JSON.stringify(projection.providerTurns ?? null));
@@ -109,7 +112,7 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
 }
 
 type T3Mark = { revision: number; cursor: string; oldest: number; uncertain: boolean; previous: string[]; retry?: number;
-  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true | 2 };
+  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true | 2; watchProjection?: true };
 
 type State = { last: number; lastRead?: number; oldest: number; count: number; marks: Record<string, T3Mark> };
 
@@ -163,7 +166,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
       for (const stamp of targets.values()) newest = Math.max(newest, stamp);
       if (!reason) eligible = targets.size;
       const needsTriggers = (mark: T3Mark | undefined, updated: number) =>
-        backfill && mark?.triggerProjection !== 2 && updated >= observed - 8 * 86_400_000;
+        backfill && (mark?.triggerProjection !== 2 || mark?.watchProjection !== true) && updated >= observed - 8 * 86_400_000;
       const pending = [];
       for (const [id, updated] of targets) {
         const mark = state.marks[id];
@@ -175,7 +178,15 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
         const revision = targets.get(thread)!;
         const cursor = backfill && !needsTriggers(old, revision) ? old?.cursor ?? "" : "";
         try {
-          const result = page(policy, commandPolicy, inspection, match, scope, thread, await read(origin, token, thread, cursor), cursor, observed);
+          const input = await read(origin, token, thread, cursor);
+          const result = page(policy, commandPolicy, inspection, match, scope, thread, input, cursor, observed);
+          if (backfill && !cursor && old?.watchProjection !== true && input.hasMoreHistory === true && revision >= observed - 2 * 86_400_000) {
+            const head = object(object(input.projection).thread);
+            if (array(head.pullRequests ?? [], 100).length) {
+              const retained = await read(origin, token, thread, null).catch(() => null);
+              if (retained) result.lines.push(...watchResults(policy, scope, thread, object(retained.projection), observed));
+            }
+          }
           if (cursor && result.next && old?.previous.includes(result.next)) throw Error("incomplete_projection");
           if (cursor && result.next && (old?.previous.length ?? 0) >= 10_000) throw Error("bounded_inventory");
           const headRuns = cursor ? old?.headRuns : result.runRefs;
@@ -187,7 +198,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           const written = receipts.stage(lane, result.lines);
           const oldest = old?.oldest && result.oldest ? Math.min(old.oldest, result.oldest) : old?.oldest || result.oldest;
           state.marks[thread] = {
-            revision: cursor && old ? old.revision : revision, triggerProjection: 2,
+            revision: cursor && old ? old.revision : revision, triggerProjection: 2, watchProjection: true,
             cursor: backfill ? result.next : "",
             oldest, uncertain: policy.run_history_gap(!!cursor, result.runHistoryGap),
             previous: result.next && backfill ? [...(cursor ? old!.previous : []), result.next] : [],
