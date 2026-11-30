@@ -462,11 +462,11 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Observed phases for threads active at the cutoff and threads whose status is unknown. Bands are clipped to the displayed time range. Ongoing bands stop at the last observation. A phase with unknown timing has no band.",
+      "description": "Classified critical-path intervals for threads active at the Overview cutoff and threads whose status is unknown. Bands use the same data as Delivery critical path and are clipped to the selected range. Threads without published intervals have no band.",
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "#6A934F",
+            "fixedColor": "#A3B395",
             "mode": "fixed"
           },
           "custom": {
@@ -484,45 +484,75 @@
           "mappings": [
             {
               "options": {
-                "admission": {
-                  "color": "#A3B395",
+                "model_call": {
+                  "color": "#6A934F",
                   "index": 0,
-                  "text": "Admission wait"
+                  "text": "Model call"
                 },
-                "provider": {
+                "Agent run": {
                   "color": "#6A934F",
                   "index": 1,
-                  "text": "Provider active"
+                  "text": "Agent run"
                 },
-                "waiting_for_approval": {
+                "human_wait": {
                   "color": "#D1C66B",
                   "index": 2,
-                  "text": "Waiting for approval"
+                  "text": "Waiting for human input"
                 },
-                "waiting_for_input": {
-                  "color": "#D1C66B",
+                "admission_wait": {
+                  "color": "#A3B395",
                   "index": 3,
-                  "text": "Waiting for input"
+                  "text": "Admission wait"
                 },
-                "background_working": {
-                  "color": "#69959a",
+                "notification_wait": {
+                  "color": "#A3B395",
                   "index": 4,
-                  "text": "Background work"
+                  "text": "Waiting for notification"
                 },
-                "background_monitoring": {
-                  "color": "#8391a0",
+                "command_execution": {
+                  "color": "#A3B395",
                   "index": 5,
-                  "text": "Background monitoring"
+                  "text": "Command execution"
                 },
-                "waiting": {
-                  "color": "#d6ae68",
+                "ci_queue": {
+                  "color": "#A3B395",
                   "index": 6,
-                  "text": "Waiting"
+                  "text": "CI queue"
                 },
-                "waiting_on_thread": {
+                "ci_execution": {
                   "color": "#A3B395",
                   "index": 7,
-                  "text": "Waiting on thread"
+                  "text": "CI execution"
+                },
+                "process_wait": {
+                  "color": "#A3B395",
+                  "index": 8,
+                  "text": "Waiting for process output"
+                },
+                "tool_call": {
+                  "color": "#A3B395",
+                  "index": 9,
+                  "text": "Tool call"
+                },
+                "Rust test": {
+                  "color": "#92A5D5",
+                  "index": 10,
+                  "text": "Rust test"
+                },
+                "JavaScript test": {
+                  "color": "#92A5D5",
+                  "index": 11,
+                  "text": "JavaScript test"
+                },
+                "Rust build": {
+                  "color": "#C685C6",
+                  "index": 12,
+                  "text": "Rust build"
+                },
+                "unlabeled": {
+                  "color": "#A3B395",
+                  "index": 13,
+                  "text": "Unlabeled"
                 }
               },
               "type": "value"
@@ -545,7 +575,7 @@
           "placement": "bottom",
           "showLegend": true
         },
-        "mergeValues": true,
+        "mergeValues": false,
         "rowHeight": 0.54,
         "showValue": "never",
         "tooltip": {
@@ -562,7 +592,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH phases AS (\n  SELECT t.thread_key, t.title, t.status, t.observed_at, p.phase, p.phase_index,\n         p.phase_start, p.phase_end, coalesce(p.phase_end, t.observed_at) AS observed_through,\n         bool_or(p.phase_start IS NULL) OVER thread AS missing_start,\n         bool_or(p.phase_start <= t.observed_at AND p.phase_end IS NULL) OVER thread AS ongoing\n  FROM plow_read.overview_active_threads t\n  LEFT JOIN plow_read.overview_thread_phases p\n    ON p.snapshot_id = t.snapshot_id AND p.thread_key = t.thread_key\n  WHERE t.snapshot_id = (${overview:sqlstring})::bigint\n  WINDOW thread AS (PARTITION BY t.thread_key)\n), visible AS (\n  SELECT *,\n         greatest(phase_start, $__timeFrom()) AS visible_start,\n         least(observed_through, $__timeTo()) AS visible_end\n  FROM phases\n  WHERE (phase_start <= observed_through AND observed_through >= $__timeFrom() AND phase_start <= $__timeTo())\n     OR (phase_start IS NULL AND observed_at BETWEEN $__timeFrom() AND $__timeTo())\n), bands AS (\nSELECT CASE WHEN phase_start IS NULL THEN observed_at ELSE visible_start END AS time,\n       CASE WHEN phase_start IS NULL THEN observed_at ELSE visible_end END AS timeend,\n       thread_key AS \"Thread key\", coalesce(nullif(title, ''), thread_key)\n       || CASE WHEN status = 'unknown' THEN ' · Status unknown'\n               WHEN missing_start THEN ' · Timing unknown'\n               WHEN ongoing THEN ' · Ongoing'\n               ELSE '' END AS \"Thread\",\n       CASE WHEN phase_start IS NOT NULL AND visible_start < visible_end THEN phase END AS \"Phase\",\n       CASE WHEN phase_start IS NOT NULL AND visible_start < visible_end AND phase IS NOT NULL\n            THEN extract(epoch FROM visible_end - visible_start)::double precision / 60 END AS \"Minutes\",\n       phase_index\nFROM visible\n)\nSELECT time, timeend, \"Thread key\", \"Thread\", \"Phase\", \"Minutes\",\n       \"Minutes\" / nullif(sum(\"Minutes\") OVER (), 0) AS \"Share\"\nFROM bands\nORDER BY time, \"Thread key\", phase_index",
+          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), bands AS (\n  SELECT t.thread_key, p.classification,\n         CASE WHEN p.thread_key IS NULL THEN t.observed_at ELSE to_timestamp(greatest(p.start_ms, lo) / 1000.0) END AS time,\n         CASE WHEN p.thread_key IS NULL THEN t.observed_at ELSE to_timestamp(least(p.end_ms, hi) / 1000.0) END AS timeend,\n         CASE WHEN p.thread_key IS NOT NULL THEN (least(p.end_ms, hi) - greatest(p.start_ms, lo))::double precision / 60000 END AS minutes,\n         coalesce(nullif(t.title, ''), t.thread_key)\n         || CASE WHEN t.status = 'unknown' THEN ' · Status unknown'\n                 WHEN p.thread_key IS NULL THEN ' · No path data' ELSE '' END AS title\n  FROM plow_read.overview_active_threads t\n  CROSS JOIN bounds\n  LEFT JOIN plow_read.thread_critical_path p ON p.thread_key = t.thread_key\n  WHERE t.snapshot_id = (${overview:sqlstring})::bigint AND lo < hi\n    AND ((p.end_ms > lo AND p.start_ms < hi)\n      OR (p.thread_key IS NULL AND t.observed_at >= to_timestamp(lo / 1000.0)\n          AND t.observed_at < to_timestamp(hi / 1000.0)))\n)\nSELECT time, timeend, thread_key AS \"Thread key\", title AS \"Thread\",\n       classification AS \"Classification\", minutes AS \"Minutes\"\nFROM bands\nORDER BY time, thread_key",
           "refId": "A"
         }
       ],
@@ -577,7 +607,7 @@
                 "timeend",
                 "Thread key",
                 "Thread",
-                "Phase"
+                "Classification"
               ]
             }
           }
