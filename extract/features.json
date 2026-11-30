@@ -5,7 +5,7 @@
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack, or use the standalone Compose github profile for GitHub.",
-      "expectedResult": "Source records appear in Loki with identities and available clocks. Codex requests retain validated tool names and reviewed command previews, including supported file-inspection pipelines inside multi-command exec calls, across session boundaries and oversized records within the collector limit. Codex and T3 attach matching private command fingerprints for each retained literal request and its recorded execution when their workers share command-match state. T3 live and backfill stage an unchanged history revision once per capture scope. GitHub health reports cumulative staged records per repository and lane through retries and restarts.",
+      "expectedResult": "Source records appear in Loki with identities and available clocks. Codex requests retain validated tool names and bounded literal shell inputs across programs and directories, including pipelines inside multi-command exec calls, across session boundaries and oversized records within the collector limit. Codex and T3 attach matching private command fingerprints for each retained literal request and its recorded execution when their workers share command-match state. T3 live and backfill stage an unchanged history revision once per capture scope. GitHub health reports cumulative staged records per repository and lane through retries and restarts.",
       "verification": "extract/enablement/verification.json"
     },
     {

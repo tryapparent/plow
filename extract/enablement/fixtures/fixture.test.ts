@@ -122,12 +122,12 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
       const multi = { ...event, payload: { ...event.payload, call_id: "fixture-multi",
         input: `await Promise.all([
           tools.exec_command({cmd:"nl -ba extract/fixture.txt | sed -n '1,2p'"}),
-          tools.exec_command({cmd:"cat extract/secret-PRIVATE_FIXTURE | head -n 2"})
+          tools.exec_command({cmd:"curl --header 'Authorization: Bearer PRIVATE_FIXTURE' https://example.invalid"})
         ]);` } };
       const result = { ...multi, timestamp: "2025-06-03T12:00:04.037Z",
         payload: { type: "custom_tool_call_output", call_id: "fixture-multi", output: "PRIVATE_FIXTURE" } };
       const single = { ...event, payload: { ...event.payload, call_id: "fixture-single",
-        input: `text(await tools.exec_command({cmd:"nl -ba extract/fixture.txt | sed -n '1,2p'"}));` } };
+        input: `text(await tools.exec_command({cmd:"cat README.md | head -n 2"}));` } };
       return [event, multi, result, single].map(row => JSON.stringify(row));
     }
     return JSON.stringify(event);
@@ -171,7 +171,7 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   const multiResult = projected.find(row => row.callId === "fixture-multi" && row.kind === "function_call_output");
   assert.equal(multiResult.timestampMs - multi.timestampMs, 37);
   const single = projected.find(row => row.callId === "fixture-single");
-  assert.equal(single.toolInput, "exec_command: nl -ba extract/fixture.txt | sed -n '1,2p'");
+  assert.equal(single.toolInput, "exec_command: cat README.md | head -n 2");
   assert.equal(new Set(projected.filter(row => row.eventId === firstRow.eventId).map(row => row.commandMatch)).size, 1);
   assert.ok(projected.filter(row => row.kind === "function_call_output").every(row => !row.toolName && !row.toolInput));
   assert.doesNotMatch(JSON.stringify(projected), /PRIVATE_FIXTURE/);
