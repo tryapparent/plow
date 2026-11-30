@@ -59,7 +59,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Trailing mean over 5% of the measured snapshots in the selected time range. Each snapshot averages the share across measured threads in the preceding 24 hours. The share divides provider run time outside observed tools by measured run and admission time.",
+      "description": "Estimated model call time as a share of measured run and admission time. Plow estimates model call time from run intervals outside observed tool activity. Each snapshot averages that share across measured threads in the preceding 24 hours. The line shows a trailing average over 5% of measured snapshots in the selected time range.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -69,10 +69,10 @@
           "custom": {
             "drawStyle": "line",
             "fillOpacity": 18,
-            "lineInterpolation": "linear",
+            "lineInterpolation": "smooth",
             "lineWidth": 2,
             "pointSize": 5,
-            "showPoints": "always",
+            "showPoints": "never",
             "spanNulls": false
           },
           "decimals": 0,
@@ -112,7 +112,7 @@
           "refId": "A"
         }
       ],
-      "title": "Provider run share",
+      "title": "Time spent on model calls (%)",
       "transformations": [
         {
           "id": "filterByValue",
@@ -133,6 +133,7 @@
         {
           "id": "calculateField",
           "options": {
+            "alias": "5% trailing average",
             "mode": "windowFunctions",
             "replaceFields": true,
             "window": {
