@@ -15,6 +15,14 @@ if [[ $mode == --push ]]; then exit 0; fi
 tar -xzf "$work/site.tar.gz" -C "$work"
 
 site="$work/public"
+field_hash=$(sha256sum "$site/assets/field.jpg")
+field_version=${field_hash:0:12}
+for page in "$site/index.html" "$site/brand/index.html"; do
+  if [[ $(<"$page") != *"/assets/field.jpg?v=$field_version\""* ]]; then
+    printf 'Expected field image version %s in %s\n' "$field_version" "$page" >&2
+    exit 1
+  fi
+done
 job=${work##*-}
 export PLOW_SITE_PORT=0
 compose() {
@@ -46,7 +54,7 @@ compare_route() {
 }
 
 compare_site() {
-  local origin=$1 file mime
+  local origin=$1 file mime route
   compare_route "$origin" / "$site/index.html" text/html
   compare_route "$origin" /brand/ "$site/brand/index.html" text/html
   compare_route "$origin" /brand/style.css "$site/brand/style.css" text/css
@@ -58,7 +66,11 @@ compare_site() {
       *.woff2) mime=font/woff2 ;;
       *) printf 'Unsupported site asset %s\n' "${file##*/}" >&2; return 1 ;;
     esac
-    compare_route "$origin" "/assets/${file##*/}" "$file" "$mime"
+    route="/assets/${file##*/}"
+    if [[ $route == /assets/field.jpg ]]; then
+      route+="?v=$field_version"
+    fi
+    compare_route "$origin" "$route" "$file" "$mime"
   done
 }
 
