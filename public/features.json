@@ -5,7 +5,7 @@
       "id": "landing-page",
       "name": "Plow landing page",
       "entryPoint": "Deploy with public/enablement/deploy/compose.yaml using public as the Compose project directory, then open the landing page.",
-      "expectedResult": "Read what Plow measures and explore the illustrated delivery-time example.",
+      "expectedResult": "Read what Plow measures, see The Long Field hero with a small plow team, and explore the illustrated delivery-time example.",
       "verification": "public/enablement/verify.sh"
     },
     {

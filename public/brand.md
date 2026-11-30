@@ -74,9 +74,14 @@ Keep the operation's category color on its tile. Use a **Failed** label with an 
 
 For a bounded evidence gap, draw an empty tile with a dashed Original Cream outline (`#FFF4DF`). Keep the interior transparent and place **? Evidence gap** outside the outline. When the clocks needed to place the gap are missing, show **Missing clocks** in the coverage note and leave the gap unplaced.
 
-## Art and composition
+## Artwork
 
-Start with **The Long Field**. Keep the horizon low, leave room for the headline in the sky, and let the darker cloud bank sit above the work. Follow with **Wet Iron**, close enough to see the blade turn the soil. Use **The Plowman’s Hands** as a supporting crop. The wide scene gives the page room to breathe. The close scenes show the work up close. Keep the product dashboard’s visual direction separate.
+**The Long Field** opens the page. Give the sky and fields most of the frame. Keep the horizon low and the plow team small enough that the landscape sets the scale. Leave a quiet cloud area for the headline. Use **Wet Iron** to show the blade turning soil and **The Plowman’s Hands** for a supporting close-up.
+
+- Study Friedrich’s low horizons, reflective water, and layers of atmosphere. Give the nearest forms more detail. Let the far field and clouds soften into the horizon.
+- Prove the brushwork in a small crop first. Use distinct marks for wheat and soil, with thinner, quieter paint in the sky. Keep the plowman, implement, and horse visually connected.
+- Let wheat gold lead when it suits the light. Grade existing colors locally, with Ink in the furrow and Original Cream where the light catches. Use the core palette as guidance and measure Golden Wheat independently when comparing grades.
+- Review the painting at full size and in the actual desktop and phone crops. Keep the working group readable and check text contrast over the art. Use the [Plow artwork skill](enablement/artwork/SKILL.md) for reference study, grading, and review.
 
 ## Stable page layout
 

@@ -26,6 +26,12 @@
       "command": "Open /brand/ and use the Data visualization link at desktop and narrow widths.",
       "requires": ["A browser and the candidate public site"],
       "verifies": "The dark dashboard example shows the five summary colors and seven subtype swatches with the names and hex values in public/brand.md. The Package tile retains its orchid fill and shows the Failed label in Original Cream with Ink text and outline and an inset Signal Red side rule. Check that the evidence gap has an empty interior and a dashed Original Cream outline, with its label outside. The labels fit within the card and the section link works by keyboard. The Percentile charts section shows the three Slate Blue hex values, the rule against point markers, and the background count bars with a separate axis."
+    },
+    {
+      "name": "The Long Field artwork",
+      "command": "Open / and /brand/#art on the candidate public site at 1440 px and 320 px.",
+      "requires": ["Candidate public site", "Web browser"],
+      "verifies": "Both pages use the same landscape asset. The landing hero shows the small plow team and readable cream copy against the sky. Tab to the delivery link and confirm visible keyboard focus. The Artwork section explains scale, brushwork, grading, and crop checks."
     }
   ]
 }
