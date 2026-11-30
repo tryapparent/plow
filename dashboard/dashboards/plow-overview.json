@@ -69,10 +69,10 @@
           "custom": {
             "drawStyle": "line",
             "fillOpacity": 18,
-            "lineInterpolation": "linear",
+            "lineInterpolation": "smooth",
             "lineWidth": 2,
             "pointSize": 5,
-            "showPoints": "always",
+            "showPoints": "never",
             "spanNulls": false
           },
           "decimals": 0,

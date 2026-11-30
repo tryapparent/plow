@@ -19,6 +19,8 @@ jq -e '
   and any(.dashboard.links[]; .title == "Runtime ranking")
   and any(.dashboard.panels[]; .type == "marcusolsson-treemap-panel")
   and any(.dashboard.panels[]; .id == 11 and (.transformations | map(.id)) == ["filterByValue","calculateField"]
+    and .fieldConfig.defaults.custom.lineInterpolation == "smooth"
+    and .fieldConfig.defaults.custom.showPoints == "never"
     and .transformations[0].options.filters[0].config.id == "isNotNull"
     and .transformations[0].options.filters[0].fieldName == "Provider run share"
     and .transformations[1].options == {mode:"windowFunctions",replaceFields:true,
