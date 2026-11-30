@@ -106,7 +106,7 @@
     {
       "name": "Synthetic delivery demo on loopback",
       "command": "bash dashboard/enablement/demo/verify.sh",
-      "evidence": "Start a clean Compose project and load all five provisioned dashboards as an anonymous Viewer. Verify the 95- and 15-minute CI queues, the 192- and 112-minute verified deliveries, the landed CI and publication clocks, and unknown access and elapsed time for the third delivery. Check that reapplying preserves all five dashboards and the loopback listener. Verify the seven daily PR samples, the 24-hour thread override, contributor sums, the identical ranking frames on Overview and Bottlenecks, and the prepared failure span. In the actual renderer at 1440×900 and 1024×768 in Plow and Dark, select a treemap tile and inspect its contributors, then open Export reports and inspect the failed publication span.",
+      "evidence": "Start a clean Compose project and load all five provisioned dashboards as an anonymous Viewer. Verify the 95- and 15-minute CI queues, the 192- and 112-minute verified deliveries, the landed CI and publication clocks, and unknown access and elapsed time for the third delivery. Check that reapplying preserves all five dashboards and the loopback listener. Verify the seven daily PR samples, the 24-hour thread override, contributor sums, an increasing model-call series, named command categories, the identical ranking frames on Overview and Bottlenecks, and the prepared failure span. In the actual renderer at 1440×900 and 1024×768 in Plow and Dark, select a treemap tile and inspect its contributors, then open Export reports and inspect the failed publication span.",
       "fixture": "dashboard/enablement/demo/README.md"
     }
   ]
