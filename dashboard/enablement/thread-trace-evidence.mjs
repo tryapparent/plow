@@ -116,6 +116,24 @@ codex.push(
   ...codexCall('critical-overlap', 20_000, 29_000, { toolName: 'exec_command', toolInput: 'cargo fmt' }, 'critical-a'),
   ...codexCall('critical-build-a', 22_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo build' }, 'critical-a'),
   ...codexCall('critical-build-b', 12_000, 29_000, { toolName: 'exec_command', toolInput: 'cargo build' }, 'critical-b'));
+const watchThread = 'fixture:watched-ci';
+const watchRun = (id, requested, started, completed) => ({
+  ...criticalThread(id, 'completed', requested, started, completed), threadKey: watchThread,
+});
+const watching = { ...trigger(4, 't3_notification', 80_000), threadKey: watchThread, eventId: 'watch-trigger',
+  t3RunId: 'watch-after' };
+t3.push(watchRun('watch-before', 1_000, 2_000, 30_000), watchRun('watch-after', 80_000, 81_000, 98_000),
+  watching, { ...watching, kind: 't3_pr_watch_result', eventId: 'watch-result',
+    createdMs: start + 20_000, repository: ci.repository, prNumber: '84', headSha: ci.headSha },
+  { ...t3.find(row => row.eventId === 'link'), eventId: 'watch-pr', threadId: watchThread, prNumber: '84' });
+github.push(
+  { ...attempt, eventId: 'watched-attempt', runId: '94', prNumber: '84', createdMs: start + 40_000,
+    executionStartedMs: start + 44_000, executionCompletedMs: null, timestampMs: start + 75_000 },
+  { ...job, eventId: 'watched-job', runId: '94', jobId: '940', createdMs: start + 45_000,
+    startedMs: start + 49_000, completedMs: start + 75_000, timestampMs: start + 75_000 },
+  { ...attempt, eventId: 'new-head-attempt', runId: '95', headSha: 'c'.repeat(40), prNumber: '84',
+    createdMs: start + 40_000, executionStartedMs: start + 44_000, executionCompletedMs: start + 85_000,
+    timestampMs: start + 85_000 });
 const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId: 'thread-title',
   threadKey: thread, title: 'Verify deploy workflow', observedMs: start + 105_000, timestampMs: start + 105_000, status: 'running',
   activeRunId: 'fixture-follow-up', activityRunStatus: 'running', activityRunStartedMs: start + 103_000 },
