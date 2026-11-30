@@ -3,7 +3,7 @@ import ./classify.bend as C
 import ./json.bend as W
 
 type CommandPart is Data:
-  CommandPart{input: String, program: String, category: String}
+  CommandPart{input: String, program: String, action: String, category: String}
 
 type CommandStage is Data:
   CommandStage{parts: List<&2,CommandPart>}
@@ -21,10 +21,10 @@ def flush(parts: List<&2,CommandPart>, stages: List<&2,CommandStage>) -> List<&2
 
 def checked_part(+input: String, command: C.LexicalCommand) -> Maybe<&2,CommandPart>:
   match command:
-    case C.LexicalCommand{+program,category}:
+    case C.LexicalCommand{+program,action,category}:
       +valid = Bool.and(Bool.and(W.named(input),W.named(program)),
         Bool.and(Nat.is_le(String.length(input),512n),Nat.is_le(String.length(program),64n)))
-      Bool.pick(Maybe<&2,CommandPart>,valid,Some{CommandPart{input,program,category}},None{})
+      Bool.pick(Maybe<&2,CommandPart>,valid,Some{CommandPart{input,program,action,category}},None{})
 
 def accepted(kind: String, node: W.Value, rest: List<&2,W.Value>, index: Nat) -> Maybe<&2,CommandPart>:
   match kind:

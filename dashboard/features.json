@@ -61,7 +61,7 @@
       "id": "thread-details",
       "name": "Thread details in Tempo",
       "entryPoint": "Open a thread from Overview or search for its title in the Thread Details picker.",
-      "expectedResult": "See Codex tool envelopes with their rollout request and result clocks, T3 lifecycle and inter-run waits, and linked GitHub Actions attempts, jobs and steps in the native Tempo waterfall. Open a Codex call for its available safe input. Zoomed views keep the parents of visible spans.",
+      "expectedResult": "See Codex tool envelopes with their rollout request and result clocks, T3 lifecycle and inter-run waits, and linked GitHub Actions attempts, jobs and named steps in the native Tempo waterfall. Supported compound CI scripts show estimated command children. Open a Codex call or CI span to inspect its available safe input, classification and timing evidence. Zoomed views keep the parents of visible spans.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

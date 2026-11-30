@@ -1,5 +1,12 @@
 FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2
 WORKDIR /opt/plow
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY extract/shell.ts extract/syntax.ts extract/
+COPY extract/readers/project.bend extract/readers/
+COPY extract/harness/codex/tool.bend extract/harness/codex/
+COPY transform/native/input.bend transform/native/
+COPY transform/runtime/classify.bend transform/runtime/json.bend transform/runtime/shell-plan.bend transform/runtime/
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 RUN node --input-type=module -e 'import { prepareCompiler } from "./platform/enablement/bend/compiler.ts"; await prepareCompiler("/opt/plow")'
 COPY extract/readers/github/attempts.ts extract/readers/github/cycle.ts extract/readers/github/http.ts \

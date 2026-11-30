@@ -8,7 +8,7 @@ type Syntax is Data:
   Syntax{group: String, commands: List<&2, Command>}
 
 type LexicalCommand is Data:
-  LexicalCommand{program: String, category: String}
+  LexicalCommand{program: String, action: String, category: String}
 
 def rust_category(action: String) -> String:
   match action:
@@ -95,7 +95,9 @@ def index_is(row: Wire.Value, field: String, index: Nat) -> Bool:
 def lexical_words(nodes: List<&2, Wire.Value>, +command: Nat, +name: Nat, +program: String, +words: List<&2, String>,
     +index: Nat) -> LexicalCommand:
   match nodes:
-    case []: LexicalCommand{program, category(program, action(program, List.reverse(&2, String, words)))}
+    case []:
+      +verb = action(program, List.reverse(&2, String, words))
+      LexicalCommand{program,verb,category(program,verb)}
     case +node <> rest:
       +node_type = Wire.field(node, "type")
       +parent_name = index_is(node, "parent", name)
@@ -115,7 +117,7 @@ def lexical_command(nodes: List<&2, Wire.Value>, +index: Nat) -> LexicalCommand:
 
 def lexical_category(command: LexicalCommand) -> String:
   match command:
-    case LexicalCommand{_, label}: label
+    case LexicalCommand{_, _, label}: label
 
 def single_category(nodes: List<&2, Wire.Value>, index: Nat) -> String:
   lexical_category(lexical_command(nodes,index))

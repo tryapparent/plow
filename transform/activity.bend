@@ -40,6 +40,7 @@ def agree(prior: Maybe<&2,S.Evidence>, next: S.Evidence) -> Maybe<&2,S.Evidence>
 def tool_input(row: S.Evidence) -> String:
   match row:
     case S.Evidence{"t3_history","operation",_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,input,_}: input
+    case S.Evidence{"github_history","github_actions_step",_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,input,_}: input
     case _: ""
 
 def fingerprint(row: S.Evidence) -> String:
