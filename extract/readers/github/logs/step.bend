@@ -116,3 +116,8 @@ def detailed_step(repo: String, run: String, attempt: U32, job: String, head: St
   +input = preview(J.parse(syntax))
   step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,log,
     [E.optional("stepName",safe_name(name,script,input)),E.optional("toolInput",input)],shell(script))
+
+def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
+  +ordered = E.ordered(start,end)
+  +opening = Bool.and(Nat.is_le(start,at),Nat.is_lt(at,Nat.add(start,1000n)))
+  Bool.and(ordered,Bool.and(opening,Bool.or(exact,Nat.is_lt(start,end))))
