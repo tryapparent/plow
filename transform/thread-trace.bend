@@ -70,6 +70,10 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       add(Link.Span{String.append("input:",id),"","Human input",source,id,status,s,s,"","","","","",""},lo,hi,tail)
     case "t3_notification":
       add(Link.Span{String.append("notification:",id),"","T3 notification",source,id,status,s,s,"","","","","",""},lo,hi,tail)
+    case "t3_scheduled_trigger":
+      add(Link.Span{String.append("schedule:",id),"","Scheduled request",source,id,status,s,s,"","","","","",""},lo,hi,tail)
+    case "t3_agent_handoff":
+      add(Link.Span{String.append("handoff:",id),"","Agent handoff",source,id,status,s,s,"","","","","",""},lo,hi,tail)
     case "t3_inter_run":
       add(Link.Span{String.append("gap:",id),"",group,source,id,status,s,e,"","","","","",session},lo,hi,tail)
     case "operation":

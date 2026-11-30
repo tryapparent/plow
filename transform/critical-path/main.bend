@@ -74,7 +74,8 @@ def push(found: Map<&2,List<&2,Child>> & Frame, pending: List<&2,Frame>, out: Li
 def next_step(eligible: Bool, child: Child, +parent: Frame, +rest: List<&2,Frame>,
     state: Map<&2,List<&2,Child>> & List<&2,Interval>) -> Walk:
   match eligible child parent state:
-    case True{} Child{id,+classification,+a,+b} Frame{children,+label,lo,hi} Tuple{table,out}:
+    case True{} Child{id,+classification,+a,end} Frame{children,+label,lo,+hi} Tuple{table,out}:
+      +b = Nat.min(end,hi)
       +named = Bool.pick(String,String.is_empty(classification),"unlabeled",classification)
       push(frame(Map.get(List<&2,Child>,[],table,id),named,a,b),Frame{children,label,lo,a} <> rest,section(label,b,hi,out))
     case _ _ _ Tuple{table,out}: Walk{table,parent <> rest,out}
@@ -84,8 +85,8 @@ def walk(fuel: Nat, state: Walk) -> List<&2,Interval>:
     case 0n Walk{_,_,out}: out
     case 1n+_ Walk{_,[],out}: out
     case 1n+remaining Walk{table,Frame{[],label,lo,hi} <> rest,out}: walk(remaining,Walk{table,rest,section(label,lo,hi,out)})
-    case 1n+remaining Walk{table,Frame{Child{id,classification,a,+b} <> children,label,lo,+hi} <> rest,out}:
-      walk(remaining,next_step(Nat.is_le(b,hi),Child{id,classification,a,b},Frame{children,label,lo,hi},rest,(table,out)))
+    case 1n+remaining Walk{table,Frame{Child{id,classification,+a,b} <> children,label,lo,+hi} <> rest,out}:
+      walk(remaining,next_step(Nat.is_lt(a,hi),Child{id,classification,a,b},Frame{children,label,lo,hi},rest,(table,out)))
 
 def indexed_intervals(value: Index, count: Nat) -> List<&2,Interval>:
   match value:

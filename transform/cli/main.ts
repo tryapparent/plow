@@ -27,7 +27,8 @@ function evidence(source: string, value: unknown, syntax?: unknown) {
   const run = object(row.run ?? {}, "run");
   const kind = field(row.kind);
   const kinds: Record<string, string[]> = {
-    t3_history: ["t3_activity_run", "operation", "t3_ci_link", "t3_pr_link", "t3_human_input", "t3_notification"],
+    t3_history: ["t3_activity_run", "operation", "t3_ci_link", "t3_pr_link", "t3_human_input", "t3_notification",
+      "t3_scheduled_trigger", "t3_agent_handoff"],
     github_history: ["github_actions_attempt", "github_actions_job", "github_actions_step"],
   };
   return {
