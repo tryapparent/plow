@@ -201,7 +201,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT day_utc AS time,\n       CASE WHEN p50_ms IS NOT NULL THEN (avg(p50_ms) OVER trailing)::double precision END AS \"p50\",\n       CASE WHEN p90_ms IS NOT NULL THEN (avg(p90_ms) OVER trailing)::double precision END AS \"p90\",\n       CASE WHEN p95_ms IS NOT NULL THEN (avg(p95_ms) OVER trailing)::double precision END AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nWINDOW trailing AS (\n  ORDER BY day_utc\n  RANGE BETWEEN ($__unixEpochTo() - $__unixEpochFrom()) * interval '0.1 second' PRECEDING AND CURRENT ROW\n)\nORDER BY time",
+          "rawSql": "SELECT day_utc AS time,\n       CASE WHEN p50_ms IS NOT NULL THEN (avg(p50_ms) OVER trailing_window)::double precision END AS \"p50\",\n       CASE WHEN p90_ms IS NOT NULL THEN (avg(p90_ms) OVER trailing_window)::double precision END AS \"p90\",\n       CASE WHEN p95_ms IS NOT NULL THEN (avg(p95_ms) OVER trailing_window)::double precision END AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nWINDOW trailing_window AS (\n  ORDER BY day_utc\n  RANGE BETWEEN ($__unixEpochTo() - $__unixEpochFrom()) * interval '0.1 second' PRECEDING AND CURRENT ROW\n)\nORDER BY time",
           "refId": "A"
         }
       ],
