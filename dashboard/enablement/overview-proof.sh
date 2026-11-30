@@ -100,30 +100,7 @@ overview_query plow-overview 14 overview-command-breakdown | jq -e '
 ' > /dev/null
 overview_query plow-overview 14 overview-command-breakdown-before-ranking 56 |
   jq -e 'length == 0' > /dev/null
-sql -c "INSERT INTO plow_read.thread_critical_path VALUES
-  ('fixture-ended', 'unlabeled', $((critical_cutoff-60000)), $critical_cutoff)" > /dev/null
-overview_query plow-overview 13 overview-threads | jq -e --argjson cutoff "$critical_cutoff" '
-  .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-b","fixture-a","fixture-b","fixture-unknown","fixture-missing"]
-  and .Thread[0:6] == [range(6) | "Fixture thread"]
-  and (.Thread[6] | endswith("Status unknown"))
-  and (.Thread[7] | endswith("No path data"))
-  and .Classification[0:4] == ["model_call","human_wait","model_call","command_execution"]
-  and .Classification[4:] == ["unlabeled","unlabeled",null,null]
-  and .Minutes == [2,2,1,1,1,2,null,null]
-  and .time[0] == ($cutoff - 360000) and .timeend[5] == $cutoff
-  and .time[6:] == .timeend[6:]
-' > /dev/null
-overview_query plow-overview 13 overview-threads-clipped 63 "" "$((critical_cutoff-210000))" "$((critical_cutoff-90000))" |
-  jq -e --argjson cutoff "$critical_cutoff" '
-    .["Thread key"] == ["fixture-a","fixture-b","fixture-b","fixture-a","fixture-b"]
-    and .Minutes == [1.5,0.5,1,0.5,0.5]
-    and .time[0:2] == [($cutoff-210000),($cutoff-210000)]
-    and .timeend[3:5] == [($cutoff-90000),($cutoff-90000)]
-  ' > /dev/null
-overview_query plow-overview 13 overview-threads-empty 63 "" "$((critical_cutoff-480000))" "$((critical_cutoff-360000))" |
-  jq -e 'length == 0' > /dev/null
-sql -c "DELETE FROM plow_read.thread_critical_path WHERE thread_key = 'fixture-ended'" > /dev/null
-source dashboard/enablement/overview/active-thread-grouping.sh
+source dashboard/enablement/overview/thread-activity.sh
 overview_query plow-runtime-breakdown 12 overview-breakdown | jq -e '
   .Operation == ["Command execution","verify · Job execution","Tool call","Provider run","verify · Job queue","Unmeasured operation"]
   and .Runtime == [2880000,2160000,900000,720000,420000,null] and .Intervals == [6,2,3,3,2,1]
