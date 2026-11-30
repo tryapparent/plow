@@ -114,16 +114,20 @@ def operation(+scope: String,+thread: String,+id: String,owner: String,visibilit
       ms(Bool.pick(Nat,Nat.is_gt(at,0n),at,Nat.max(1n,rev))),num("revisionMs",rev),num("observedMs",seen),num("startedMs",a),num("completedMs",b)]))}
   Bool.pick(String,eligible,P.render(row),"")
 
-def trigger_kind(kind: String, actor: String, origin: String) -> String:
-  match kind actor origin:
-    case "user_message" "user" "web": "t3_human_input"
-    case "user_message" "user" "mobile": "t3_human_input"
-    case "notification" _ _: "t3_notification"
-    case _ _ _: ""
+def trigger_kind(kind: String, actor: String, origin: String, scheduled: Bool, handoff: Bool) -> String:
+  match kind actor origin scheduled handoff:
+    case "user_message" _ _ True{} _: "t3_scheduled_trigger"
+    case "user_message" "agent" "mcp" _ True{}: "t3_agent_handoff"
+    case "user_message" "user" "web" _ _: "t3_human_input"
+    case "user_message" "user" "mobile" _ _: "t3_human_input"
+    case "notification" _ _ _ _: "t3_notification"
+    case _ _ _ _ _: ""
 
 def run_trigger(+scope: String,+thread: String,+id: String,owner: String,visibility: String,+run: String,
-    kind: String,actor: String,origin: String,started: String,updated: String,observed: String) -> String:
-  +label = trigger_kind(kind,actor,origin)
+    kind: String,actor: String,origin: String,scheduled_task: String,+sender: String,
+    started: String,updated: String,observed: String) -> String:
+  +handoff = Bool.and(H.stock_id(sender),Bool.not(String.eq(thread,sender)))
+  +label = trigger_kind(kind,actor,origin,H.stock_id(scheduled_task),handoff)
   +at = value(started)
   +local = Bool.and(String.eq(thread,owner),String.eq(visibility,"local"))
   +valid = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(H.stock_id(id),H.stock_id(run)))

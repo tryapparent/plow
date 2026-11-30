@@ -18,10 +18,13 @@ type Batch is Data:
 def key(+left: String,right: String) -> String:
   String.concat([Nat.show(String.length(left)),":",left,right])
 
+def receipt_kind(+kind: String) -> String:
+  Bool.pick(String,String.eq(kind,"t3_scheduled_trigger"),"t3_human_input",kind)
+
 def signature(item: S.Evidence) -> String:
   match item:
     case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,_,revision,a,b,c,repo,attempt,sha,job,_,_}:
-      String.concat([key(source,kind),key(id,thread),key(run,session),key(group,status),key(Nat.show(stamp),Nat.show(revision)),
+      String.concat([key(source,receipt_kind(kind)),key(id,thread),key(run,session),key(group,status),key(Nat.show(stamp),Nat.show(revision)),
         key(Nat.show(a),Nat.show(b)),key(Nat.show(c),repo),key(attempt,sha),job])
 
 def ownership_key(row: S.Evidence) -> String:
@@ -72,7 +75,7 @@ def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) 
           Bool.pick(Receipt,Nat.is_lt(at,revision),current(record),
             Bool.pick(Receipt,Nat.is_lt(revision,at),Current{previous,input,match_claim},
               Bool.pick(Receipt,String.eq(signature(previous),signature(record)),
-                Current{Bool.pick(S.Evidence,has_syntax(record),record,previous),
+                Current{Bool.pick(S.Evidence,Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")),record,previous),
                   P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))},
                 Conflict{revision,kind,ownership})))
 
@@ -86,7 +89,7 @@ def entity(item: S.Evidence) -> String:
       +action = Bool.or(String.eq(kind,"github_actions_job"),String.eq(kind,"github_actions_attempt"))
       +step = String.eq(kind,"github_actions_step")
       +job_key = key(repo,key(run,key(attempt,job)))
-      key(source,key(kind,Bool.pick(String,step,key(job_key,Nat.show(first)),Bool.pick(String,action,job_key,id))))
+      key(source,key(receipt_kind(kind),Bool.pick(String,step,key(job_key,Nat.show(first)),Bool.pick(String,action,job_key,id))))
 
 def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<&2, Receipt>) -> Map<&2, Receipt>:
   match items:
@@ -103,12 +106,8 @@ def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<
 type Indexed is Data:
   Indexed{rows: List<&2, S.Evidence>, conflicts: Nat, lifecycleDisputed: Bool, ciDisputed: Bool, ownershipDisputed: Bool}
 
-def lifecycle_kind(kind: String) -> Bool:
-  match kind:
-    case "run": True{}
-    case "t3_human_input": True{}
-    case "t3_notification": True{}
-    case _: False{}
+def lifecycle_kind(+kind: String) -> Bool:
+  Bool.or(String.eq(kind,"run"),Life.trigger_kind(kind))
 
 def ci_kind(kind: String) -> Bool:
   match kind:
@@ -210,7 +209,7 @@ def prepare_trace_rows(indexed: Indexed, disputed_attempts: List<&2,S.Evidence>,
       +witnesses = S.concat(~S.Evidence,[attempts,disputed_attempts])
       +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.join(ci_rows,links,witnesses))
       +runs = classifiers(rows,"run")
-      +triggers = S.concat(~S.Evidence,[classifiers(rows,"t3_human_input"),classifiers(rows,"t3_notification")])
+      +triggers = Life.trigger_rows(rows,[])
       +gaps = Life.intervals(runs,triggers,t3_gap)
       +local = S.concat(~S.Evidence,[runs,classifiers(rows,"operation"),triggers,gaps])
       Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,ci]),incomplete,ci_gap}

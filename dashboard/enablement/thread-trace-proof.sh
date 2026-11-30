@@ -146,6 +146,7 @@ SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
          WHERE thread_key IN ('fixture:critical-a','fixture:critical-b')
            AND end_ms > $((start+11000)) AND start_ms < $((start+27000))
          GROUP BY classification ORDER BY classification") == $'command_execution|31000\nunlabeled|1000' ]]
+source dashboard/enablement/thread-trace/path-proof.sh
 compose stop loki
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"

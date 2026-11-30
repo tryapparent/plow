@@ -154,6 +154,11 @@ the run's provider-thread pointer resolves to one strong local native
 Codex binding. The cursor covers turn items, including strongly referenced
 command executions. The stock history response has no separate run ledger.
 
+Local T3 requests expose the native scheduled task ID or the sender thread ID.
+The capture policy records the corresponding trigger kind and clock without
+retaining either ID or the message body. Backfill revisits threads updated
+within the last eight days once after this trigger projection changes.
+
 Backfill checkpoints the bounded head run identities and up to 4,096 distinct
 run references from local history items that the head did not cover. When a
 cursor reaches its final page with unresolved references, it attempts one
