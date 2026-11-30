@@ -52,7 +52,7 @@ def project(plan: Shell.CommandPlan, measured: Link.Span, out: List<&2,Link.Span
     case Shell.CommandPlan{Shell.CommandStage{Shell.CommandPart{_,program,_,+category} <> []} <> []}
          Link.Span{id,parent,name,source,evidence,method,a,b,url,_,input,fingerprint,_,_}:
       Link.Span{id,parent,classified(category,name),source,evidence,method,a,b,url,program,input,fingerprint,category,"command_execution"} <> out
-    case Shell.CommandPlan{+values} Link.Span{+id,_,_,_,+evidence,_,+a,+b,url,_,_,_,_,_}:
+    case Shell.CommandPlan{+values} Link.Span{+id,_,_,_,+evidence,_,+a,+b,+url,_,_,_,_,_}:
       stages(values,id,evidence,url,a,Nat.sub(b,a),stage_count(values,0n),1n,(1n,measured <> out))
 
 def command(+syntax: W.Value, +measured: Link.Span, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
@@ -66,7 +66,7 @@ def ci(plan: Shell.CommandPlan, parent: Link.Span, out: List<&2,Link.Span>) -> L
     case Shell.CommandPlan{Shell.CommandStage{Shell.CommandPart{_,program,_,category} <> []} <> []}
          Link.Span{id,parent,name,source,evidence,state,a,b,url,_,input,fingerprint,legacy,activity}:
       Link.Span{id,parent,name,source,evidence,state,a,b,url,program,input,fingerprint,W.prefer(category,legacy),activity} <> out
-    case Shell.CommandPlan{+values} Link.Span{+id,_,_,_,+evidence,_,+a,+b,url,_,_,_,_,_}:
+    case Shell.CommandPlan{+values} Link.Span{+id,_,_,_,+evidence,_,+a,+b,+url,_,_,_,_,_}:
       stages(values,id,evidence,url,a,Nat.sub(b,a),stage_count(values,0n),1n,(1n,parent <> out))
 
 def ci_step(command: S.ToolEvidence, span: Link.Span, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
