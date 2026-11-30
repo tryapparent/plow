@@ -40,6 +40,7 @@ services:
       - ./prepare.mjs:/opt/plow/demo/prepare.mjs:ro
       - ./provisioning:/opt/plow/demo/provisioning:ro
       - ./dashboards:/opt/plow/demo/dashboards:ro
+      - ./fixtures:/opt/plow/demo/fixtures:ro
     tmpfs:
       - /var/lib/grafana:uid=472,gid=0,mode=0750
     healthcheck:

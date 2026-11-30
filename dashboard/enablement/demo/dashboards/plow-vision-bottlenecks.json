@@ -137,7 +137,7 @@
           },
           "refId": "A",
           "scenarioId": "csv_content",
-          "csvContent": "Blocker,Outcomes affected,Independent incidents,Next action,Confirmed delay\nPublication failed,3,2,Make the release available,Unknown\nPrerequisite missing,2,2,Qualify the candidate,Unknown\nCheck inconclusive,2,1,Qualify the candidate,Unknown\nCustomer access unverified,1,1,Verify the outcome,Unknown"
+          "csvFixture": "bottleneck-ranking.txt"
         }
       ],
       "description": "Synthetic incident ranking. Multiple outcomes may depend on the same incident.",

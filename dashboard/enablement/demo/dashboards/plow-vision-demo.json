@@ -232,6 +232,93 @@
       "type": "marcusolsson-treemap-panel"
     },
     {
+      "id": 16,
+      "type": "table",
+      "title": "Biggest bottlenecks · 7 days",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "plow-demo-fixtures"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "plow-demo-fixtures"
+          },
+          "refId": "A",
+          "scenarioId": "csv_content",
+          "csvFixture": "bottleneck-ranking.txt"
+        }
+      ],
+      "description": "Ranked by distinct outcomes affected in this synthetic week. An incident can affect multiple outcomes.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Outcomes affected"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6A934F"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "links": [
+        {
+          "title": "Open Bottlenecks ranking and evidence",
+          "url": "/d/plow-vision-bottlenecks/bottlenecks"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Blocker",
+                "Outcomes affected",
+                "Independent incidents"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
       "datasource": {
         "type": "grafana-testdata-datasource",
         "uid": "plow-demo-fixtures"
@@ -368,7 +455,7 @@
         "h": 12,
         "w": 13,
         "x": 0,
-        "y": 14
+        "y": 21
       },
       "id": 15,
       "options": {
@@ -534,7 +621,7 @@
         "h": 12,
         "w": 11,
         "x": 13,
-        "y": 14
+        "y": 21
       },
       "id": 13,
       "options": {

@@ -44,7 +44,7 @@ api "$origin/api/datasources" | jq -e '
 ' > /dev/null
 [[ $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$origin/api/org/users") == 403 ]]
 jq -e '.dashboard.panels | map([.id,.gridPos.x,.gridPos.y]) ==
-  [[10,0,0],[11,0,4],[12,8,4],[15,0,14],[13,13,14]]' "$job/demo.json" > /dev/null
+  [[10,0,0],[11,0,4],[12,8,4],[16,0,14],[15,0,21],[13,13,21]]' "$job/demo.json" > /dev/null
 query demo 11 | jq -e '(.[0] | length) == 8 and .[1][-1] == 0.30' > /dev/null
 query demo 12 | jq -e '.[0][:2] == ["CI queue","Model call"] and .[2][1] == 30' > /dev/null
 query demo 15 | jq -e '(.[0] | length) == 7 and (.[3] | max) == 39' > /dev/null
@@ -54,6 +54,7 @@ query demo 13 | jq -e '.[1][2] == "ci_queue" and .[3][3] == "human_wait"' > /dev
 query bottlenecks 2 | jq -e '
   [.[0], .[2]] | transpose | group_by(.[0]) | map([.[0][0],(map(.[1])|add)]) |
   . == [["CI execution",540],["CI queue",1200],["Commands",360],["Model call",900]]' > /dev/null
+diff <(query demo 16) <(query bottlenecks 3)
 query bottlenecks 3 | jq -e '
   .[0][0] == "Publication failed" and .[1][0] == 3 and .[2][0] == 2 and .[4][0] == "Unknown"' > /dev/null
 jq -e '.dashboard.panels[] | select(.type == "traces") | .targets[0].rawFrameContent | fromjson |
