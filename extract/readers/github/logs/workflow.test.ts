@@ -52,7 +52,7 @@ test("collector joins one archive download to step clocks without spooling raw o
   const created = cutoff - 120_000;
   const at = (offset: number) => new Date(created + offset).toISOString();
   const sha = "a".repeat(40);
-  const secret = "private-fixture-output";
+  const secret = "ghp_private_fixture";
   const payload = archive([["build/2_Run cargo build.txt", [
     at(4000) + " ##[group]Run cargo build",
     at(4000) + " \x1b[36;1mcargo build\x1b[0m",
@@ -60,6 +60,12 @@ test("collector joins one archive download to step clocks without spooling raw o
     at(4000) + " env:",
     at(4000) + "  TOKEN: " + secret,
     at(4000) + " ##[endgroup]",
+  ].join("\n")], ["build/4_Build and test.txt", [
+    at(8000) + " ##[group]Run cargo build",
+    at(8000) + " cargo build",
+    at(8000) + " cargo test --token \"" + secret + "\" | cat",
+    at(8000) + " shell: /bin/bash -e {0}",
+    at(8000) + " ##[endgroup]",
   ].join("\n")]]);
   const run = { id: 7, run_attempt: 1, head_sha: sha, created_at: at(0), run_started_at: at(1000),
     updated_at: at(12_000), workflow_id: 4, status: "completed", conclusion: "success" };
@@ -68,6 +74,8 @@ test("collector joins one archive download to step clocks without spooling raw o
     steps: [
       { number: 2, name: "Run cargo build", status: "completed", conclusion: "success",
         started_at: at(4000), completed_at: at(8000) },
+      { number: 4, name: "Build and test", status: "completed", conclusion: "success",
+        started_at: at(8000), completed_at: at(10_000) },
       { number: 3, name: secret, status: "completed", conclusion: "skipped", started_at: at(8000), completed_at: at(8000) },
     ],
   };
@@ -116,7 +124,11 @@ test("collector joins one archive download to step clocks without spooling raw o
   const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
   assert.equal(requests, 1, JSON.stringify({ paths: [...paths], checkpoint: JSON.parse(readFileSync(join(root,"state","checkpoint.json"),"utf8")) }));
   assert.equal(downloads, 1);
-  assert.equal(steps.length, 2);
+  assert.equal(steps.length, 3);
+  assert.equal(steps.find(row => row.stepNumber === 2).stepName, "Run cargo build");
+  const compound = steps.find(row => row.stepNumber === 4);
+  assert.equal(compound.stepName, "Build and test");
+  assert.equal(compound.toolInput, "cargo build; cargo test | cat");
   assert.deepEqual(steps.find(row => row.stepNumber === 2) && steps.filter(row => row.stepNumber === 2)
     .map(({ program, action, startedMs, completedMs, logCoverage }) => [program, action, startedMs, completedMs, logCoverage]),
     [["cargo","build",created + 4000,created + 8000,"available"]]);
@@ -124,5 +136,6 @@ test("collector joins one archive download to step clocks without spooling raw o
   assert.equal(skipped.startedMs, null);
   assert.equal(skipped.completedMs, null);
   assert.equal(skipped.logCoverage, "unmatched");
+  assert.equal(skipped.stepName, null);
   assert(!lines.includes(secret));
 });

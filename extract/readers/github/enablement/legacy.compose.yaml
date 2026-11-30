@@ -1,8 +1,9 @@
 services:
   github-collector:
-    image: node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac64574ada0ff4db26b6ae58b0b2
+    build:
+      context: ${PLOW_GITHUB_SOURCE:-../..}
+      dockerfile: extract/readers/github/enablement/Dockerfile
     user: ${PLOW_GITHUB_COLLECTOR_USER:?Set the GitHub collector UID and GID}
-    working_dir: /app
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -10,7 +11,7 @@ services:
     restart: ${PLOW_LGTM_RESTART:-no}
     entrypoint: [flock, -n, -F, /state/github/writer.lock, node, extract/readers/github/main.ts]
     environment:
-      PLOW_BEND_BUNDLE: /compiler
+      PLOW_GITHUB_STATE: /state/github
       PLOW_GITHUB_REPOSITORIES: ${PLOW_GITHUB_REPOSITORIES:?Set the GitHub repositories and aliases}
       PLOW_GITHUB_ACTIONS_SINCE: ${PLOW_GITHUB_ACTIONS_SINCE:?Set the GitHub Actions history floor}
       PLOW_GITHUB_ACTIONS_SINCE_BY_ALIAS: ${PLOW_GITHUB_ACTIONS_SINCE_BY_ALIAS:-}
@@ -22,22 +23,10 @@ services:
       PLOW_GITHUB_WORKFLOW_LOGS: ${PLOW_GITHUB_WORKFLOW_LOGS:-1}
       PLOW_GITHUB_JOB_NAMES: ${PLOW_GITHUB_JOB_NAMES:-}
     volumes:
-      - type: bind
-        source: ${PLOW_GITHUB_SOURCE:-../..}
-        target: /app
-        read_only: true
-        bind:
-          create_host_path: false
       - ${PLOW_LGTM_WORKDIR:?Set the private runtime directory}/spool:/spool
       - type: bind
         source: ${PLOW_LGTM_WORKDIR:?Set the private runtime directory}/github-state
         target: /state/github
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${PLOW_BEND_BUNDLE:?Set a verified compiler bundle path}
-        target: /compiler
-        read_only: true
         bind:
           create_host_path: false
       - type: bind

@@ -12,7 +12,7 @@ type Lane = typeof lanes[number];
 type Inventory = Exclude<Lane, "attempts">;
 type Action = "actions_live" | "actions_backfill";
 type Pending = { run: Run; lanes: Action[]; due: number; failures: number; gap: string };
-type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number };
+type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number; stepDetailSince?: number };
 export type State = { version: number; floor: number; turn: number; throttle: number; repositories: Record<string, Repository> };
 export type Target = { repository: string; scope: string };
 const history = (lane: Inventory) => lane.endsWith("_backfill");
@@ -121,7 +121,9 @@ async function actionPage(context: Context, lane: Action, current: Cursor) {
 async function attemptStep(context: Context, run: Run, requested?: Action) {
   const { progress, evidence, repo, now, state } = context;
   const key = evidence.attempt_key(run.run, run.attempt);
-  const receipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + (context.steps ? ":logs-v1" : "")));
+  const detailed = Boolean(context.steps && state.stepDetailSince && run.created >= state.stepDetailSince);
+  const logRevision = detailed ? ":logs-v2" : context.steps ? ":logs-v1" : "";
+  const receipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
   if (existsSync(receipt)) {
     if (state.pending[key]) {
       const associated = state.pending[key].lanes;
@@ -137,7 +139,7 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
     return;
   }
   try {
-    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.steps);
+    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.steps, detailed);
     const stagingLane = history(sources[0]) ? "backfill" : "live";
     for (const record of result.records) context.records.push({ record, stagingLane });
     for (const origin of sources) state.cursors[origin].success = now;

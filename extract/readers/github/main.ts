@@ -102,6 +102,9 @@ async function main() {
       }
       const repoState = state.repositories[repository] ??= emptyRepo();
       repoState.floor = configuredFloor;
+      if (collectSteps && !repoState.stepDetailSince) {
+        repoState.stepDetailSince = progress.live_floor(configuredFloor, nowSeconds(), nowSeconds(), 86_400);
+      }
       repoState.throttle ??= layout === "legacy" ? state.throttle : 0;
     }
     const contextFor = (target: Target, read: Context["read"]): Context => ({
