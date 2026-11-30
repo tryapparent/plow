@@ -131,11 +131,20 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 			StartTimeUnixNano: uint64(row.Start) * 1_000_000, EndTimeUnixNano: uint64(row.End) * 1_000_000,
 			Attributes: []*common.KeyValue{traceAttribute("plow.source", row.Source), traceAttribute("plow.evidence.id", row.EvidenceID)},
 		}
-		if row.Status != "" {
+		if strings.HasPrefix(row.Status, "estimated_") && row.Source == "transform" {
+			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.method", row.Status))
+		} else if row.Status != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.source.status", row.Status))
 		}
 		if row.URL != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.source.url", row.URL))
+			if _, step, ok := strings.Cut(row.URL, "#step:"); ok {
+				number, _, _ := strings.Cut(step, ":")
+				span.Attributes = append(span.Attributes, traceAttribute("plow.github.step.number", number))
+				if row.Source == "github_history" {
+					span.Attributes = append(span.Attributes, traceAttribute("plow.timing.method", "github_step_clock"))
+				}
+			}
 		}
 		if row.ToolName != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.tool.name", row.ToolName))
