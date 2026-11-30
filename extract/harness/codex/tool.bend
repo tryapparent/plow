@@ -3,10 +3,9 @@ import 0x419ec39802735c4664960ab4b9d962e5/json.bend as Json
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
 import ../../readers/project.bend as P
-import ./inspection.bend as I
 
 type ShellDetails is Data:
-  ShellDetails{words: List<&2,String>, exact: String, inspected: List<&2,List<&2,String>>, inspectionInput: String}
+  ShellDetails{words: List<&2,String>, exact: String, input: String}
 
 type ToolDetails is Data:
   ToolDetails{name: String, nested: String, shell: List<&2,ShellDetails>, stdin: String, commandMatch: String}
@@ -150,11 +149,16 @@ def stdin_input(value: String) -> String:
     case "nonempty": "write_stdin (input redacted)"
     case _: ""
 
+def private_shell(input: String) -> Bool:
+  P.has_marker(String.to_lower(input),["--password","--passwd","--token","--secret","--api-key",
+    "password=","passwd=","token=","secret=","api_key=","apikey=","authorization:","private key-----",
+    "ghp_","gho_","github_pat_","sk-ant-","sk-proj-","xoxb-","xoxp-"])
+
 def shell_detail(detail: ShellDetails) -> String:
   match detail:
-    case ShellDetails{words,exact,inspected,input}:
-      +preview = I.shell_inspection(inspected,input)
-      Bool.pick(String,String.is_empty(preview),shell_input(words,exact),preview)
+    case ShellDetails{words,exact,+input}:
+      +retain = Bool.and(Nat.is_le(String.length(input),1024n),Bool.not(private_shell(input)))
+      Bool.pick(String,retain,input,shell_input(words,exact))
 
 def first_shell(details: List<&2,ShellDetails>) -> String:
   match details:
