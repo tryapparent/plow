@@ -86,8 +86,8 @@ const codex = [legacyLocalCall, ...localCall, shortLocalCall,
   { ...codexCall('call-no-result-clock', 62_000, 62_500)[1], timestampMs: null, indexedMs: start + 62_500 },
   ...codexCall('call-unlinked', 12_000, 30_000, {}, 'different-session'),
 ];
-const criticalThread = (id, status, requested, started, completed) => ({
-  kind: 't3_activity_run', eventId: id, threadKey: 'fixture:' + id, timestampMs: start + (completed ?? started),
+const criticalThread = (id, status, requested, started, completed, owner = id) => ({
+  kind: 't3_activity_run', eventId: id, threadKey: 'fixture:' + owner, timestampMs: start + (completed ?? started),
   run: { id, sessionId: id, status, requestedMs: start + requested, startedMs: start + started,
     completedMs: completed == null ? null : start + completed },
 });
@@ -95,6 +95,18 @@ t3.push(criticalThread('critical-a', 'completed', 7_000, 8_000, 38_000),
   criticalThread('critical-b', 'running', 8_000, 9_000, null),
   { kind: 't3_human_input', eventId: 'critical-b-input', threadKey: 'fixture:critical-b',
     t3RunId: 'critical-b', timestampMs: start + 8_000, startedMs: start + 8_000 });
+const overlap = 'critical-overlap';
+const overlapTrigger = (id, kind, time) => ({ ...trigger(id, kind, time), threadKey: 'fixture:' + overlap,
+  t3RunId: id });
+t3.push(
+  criticalThread('unresolved-prior-run', 'running', 1_000, 2_000, null, overlap),
+  criticalThread(overlap, 'completed', 3_000, 4_000, 24_250),
+  criticalThread('after-overlap', 'completed', 24_000, 25_000, 32_000, overlap),
+  criticalThread('scheduled-run', 'completed', 49_000, 50_000, 60_000, overlap),
+  criticalThread('handoff-run', 'completed', 80_000, 81_000, 90_000, overlap),
+  overlapTrigger('scheduled-run', 't3_human_input', 49_000),
+  overlapTrigger('scheduled-run', 't3_scheduled_trigger', 49_000),
+  overlapTrigger('handoff-run', 't3_agent_handoff', 80_000));
 codex.push(
   ...codexCall('critical-test-a', 8_000, 15_000, { toolName: 'exec_command', toolInput: 'cargo test' }, 'critical-a'),
   ...codexCall('critical-test-b', 15_000, 22_000, { toolName: 'exec_command', toolInput: 'cargo test' }, 'critical-a'),
@@ -103,7 +115,10 @@ codex.push(
   ...codexCall('critical-build-b', 12_000, 29_000, { toolName: 'exec_command', toolInput: 'cargo build' }, 'critical-b'));
 const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId: 'thread-title',
   threadKey: thread, title: 'Verify deploy workflow', observedMs: start + 105_000, timestampMs: start + 105_000, status: 'running',
-  activeRunId: 'fixture-follow-up', activityRunStatus: 'running', activityRunStartedMs: start + 103_000 }];
+  activeRunId: 'fixture-follow-up', activityRunStatus: 'running', activityRunStartedMs: start + 103_000 },
+  { kind: 't3_thread_observation', schemaVersion: 2, eventId: 'overlap-title', threadKey: 'fixture:' + overlap,
+    title: 'Scheduled work and agent handoff', observedMs: start + 106_000, timestampMs: start + 106_000,
+    status: 'running', activeRunId: 'unresolved-prior-run', activityRunStatus: 'running', activityRunStartedMs: start + 2_000 }];
 const indexedAt = row => row.indexedMs ?? row.timestampMs;
 const stream = (source, rows) => ({stream: {plow_source: source},
   values: rows.sort((a,b) => indexedAt(a) - indexedAt(b)).map(row => [String(BigInt(indexedAt(row)) * 1000000n), JSON.stringify(row)])});
