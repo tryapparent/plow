@@ -82,7 +82,7 @@
       "id": "durable-pr-cycle-time",
       "name": "Scheduled PR cycle time publication",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "The worker publishes daily PR cycle time percentiles from retained GitHub merge evidence each hour.",
+      "expectedResult": "The worker publishes daily and hourly PR cycle time percentiles from retained GitHub merge evidence each hour.",
       "verification": "platform/enablement/verification.json"
     }
   ]

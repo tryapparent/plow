@@ -61,6 +61,6 @@ The worker sends each UTC hour to the JavaScript build of the Bend2 thread trace
 
 ## Scheduled PR cycle time
 
-The existing worker registers an independent listener on internal port 9083 and serves `POST /PlowCycleTime/cycleTime` with a millisecond `cutoffMs`. Its hourly schedule reads the current UTC merge day and the preceding 27 days in four bounded Loki reads. Extract reads only merged PR records. Native Bend2 calculates cycle time and percentiles across the combined evidence. Load publishes the prepared report in one transaction for Grafana.
+The existing worker registers an independent listener on internal port 9083 and serves `POST /PlowCycleTime/cycleTime` with a millisecond `cutoffMs`. Its hourly schedule reads the current UTC merge day and the preceding 27 days in four bounded Loki reads. Extract reads only merged PR records. Native Bend2 calculates cycle time and UTC-day and UTC-hour percentiles across the combined evidence. Load publishes the prepared report in one transaction for Grafana.
 
-Apply the additive Load migration before updating the existing ETL worker. Re-run the worker registration command to register the schedule and start hourly publication. Read the cutoff and daily merge counts from `plow_read.pr_cycle_time` before verifying the Grafana chart.
+Apply the additive Load migration before updating the existing ETL worker. Re-run the worker registration command to register the schedule and start hourly publication. Read the cutoff, daily merge counts and hourly summaries from `plow_read.pr_cycle_time` before verifying the Grafana chart.
