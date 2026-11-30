@@ -1,4 +1,6 @@
-cycle_fixture_day=$((rolling_cutoff / 86400000 * 86400000 - 4 * 86400000))
+cycle_cutoff=$(( ($(date +%s%3N) / 3600000 + 1) * 3600000 + 1 ))
+cycle_request=$(jq -nc --argjson cutoff "$cycle_cutoff" '{cutoffMs:$cutoff}')
+cycle_fixture_day=$((cycle_cutoff / 86400000 * 86400000 - 4 * 86400000))
 jq -nc --argjson day "$cycle_fixture_day" '
   def receipt($repo; $number; $at; $elapsed; $status; $id):
     [($at|tostring)+"000000",
@@ -21,12 +23,12 @@ jq -nc --argjson day "$cycle_fixture_day" '
     [receipt("fixture/plow"; 26; $base+259200000; 1800000; "merged"; "after-gap")]
   )|sort_by(.[0])}]} ' > "$job/pr-cycle-evidence.json"
 loki_http loki/api/v1/push --json @"$job/pr-cycle-evidence.json"
-invoke PlowCycleTime/cycleTime "$roll" cycle-first > "$job/pr-cycle-first.json"
-invoke PlowCycleTime/cycleTime "$roll" cycle-replay > "$job/pr-cycle-replay.json"
+invoke PlowCycleTime/cycleTime "$cycle_request" cycle-first > "$job/pr-cycle-first.json"
+invoke PlowCycleTime/cycleTime "$cycle_request" cycle-replay > "$job/pr-cycle-replay.json"
 diff -u "$job/pr-cycle-first.json" "$job/pr-cycle-replay.json"
-older_cycle=$(jq -nc --argjson cutoff "$((rolling_cutoff - 1))" '{cutoffMs:$cutoff}')
+older_cycle=$(jq -nc --argjson cutoff "$((cycle_cutoff - 1))" '{cutoffMs:$cutoff}')
 invoke PlowCycleTime/cycleTime "$older_cycle" cycle-older > "$job/pr-cycle-older.json"
-[[ $(postgres "SELECT cutoff_ms FROM plow_load.pr_cycle_time") == "$rolling_cutoff" ]]
+[[ $(postgres "SELECT cutoff_ms FROM plow_load.pr_cycle_time") == "$cycle_cutoff" ]]
 [[ $(postgres "SELECT count(*) FROM plow_read.pr_cycle_time") == 28 ]]
 
 grafana_api dashboards/uid/plow-pr-cycle-time > "$job/pr-cycle-dashboard.json"
