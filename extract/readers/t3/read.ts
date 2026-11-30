@@ -101,14 +101,15 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
     if (owner === thread && visibility === "local") observe(timestamp(item.startedAt) || timestamp(item.updatedAt));
     if (line) lines.push(line);
     const trigger = policy.run_trigger(scope, thread, text(item.id), text(item.threadId), visibility === "local" && owner === thread ? "local" : "",
-      text(item.runId), text(item.type), text(item.createdBy), text(item.creationSource), ms(item.startedAt), ms(item.updatedAt), receipt);
+      text(item.runId), text(item.type), text(item.createdBy), text(item.creationSource), text(item.scheduledTaskId),
+      text(item.senderThreadId), ms(item.startedAt), ms(item.updatedAt), receipt);
     if (trigger) lines.push(trigger);
   }
   return { lines, next: text(next), oldest, runHistoryGap, runRefs };
 }
 
 type T3Mark = { revision: number; cursor: string; oldest: number; uncertain: boolean; previous: string[]; retry?: number;
-  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true };
+  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true | 2 };
 
 type State = { last: number; lastRead?: number; oldest: number; count: number; marks: Record<string, T3Mark> };
 
@@ -162,7 +163,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
       for (const stamp of targets.values()) newest = Math.max(newest, stamp);
       if (!reason) eligible = targets.size;
       const needsTriggers = (mark: T3Mark | undefined, updated: number) =>
-        backfill && mark?.triggerProjection !== true && updated >= observed - 8 * 86_400_000;
+        backfill && mark?.triggerProjection !== 2 && updated >= observed - 8 * 86_400_000;
       const pending = [];
       for (const [id, updated] of targets) {
         const mark = state.marks[id];
@@ -186,7 +187,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           const written = receipts.stage(lane, result.lines);
           const oldest = old?.oldest && result.oldest ? Math.min(old.oldest, result.oldest) : old?.oldest || result.oldest;
           state.marks[thread] = {
-            revision: cursor && old ? old.revision : revision, triggerProjection: true,
+            revision: cursor && old ? old.revision : revision, triggerProjection: 2,
             cursor: backfill ? result.next : "",
             oldest, uncertain: policy.run_history_gap(!!cursor, result.runHistoryGap),
             previous: result.next && backfill ? [...(cursor ? old!.previous : []), result.next] : [],
