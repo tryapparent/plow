@@ -29,12 +29,15 @@ psql_command='  PGPASSWORD="$(cat "${PLOW_PG_ADMIN_FILE:-/run/secrets/plow_pg_ad
 '
 
 emit_sql() {
-  local migrations="$deploy_dir/../../postgres/migrations"
-  local path name previous=
-  local -a files
-  shopt -s nullglob
-  files=("$migrations/"*.sql "$migrations/"*/*.sql)
-  test "${#files[@]}" -gt 0 || exit 1
+  migrations="$deploy_dir/../../postgres/migrations"
+  ordered=$(
+    for path in "$migrations/"*.sql "$migrations/"*/*.sql; do
+      test -f "$path" || continue
+      printf '%s\t%s\n' "${path##*/}" "$path"
+    done | LC_ALL=C sort
+  )
+  test -n "$ordered" || exit 1
+  previous=
   cat <<'SQL'
 BEGIN;
 SET LOCAL client_min_messages = warning;
@@ -43,7 +46,7 @@ CREATE SCHEMA IF NOT EXISTS plow_migrations;
 REVOKE ALL ON SCHEMA plow_migrations FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS plow_migrations.applied (name text PRIMARY KEY);
 SQL
-  while IFS=$'\t' read -r name path; do
+  while IFS="$(printf '\t')" read -r name path; do
     test -f "$path" || exit 1
     case "$name" in
       *[!a-z0-9.-]*|"") exit 1 ;;
@@ -54,11 +57,9 @@ SQL
     printf '\\if :pending\n'
     cat "$path" || exit 1
     printf '\nINSERT INTO plow_migrations.applied VALUES (\047%s\047);\n\\endif\n' "$name"
-  done < <(
-    for path in "${files[@]}"; do
-      printf '%s\t%s\n' "${path##*/}" "$path"
-    done | LC_ALL=C sort
-  )
+  done <<EOF
+$ordered
+EOF
   if [ "$schema_only" = false ]; then
     cat <<'SQL'
 \getenv writer_password PLOW_WRITER_PASSWORD
