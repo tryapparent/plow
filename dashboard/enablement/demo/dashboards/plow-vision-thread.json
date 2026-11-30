@@ -1,0 +1,94 @@
+{
+  "uid": "plow-vision-thread",
+  "title": "Export reports · Thread details",
+  "tags": [
+    "Synthetic demo"
+  ],
+  "editable": false,
+  "schemaVersion": 41,
+  "timezone": "utc",
+  "timepicker": {
+    "hidden": true
+  },
+  "panels": [
+    {
+      "id": 2,
+      "type": "marcusolsson-dynamictext-panel",
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Thread details</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 4px 24px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }"
+      },
+      "transparent": true
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### Export reports\nSynthetic demo · The release passed landed CI, hit an upload error, and was verified after a retry."
+      }
+    },
+    {
+      "id": 1,
+      "type": "traces",
+      "title": "Thread waterfall",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 23
+      },
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "plow-demo-fixtures"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "plow-demo-fixtures"
+          },
+          "scenarioId": "raw_frame",
+          "rawFrameContent": "[{\"fields\":[{\"name\":\"traceID\",\"type\":\"string\",\"values\":[\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\",\"dfe0a77e-00b1-4a2e-a5fe-c0e1c0000001\"],\"config\":{}},{\"name\":\"spanID\",\"type\":\"string\",\"values\":[\"a0\",\"a1\",\"a2\",\"a3\",\"a4\",\"a5\",\"a6\",\"a7\",\"a8\"],\"config\":{}},{\"name\":\"parentSpanID\",\"type\":\"string\",\"values\":[\"\",\"a0\",\"a1\",\"a0\",\"a0\",\"a0\",\"a0\",\"a0\",\"a0\"],\"config\":{}},{\"name\":\"operationName\",\"type\":\"string\",\"values\":[\"Export reports\",\"Prepare the export change\",\"Read export route and run local tests\",\"Wait for verification runner\",\"Verify pull request\",\"Landed CI passes\",\"Publish installer \\u00b7 HTTP 500\",\"Retry and publish installer\",\"Verify download and launch\"],\"config\":{}},{\"name\":\"serviceName\",\"type\":\"string\",\"values\":[\"T3: Thread activity\",\"T3: Agent run\",\"Codex: Tool call\",\"GitHub Actions: Queue\",\"GitHub Actions: CI\",\"GitHub Actions: CI\",\"Release: Publication\",\"Release: Publication\",\"Release: Customer access\"],\"config\":{}},{\"name\":\"startTime\",\"type\":\"number\",\"values\":[\"@DATE:2025-02-18T09:00:00Z@\",\"@DATE:2025-02-18T09:00:00Z@\",\"@DATE:2025-02-18T09:08:00Z@\",\"@DATE:2025-02-18T09:25:00Z@\",\"@DATE:2025-02-18T11:00:00Z@\",\"@DATE:2025-02-18T11:40:00Z@\",\"@DATE:2025-02-18T12:04:00Z@\",\"@DATE:2025-02-18T12:06:00Z@\",\"@DATE:2025-02-18T12:10:00Z@\"],\"config\":{}},{\"name\":\"duration\",\"type\":\"number\",\"values\":[11520000,1500000,660000,5700000,2400000,1440000,120000,240000,120000],\"config\":{}},{\"name\":\"tags\",\"type\":\"other\",\"values\":[[],[],[],[],[],[],[{\"key\":\"http.status_code\",\"value\":500},{\"key\":\"outcome\",\"value\":\"Upload rejected\"}],[{\"key\":\"outcome\",\"value\":\"Published\"}],[{\"key\":\"outcome\",\"value\":\"Access verified\"}]],\"config\":{}},{\"name\":\"serviceTags\",\"type\":\"other\",\"values\":[[],[],[],[],[],[],[],[],[]],\"config\":{}},{\"name\":\"statusCode\",\"type\":\"number\",\"values\":[0,0,0,0,0,0,2,0,0],\"config\":{}}]}]"
+        }
+      ]
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Back to synthetic Overview",
+      "url": "/d/plow-vision-demo/plow-overview-c2b7-synthetic-demo"
+    },
+    {
+      "type": "link",
+      "title": "Bottlenecks",
+      "url": "/d/plow-vision-bottlenecks/bottlenecks"
+    }
+  ]
+}

@@ -73,9 +73,15 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "### Published, with access unknown\nThe third delivery has a release record. Its customer surface check is missing, so its time to verified access is unknown.\n\n[Back to delivery comparison](/d/plow-vision-demo/delivery-demo)"
+        "content": "### Published, with access unknown\nThe third delivery has a release record. Its customer surface check is missing, so its time to verified access is unknown.\n\n[Back to delivery comparison](/d/plow-vision-compare/delivery-comparison)"
       }
     }
   ],
-  "links": []
+  "links": [
+    {
+      "type": "link",
+      "title": "Back to synthetic Overview",
+      "url": "/d/plow-vision-demo/delivery-demo"
+    }
+  ]
 }
