@@ -53,7 +53,7 @@ const trigger = (n, kind, time) => ({ kind, eventId: 'trigger-' + n + '-' + time
   t3RunId: 'run-' + n, timestampMs: start + time, startedMs: start + time });
 t3.push(run(2, 76_000, 78_000, 84_000), run(3, 85_000, 87_000, 92_000), run(4, 96_000, 97_000, 100_000),
   trigger(2, 't3_human_input', 76_000), trigger(3, 't3_notification', 85_000), trigger(4, 't3_human_input', 98_000));
-const github = [attempt, job, step, step, namedStep,
+const github = [attempt, { ...attempt, eventId: "attempt-replayed-without-pr", prNumber: null }, job, step, step, namedStep,
   { ...step, headSha: 'b'.repeat(40), eventId: 'other-head', stepNumber: 3 },
   { ...attempt, eventId: 'other-attempt', attempt: '1', prNumber: null },
   { ...attempt, eventId: 'shared-attempt', runId: '81', prNumber: '83' },
