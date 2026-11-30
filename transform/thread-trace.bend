@@ -96,10 +96,8 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       +step = Nat.show(first)
       +key = String.concat([parent,"/step/",step])
       +url = String.concat([ci_url(repo,run),"/job/",job,"#step:",step,":1"])
-      +base = String.append("CI step ",step)
-      +category = C.category(session,group)
-      +name = Bool.pick(String,named(category),String.concat([base," · ",category]),base)
-      add(Link.Span{key,parent,name,source,id,status,s,e,url,"","","",category,"ci_execution"},lo,hi,tail)
+      +span : Link.Span = Link.Span{key,parent,String.append("CI step ",step),source,id,status,s,e,url,"",input,"",C.category(session,group),"ci_execution"}
+      Bool.pick(List<&2,Link.Span>,within(s,e,lo,hi),Command.ci_step(command,span,tail),tail)
     case _: tail
 
 def project(row: S.Evidence, lo: Nat, hi: Nat, tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
@@ -208,10 +206,11 @@ def waterfall_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List
     case []: List.reverse(&2,Link.Span,out)
     case +span <> rest:
       match span:
-        case Link.Span{id,_,_,source,_,_,_,_,_,_,_,_,_,_}:
+        case Link.Span{id,parent,_,source,_,_,_,_,_,_,_,_,_,_}:
           +operation = String.starts_with(id,"operation:")
           +local = Bool.or(String.eq(source,"t3_history"),String.eq(source,"transform"))
-          waterfall_spans(rest,Bool.pick(List<&2,Link.Span>,Bool.and(operation,local),out,span <> out))
+          +ci_estimate = Bool.and(String.eq(source,"transform"),String.starts_with(parent,"ci:"))
+          waterfall_spans(rest,Bool.pick(List<&2,Link.Span>,Bool.or(ci_estimate,Bool.and(operation,local)),out,span <> out))
 
 def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:

@@ -62,6 +62,14 @@ def has(row: W.Value, key: String) -> Bool:
     case W.ObjectValue{fields}: has_field(fields,key)
     case _: False{}
 
+def step_syntax(label: String, +row: W.Value, syntax: W.Value) -> W.Value:
+  match label syntax:
+    case "github_actions_step" W.ObjectValue{fields}:
+      W.ObjectValue{W.Field{"stepName",W.at(row,"stepName")} <> fields}
+    case "github_actions_step" _:
+      W.ObjectValue{[W.Field{"stepName",W.at(row,"stepName")}]}
+    case _ other: other
+
 def record(+source: String, +row: W.Value, syntax: W.Value) -> S.Evidence:
   +label = field(W.at(row,"kind"))
   +run = W.at(row,"run")
@@ -78,7 +86,7 @@ def record(+source: String, +row: W.Value, syntax: W.Value) -> S.Evidence:
     I.value(W.nat(coalesce([W.at(run,"startedMs"),W.at(row,"executionStartedMs"),W.at(row,"startedMs"),start_clock(row,label,has(row,"cutoffMs"))]))),
     I.value(W.nat(coalesce([W.at(run,"completedMs"),W.at(row,"executionCompletedMs"),W.at(row,"completedMs")]))),
     field(W.at(row,"repository")),W.text(text_id(W.at(row,"attempt"))),
-    field(W.at(row,"headSha")),W.text(text_id(W.at(row,"jobId"))),field(W.at(row,"toolInput")),S.ToolEvidence{field(W.at(row,"commandMatch")),syntax}}
+    field(W.at(row,"headSha")),W.text(text_id(W.at(row,"jobId"))),field(W.at(row,"toolInput")),S.ToolEvidence{field(W.at(row,"commandMatch")),step_syntax(label,row,syntax)}}
 
 type Rows is Data:
   Rows{records: List<&2,S.Evidence>, codex: List<&2,W.InputRow>}
