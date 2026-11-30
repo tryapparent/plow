@@ -77,16 +77,16 @@ overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] 
 overview_query plow-overview 11 overview-share-day 63 "" now-24h |
   jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
 overview_query plow-overview 12 overview-critical-path | jq -e '
-  .Activity == ["Model call","unlabeled","Waiting for human input","Command execution"]
-  and .["Elapsed time"] == [180000,180000,120000,60000]
-  and (.["Share of elapsed time"] as $share | ($share | length == 4) and ($share[0] == $share[1]) and ($share | add | . > 0.999999 and . < 1.000001))
-  and ._color == [0,1,2,1]
+  .Activity == ["Model call","unlabeled","Command execution"]
+  and .["Elapsed time"] == [180000,180000,60000]
+  and (.["Share of elapsed time"] | map(. * 1000 | round)) == [429,429,143]
+  and ._color == [0,1,1]
 ' > /dev/null
 critical_cutoff=$(sql -c 'SELECT cutoff_ms FROM plow_read.thread_trace_publication')
 overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$((critical_cutoff-210000))" | jq -e '
-  .Activity == ["unlabeled","Waiting for human input","Command execution","Model call"]
-  and .["Elapsed time"] == [180000,90000,60000,30000]
-  and (.["Share of elapsed time"][0] == 0.5 and .["Share of elapsed time"][1] == 0.25)
+  .Activity == ["unlabeled","Command execution","Model call"]
+  and .["Elapsed time"] == [180000,60000,30000]
+  and (.["Share of elapsed time"] | map(. * 1000 | round)) == [667,222,111]
 ' > /dev/null
 overview_query plow-overview 12 overview-critical-path-empty 63 "" "$critical_cutoff" |
   jq -e 'length == 0' > /dev/null
