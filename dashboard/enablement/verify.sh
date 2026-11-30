@@ -162,4 +162,6 @@ overview_query plow-health 16 health-missing-and-stale | jq -e '
   and .Snapshot == [null,"41"] and .["Source cutoff"][0] == null and .Published[0] == null
 ' > /dev/null
 printf 'Grafana Viewer matched recent, missing and stale pipeline publications.\n'
+cleanup
+trap - EXIT
 PLOW_DEMO_GRAFANA_IMAGE="$PLOW_ETL_GRAFANA_IMAGE" bash dashboard/enablement/demo/verify.sh
