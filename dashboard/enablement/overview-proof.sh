@@ -36,11 +36,27 @@ jq -e --slurpfile cycle "$job/plow-pr-cycle-time.json" '
     ($panels[] | select(.id == 13)) as $timeline |
     ($panels[] | select(.id == 15)) as $embedded |
     $timeline.timeFrom == null and $timeline.timeShift == null
-    and $embedded.timeFrom == "28d"
-    and ($embedded | del(.id, .gridPos, .timeFrom)) ==
+    and $embedded.timeFrom == null and $embedded.timeShift == null
+    and ($embedded | del(.id, .gridPos)) ==
       ($cycle[0].dashboard.panels[0] | del(.id, .gridPos)))
 ' "$job/plow-overview.json" > /dev/null
 jq -e '.meta.provisioned and .meta.folderTitle == "Drill-downs"' "$job/plow-runtime-breakdown.json" > /dev/null
+
+for days in 7 28; do
+  jq -c --arg from "now-${days}d" '
+    {from:$from,to:"now",queries:(.dashboard.panels[] | select(.id == 15) | .targets)}
+  ' "$job/plow-overview.json" > "$job/overview-cycle-$days-request.json"
+  api -H 'Content-Type: application/json' --data-binary @"$job/overview-cycle-$days-request.json" \
+    "$origin/api/ds/query" > "$job/overview-cycle-$days.json"
+done
+jq -e --slurpfile short "$job/overview-cycle-7.json" '
+  .results.A.frames[0].data.values[1:] ==
+    [[3000000,3300000,null,2700000],[5400000,5940000,null,4140000],[5700000,6270000,null,4320000]]
+  and $short[0].results.A.frames[0].data.values[1:] ==
+    [[3000000,3600000,null,1800000],[5400000,6480000,null,1800000],[5700000,6840000,null,1800000]]
+  and .results.B.frames[0].data.values[1] == [20,20,0,1]
+  and .results.B.frames[0].data.values == $short[0].results.B.frames[0].data.values
+' "$job/overview-cycle-28.json" > /dev/null
 
 overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] == [0.61,0.59,0.71,0.66,0.625,null,0.75]' > /dev/null
 overview_query plow-overview 11 overview-share-day 63 "" now-24h |

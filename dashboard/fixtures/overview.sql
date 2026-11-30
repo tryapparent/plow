@@ -128,3 +128,18 @@ FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
 ) AS fixture(thread_key, classification, start_delta, end_delta);
 
 GRANT SELECT ON plow_read.thread_critical_path TO plow_reader;
+
+CREATE TABLE plow_read.pr_cycle_time (
+  day_utc timestamptz, merged_count bigint, p50_ms bigint, p90_ms bigint, p95_ms bigint, partial boolean
+);
+
+INSERT INTO plow_read.pr_cycle_time
+SELECT date_trunc('day', now(), 'UTC') - days * interval '24 hours', count, p50, p90, p95, true
+FROM (VALUES
+  (4, 20, 3000000, 5400000, 5700000),
+  (3, 20, 3600000, 6480000, 6840000),
+  (2, 0, NULL, NULL, NULL),
+  (1, 1, 1800000, 1800000, 1800000)
+) AS fixture(days, count, p50, p90, p95);
+
+GRANT SELECT ON plow_read.pr_cycle_time TO plow_reader;
