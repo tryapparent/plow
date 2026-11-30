@@ -14,6 +14,10 @@ function materialize(now) {
     const dashboard = JSON.parse(readFileSync(join(source, name), 'utf8'));
     for (const panel of dashboard.panels) {
       for (const target of panel.targets ?? []) {
+        if (target.csvFixture) {
+          target.csvContent = readFileSync(join(source, "..", "fixtures", target.csvFixture), "utf8").trimEnd();
+          delete target.csvFixture;
+        }
         if (target.csvContent) {
           target.csvContent = target.csvContent.replace(sampleClock, clock => new Date(Date.parse(clock) + offset).toISOString());
         }
