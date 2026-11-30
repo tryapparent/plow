@@ -5,7 +5,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends clang libc6-dev
 RUN npm ci --ignore-scripts
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/ transform/
-RUN mkdir policy && node transform/cli/main.ts --compile-native policy && node transform/cli/main.ts --compile-thread-trace policy
+RUN mkdir policy \
+    && export NODE_OPTIONS=--max-old-space-size=6144 \
+    && node transform/cli/main.ts --compile-native policy \
+    && node transform/cli/main.ts --compile-thread-trace policy
 
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 WORKDIR /opt/plow
