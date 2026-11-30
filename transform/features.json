@@ -40,7 +40,7 @@
       "id": "pr-cycle-time",
       "name": "Pull request cycle time percentiles",
       "entryPoint": "Submit transform-pr-cycle-time-v1 with the observed merge receipts for the requested window.",
-      "expectedResult": "See one result per UTC day with nearest-rank p50, p90 and p95. Repeated PR evidence counts once, and unverifiable durations are absent.",
+      "expectedResult": "See UTC-day and UTC-hour summaries with nearest-rank p50, p90 and p95. Repeated PR evidence counts once, and unverifiable durations are absent.",
       "verification": "platform/enablement/verification.json"
     }
   ]

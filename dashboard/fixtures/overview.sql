@@ -130,10 +130,10 @@ FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
 GRANT SELECT ON plow_read.thread_critical_path TO plow_reader;
 
 CREATE TABLE plow_read.pr_cycle_time (
-  day_utc timestamptz, merged_count bigint, p50_ms bigint, p90_ms bigint, p95_ms bigint, partial boolean
+  day_utc timestamptz, merged_count bigint, p50_ms bigint, p90_ms bigint, p95_ms bigint, partial boolean, hours jsonb
 );
 
-INSERT INTO plow_read.pr_cycle_time
+INSERT INTO plow_read.pr_cycle_time (day_utc, merged_count, p50_ms, p90_ms, p95_ms, partial)
 SELECT date_trunc('day', now(), 'UTC') - days * interval '24 hours', count, p50, p90, p95, true
 FROM (VALUES
   (4, 20, 3000000, 5400000, 5700000),
@@ -141,5 +141,22 @@ FROM (VALUES
   (2, 0, NULL, NULL, NULL),
   (1, 1, 1800000, 1800000, 1800000)
 ) AS fixture(days, count, p50, p90, p95);
+
+WITH hourly AS (
+  SELECT day_utc, jsonb_agg(jsonb_build_object(
+    'hourMs', (extract(epoch FROM day_utc) + hour * 3600)::bigint * 1000,
+    'mergedCount', count, 'p50Ms', p50, 'p90Ms', p90, 'p95Ms', p95
+  ) ORDER BY hour) AS hours
+  FROM (VALUES
+    (4, 23, 20, 3000000, 5400000, 5700000),
+    (3, 0, 10, 3600000, 6480000, 6840000),
+    (3, 1, 0, NULL, NULL, NULL),
+    (3, 2, 10, 2400000, 4200000, 4800000)
+  ) AS fixture(days, hour, count, p50, p90, p95)
+  JOIN plow_read.pr_cycle_time ON day_utc = date_trunc('day', now(), 'UTC') - days * interval '24 hours'
+  GROUP BY day_utc
+)
+UPDATE plow_read.pr_cycle_time AS cycle SET hours = hourly.hours
+FROM hourly WHERE cycle.day_utc = hourly.day_utc;
 
 GRANT SELECT ON plow_read.pr_cycle_time TO plow_reader;
