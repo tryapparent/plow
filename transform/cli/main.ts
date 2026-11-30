@@ -109,7 +109,7 @@ async function compile(directory: string, mode: CompileMode) {
   const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
   switch (mode) {
     case "--compile-thread-trace":
-      return buildPolicies(directory, [[new URL("../activity.bend", import.meta.url), "thread-trace.mjs"]]);
+      return buildPolicies(directory, [[new URL("../critical-path/publication.bend", import.meta.url), "thread-trace.mjs"]]);
     case "--compile-overview":
       return buildPolicies(directory, [[new URL("../overview/overview-v1.bend", import.meta.url), "overview-v1.mjs"]]);
     case "--compile-pr-cycle-time":
