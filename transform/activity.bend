@@ -19,11 +19,28 @@ def key(+left: String,right: String) -> String:
 def receipt_kind(+kind: String) -> String:
   Bool.pick(String,String.eq(kind,"t3_scheduled_trigger"),"t3_human_input",kind)
 
-def signature(item: S.Evidence) -> String:
+def signature(item: S.Evidence, +ci_attempt: Bool) -> String:
   match item:
     case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,_,revision,a,b,c,repo,attempt,sha,job,_,_}:
-      String.concat([key(source,receipt_kind(kind)),key(id,thread),key(run,session),key(group,status),key(Nat.show(stamp),Nat.show(revision)),
+      +evidence = Bool.pick(String,ci_attempt,"",id)
+      +claim = Bool.pick(String,ci_attempt,"",group)
+      String.concat([key(source,receipt_kind(kind)),key(evidence,thread),key(run,session),key(claim,status),key(Nat.show(stamp),Nat.show(revision)),
         key(Nat.show(a),Nat.show(b)),key(Nat.show(c),repo),key(attempt,sha),job])
+
+def pr_claim(row: S.Evidence) -> String:
+  match row:
+    case S.Evidence{_,_,_,_,_,_,value,_,_,_,_,_,_,_,_,_,_,_,_,_}: value
+
+def one_missing(a: String, b: String) -> Bool:
+  match a b:
+    case "" +present: W.named(present)
+    case +present "": W.named(present)
+    case _ _: False{}
+
+def same_revision(+previous: S.Evidence, +record: S.Evidence, ci_attempt: Bool) -> Bool:
+  +same = String.eq(signature(previous,False{}),signature(record,False{}))
+  +sparse = Bool.and(ci_attempt,one_missing(pr_claim(previous),pr_claim(record)))
+  Bool.or(same,Bool.and(sparse,String.eq(signature(previous,True{}),signature(record,True{}))))
 
 def ownership_key(row: S.Evidence) -> String:
   match row:
@@ -69,12 +86,14 @@ def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) 
     case Current{+previous,+input,+match_claim}:
       match previous:
         case S.Evidence{_,_,_,_,_,_,_,_,_,_,+at,_,_,_,_,_,_,_,_,_}:
-          +ownership = Bool.pick(Maybe<&2,S.Evidence>,String.eq(kind,"github_actions_attempt"),
-            agree(Some{previous},record),None{})
+          +ci_attempt = String.eq(kind,"github_actions_attempt")
+          +ownership = Bool.pick(Maybe<&2,S.Evidence>,ci_attempt,agree(Some{previous},record),None{})
+          +richer = Bool.or(Bool.and(ci_attempt,W.named(pr_claim(record))),
+            Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")))
           Bool.pick(Receipt,Nat.is_lt(at,revision),current(record),
             Bool.pick(Receipt,Nat.is_lt(revision,at),Current{previous,input,match_claim},
-              Bool.pick(Receipt,String.eq(signature(previous),signature(record)),
-                Current{Bool.pick(S.Evidence,Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")),record,previous),
+              Bool.pick(Receipt,same_revision(previous,record,ci_attempt),
+                Current{Bool.pick(S.Evidence,richer,record,previous),
                   P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))},
                 Conflict{revision,kind,ownership})))
 
