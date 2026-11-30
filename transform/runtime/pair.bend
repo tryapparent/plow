@@ -14,6 +14,9 @@ type TextClaim is Data:
   AssertedText{value: String}
   Clash{}
 
+type Preview is Data:
+  Preview{revision: Nat, claim: TextClaim}
+
 type Plan is Data:
   NoPlan{}
   Plan{facts: C.Syntax, signature: String}
@@ -25,7 +28,7 @@ type Identity is Data:
 type Call is Data:
   Call{id: Identity, thread: TextClaim, clockKind: TextClaim, category: TextClaim, plan: Plan,
     start: Claim, end: Claim, reported: Claim, eventConflict: Bool, visible: Bool, receipts: Map<&2, E.Receipt>,
-    toolName: TextClaim, toolInput: TextClaim, commandMatch: TextClaim}
+    toolName: TextClaim, toolInput: Preview, commandMatch: TextClaim}
 
 def claim(+previous: Claim, +next: Maybe<&2, Nat>) -> Claim:
   match previous next:
@@ -50,6 +53,17 @@ def text_value(claim: TextClaim) -> String:
   match claim:
     case AssertedText{value}: value
     case _: ""
+
+def preview_claim(previous: Preview, +revision: Nat, +input: String) -> Preview:
+  match previous input:
+    case _ "": previous
+    case Preview{+prior,+claim} _:
+      Bool.pick(Preview,Nat.is_lt(prior,revision),Preview{revision,AssertedText{input}},
+        Bool.pick(Preview,Nat.is_eq(prior,revision),Preview{prior,text_claim(claim,input)},Preview{prior,claim}))
+
+def preview_value(preview: Preview) -> String:
+  match preview:
+    case Preview{_,claim}: text_value(claim)
 
 def fingerprint_value(claim: TextClaim) -> String:
   match claim:
@@ -140,16 +154,16 @@ def invocation_key(+id: Identity) -> String:
 
 def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
-    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Absent{}, Absent{}}
+    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{}}, Absent{}}
 
 def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
   match prior event:
     case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts, tool_name, tool_input, command_match}
-         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input, fingerprint}}:
+         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input, fingerprint, revision}}:
       Call{key, text_claim(thread, owner), text_claim(clock, kind), text_claim(category, label), plan(facts, syntax),
         endpoint(began, source_clock(start, to), conflict), endpoint(ended, source_clock(end, to), conflict),
         endpoint(duration, reported, conflict), Bool.or(collided, conflict), Bool.or(visible, in_window(at, from, to)),
-        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref), text_claim(tool_name, name), text_claim(tool_input, input), text_claim(command_match, fingerprint)}
+        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref), text_claim(tool_name, name), preview_claim(tool_input, revision, input), text_claim(command_match, fingerprint)}
 
 type PairEvent is Data:
   PairEvent{event: E.InvocationEvent, conflict: Bool}
