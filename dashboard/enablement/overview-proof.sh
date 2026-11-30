@@ -22,15 +22,11 @@ jq -e --slurpfile cycle "$job/plow-pr-cycle-time.json" '
   and any(.dashboard.panels[]; .id == 10 and .datasource.uid == "grafana"
     and .targets == [{refId:"A",queryType:"snapshot",snapshot:[]}]
     and (.options.defaultContent | contains("<h1>plow</h1>")))
-  and any(.dashboard.panels[]; .id == 11 and (.transformations | map(.id)) == ["filterByValue","calculateField"]
-    and .title == "Time spent on model calls (%)"
+  and any(.dashboard.panels[]; .id == 11 and .transformations == null
+    and .title == "Model call share"
+    and .fieldConfig.defaults.decimals == 1
     and .fieldConfig.defaults.custom.lineInterpolation == "smooth"
-    and .fieldConfig.defaults.custom.showPoints == "never"
-    and .transformations[0].options.filters[0].config.id == "isNotNull"
-    and .transformations[0].options.filters[0].fieldName == "Provider run share"
-    and .transformations[1].options == {alias:"5% trailing average",mode:"windowFunctions",replaceFields:true,
-      window:{field:"Provider run share",reducer:"mean",windowAlignment:"trailing",
-        windowSize:0.05,windowSizeMode:"percentage"}})
+    and .fieldConfig.defaults.custom.showPoints == "never")
   and any(.dashboard.panels[]; .id == 12 and .title == "Delivery critical path"
     and .options.textField == "Activity" and .options.sizeField == "Elapsed time")
   and ([.dashboard.panels[] | [.id, .gridPos.x, .gridPos.y]] ==
@@ -73,22 +69,41 @@ jq -e --argjson start "$cycle_hour_start" '
   and .results.B.frames[0].data.values[1] == [20,10,0,10]
 ' "$job/overview-cycle-hours.json" > /dev/null
 
-overview_query plow-overview 11 overview-share | jq -e '.["Provider run share"] == [0.61,0.59,0.71,0.66,0.625,null,0.75]' > /dev/null
-overview_query plow-overview 11 overview-share-day 63 "" now-24h |
-  jq -e '.["Provider run share"] == [0.625,null,0.75]' > /dev/null
-overview_query plow-overview 12 overview-critical-path | jq -e '
+critical_cutoff=$(sql -c 'SELECT cutoff_ms FROM plow_read.thread_trace_publication')
+critical_start=$((critical_cutoff-360000))
+overview_query plow-overview 12 overview-critical-path 63 "" "$critical_start" "$critical_cutoff" | jq -e '
   .Activity == ["Model call","unlabeled","Command execution"]
   and .["Elapsed time"] == [180000,180000,60000]
   and (.["Share of elapsed time"] | map(. * 1000 | round)) == [429,429,143]
   and ._color == [0,1,1]
 ' > /dev/null
-critical_cutoff=$(sql -c 'SELECT cutoff_ms FROM plow_read.thread_trace_publication')
-overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$((critical_cutoff-210000))" | jq -e '
+critical_clipped_start=$((critical_cutoff-210000))
+critical_clipped_end=$((critical_cutoff-30000))
+overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$critical_clipped_start" "$critical_clipped_end" | jq -e '
   .Activity == ["unlabeled","Command execution","Model call"]
-  and .["Elapsed time"] == [180000,60000,30000]
-  and (.["Share of elapsed time"] | map(. * 1000 | round)) == [667,222,111]
+  and .["Elapsed time"] == [150000,60000,30000]
+  and (.["Share of elapsed time"] | map(. * 1000 | round)) == [625,250,125]
 ' > /dev/null
-overview_query plow-overview 12 overview-critical-path-empty 63 "" "$critical_cutoff" |
+overview_query plow-overview 11 overview-share 63 "" "$critical_start" "$critical_cutoff" |
+  jq -e --argjson end "$critical_cutoff" --slurpfile tiles "$job/overview-critical-path.json" '
+    .Time[-1] == $end and (.Time | length) == 120
+    and .["Model call share"][0] == 1
+    and ([.Time, .["Model call share"]] | transpose | any(. == [$end-120000, 0.75]))
+    and .["Model call share"][-1] == $tiles[0].results.A.frames[0].data.values[2][0]
+  ' > /dev/null
+overview_query plow-overview 11 overview-share-clipped 63 "" "$critical_clipped_start" "$critical_clipped_end" |
+  jq -e --argjson end "$critical_clipped_end" --slurpfile tiles "$job/overview-critical-path-clipped.json" '
+    .Time[-1] == $end
+    and .["Model call share"][-1] == $tiles[0].results.A.frames[0].data.values[2][2]
+  ' > /dev/null
+overview_query plow-overview 11 overview-share-zero 63 "" "$((critical_cutoff-179000))" "$critical_cutoff" |
+  jq -e '(.["Model call share"] | length) > 0 and all(.["Model call share"][]; . == 0)' > /dev/null
+overview_query plow-overview 11 overview-share-sparse 63 "" "$((critical_cutoff-86400000))" "$critical_cutoff" |
+  jq -e --slurpfile full "$job/overview-share.json" '.Time == $full[0].results.A.frames[0].data.values[0]
+    and .["Model call share"] == $full[0].results.A.frames[0].data.values[1]' > /dev/null
+overview_query plow-overview 11 overview-share-empty 63 "" "$critical_cutoff" "$((critical_cutoff+60000))" |
+  jq -e '(.["Model call share"] | length) == 0' > /dev/null
+overview_query plow-overview 12 overview-critical-path-empty 63 "" "$critical_cutoff" "$((critical_cutoff+60000))" |
   jq -e 'length == 0' > /dev/null
 overview_query plow-overview 14 overview-command-breakdown | jq -e '
   .Rank == [1,2,3,4]
