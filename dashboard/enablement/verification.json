@@ -106,7 +106,7 @@
     {
       "name": "Synthetic delivery demo on loopback",
       "command": "bash dashboard/enablement/demo/verify.sh",
-      "evidence": "Start a clean Compose project and load both provisioned dashboards as an anonymous Viewer. Verify the 95- and 15-minute CI queues, the 192- and 112-minute verified deliveries, the landed CI and publication clocks, and unknown access and elapsed time for the third delivery. Check that reapplying preserves both dashboards and the loopback listener. In the actual Grafana renderer at 1440×900 and 1024×768, compare the stacked bars in Plow and Dark and use Tab and Enter to open the evidence and return to the comparison.",
+      "evidence": "Start a clean Compose project and load all three provisioned dashboards as an anonymous Viewer. Verify the 95- and 15-minute CI queues, the 192- and 112-minute verified deliveries, the landed CI and publication clocks, and unknown access and elapsed time for the third delivery. Check that reapplying preserves all three dashboards and the loopback listener. In the actual Grafana renderer at 1440×900 and 1024×768, compare the stacked bars in Plow and Dark and use Tab and Enter to open the evidence and return to the comparison.",
       "fixture": "dashboard/enablement/demo/README.md"
     }
   ]

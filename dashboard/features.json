@@ -75,7 +75,7 @@
       "id": "synthetic-delivery-demo",
       "name": "Synthetic delivery demo",
       "entryPoint": "Start the isolated loopback Compose project and open Delivery demo.",
-      "expectedResult": "Compare delivery stages before and after a runner capacity change and inspect the evidence from thread start to verified access. A published delivery with no access receipt has unknown time to verified access.",
+      "expectedResult": "Open the production-shaped Overview on a fixed synthetic day, then compare delivery stages before and after a runner capacity change and inspect the evidence from thread start to verified access. A published delivery with no access receipt has unknown time to verified access.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]
