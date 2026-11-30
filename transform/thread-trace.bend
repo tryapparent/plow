@@ -63,8 +63,7 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
     +input: String, command: S.ToolEvidence, +lo: Nat, +hi: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match kind:
     case "run":
-      +wait = add(Link.Span{String.append("admission:",id),"","T3 admission wait",source,id,"",first,s,"","","","","","admission_wait"},lo,hi,tail)
-      +active = add(Link.Span{t3_key(run),"","Agent run",source,id,status,s,e,"","","","","","model_call"},lo,hi,wait)
+      +active = add(Link.Span{t3_key(run),"","Agent run",source,id,status,s,e,"","","","","","model_call"},lo,hi,tail)
       Bool.pick(List<&2,Link.Span>,Life.terminal(status),
         add(Link.Span{String.append("end:",id),"","Agent run ended",source,id,status,e,e,"","","","","",""},lo,hi,active),active)
     case "t3_human_input":

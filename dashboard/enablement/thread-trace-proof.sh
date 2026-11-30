@@ -138,9 +138,9 @@ SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
                   AND (prior_end <> start_ms OR prior_class = classification))
   AND NOT EXISTS (SELECT FROM bounds FULL JOIN path USING (thread_key, start_ms, end_ms) WHERE bounds.thread_key IS NULL OR path.thread_key IS NULL)") == t ]]
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
-        WHERE thread_key = 'fixture:critical-a' ORDER BY start_ms") == $'admission_wait|7000|8000\ncommand_execution|8000|30000\nmodel_call|30000|38000' ]]
+        WHERE thread_key = 'fixture:critical-a' ORDER BY start_ms") == $'command_execution|8000|30000\nmodel_call|30000|38000' ]]
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
-        WHERE thread_key = 'fixture:critical-b' ORDER BY start_ms") == $'admission_wait|8000|9000\nunlabeled|9000|12000\ncommand_execution|12000|29000' ]]
+        WHERE thread_key = 'fixture:critical-b' ORDER BY start_ms") == $'unlabeled|8000|12000\ncommand_execution|12000|29000' ]]
 [[ $(db "SELECT classification, sum(least(end_ms, $((start+27000))) - greatest(start_ms, $((start+11000))))
          FROM plow_read.thread_critical_path
          WHERE thread_key IN ('fixture:critical-a','fixture:critical-b')
