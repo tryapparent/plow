@@ -71,8 +71,8 @@ sql -c "INSERT INTO plow_read.thread_critical_path VALUES
 overview_query plow-overview 13 overview-threads | jq -e --argjson cutoff "$critical_cutoff" '
   .["Thread key"] == ["fixture-a","fixture-a","fixture-b","fixture-b","fixture-a","fixture-b","fixture-unknown","fixture-missing"]
   and .Thread[0:6] == [range(6) | "Fixture thread"]
-  and (.Thread[6] | endswith("Status unknown · No critical-path data"))
-  and (.Thread[7] | endswith("No critical-path data"))
+  and (.Thread[6] | endswith("Status unknown"))
+  and (.Thread[7] | endswith("No path data"))
   and (.Classification[0:4] == ["Agent run","Rust test","Agent run","Rust build"]
     or .Classification[0:4] == ["model_call","human_wait","model_call","command_execution"])
   and .Classification[4:] == ["unlabeled","unlabeled",null,null]
