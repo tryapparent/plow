@@ -30,24 +30,26 @@ def scheduled_receipts(rows: List<&2,S.Evidence>, +out: Set) -> Set:
       scheduled_receipts(rest,Set.add(out,trigger_receipt(thread,run,at,id)))
     case _ <> rest: scheduled_receipts(rest,out)
 
-def keep_trigger(found: Set & Bool, +row: S.Evidence, rest: List<&2,S.Evidence>,
-    +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+def omit_shadowed(found: Set & Bool, +row: S.Evidence, +out: List<&2,S.Evidence>) -> Set & List<&2,S.Evidence>:
   match found:
     case (scheduled,shadowed):
-      trigger_rows(rest,scheduled,Bool.pick(List<&2,S.Evidence>,shadowed,out,row <> out))
+      (scheduled,Bool.pick(List<&2,S.Evidence>,shadowed,out,row <> out))
 
-def trigger_rows(rows: List<&2,S.Evidence>, +scheduled: Set, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  match rows:
-    case []: out
-    case +row <> +rest:
-      match row:
-        case S.Evidence{_,"t3_human_input",id,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_,_}:
-          keep_trigger(Set.has(scheduled,trigger_receipt(thread,run,at,id)),row,rest,out)
-        case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
-          trigger_rows(rest,scheduled,Bool.pick(List<&2,S.Evidence>,trigger_kind(kind),row <> out,out))
+def trigger_row(+row: S.Evidence, +scheduled: Set, +out: List<&2,S.Evidence>) -> Set & List<&2,S.Evidence>:
+  match row:
+    case S.Evidence{_,"t3_human_input",id,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_,_}:
+      omit_shadowed(Set.has(scheduled,trigger_receipt(thread,run,at,id)),row,out)
+    case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+      (scheduled,Bool.pick(List<&2,S.Evidence>,trigger_kind(kind),row <> out,out))
+
+def trigger_rows(rows: List<&2,S.Evidence>, state: Set & List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  match rows state:
+    case [] Tuple{_,out}: out
+    case row <> rest Tuple{scheduled,out}:
+      trigger_rows(rest,trigger_row(row,scheduled,out))
 
 def observed_triggers(+rows: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  trigger_rows(rows,scheduled_receipts(rows,Set.new()),[])
+  trigger_rows(rows,(scheduled_receipts(rows,Set.new()),[]))
 
 def order(a: S.Evidence, b: S.Evidence) -> Bool:
   match a b:
