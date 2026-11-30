@@ -19,8 +19,8 @@ def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence
       +attempts = A.classifiers(rows,"github_actions_attempt")
       +links = S.concat(~S.Evidence,[A.classifiers(rows,"t3_ci_link"),A.classifiers(rows,"t3_pr_link")])
       +ci_rows = S.concat(~S.Evidence,[attempts,A.classifiers(rows,"github_actions_job"),A.classifiers(rows,"github_actions_step")])
-      +A.witnesses = S.concat(~S.Evidence,[attempts,disputed_attempts])
-      +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.join(ci_rows,links,A.witnesses))
+      +witnesses = S.concat(~S.Evidence,[attempts,disputed_attempts])
+      +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.join(ci_rows,links,witnesses))
       +runs = A.classifiers(rows,"run")
       +triggers = Life.trigger_rows(rows,[])
       +gaps = Waits.gaps(Life.intervals(runs,triggers,t3_gap),
