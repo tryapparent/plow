@@ -26,8 +26,7 @@
             "axisWidth": 92,
             "drawStyle": "line",
             "lineWidth": 2,
-            "pointSize": 5,
-            "showPoints": "always",
+            "showPoints": "never",
             "spanNulls": false,
             "fillOpacity": 45
           }
