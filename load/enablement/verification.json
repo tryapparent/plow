@@ -42,7 +42,7 @@
     },
     {
       "id": "load-thread-tool-metadata",
-      "description": "Upgrade and replay a prepared thread trace with tool details and classification.",
+      "description": "Upgrade and replay a prepared thread trace with tool details and independent activity and command classifications.",
       "platforms": ["linux"],
       "userEntryPoint": "Run bash load/enablement/verify.sh from the checkout.",
       "prerequisites": ["Docker Engine with Compose v2 and Node 22.18 or later."],
