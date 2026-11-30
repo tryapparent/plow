@@ -450,7 +450,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Classified critical-path intervals for threads active at the Overview cutoff and threads whose status is unknown. Bands include time spent waiting for human input and are clipped to the selected range. Threads without published intervals have no band.",
+      "description": "Threads with critical-path activity in the selected range, newest activity first. Bands include time spent waiting for human input. Short, adjacent intervals use the color of the activity that took the most time. Zoom in to see individual intervals.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -570,6 +570,7 @@
         "y": 14
       },
       "id": 13,
+      "interval": "1ms",
       "options": {
         "alignValue": "center",
         "legend": {
@@ -578,6 +579,7 @@
           "showLegend": true
         },
         "mergeValues": false,
+        "perPage": 10,
         "rowHeight": 0.54,
         "showValue": "never",
         "tooltip": {
@@ -594,11 +596,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), bands AS (\n  SELECT t.thread_key, p.classification,\n         CASE WHEN p.thread_key IS NULL THEN t.observed_at ELSE to_timestamp(greatest(p.start_ms, lo) / 1000.0) END AS time,\n         CASE WHEN p.thread_key IS NULL THEN t.observed_at ELSE to_timestamp(least(p.end_ms, hi) / 1000.0) END AS timeend,\n         CASE WHEN p.thread_key IS NOT NULL THEN (least(p.end_ms, hi) - greatest(p.start_ms, lo))::double precision / 60000 END AS minutes,\n         coalesce(nullif(t.title, ''), t.thread_key)\n         || CASE WHEN t.status = 'unknown' THEN ' · Status unknown'\n                 WHEN p.thread_key IS NULL THEN ' · No path data' ELSE '' END AS title\n  FROM plow_read.overview_active_threads t\n  CROSS JOIN bounds\n  LEFT JOIN plow_read.thread_critical_path p ON p.thread_key = t.thread_key\n  WHERE t.snapshot_id = (${overview:sqlstring})::bigint AND lo < hi\n    AND ((p.end_ms > lo AND p.start_ms < hi)\n      OR (p.thread_key IS NULL AND t.observed_at >= to_timestamp(lo / 1000.0)\n          AND t.observed_at < to_timestamp(hi / 1000.0)))\n)\nSELECT time, timeend, thread_key AS \"Thread key\", title AS \"Thread\",\n       classification AS \"Classification\", minutes AS \"Minutes\"\nFROM bands\nORDER BY time, thread_key",
+          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), visible AS (\n  SELECT p.thread_key, p.classification, greatest(p.start_ms, lo) AS start_ms,\n         least(p.end_ms, hi) AS end_ms, p.end_ms - p.start_ms < 4 * $__interval_ms::bigint AS short\n  FROM plow_read.thread_critical_path p\n  CROSS JOIN bounds\n  WHERE lo < hi AND p.end_ms > lo AND p.start_ms < hi\n), boundaries AS (\n  SELECT *, CASE WHEN short AND lag(short) OVER lane AND start_ms = lag(end_ms) OVER lane\n                 THEN 0 ELSE 1 END AS starts_band\n  FROM visible\n  WINDOW lane AS (PARTITION BY thread_key ORDER BY start_ms)\n), runs AS (\n  SELECT *, sum(starts_band) OVER (PARTITION BY thread_key ORDER BY start_ms) AS band\n  FROM boundaries\n), totals AS (\n  SELECT thread_key, band, classification, min(start_ms) AS first_ms, max(end_ms) AS last_ms,\n         sum(end_ms - start_ms) AS elapsed_ms\n  FROM runs\n  GROUP BY thread_key, band, classification\n), grouped AS (\n  SELECT thread_key, min(first_ms) AS start_ms, max(last_ms) AS end_ms,\n         (array_agg(classification ORDER BY elapsed_ms DESC, first_ms, classification))[1] AS classification,\n         string_agg(classification || ' ' || round(elapsed_ms / 1000.0, 3) || 's', ', '\n                    ORDER BY elapsed_ms DESC, first_ms, classification) AS breakdown\n  FROM totals\n  GROUP BY thread_key, band\n), lanes AS (\n  SELECT thread_key, max(end_ms) AS latest_ms, NULL::timestamptz AS observed_at\n  FROM grouped\n  GROUP BY thread_key\n  UNION ALL\n  SELECT t.thread_key, NULL, t.observed_at\n  FROM plow_read.overview_active_threads t\n  CROSS JOIN bounds\n  WHERE t.snapshot_id = (${overview:sqlstring})::bigint AND lo < hi\n    AND t.observed_at >= to_timestamp(lo / 1000.0) AND t.observed_at < to_timestamp(hi / 1000.0)\n    AND NOT EXISTS (SELECT 1 FROM plow_read.thread_critical_path p WHERE p.thread_key = t.thread_key)\n), titles AS (\n  SELECT DISTINCT ON (t.thread_key) t.thread_key, nullif(btrim(t.title), '') AS title\n  FROM plow_read.overview_active_threads t\n  JOIN lanes l USING (thread_key)\n  WHERE nullif(btrim(t.title), '') IS NOT NULL\n  ORDER BY t.thread_key, t.observed_at DESC, t.snapshot_id DESC\n)\nSELECT coalesce(to_timestamp(g.start_ms / 1000.0), l.observed_at) AS time,\n       coalesce(to_timestamp(g.end_ms / 1000.0), l.observed_at) AS timeend,\n       l.thread_key AS \"Thread key\",\n       coalesce(n.title, l.thread_key)\n       || CASE WHEN t.status = 'unknown' THEN ' · Status unknown'\n               WHEN l.latest_ms IS NULL THEN ' · No path data' ELSE '' END AS \"Thread\",\n       g.classification AS \"Classification\",\n       (g.end_ms - g.start_ms)::double precision / 60000 AS \"Minutes\",\n       g.breakdown AS \"Activity breakdown\"\nFROM lanes l\nLEFT JOIN grouped g USING (thread_key)\nLEFT JOIN titles n USING (thread_key)\nLEFT JOIN plow_read.overview_active_threads t ON t.thread_key = l.thread_key\n  AND t.snapshot_id = (${overview:sqlstring})::bigint\nORDER BY l.latest_ms DESC NULLS LAST, l.thread_key, time",
           "refId": "A"
         }
       ],
-      "title": "Active threads",
+      "title": "Thread activity",
       "transformations": [
         {
           "id": "filterFieldsByName",
