@@ -17,6 +17,7 @@ and all($spans[]; (attribute("plow.evidence.id") // "" | startswith("command-") 
   and attribute("plow.evidence.id") != "t3-function-call")
 and ([$spans[] | select(attribute("plow.evidence.id") == "call-digest")] | length == 1)
 and all($spans[]; .parentSpanId != $exec.spanId)
+and all($spans[]; .name != "T3 admission wait" and attribute("plow.activity.classification") != "admission_wait")
 and ($exec | .name == "exec" and timing(46000; 46037)
   and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == null
   and attribute("plow.command.classification") == null)
