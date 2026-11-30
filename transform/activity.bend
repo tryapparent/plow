@@ -3,6 +3,7 @@ import ./activity-spans.bend as S
 import ./activity-ci.bend as CI
 import ./thread-trace.bend as Trace
 import ./thread-lifecycle.bend as Life
+import ./critical-path/ci-waits.bend as Waits
 import ./runtime/json.bend as W
 import ./runtime/pair.bend as P
 import ./runtime/transform-v1.bend as V
@@ -108,7 +109,7 @@ type Indexed is Data:
   Indexed{rows: List<&2, S.Evidence>, conflicts: Nat, lifecycleDisputed: Bool, ciDisputed: Bool, ownershipDisputed: Bool}
 
 def lifecycle_kind(+kind: String) -> Bool:
-  Bool.or(String.eq(kind,"run"),Life.trigger_kind(kind))
+  Bool.or(String.eq(kind,"run"),Bool.or(Life.trigger_kind(kind),String.eq(kind,"t3_pr_watch_result")))
 
 def ci_kind(kind: String) -> Bool:
   match kind:
@@ -211,9 +212,10 @@ def prepare_trace_rows(indexed: Indexed, disputed_attempts: List<&2,S.Evidence>,
       +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.join(ci_rows,links,witnesses))
       +runs = classifiers(rows,"run")
       +triggers = Life.trigger_rows(rows,[])
-      +gaps = Life.intervals(runs,triggers,t3_gap)
+      +gaps = Waits.gaps(Life.intervals(runs,triggers,t3_gap),
+        Waits.index(classifiers(rows,"t3_pr_watch_result"),Map.new(&2,Waits.Receipt)),[])
       +local = S.concat(~S.Evidence,[runs,classifiers(rows,"operation"),triggers,gaps])
-      Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,ci]),incomplete,ci_gap}
+      Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,Waits.attach(ci,gaps)]),incomplete,ci_gap}
 
 def prepare_local(table: Map<&2,Receipt>, partial: Bool,
     t3_partial: Bool, ci_partial: Bool) -> Trace.PreparedRows:
