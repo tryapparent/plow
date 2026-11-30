@@ -9,8 +9,7 @@ type ShellDetails = {
   $: "ShellDetails";
   words: WireList<string>;
   exact: string;
-  inspected: WireList<WireList<string>>;
-  inspectionInput: string;
+  input: string;
 };
 
 export type ToolDetails = {
@@ -108,9 +107,7 @@ export function inspectionFacts(input: unknown, script = bashCommand(input)) {
 function shellDetails(input: string): ShellDetails {
   const script = bashCommand(input);
   const { command, exact } = shellFacts(script);
-  const inspection = inspectionFacts(input, script);
-  return { $: "ShellDetails", words: wireList(command), exact,
-    inspected: inspection?.commands ?? wireList([]), inspectionInput: inspection?.exact ?? "" };
+  return { $: "ShellDetails", words: wireList(command), exact, input: input.includes("\0") ? "" : input };
 }
 
 function codexToolInput(payload: Fields, match: (command?: string) => string,
