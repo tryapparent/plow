@@ -1,3 +1,4 @@
+import { bashSyntax } from "../../syntax.ts";
 import { archiveSteps, shellBlock } from "./logs/archive.ts";
 import { clock, count, id, object, rows, seconds, SourceError, text, u32 } from "./http.ts";
 import type { Reply, Row } from "./http.ts";
@@ -15,6 +16,8 @@ export type StepPolicy = {
   retry_log(status: number, invalid: boolean): boolean;
   step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
     conclusion: string, start: number, end: number, log: string, script: string): Projection;
+  detailed_step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
+    conclusion: string, start: number, end: number, log: string, script: string, name: string, syntax: string): Projection;
 };
 type Job = { steps: Row[]; id: string; name: string; status: string; conclusion: string; created: number; start: number; end: number };
 
@@ -128,7 +131,7 @@ function attemptMetadata(row: Row, expected: Run, evidence: Evidence) {
     pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
 }
 
-export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, steps?: () => Promise<StepPolicy>) {
+export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, steps?: () => Promise<StepPolicy>, detailed = false) {
   const path = "actions/runs/" + run.run + "/attempts/" + run.attempt;
   const load = async () => attemptMetadata(object((await read(repo, path)).data), run, evidence);
   const metadata = await load();
@@ -145,13 +148,13 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     job.status, job.conclusion, job.created, job.start, job.end));
   const terminal = evidence.terminal(metadata.status);
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
-  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps) :
+  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps, detailed) :
     { records: [], pending: false };
   return { records: [attempt, ...projected, ...detail.records], complete, terminal: terminal && jobsTerminal,
     inconsistent: terminal && !jobsTerminal, logsPending: detail.pending };
 }
 
-async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>) {
+async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>, detailed: boolean) {
   if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
   let entries: ReturnType<typeof archiveSteps> | undefined;
   let absent = "unavailable";
@@ -186,11 +189,11 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
       if (repeated.has(number)) continue;
       const unique = names.get(job.name) === 1;
       const entry = unique ? entries?.get(job.name + "/" + number) : undefined;
-      let script = "";
+      let block: ReturnType<typeof shellBlock>;
       let coverage = entries ? (unique ? "unmatched" : "ambiguous") : absent;
       if (entry && entry.name === text(row.name)) {
         try {
-          script = shellBlock(entry.raw);
+          block = shellBlock(entry.raw);
           coverage = "available";
         } catch {
           coverage = "invalid";
@@ -198,8 +201,10 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
       } else if (entry === null) {
         coverage = "ambiguous_or_bounded";
       }
-      const step = policy.step(repo, run.run, run.attempt, job.id, run.head, number, text(row.status),
-        text(row.conclusion), clock(row.started_at), clock(row.completed_at), coverage, script);
+      const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
+        clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;
+      const syntax = detailed && block?.bash ? await bashSyntax(block.script, true) : undefined;
+      const step = detailed ? policy.detailed_step(...args, text(row.name), JSON.stringify(syntax ?? {})) : policy.step(...args);
       if (step.$ === "Projected") result.push(step);
     }
   }

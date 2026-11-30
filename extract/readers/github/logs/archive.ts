@@ -51,14 +51,17 @@ export function archiveSteps(bytes: Buffer) {
 
 export function shellBlock(raw: Buffer) {
   const lines = decoder.decode(raw).split("\n", 128);
-  const first = lines[0]?.replace(/^\d{4}-\S+ /, "");
-  if (!first?.startsWith("##[group]Run ")) return "";
+  const first = lines[0]?.replace(/^\d{4}-\S+ /, "").replace(/\r$/, "");
+  if (!first?.startsWith("##[group]Run ")) return undefined;
   const commands: string[] = [];
   for (const line of lines.slice(1)) {
     const value = line.replace(/^\d{4}-\S+ /, "").replace(/\x1b\[[0-9;]*m/g, "").replace(/\r$/, "");
-    if (value.startsWith("shell: ")) return first.slice(13) === commands[0] ? commands.join("\n") : "";
+    if (value.startsWith("shell: ")) {
+      if (first.slice(13) !== commands[0]) return undefined;
+      return { script: commands.join("\n"), bash: /^shell: (?:\S+\/)?(?:bash|sh) /.test(value) };
+    }
     if (value.startsWith("##[") || value.startsWith("env:")) break;
     commands.push(value);
   }
-  return "";
+  return undefined;
 }

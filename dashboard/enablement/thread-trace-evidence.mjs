@@ -7,6 +7,9 @@ const job = { ...ci, kind: 'github_actions_job', eventId: 'job', jobId: '733', j
   createdMs: start + 22_000, startedMs: start + 30_000, completedMs: start + 90_000, timestampMs: start + 90_000 };
 const step = { ...ci, kind: 'github_actions_step', eventId: 'step', jobId: '733', stepNumber: 2, program: 'cargo', action: 'build',
   startedMs: start + 31_000, completedMs: start + 60_000, timestampMs: start + 60_000, conclusion: 'failure' };
+const namedStep = { ...step, eventId: 'named-step', stepNumber: 6, stepName: 'Build and test',
+  program: null, action: null, toolInput: 'cargo build; cargo test | cat', conclusion: 'success',
+  startedMs: start + 61_000, completedMs: start + 81_000, timestampMs: start + 81_000 };
 const op = { kind: 'operation', eventId: 'command-a', threadId: thread, t3RunId: 'fixture-run',
   operation: 'command_execution', startedMs: start + 14_000, completedMs: start + 55_000, timestampMs: start + 55_000 };
 const linked = { ...op, eventId: 'command-linked', startedMs: start + 14_000, completedMs: start + 19_000,
@@ -50,7 +53,7 @@ const trigger = (n, kind, time) => ({ kind, eventId: 'trigger-' + n + '-' + time
   t3RunId: 'run-' + n, timestampMs: start + time, startedMs: start + time });
 t3.push(run(2, 76_000, 78_000, 84_000), run(3, 85_000, 87_000, 92_000), run(4, 96_000, 97_000, 100_000),
   trigger(2, 't3_human_input', 76_000), trigger(3, 't3_notification', 85_000), trigger(4, 't3_human_input', 98_000));
-const github = [attempt, job, step, step,
+const github = [attempt, job, step, step, namedStep,
   { ...step, headSha: 'b'.repeat(40), eventId: 'other-head', stepNumber: 3 },
   { ...attempt, eventId: 'other-attempt', attempt: '1', prNumber: null },
   { ...attempt, eventId: 'shared-attempt', runId: '81', prNumber: '83' },

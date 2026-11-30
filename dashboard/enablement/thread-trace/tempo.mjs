@@ -12,7 +12,7 @@ def timing($requested; $completed):
 (first($spans[] | select(.name == "Agent run" and any(.attributes[]; .value.stringValue == "fixture:fixture-run"))).spanId) as $run | (one("CI attempt 2").spanId) as $attempt |
 (one("CI job · Test and build").spanId) as $job | one("CI step 2") as $step |
 call("call-digest") as $exec |
-([.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | sort == ["Codex","GitHub Actions","T3"])
+([.batches[].resource.attributes[] | select(.key == "service.name").value.stringValue] | sort == ["Codex","GitHub Actions","T3","Transform"])
 and all($spans[]; (attribute("plow.evidence.id") // "" | startswith("command-") | not)
   and attribute("plow.evidence.id") != "t3-function-call")
 and ([$spans[] | select(attribute("plow.evidence.id") == "call-digest")] | length == 1)
@@ -35,6 +35,24 @@ and (call("call-legacy") | attribute("plow.command.classification") == null and 
   and attribute("plow.tool.input") == null)
 and one("CI job · Test and build").parentSpanId == $attempt and $step.parentSpanId == $job
 and ($step | .name == "CI step 2 · Rust build" and attribute("plow.command.classification") == "Rust build")
+and (one("Build and test") as $named | $named.parentSpanId == $job
+  and ($named | timing(61000; 81000)
+    and attribute("plow.tool.input") == "cargo build; cargo test | cat"
+    and attribute("plow.source.status") == "success"
+    and attribute("plow.github.step.number") == "6"
+    and attribute("plow.timing.method") == "github_step_clock")
+  and ([ $spans[] | select(.parentSpanId == $named.spanId) ] | length) == 3
+  and (one("Rust build · estimated") | timing(61000; 71000)
+    and attribute("plow.timing.method") == "estimated_sequential_even_split"
+    and attribute("plow.command.classification") == "Rust build"
+    and attribute("plow.tool.input") == "cargo build")
+  and (one("Rust test · estimated") | timing(71000; 81000)
+    and attribute("plow.timing.method") == "estimated_parallel_in_even_split"
+    and attribute("plow.command.classification") == "Rust test"
+    and attribute("plow.github.step.number") == "6"
+    and attribute("plow.source.status") == null)
+  and (one("File inspection · estimated") | timing(71000; 81000)
+    and attribute("plow.tool.name") == "cat"))
 and ($step.startTimeUnixNano | tonumber) == (($start+31000)*1000000)
 and ($step.endTimeUnixNano | tonumber) == (($start+60000)*1000000)
 and (one("Agent run ended").startTimeUnixNano == one("Agent run ended").endTimeUnixNano)

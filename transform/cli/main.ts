@@ -46,7 +46,10 @@ function evidence(source: string, value: unknown, syntax?: unknown) {
     end: nat(run.completedMs ?? row.executionCompletedMs ?? row.completedMs),
     repository: field(row.repository), attempt: String(row.attempt ?? ""),
     sha: field(row.headSha), job: String(row.jobId ?? ""), toolInput: field(row.toolInput),
-    command: { $: "ToolEvidence", commandMatch: field(row.commandMatch), syntax: wire(syntax ?? null) },
+    command: { $: "ToolEvidence", commandMatch: field(row.commandMatch),
+      syntax: wire(kind === "github_actions_step"
+        ? { ...object(syntax ?? {}, "step command syntax"), stepName: field(row.stepName) }
+        : syntax ?? null) },
   };
 }
 

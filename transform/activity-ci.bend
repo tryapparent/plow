@@ -66,8 +66,10 @@ def evidence(row: S.Evidence, table: Map<&2,Link>) -> Link:
 
 def linked(row: S.Evidence, match_link: Link, tail: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match row match_link:
-    case S.Evidence{src,kind,id,_,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job,_,_} Linked{thread}:
-      S.Evidence{src,kind,id,thread,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job,"",S.no_tool_evidence()} <> tail
+    case S.Evidence{src,+kind,id,_,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job,input,command} Linked{thread}:
+      +step = String.eq(kind,"github_actions_step")
+      S.Evidence{src,kind,id,thread,run,session,group,status,stamp,seen,rev,a,b,c,repo,attempt,sha,job,
+        Bool.pick(String,step,input,""),Bool.pick(S.ToolEvidence,step,command,S.no_tool_evidence())} <> tail
     case _ _: tail
 
 def joined(rows: List<&2,S.Evidence>, +table: Map<&2,Link>, result: List<&2,S.Evidence>) -> List<&2,S.Evidence>:

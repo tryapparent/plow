@@ -106,6 +106,7 @@ FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
   ('operation:plan', 'run:a', 'Command execution', 't3_history', '', -80, -20, '', ''),
   ('operation:plan/part/1', 'operation:plan', 'A generic display label', 'transform', 'estimated_parallel', -80, -20, 'rg', 'File inspection'),
   ('operation:plan/part/2', 'operation:plan', 'File inspection · estimated', 'transform', 'estimated_parallel', -80, -20, 'sed', ''),
+  ('ci:fixture/job/1/step/2/part/1', 'ci:fixture/job/1/step/2', 'Rust lint · estimated', 'transform', 'estimated_sequential_even_split', -80, -20, 'cargo', 'Rust lint'),
   ('operation:empty', 'run:a', 'Command execution', 't3_history', '', -15, -10, '', ''),
   ('operation:outside', 'run:a', 'Command execution · Rust test', 't3_history', '', 2, 10, 'cargo', '')
 ) AS fixture(id,parent,name,source,status,start_delta,end_delta,tool,classification);

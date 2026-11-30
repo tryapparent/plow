@@ -217,7 +217,7 @@ async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
   const links = await readTraceSource(input, endpoint,
     '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""');
   const github = await readTraceSource(input, endpoint,
-    '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""');
+    '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""', true);
   const codex = await readTraceSource(input, endpoint,
     '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""');
   const ciPartial = links.partial || github.partial;
@@ -289,8 +289,10 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
     }
     const row: Evidence = { reference, record, metadata };
     const providerInput = reference.labels.plow_source === "t3_file_actions" && object(record.item) ? record.item.command : undefined;
-    const reviewedInput = commandSyntax && reference.labels.plow_source === "t3_history" && record.kind === "operation" &&
-      record.operation === "command_execution" ? record.toolInput : undefined;
+    const reviewed = (reference.labels.plow_source === "t3_history" && record.kind === "operation" &&
+      record.operation === "command_execution") ||
+      (reference.labels.plow_source === "github_history" && record.kind === "github_actions_step");
+    const reviewedInput = commandSyntax && reviewed ? record.toolInput : undefined;
     const command = reviewedInput ?? providerInput;
     if (typeof command === "string") {
       if (syntaxNodes < 100_000) {
