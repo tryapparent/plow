@@ -266,177 +266,203 @@
       "type": "marcusolsson-treemap-panel"
     },
     {
-      "id": 15,
-      "type": "barchart",
-      "title": "Active thread phase share",
-      "description": "Share of observed minutes in the adjacent timeline. Minutes add across threads, including when threads overlap. Gaps and phases without known timing contribute no minutes.",
       "datasource": {
-        "type": "datasource",
-        "uid": "-- Dashboard --"
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
       },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "datasource",
-            "uid": "-- Dashboard --"
-          },
-          "panelId": 13,
-          "withTransforms": false
-        }
-      ],
-      "gridPos": {
-        "h": 9,
-        "w": 9,
-        "x": 0,
-        "y": 14
-      },
+      "description": "Elapsed time from PR creation to merge, grouped by UTC merge day. p50, p90 and p95 use nearest rank. A day with zero measured merges has no percentile. Background bars show daily merge counts on the right axis.",
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "decimals": 1,
-          "color": {
-            "fixedColor": "#6A934F",
-            "mode": "fixed"
-          },
           "min": 0,
-          "max": 1.35,
+          "unit": "ms",
+          "decimals": 1,
           "custom": {
-            "fillOpacity": 100,
-            "gradientMode": "none",
-            "lineWidth": 0
+            "axisLabel": "Elapsed time",
+            "axisWidth": 92,
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 45
           }
         },
         "overrides": [
           {
             "matcher": {
-              "id": "byName",
-              "options": "Phase"
+              "id": "byRegexp",
+              "options": "^Merged PRs( \\(partial evidence\\))?$"
             },
             "properties": [
               {
-                "id": "mappings",
-                "value": [
-                  {
-                    "options": {
-                      "admission": {
-                        "color": "#A3B395",
-                        "index": 0,
-                        "text": "Admission wait"
-                      },
-                      "provider": {
-                        "color": "#6A934F",
-                        "index": 1,
-                        "text": "Provider active"
-                      },
-                      "waiting_for_approval": {
-                        "color": "#D1C66B",
-                        "index": 2,
-                        "text": "Waiting for approval"
-                      },
-                      "waiting_for_input": {
-                        "color": "#D1C66B",
-                        "index": 3,
-                        "text": "Waiting for input"
-                      },
-                      "background_working": {
-                        "color": "#69959a",
-                        "index": 4,
-                        "text": "Background work"
-                      },
-                      "background_monitoring": {
-                        "color": "#8391a0",
-                        "index": 5,
-                        "text": "Background monitoring"
-                      },
-                      "waiting": {
-                        "color": "#d6ae68",
-                        "index": 6,
-                        "text": "Waiting"
-                      },
-                      "waiting_on_thread": {
-                        "color": "#A3B395",
-                        "index": 7,
-                        "text": "Waiting on thread"
-                      }
-                    },
-                    "type": "value"
-                  }
-                ]
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A3B395"
+                }
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Pull requests"
+              },
+              {
+                "id": "custom.axisWidth",
+                "value": 92
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 27
+              },
+              {
+                "id": "custom.barAlignment",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisGridShow",
+                "value": false
+              },
+              {
+                "id": "custom.barWidthFactor",
+                "value": 0.68
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Share (sum)"
+              "options": "p50"
             },
             "properties": [
               {
-                "id": "displayName",
-                "value": "Share"
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6D7FAA"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p90"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#828BAF"
+                }
               },
               {
-                "id": "custom.axisPlacement",
-                "value": "hidden"
+                "id": "custom.fillBelowTo",
+                "value": "p50"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9196AE"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "p90"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.axisLabel",
+                "value": ""
               }
             ]
           }
         ]
       },
+      "gridPos": {
+        "h": 12,
+        "w": 13,
+        "x": 0,
+        "y": 14
+      },
+      "id": 15,
       "options": {
-        "orientation": "horizontal",
-        "xField": "Phase",
-        "colorByField": "Phase",
-        "xTickLabelRotation": 0,
-        "barWidth": 0.52,
-        "showValue": "always",
-        "stacking": "none",
         "legend": {
-          "showLegend": false
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
         },
         "tooltip": {
-          "mode": "single"
-        },
-        "text": {
-          "valueSize": 20
+          "mode": "multi",
+          "sort": "none",
+          "hideZeros": false
         }
       },
-      "transformations": [
+      "targets": [
         {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Share",
-                "config": {
-                  "id": "isNotNull",
-                  "options": {}
-                }
-              }
-            ]
-          }
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day_utc AS time, merged_count AS value,\n       CASE WHEN partial THEN 'Merged PRs (partial evidence)' ELSE 'Merged PRs' END AS metric\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
+          "refId": "B"
         },
         {
-          "id": "groupBy",
-          "options": {
-            "fields": {
-              "Phase": {
-                "operation": "groupby",
-                "aggregations": []
-              },
-              "Share": {
-                "operation": "aggregate",
-                "aggregations": [
-                  "sum"
-                ]
-              }
-            }
-          }
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day_utc AS time, p50_ms::double precision AS \"p50\", p90_ms::double precision AS \"p90\",\n       p95_ms::double precision AS \"p95\"\nFROM plow_read.pr_cycle_time\nWHERE $__timeFilter(day_utc)\nORDER BY time",
+          "refId": "A"
         }
-      ]
+      ],
+      "title": "PR Cycle Time (opened -> merged)",
+      "type": "timeseries",
+      "timeFrom": "28d"
     },
     {
       "datasource": {
@@ -513,9 +539,9 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 9,
-        "w": 15,
-        "x": 9,
+        "h": 12,
+        "w": 11,
+        "x": 13,
         "y": 14
       },
       "id": 13,
@@ -609,7 +635,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 26
       },
       "fieldConfig": {
         "defaults": {
