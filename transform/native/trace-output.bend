@@ -8,7 +8,7 @@ import ../critical-path/main.bend as Critical
 
 def span(value: Link.Span) -> V.Json:
   match value:
-    case Link.Span{id,parent,name,source,evidenceId,status,start,end,url,tool_name,tool_input,_,classification}:
+    case Link.Span{id,parent,name,source,evidenceId,status,start,end,url,tool_name,tool_input,_,classification,activity}:
       J.obj([
         ("id",J.str(id)),
         ("parent",J.str(parent)),
@@ -21,7 +21,8 @@ def span(value: Link.Span) -> V.Json:
         ("url",J.str(url)),
         ("toolName",J.str(tool_name)),
         ("toolInput",J.str(tool_input)),
-        ("classification",J.str(classification))])
+        ("classification",J.str(classification)),
+        ("activityClassification",J.str(activity))])
 
 def interval(value: Critical.Interval) -> V.Json:
   match value:

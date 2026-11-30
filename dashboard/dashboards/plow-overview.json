@@ -146,7 +146,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Each tile shows time attributed to a classification on the critical path, clipped to the selected range and summed across observed threads. Active threads contribute through their latest observed timestamp.",
+      "description": "Time attributed to each activity on the critical path, clipped to the selected range and summed across threads. Model call is time attributed directly to the agent run and can include harness overhead. Unlabeled time has no activity classification.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -182,15 +182,7 @@
                     },
                     {
                       "value": 2,
-                      "color": "#92A5D5"
-                    },
-                    {
-                      "value": 3,
-                      "color": "#C685C6"
-                    },
-                    {
-                      "value": 4,
-                      "color": "text"
+                      "color": "#D1C66B"
                     }
                   ]
                 }
@@ -237,7 +229,7 @@
       "options": {
         "colorByField": "_color",
         "sizeField": "Elapsed time",
-        "textField": "Classification",
+        "textField": "Activity",
         "tiling": "treemapSquarify",
         "labelFields": [
           "Share of elapsed time"
@@ -252,7 +244,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), totals AS (\n  SELECT classification, sum(least(end_ms, hi) - greatest(start_ms, lo)) AS elapsed_ms\n  FROM plow_read.thread_critical_path CROSS JOIN bounds\n  WHERE end_ms > lo AND start_ms < hi AND lo < hi\n  GROUP BY classification\n)\nSELECT classification AS \"Classification\", elapsed_ms::double precision AS \"Elapsed time\",\n       (elapsed_ms / sum(elapsed_ms) OVER ())::double precision AS \"Share of elapsed time\",\n       CASE WHEN classification = 'Agent run' THEN 0\n            WHEN classification IN ('Rust test', 'JavaScript test') THEN 2\n            WHEN classification = 'Rust build' THEN 3\n            ELSE 1 END AS \"_color\"\nFROM totals\nORDER BY elapsed_ms DESC, classification",
+          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), totals AS (\n  SELECT classification, sum(least(end_ms, hi) - greatest(start_ms, lo)) AS elapsed_ms\n  FROM plow_read.thread_critical_path CROSS JOIN bounds\n  WHERE end_ms > lo AND start_ms < hi AND lo < hi\n  GROUP BY classification\n)\nSELECT CASE classification\n         WHEN 'model_call' THEN 'Model call'\n         WHEN 'command_execution' THEN 'Command execution'\n         WHEN 'human_wait' THEN 'Waiting for human input'\n         WHEN 'admission_wait' THEN 'Admission wait'\n         WHEN 'notification_wait' THEN 'Waiting for notification'\n         WHEN 'ci_queue' THEN 'CI queue'\n         WHEN 'ci_execution' THEN 'CI execution'\n         WHEN 'process_wait' THEN 'Waiting for process output'\n         WHEN 'tool_call' THEN 'Tool call'\n         ELSE classification END AS \"Activity\", elapsed_ms::double precision AS \"Elapsed time\",\n       (elapsed_ms / sum(elapsed_ms) OVER ())::double precision AS \"Share of elapsed time\",\n       CASE WHEN classification = 'model_call' THEN 0\n            WHEN classification = 'human_wait' THEN 2\n            ELSE 1 END AS \"_color\"\nFROM totals\nORDER BY elapsed_ms DESC, classification",
           "refId": "A"
         }
       ],

@@ -5,7 +5,7 @@ import ./runtime/json.bend as W
 
 type Span is Data:
   Span{id: String, parent: String, name: String, source: String, evidenceId: String, status: String,
-    start: Nat, end: Nat, url: String, toolName: String, toolInput: String, commandMatch: String, classification: String}
+    start: Nat, end: Nat, url: String, toolName: String, toolInput: String, commandMatch: String, classification: String, activityClassification: String}
 
 type Candidate is Data:
   Candidate{id: String, start: Nat, end: Nat, input: String, shell: Bool, fingerprint: String}
@@ -56,7 +56,7 @@ def append(found: Map<&2,List<&2,Candidate>> & List<&2,Candidate>, run: String, 
 def index_calls(spans: List<&2,Span>, +out: Map<&2,List<&2,Candidate>>) -> Map<&2,List<&2,Candidate>>:
   match spans:
     case []: out
-    case Span{id,+parent,_,"codex_history",_,_,a,b,_,tool,+input,+fingerprint,_} <> rest:
+    case Span{id,+parent,_,"codex_history",_,_,a,b,_,tool,+input,+fingerprint,_,_} <> rest:
       +leaf = C.tool_leaf(tool)
       +is_shell = shell(leaf,input)
       +eligible = Bool.and(W.named(parent),Bool.or(W.named(fingerprint),Bool.or(is_shell,opaque(leaf,input))))
@@ -101,14 +101,14 @@ def parent(found: Matches, fallback: String) -> String:
 
 def link_parent(found: Map<&2,List<&2,Candidate>> & List<&2,Candidate>, span: Span) -> Map<&2,List<&2,Candidate>> & Span:
   match found span:
-    case Tuple{table,candidates} Span{id,run,name,source,evidence,status,+a,+b,url,tool,+input,+fingerprint,classification}:
+    case Tuple{table,candidates} Span{id,run,name,source,evidence,status,+a,+b,url,tool,+input,+fingerprint,classification,activity}:
       +linked = parent(match_call(candidates,a,b,command(input),fingerprint,
         Matches{P.Absent{},P.Absent{},P.Absent{},False{}}),run)
-      (table,Span{id,linked,name,source,evidence,status,a,b,url,tool,input,fingerprint,classification})
+      (table,Span{id,linked,name,source,evidence,status,a,b,url,tool,input,fingerprint,classification,activity})
 
 def command_span(+span: Span, +calls: Map<&2,List<&2,Candidate>>) -> Map<&2,List<&2,Candidate>> & Span:
   match span:
-    case Span{+id,run,_,"t3_history",_,_,_,_,_,_,_,_,_}:
+    case Span{+id,run,_,"t3_history",_,_,_,_,_,_,_,_,_,_}:
       Bool.pick(Map<&2,List<&2,Candidate>> & Span,String.starts_with(id,"operation:"),
         link_parent(Map.get(List<&2,Candidate>,[],calls,run),span),(calls,span))
     case _: (calls,span)
