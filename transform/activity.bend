@@ -103,12 +103,8 @@ def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<
 type Indexed is Data:
   Indexed{rows: List<&2, S.Evidence>, conflicts: Nat, lifecycleDisputed: Bool, ciDisputed: Bool, ownershipDisputed: Bool}
 
-def lifecycle_kind(kind: String) -> Bool:
-  match kind:
-    case "run": True{}
-    case "t3_human_input": True{}
-    case "t3_notification": True{}
-    case _: False{}
+def lifecycle_kind(+kind: String) -> Bool:
+  Bool.or(String.eq(kind,"run"),Life.trigger_kind(kind))
 
 def ci_kind(kind: String) -> Bool:
   match kind:
@@ -210,7 +206,7 @@ def prepare_trace_rows(indexed: Indexed, disputed_attempts: List<&2,S.Evidence>,
       +witnesses = S.concat(~S.Evidence,[attempts,disputed_attempts])
       +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.join(ci_rows,links,witnesses))
       +runs = classifiers(rows,"run")
-      +triggers = S.concat(~S.Evidence,[classifiers(rows,"t3_human_input"),classifiers(rows,"t3_notification")])
+      +triggers = Life.observed_triggers(rows)
       +gaps = Life.intervals(runs,triggers,t3_gap)
       +local = S.concat(~S.Evidence,[runs,classifiers(rows,"operation"),triggers,gaps])
       Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,ci]),incomplete,ci_gap}

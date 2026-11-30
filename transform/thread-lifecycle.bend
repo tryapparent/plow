@@ -12,6 +12,43 @@ def terminal(status: String) -> Bool:
     case "rolled_back": True{}
     case _: False{}
 
+def trigger_kind(kind: String) -> Bool:
+  match kind:
+    case "t3_human_input": True{}
+    case "t3_notification": True{}
+    case "t3_scheduled_trigger": True{}
+    case "t3_agent_handoff": True{}
+    case _: False{}
+
+def trigger_receipt(thread: String, run: String, at: Nat, id: String) -> String:
+  W.key(thread,W.key(run,W.key(Nat.show(at),id)))
+
+def scheduled_receipts(rows: List<&2,S.Evidence>, +out: Set) -> Set:
+  match rows:
+    case []: out
+    case S.Evidence{_,"t3_scheduled_trigger",id,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_,_} <> rest:
+      scheduled_receipts(rest,Set.add(out,trigger_receipt(thread,run,at,id)))
+    case _ <> rest: scheduled_receipts(rest,out)
+
+def keep_trigger(found: Set & Bool, +row: S.Evidence, rest: List<&2,S.Evidence>,
+    +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  match found:
+    case (scheduled,shadowed):
+      trigger_rows(rest,scheduled,Bool.pick(List<&2,S.Evidence>,shadowed,out,row <> out))
+
+def trigger_rows(rows: List<&2,S.Evidence>, +scheduled: Set, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  match rows:
+    case []: out
+    case +row <> +rest:
+      match row:
+        case S.Evidence{_,"t3_human_input",id,thread,run,_,_,_,at,_,_,_,_,_,_,_,_,_,_,_}:
+          keep_trigger(Set.has(scheduled,trigger_receipt(thread,run,at,id)),row,rest,out)
+        case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+          trigger_rows(rest,scheduled,Bool.pick(List<&2,S.Evidence>,trigger_kind(kind),row <> out,out))
+
+def observed_triggers(+rows: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  trigger_rows(rows,scheduled_receipts(rows,Set.new()),[])
+
 def order(a: S.Evidence, b: S.Evidence) -> Bool:
   match a b:
     case S.Evidence{_,_,id_a,+thread_a,_,_,_,_,_,_,_,+req_a,_,_,_,_,_,_,_,_}
@@ -43,6 +80,10 @@ def label(found: Map<&2,P.TextClaim> & P.TextClaim, partial: Bool) -> Gap:
     case Tuple{_, P.AssertedText{"t3_notification"}} False{}: Gap{"Idle until T3 notification","notification_wait"}
     case Tuple{_, P.AssertedText{"t3_human_input"}} True{}: Gap{"Observed run end to human input","human_wait"}
     case Tuple{_, P.AssertedText{"t3_notification"}} True{}: Gap{"Observed run end to T3 notification","notification_wait"}
+    case Tuple{_, P.AssertedText{"t3_scheduled_trigger"}} False{}: Gap{"Between scheduled runs","scheduled_wait"}
+    case Tuple{_, P.AssertedText{"t3_agent_handoff"}} False{}: Gap{"Waiting for agent handoff","agent_handoff_wait"}
+    case Tuple{_, P.AssertedText{"t3_scheduled_trigger"}} True{}: Gap{"Observed run end to scheduled request","scheduled_wait"}
+    case Tuple{_, P.AssertedText{"t3_agent_handoff"}} True{}: Gap{"Observed run end to agent handoff","agent_handoff_wait"}
     case _ False{}: Gap{"Between runs · trigger unknown",""}
     case _ True{}: Gap{"",""}
 
@@ -62,9 +103,9 @@ def collect(rows: List<&2,S.Evidence>, +events: Map<&2,P.TextClaim>, +owner: Str
       +prior = Bool.pick(Nat,same,busy_until,0n)
       +still_open = Bool.and(same,open)
       +clocked = Bool.and(Nat.is_gt(end,0n),terminal(status))
-      +can_place = Bool.and(Bool.not(still_open),Bool.and(Nat.is_gt(prior,0n),Nat.is_lt(prior,req)))
+      +can_place = Bool.and(Nat.is_gt(prior,0n),Nat.is_lt(prior,req))
       +key = trigger_key(thread,run,req)
-      +name = label(Map.get(P.TextClaim,P.Absent{},events,key),partial)
+      +name = label(Map.get(P.TextClaim,P.Absent{},events,key),Bool.or(partial,still_open))
       +next = append(name,source,id,thread,req,prior,can_place,out)
       +uncertain = Bool.and(Bool.not(clocked),Nat.is_gt(Nat.max(req,start),0n))
       +tail = Bool.pick(Nat,clocked,Nat.max(prior,end),prior)
