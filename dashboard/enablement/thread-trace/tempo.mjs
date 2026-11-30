@@ -24,6 +24,7 @@ and all($spans[]; (attribute("plow.evidence.id") // "" | endswith("-clock") | no
 and ([$spans[] | select(attribute("plow.source") == "codex_history")] | length == 8 and all(.parentSpanId == $run))
 and (call("call-local") | attribute("plow.command.classification") == "Rust test" and .name == "Rust test" and timing(12000; 30000)
   and attribute("plow.tool.name") == "exec_command" and attribute("plow.tool.input") == "cargo test")
+and (call("call-mismatch") | timing(11000; 31000) and attribute("plow.tool.input") == null)
 and (call("call-wait") | .name == "Wait for process output" and timing(32000; 32513)
   and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == "write_stdin (empty input)")
 and (call("call-named") | .name == "fixture_tool" and attribute("plow.tool.name") == "fixture_tool"
