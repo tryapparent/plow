@@ -112,11 +112,15 @@ def span_parent(found: Map<&2,Parent> & Parent, kind: String, start: Nat, end: N
 def linked(rows: List<&2,S.Evidence>, +parents: Map<&2,Parent>, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
     case []: out
-    case S.Evidence{source,+kind,id,thread,+run,session,group,status,at,seen,rev,+first,+start,+end,+repo,+attempt,+head,job,_,tool} <> rest:
-      +parent_id = span_parent(Map.get(Parent,NoParent{},parents,CI.key(repo,run,attempt,head)),kind,
-        Bool.pick(Nat,Nat.is_gt(first,0n),Nat.min(first,start),start),Nat.max(start,end))
-      linked(rest,parents,S.Evidence{source,kind,id,thread,run,session,group,status,at,seen,rev,first,start,end,
-        repo,attempt,head,job,parent_id,tool} <> out)
+    case +row <> rest:
+      match row:
+        case S.Evidence{_,"github_actions_step",_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+          linked(rest,parents,row <> out)
+        case S.Evidence{source,+kind,id,thread,+run,session,group,status,at,seen,rev,+first,+start,+end,+repo,+attempt,+head,job,_,tool}:
+          +parent_id = span_parent(Map.get(Parent,NoParent{},parents,CI.key(repo,run,attempt,head)),kind,
+            Bool.pick(Nat,Nat.is_gt(first,0n),Nat.min(first,start),start),Nat.max(start,end))
+          linked(rest,parents,S.Evidence{source,kind,id,thread,run,session,group,status,at,seen,rev,first,start,end,
+            repo,attempt,head,job,parent_id,tool} <> out)
 
 def attach(+rows: List<&2,S.Evidence>, waits: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   linked(rows,index_attempts(rows,(index_waits(waits,Map.new(&2,List<&2,S.Evidence>)),Map.new(&2,Parent))),[])
