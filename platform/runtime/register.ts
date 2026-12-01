@@ -45,9 +45,11 @@ await register("http://plow-etl:9080", ["PlowEtl", "PlowEtlSchedule"]);
 await register("http://plow-etl:9081", ["PlowOverview", "PlowOverviewSchedule"]);
 await register("http://plow-etl:9082", ["PlowThreadTraces", "PlowThreadTraceSchedule"]);
 await register("http://plow-etl:9083", ["PlowCycleTime", "PlowCycleTimeSchedule"]);
+await register("http://plow-etl:9084", ["PlowSpend", "PlowSpendSchedule"]);
 if (process.argv.includes("--schedule")) {
   await startSchedule("PlowEtlSchedule", "ranking");
   await startSchedule("PlowOverviewSchedule", "overview");
   await startSchedule("PlowCycleTimeSchedule", "pr-cycle-time");
   await startSchedule("PlowThreadTraceSchedule", "threads");
+  await startSchedule("PlowSpendSchedule", "spend");
 }

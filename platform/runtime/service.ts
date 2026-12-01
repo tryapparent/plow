@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { publish, publishThreadTraces, transform, transformPullRequestCycleTime, transformThreadTraces } from "./stages.ts";
+import { read, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadTraces } from "./stages.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const hourMs = 60 * 60 * 1000;
@@ -8,6 +8,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 const threadWindowMs = 2 * dayMs;
 const threadLookbackMs = 3 * 60 * 60 * 1000;
 const overviewLookbackMs = 60 * 60 * 1000;
+const spendWindowMs = 7 * dayMs;
 const nanosPerMilli = 1_000_000n;
 const retry = { initialRetryInterval: 1_000, maxRetryInterval: 30_000, maxRetryDuration: 5 * 60 * 1000 };
 const endpoint = {
@@ -118,6 +119,27 @@ const threadTraces = restate.service({
   },
 });
 
+const spend = restate.service({
+  name: "PlowSpend",
+  options: { inactivityTimeout: 4 * 60 * 1000 },
+  handlers: {
+    async roll(ctx: restate.Context, input: { cutoffMs: number }) {
+      const cutoff = milliseconds(input?.cutoffMs);
+      if (cutoff < spendWindowMs + hourMs) throw new restate.TerminalError("Cutoff precedes the spend window", { errorCode: 400 });
+      const start = cutoff - spendWindowMs;
+      const prepared = await ctx.run("prepare-spend", async () => {
+        const slices = [];
+        for (let from = start - hourMs; from < cutoff; from += dayMs) {
+          const window = range(ns(from), ns(Math.min(from + dayMs, cutoff)));
+          slices.push(...await Promise.all([readCodexUsage(window, endpoint), readCodexActions(window, endpoint)]));
+        }
+        return transformSpend(start, cutoff, slices);
+      }, retry);
+      return ctx.run("publish-spend", () => publishSpend(prepared), retry);
+    },
+  },
+});
+
 function rollingSchedule(name: string, send: (ctx: restate.ObjectContext, cutoffMs: number) => void, period = intervalMs) {
   return restate.object({
     name,
@@ -157,9 +179,14 @@ const threadTraceSchedule = rollingSchedule("PlowThreadTraceSchedule", (ctx, cut
   ctx.serviceSendClient(threadTraces).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
 }, 3 * intervalMs);
 
+const spendSchedule = rollingSchedule("PlowSpendSchedule", (ctx, cutoffMs) => {
+  ctx.serviceSendClient(spend).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `spend-v1-${cutoffMs}` }));
+}, 3 * intervalMs);
+
 await Promise.all([
   restate.serve({ port: 9080, services: [etl, schedule] }),
   restate.serve({ port: 9081, services: [overview, overviewSchedule] }),
   restate.serve({ port: 9082, services: [threadTraces, threadTraceSchedule] }),
   restate.serve({ port: 9083, services: [cycleTime, cycleTimeSchedule] }),
+  restate.serve({ port: 9084, services: [spend, spendSchedule] }),
 ]);

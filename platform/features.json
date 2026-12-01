@@ -2,6 +2,13 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "durable-spend",
+      "name": "Scheduled estimated spend publication",
+      "entryPoint": "Start the existing ETL worker and register its schedules.",
+      "expectedResult": "The worker publishes a rolling seven-day estimated spend report every fifteen minutes. Replay preserves its receipt, late source evidence appears on a newer cutoff, and expired events leave the active snapshot.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "repository-verification",
       "name": "Repository checks and affected stream verification",
       "entryPoint": "Run npm run hooks:install, then use git commit or git push. GitHub Actions runs the shared checks and selected owner workflows.",
