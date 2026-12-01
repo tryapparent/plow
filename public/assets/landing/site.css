@@ -20,7 +20,7 @@ body{margin:0}
 .field p{max-width:61ch;margin-top:clamp(20px,2.4vw,36px);font-size:clamp(17px,1.5cqw,22px);line-height:1.42;text-wrap:pretty}
 .cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(12px,2.2cqw,26px);padding:7px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--meadow);color:var(--ink);font-family:var(--small);font-optical-sizing:auto;font-size:14px;font-weight:400;text-decoration:none}
 .hero-actions{display:flex;flex-wrap:wrap;gap:12px}
-.hero-actions .hero-contact{background:var(--ink);color:var(--cream)}
+.hero-contact{background:var(--ink);color:var(--cream)}
 .cta:hover{text-decoration:underline;text-underline-offset:.2em}
 .cta:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
 
@@ -34,9 +34,8 @@ body{margin:0}
 .showcase h2,.footer h2{font-size:clamp(32px,4vw,58px)}
 .showcase h2 + p,.footer h2 + p{max-width:36ch;margin-top:18px;font-size:clamp(17px,1.4vw,21px)}
 .dashboard{padding:clamp(16px,2.5vw,36px);border-radius:8px;background:var(--ink);color:var(--cream);font:400 16px/1.35 var(--small)}
-.dashboard figcaption{font-size:clamp(18px,2vw,24px)}
+.dashboard figcaption{margin-bottom:18px;font-size:clamp(18px,2vw,24px)}
 .dashboard :is(ol,ul){margin:0;padding:0;list-style:none}
-.dashboard figcaption + :is(ol,ul){margin-top:18px}
 .findings li{padding-block:16px;border-top:1px solid #6b5b4b}
 .findings li:first-child{padding-top:0;border-top:0}
 .findings li:last-child{padding-bottom:0}
@@ -46,12 +45,13 @@ body{margin:0}
 .findings .time strong{color:#92a5d5}
 .findings p{margin-top:4px;color:#d9c9b4;font-size:14px}
 .treemap ul{display:grid;gap:4px;min-height:290px}
-.time-map ul{grid-template-columns:31.61fr 19.5fr;grid-template-rows:8.84fr 6.66fr 4fr}
-.spend-map ul{grid-template-columns:760fr 1154fr;grid-template-rows:600fr 554fr}
+.time-map ul{height:340px;grid-template:8.84fr 6.66fr 4fr / 31.61fr 19.5fr}
+.spend-map ul{grid-template:600fr 554fr / 760fr 1154fr}
 .treemap li{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-width:0;padding:clamp(9px,1.5vw,20px);border-radius:3px;background:var(--bar,#6a934f);color:var(--ink);font-size:clamp(14px,1.35vw,19px);overflow-wrap:anywhere}
 .treemap li:first-child{grid-row:1 / -1}
 .treemap strong{font-variant-numeric:lining-nums tabular-nums}
 .investigate{--bar:var(--cream)}
+.findings .finding-action{color:var(--cream)}
 .timeline ol{display:grid;gap:13px}
 .timeline li{display:grid;grid-template-columns:minmax(0,115px) minmax(0,1fr);align-items:center;gap:10px}
 .track{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
@@ -86,7 +86,7 @@ body{margin:0}
 .loop-ring span{position:absolute;display:grid;place-items:center;width:36px;height:36px;background:var(--white);font:700 28px/1 system-ui,sans-serif;transform:translate(-50%,-50%)}
 .loop-stages{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"run collect" "use analyze";gap:54px 70px;align-items:center;margin:0;padding:0;list-style:none}
 .loop-stages li{padding:clamp(15px,1.65vw,24px);border:1px solid var(--earth);border-radius:4px;background:var(--cream)}
-.loop-stages h3{font-size:clamp(23px,1.8vw,28px);text-wrap:pretty}
+.loop-stages h3{font-size:clamp(23px,1.8vw,28px)}
 .loop-stages p{margin-top:7px;font:400 18px/1.45 var(--small)}
 .loop-run{grid-area:run}
 .loop-collect{grid-area:collect}
@@ -150,7 +150,7 @@ body{margin:0}
  .hero-actions{margin-top:16px;gap:8px}
  .github-stars{background:transparent;padding-inline:0}
  .github-stars img{height:20px}
- .field :is(h1,p,.mark){-webkit-text-stroke:0;text-shadow:0 0 2px var(--text-shadow)}
+ .field :is(h1,p,.mark){-webkit-text-stroke:0;text-shadow:0 0 1px var(--text-shadow)}
  .track span{font-size:12px}
  .loop-stages li{padding:14px}
  .loop-stages p{font-size:17px}
@@ -171,3 +171,4 @@ body{margin:0}
  .loop-outputs p + p{margin-top:8px}
  .loop-repeat{margin-top:10px;padding-top:8px}
 }
+@media(min-width:521px){.time-map li:last-child{flex-direction:row;align-items:center;padding:12px}}
