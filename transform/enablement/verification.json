@@ -11,7 +11,7 @@
       "name": "Native spend receipt preparation",
       "command": "node transform/enablement/spend-proof.mjs \"$PLOW_TRANSFORM_BINARY\"",
       "requires": ["A native Transform executable built with --compile-native"],
-      "expectedResult": "A cumulative receipt before the output window anchors later usage. Reordered input and duplicates return identical results. A repeated cumulative total contributes no second estimate. An unfamiliar model retains its receipt and an unknown price. A receipt without a source clock surfaces unresolved coverage."
+      "expectedResult": "A prior receipt anchors usage in the window. Replay and reordered input match. Late arrivals update the selected request. Missing prices and clocks surface coverage. One observed edit credits Implement with a source locator. Mixed actions are unattributed. The final cumulative point agrees with the activity and overall totals."
     },
     {
       "name": "Verified CI waits in the thread trace",

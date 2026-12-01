@@ -13,6 +13,15 @@ reported request and marks a gap. Conflicts and decreases yield no estimate.
 A fork needs a preceding cumulative observation before an estimate can be
 assigned to the child. No cumulative total is summed as request usage.
 
+Codex tool requests between usage receipts supply activity evidence. The
+classifier groups reviewed file edits, inspection, verification and delivery
+actions. Unrecognized or mixed actions, missing actions and cumulative gaps
+leave activity unassigned. A classified row carries a matching action locator.
+The activity and daily views are summarized from the same priced requests.
+Their rolling window is at most seven days. The last cumulative point is at
+the exact published cutoff, with Implement cost and total estimated cost
+available as distinct amounts.
+
 The pricing revision records a Standard short-context text API equivalent
 estimate based on [OpenAI's published rates](https://developers.openai.com/api/docs/pricing).
 Amounts are integer billionths of a US dollar. Cache reads receive their
