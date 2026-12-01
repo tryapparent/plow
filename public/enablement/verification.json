@@ -35,9 +35,9 @@
     },
     {
       "name": "Homepage dashboard preview",
-      "command": "Open / on the packaged site at 1440 px, 390 px and 320 px. Tab to See what to fix and press Enter. Read the bottleneck list and each supporting view, then tab to the contact action.",
+      "command": "Open / on the packaged site at 1440 px, 390 px and 320 px. Tab to See what to fix and press Enter. Read the bottleneck list and each supporting view, read How Plow works, then tab to the contact action.",
       "requires": ["Packaged loopback site", "Web browser"],
-      "verifies": "The hero leads to a single list that interleaves time and cost findings with baselines. One HTML chart per row shows delivery time, estimated API spend, and thread activity. Charts reflow with no page overflow and render with JavaScript disabled. The Wet Iron footer has a visible keyboard focus state on the project Discord link. Existing /#delivery links reach the time breakdown."
+      "verifies": "The hero leads to a single list that interleaves time and cost findings with baselines. One HTML chart per row shows delivery time, estimated API spend, and thread activity. Charts reflow with no page overflow and render with JavaScript disabled. How Plow works shows the clockwise loop at desktop widths and a top-to-bottom reading order at phone widths. Confirm both the dashboard and agent query appear in the final stage. The Wet Iron footer has a visible keyboard focus state on the project Discord link. Existing /#delivery links reach the time breakdown."
     }
   ]
 }

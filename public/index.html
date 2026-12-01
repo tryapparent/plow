@@ -16,8 +16,8 @@
    <img src="https://img.shields.io/github/stars/tryapparent/plow?style=flat&amp;label=GitHub%20stars&amp;color=392820&amp;labelColor=1a130d&amp;logo=github" width="113" height="20" alt="Plow GitHub stars" referrerpolicy="no-referrer">
   </a>
   <div class="copy">
-   <h1>Find what’s holding up your releases.</h1>
-   <p>Agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.</p>
+   <h1>Unblock your agents</h1>
+   <p>Coding agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.</p>
    <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
   </div>
  </header>
@@ -89,6 +89,32 @@
     <div class="key"><div><span></span>Implementation</div><div><span class="tests"></span>Checks</div><div><span class="build"></span>Release</div><div><span class="wait"></span>Waiting for input</div></div>
    </figure>
   </article>
+ </section>
+ <section class="how-plow-works" aria-labelledby="how-title">
+  <h2 id="how-title">How Plow works</h2>
+  <div class="loop">
+   <div class="loop-ring" aria-hidden="true"><span>↘</span><span>↙</span><span>↖</span><span>↗</span></div>
+   <ol class="loop-stages" role="list">
+    <li class="loop-run">
+     <h3>Coding agents work</h3>
+     <p>Agents change code, run tools, and trigger CI.</p>
+    </li>
+    <li class="loop-collect">
+     <h3>Plow collects the data</h3>
+     <p>Plow reads agent sessions, tool activity, and CI runs.</p>
+    </li>
+    <li class="loop-analyze">
+     <h3>Plow finds bottlenecks</h3>
+     <p>It connects the records, measures time and spend, and surfaces unusual slowdowns and costs.</p>
+    </li>
+    <li class="loop-use">
+     <h3>Use the findings</h3>
+     <p><strong>People</strong> see what to fix first in the dashboard.</p>
+     <p><strong>Agents</strong> query the data to improve code and checks before their next run.</p>
+    </li>
+   </ol>
+   <p class="loop-repeat">The next run shows what changed, and the cycle starts again.</p>
+  </div>
  </section>
 </main>
  <footer class="footer">

@@ -94,9 +94,9 @@ At a given viewport size, keep the page frame and surrounding regions in place d
 
 ## Homepage copy
 
-> **Find what’s holding up your releases.**
+> **Unblock your agents**
 >
-> Agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.
+> Coding agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.
 
 **Primary action** · See what to fix. Lead with one list of time and spend bottlenecks, then show separate breakdowns and the thread timeline. Explain how a daily coding agent run can act on the top finding. Use Wet Iron and a contact action in the footer.
 
