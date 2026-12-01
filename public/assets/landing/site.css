@@ -150,7 +150,7 @@ body{margin:0}
  .hero-actions{margin-top:16px;gap:8px}
  .github-stars{background:transparent;padding-inline:0}
  .github-stars img{height:20px}
- .field :is(h1,p,.mark){-webkit-text-stroke:0;text-shadow:0 0 2px var(--text-shadow),0 0 5px var(--text-shadow)}
+ .field :is(h1,p,.mark){-webkit-text-stroke:0;text-shadow:0 0 2px var(--text-shadow)}
  .track span{font-size:12px}
  .loop-stages li{padding:14px}
  .loop-stages p{font-size:17px}
