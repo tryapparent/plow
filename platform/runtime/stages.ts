@@ -7,6 +7,7 @@ import type { readThreadTraceHours } from "../../extract/loki.ts";
 import { criticalPathStageTimeoutMs } from "./critical-path-limits.ts";
 
 const threadTraceOutputLimit = 32 * 1024 * 1024;
+const spendOutputLimit = 64 * 1024 * 1024;
 
 function stage(program: string, args: string[], input: string | AsyncIterable<string>, env = process.env,
     maxBuffer = 16 * 1024 * 1024, timeout = typeof input === "string" ? 120_000 : 225_000): Promise<unknown> {
@@ -48,12 +49,12 @@ function stage(program: string, args: string[], input: string | AsyncIterable<st
   });
 }
 
-function runTransform(payload: unknown) {
+function runTransform(payload: unknown, maxBuffer?: number) {
   const binary = process.env.PLOW_TRANSFORM_BINARY;
   const input = JSON.stringify(payload);
   return binary
-    ? stage(binary, [], input)
-    : stage(process.execPath, ["transform/cli/main.ts"], input);
+    ? stage(binary, [], input, process.env, maxBuffer)
+    : stage(process.execPath, ["transform/cli/main.ts"], input, process.env, maxBuffer);
 }
 
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
@@ -75,7 +76,7 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
 export async function transformSpend(windowStartMs: number, cutoffMs: number,
     slices: { evidence: unknown[]; partial: boolean }[]) {
   const prepared = await runTransform({ mode: "transform-spend-v1", windowStartMs, cutoffMs,
-    evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) });
+    evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) }, spendOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
@@ -101,7 +102,7 @@ export function publishThreadTraces(compressed: string, summary = false) {
 }
 
 export function publishSpend(compressed: string) {
-  const prepared = gunzipSync(Buffer.from(compressed, "base64"), { maxOutputLength: 16 * 1024 * 1024 });
+  const prepared = gunzipSync(Buffer.from(compressed, "base64"), { maxOutputLength: spendOutputLimit });
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 

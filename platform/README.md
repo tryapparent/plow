@@ -70,7 +70,9 @@ Apply the additive Load migration before updating the existing ETL worker. Re-ru
 The ETL worker serves `POST /PlowSpend/roll` with a millisecond
 `cutoffMs` on internal port 9084. Registration starts a fifteen-minute
 schedule. The worker reads retained usage and safe action receipts in
-separate bounded scans. The report covers seven days and uses an extra hour
+separate bounded scans and passes their spend fields and source references
+to the native transform. The prepared report has a 64 MiB limit before
+compression. It covers seven days and uses an extra hour
 of predecessor evidence for cumulative counters. Each new refresh reads the
 rolling source window again so retained late arrivals can revise the next
 publication. Empty windows publish coverage and zero priced requests.

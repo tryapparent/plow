@@ -74,7 +74,7 @@
     {
       "name": "Estimated spend on loopback",
       "command": "bash platform/enablement/verify.sh",
-      "evidence": "Read estimates and observed activity through Loki, the registered Restate worker, native Transform, Load, and Grafana. Verify the last cumulative amount at the published cutoff, replay receipt, late source evidence, an expired receipt and an unpriced model."
+      "evidence": "Read estimates and observed activity through Loki, the registered Restate worker, native Transform, Load, and Grafana. Verify the last cumulative amount and source references at the published cutoff, replay receipt, late source evidence, an expired receipt and an unpriced model."
     },
     {
       "name": "PR cycle time on loopback",

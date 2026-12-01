@@ -26,7 +26,7 @@
       "id": "durable-spend",
       "name": "Scheduled estimated spend publication",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "The worker publishes a rolling seven-day estimated spend report every fifteen minutes. Replay preserves its receipt, late source evidence appears on a newer cutoff, and expired events leave the active snapshot.",
+      "expectedResult": "The worker publishes a rolling seven-day estimated spend report every fifteen minutes from compact evidence that retains source references. Replay preserves its receipt, late source evidence appears on a newer cutoff, and expired events leave the active snapshot.",
       "verification": "platform/enablement/verification.json"
     },
     {
