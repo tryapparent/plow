@@ -30,7 +30,7 @@
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",
     "Packaged Codex backfill emits token-count receipts through Alloy to the bounded Loki usage read. Check the source timestamp, model, last-request cache count and cumulative total. The reader integration also checks restart, old checkpoints, fork context, missing usage, replay identity and private field omission.",
-    "The Platform spend integration reads Codex usage and tool requests with independent scan limits and preserves the edit locator on the prepared estimate.",
+    "The Platform spend integration projects Codex usage and tool requests from independent bounded scans and preserves the full Loki reference, including the edit locator on the prepared estimate.",
     "Plain and compressed Codex backfill resumes through a record larger than 8 MiB and attributes tool records to their session segment across restart and replay",
     "Live and retained Codex capture preserve request tool names, empty process waits, and reviewed command arguments in static wrappers, including the build runner and npm install switches. A 37 ms exec retains a reviewed pipeline preview and redacts a private sibling command. A wrapped pipeline reading the root README retains the literal command and arguments. Credential-bearing inputs remain shortened or redacted. One literal shell request keeps the same matching fingerprint on replay. Private arguments and results stay out of collected evidence.",
     "original clocks and source labels",

@@ -103,3 +103,5 @@ Collectors publish progress using the [collector status spool contract](alloy/co
 The legacy Platform stack assembles the Extract-owned [Alloy service](enablement/deploy/alloy.compose.yaml) and, when enabled, the [GitHub collector service](readers/github/enablement/legacy.compose.yaml).
 
 `readPullRequestMerges` reads a half-open Loki range of merged `github_pr` receipts for cycle time. The collector anchors these receipts at merge time. Extract returns the standard evidence envelopes with a partial flag when its bounded scan could not return the whole range.
+
+`readCodexUsage` and `readCodexActions` project the receipt fields used for spend reconciliation, pricing, and action attribution. Their envelopes retain the original Loki reference, including its line digest and labels, and report when a bounded scan returns partial evidence.
