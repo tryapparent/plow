@@ -27,8 +27,7 @@
     <h2 id="dashboard-title">Find your biggest bottlenecks.</h2>
     <p>Have your coding agent investigate the top finding each morning and fix the cause.</p>
    </div>
-   <figure class="dashboard findings">
-    <figcaption>Bottlenecks <small>· Example week</small></figcaption>
+   <figure class="dashboard findings" aria-label="Example bottlenecks">
     <ol>
      <li class="cost">
       <div class="finding-head"><span>Repeated diagnosis after failed checks</span><strong>+$232</strong></div>
@@ -50,13 +49,13 @@
     <h2>See where delivery time goes.</h2>
     <p>Compare model calls, tools, and tests to see which part of the work takes longest.</p>
    </div>
-   <figure class="dashboard bars">
+   <figure class="dashboard treemap time-map">
     <figcaption>Delivery time <small>· 7 days</small></figcaption>
     <ul>
-     <li><div class="finding-head"><span>Model calls</span><strong class="metric">31.61 hr</strong></div><span class="bar" style="--width:100%" aria-hidden="true"></span></li>
-     <li><div class="finding-head"><span>Search and read files</span><strong class="metric">8.84 hr</strong></div><span class="bar tools" style="--width:27.97%" aria-hidden="true"></span></li>
-     <li><div class="finding-head"><span>JavaScript tests</span><strong class="metric">6.66 hr</strong></div><span class="bar tests" style="--width:21.07%" aria-hidden="true"></span></li>
-     <li><div class="finding-head"><span>Rust integration tests</span><strong class="metric">5.17 hr</strong></div><span class="bar tests" style="--width:16.36%" aria-hidden="true"></span></li>
+     <li class="implement"><span>Model calls</span><strong>31.61 hr</strong></li>
+     <li class="tools"><span>Search and read files</span><strong>8.84 hr</strong></li>
+     <li class="tests"><span>JavaScript tests</span><strong>6.66 hr</strong></li>
+     <li class="tests"><span>Rust integration tests</span><strong>5.17 hr</strong></li>
     </ul>
    </figure>
   </article>
@@ -65,12 +64,12 @@
     <h2>Track what your agents spend tokens on.</h2>
     <p>See what debugging, implementation, and verification add to your API bill.</p>
    </div>
-   <figure class="dashboard bars">
+   <figure class="dashboard treemap spend-map">
     <figcaption>Estimated API spend <small>· 7 days</small></figcaption>
     <ul>
-     <li><div class="finding-head"><span>Investigation</span><strong class="metric">$760</strong></div><span class="bar wait" style="--width:100%" aria-hidden="true"></span></li>
-     <li><div class="finding-head"><span>Implementation</span><strong class="metric">$600</strong></div><span class="bar" style="--width:78.95%" aria-hidden="true"></span></li>
-     <li><div class="finding-head"><span>Verification</span><strong class="metric">$554</strong></div><span class="bar tests" style="--width:72.89%" aria-hidden="true"></span></li>
+     <li class="investigate"><span>Investigate</span><strong>$760</strong></li>
+     <li class="implement"><span>Implementation</span><strong>$600</strong></li>
+     <li class="tests"><span>Verification</span><strong>$554</strong></li>
     </ul>
    </figure>
   </article>
@@ -80,7 +79,7 @@
     <p>Follow each thread to spot a stuck check, a handoff, or an agent waiting for you.</p>
    </div>
    <figure class="dashboard timeline">
-    <figcaption>Thread activity <small>· 2 hours</small></figcaption>
+    <figcaption>Thread activity</figcaption>
     <ol>
      <li><span>Export reports</span><div class="track" role="img" aria-label="Checks, release, then more checks"><span class="tests" style="--start:1;--length:2"></span><span class="build" style="--start:3;--length:3"></span><span class="tests" style="--start:8;--length:5"></span></div></li>
      <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span style="--start:1;--length:3"></span><span class="wait" style="--start:4;--length:4"></span><span style="--start:8;--length:5"></span></div></li>
@@ -122,7 +121,7 @@
   <div class="footer-copy">
    <h2>Good code starts with good ground.</h2>
    <p>Engineering starts with the code and extends to how agents work and how their changes reach people. That’s the ground we have to tend.</p>
-   <a class="cta" href="https://discord.gg/ZRGZwV32M">Talk to us on Discord <span aria-hidden="true">↗</span></a>
+   <a class="cta" href="https://calendar.google.com/appointments/schedules/AcZssZ2FaHtWEJxmL9bRWB7a9fawBnCYVOWfOmqXFK6KoSsZ8YBVRaskPK-XY6auhAF6ECEFDQGQWL7Y">Book a call <span aria-hidden="true">↗</span></a>
   </div>
  </footer>
 </body>
