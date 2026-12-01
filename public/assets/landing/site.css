@@ -12,7 +12,7 @@ body{margin:0}
 .mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em}
 .github-stars{position:absolute;top:8%;right:6.4%;display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--white)}
 .github-stars img{display:block;width:auto;height:24px}
-.github-stars:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
+.github-stars:focus-visible,.cta:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
 .field .copy{max-width:min(87.2%,69rem);margin-inline-start:6.4%;padding-block:clamp(110px,14.25cqw,206px) clamp(100px,10cqw,160px)}
 .plow :is(h1,h2,h3){font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
 .plow h1{max-width:23ch;font-size:clamp(40px,6cqw,88px)}
@@ -21,7 +21,6 @@ body{margin:0}
 .hero-actions{display:flex;flex-wrap:wrap;gap:12px}
 .hero-contact{background:var(--ink);color:var(--cream)}
 .cta:hover{text-decoration:underline;text-underline-offset:.2em}
-.cta:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
 
 .showcase{background:var(--white);padding:clamp(44px,5.2vw,80px) max(6.4%,calc((100% - 1320px) / 2))}
 .showcase-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:clamp(28px,6vw,88px);align-items:center}
@@ -89,6 +88,7 @@ body{margin:0}
 .loop-stages h3{font-size:clamp(23px,1.8vw,28px)}
 .loop-stages p{margin-top:7px;font:18px/1.45 var(--small)}
 .loop-run{grid-area:run}
+.return-label{display:none}
 .loop-collect{grid-area:collect}
 .loop-analyze{grid-area:analyze}
 .loop-use{grid-area:use}
@@ -106,7 +106,7 @@ body{margin:0}
 @media(max-width:850px){
  .loop{max-width:32rem;padding-inline-end:15px}
  .loop-ring{inset:30px 0 25px auto;width:22px;border:solid var(--earth);border-width:2px 2px 2px 0;border-radius:0 12px 12px 0}
- .loop-ring::after{content:"Next run";position:absolute;top:50%;right:-8px;writing-mode:vertical-rl;rotate:180deg;background:var(--white);font:14px var(--small)}
+ .return-label{display:block;position:absolute;top:calc(100% + 3px);right:-19px;padding-inline:3px;background:var(--white);font:14px/1 var(--small)}
  .loop-ring span{display:none}
  .loop-ring span:nth-child(4){display:grid;right:-18px;top:0;transform:translateY(-50%) rotate(-90deg);font-size:24px}
  .loop-stages{grid-template-columns:minmax(0,1fr);grid-template-areas:"run" "collect" "analyze" "use";gap:23px}
