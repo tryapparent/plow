@@ -18,7 +18,7 @@ body{margin:0}
 .plow :is(h1,h2,h3){font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
 .plow h1{max-width:23ch;font-size:clamp(40px,6cqw,88px)}
 .field p{max-width:51ch;margin-top:clamp(20px,2.4vw,36px);font-size:clamp(17px,1.5cqw,22px);line-height:1.42;text-wrap:pretty}
-.cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(12px,2.2cqw,26px);padding:7px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--meadow);color:var(--ink);font-family:var(--small);font-optical-sizing:auto;font-size:14px;font-weight:400;text-decoration:none}
+.cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(12px,2.2cqw,26px);padding:7px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--meadow);color:var(--ink);font-family:var(--small);font-size:14px;font-weight:400;text-decoration:none}
 .hero-actions{display:flex;flex-wrap:wrap;gap:12px}
 .hero-contact{background:var(--ink);color:var(--cream)}
 .cta:hover{text-decoration:underline;text-underline-offset:.2em}
@@ -129,6 +129,7 @@ body{margin:0}
 .anomaly-art i:nth-child(4){height:52%}
 .anomaly-art i:nth-child(5){height:43%}
 .loop-outputs p{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;gap:8px}
+.loop-outputs strong{font-family:"Young Serif",Georgia,serif;font-weight:400}
 .loop-outputs p + p{margin-top:14px}
 .output-mark{display:inline-grid;place-items:center;width:22px;height:18px;margin-inline-end:3px;border:1px solid var(--earth);border-radius:2px}
 .board-mark::before{content:"";width:12px;height:8px;background:linear-gradient(90deg,var(--meadow) 55%,transparent 55%,transparent 68%,var(--earth) 68%)}
