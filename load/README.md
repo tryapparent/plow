@@ -66,6 +66,16 @@ Use `plow_read.thread_trace_publication` for the window, cutoff, publication clo
 
 The read view exposes a structured `classification` field (128 UTF-8 bytes) when supplied by Transform. Prepared spans can include `toolName` (up to 128 UTF-8 bytes) and `toolInput` (up to 2,048 UTF-8 bytes). Extract and Transform supply the safe tool details. The read view exposes `tool_name` and `tool_input` as text. Existing publications and spans with missing details read as empty strings in the new columns. Apply the additive migration with `migrate.sh --schema-only` before updating the worker and Dashboard reader.
 
+## Estimated spend publication
+
+The `publish-spend` writer stores one prepared window at a time. Readers can
+join the cutoff in `plow_read.spend_latest`, `spend_by_activity`, `spend_by_day`
+and `spend_receipts`. Estimates are stored in billionths of a US dollar.
+The category and cumulative totals include priced requests with unknown
+activity. Receipt status and counts distinguish missing prices, unresolved
+source evidence and windows with no priced usage. Same-cutoff replay returns
+the original receipt and a newer cutoff atomically replaces the whole window.
+
 ## Candidate and migrations
 
 The Compose fragment is [enablement/deploy/compose.yaml](enablement/deploy/compose.yaml). Include it by path when assembling another Compose project so its relative migration mount resolves beside the fragment. It provisions a project-local volume and `postgres` on the Compose network. PostgreSQL has no published host port. Supply three distinct private password files through `PLOW_PG_ADMIN_FILE`, `PLOW_PG_WRITER_FILE` and `PLOW_PG_READER_FILE`.

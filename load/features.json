@@ -2,6 +2,13 @@
   "stream": "Load",
   "features": [
     {
+      "id": "spend-publication",
+      "name": "Prepared estimated spend views",
+      "entryPoint": "Publish a native spend report with the Load CLI and read the spend views as a Dashboard reader.",
+      "expectedResult": "Spend totals, categories, daily points, coverage and source drill-down rows use the same cutoff. Replay preserves the original receipt and older data cannot replace a newer snapshot.",
+      "verification": "load/enablement/verification.json"
+    },
+    {
       "id": "execution-publication",
       "name": "Execution records and ranking snapshots",
       "entryPoint": "Run the Load verification recipe against an isolated PostgreSQL candidate.",

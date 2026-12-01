@@ -4,6 +4,17 @@
   ],
   "scenarios": [
     {
+      "id": "load-spend-publication",
+      "description": "Publish and read coherent estimated spend views.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Run bash load/enablement/verify.sh from the checkout.",
+      "expectedEvidence": [
+        "The reader joins the latest spend totals, a daily cumulative point and an activity total at a shared cutoff.",
+        "Replay preserves the original receipt, while a conflicting publication or a read-only writer attempt fails.",
+        "An empty newer publication replaces the prior rows, and its partial flag is visible through the read interface."
+      ]
+    },
+    {
       "id": "load-replay-and-publication",
       "description": "Write prepared execution rows and read coherent ranking snapshots from an isolated PostgreSQL candidate.",
       "platforms": ["linux"],
