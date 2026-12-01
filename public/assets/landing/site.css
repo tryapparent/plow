@@ -72,7 +72,7 @@ body{margin:0}
 }
 @media(max-width:600px){
  .field{--text-outline:transparent;min-height:450px;background:var(--cream);color:var(--ink)}
- .field>img{object-position:right center;opacity:.82}
+ .field>img{object-position:right center;opacity:.68}
  .field .copy{padding-block:98px 108px}
  .field h1{font-size:clamp(34px,8.8cqw,48px)}
  .field p{max-width:37ch}
