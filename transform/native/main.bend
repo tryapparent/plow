@@ -12,6 +12,8 @@ import ./cycle-output.bend as C
 import ./trace-input.bend as TI
 import ./trace-output.bend as TO
 import ../overview/activity-input.bend as Clocks
+import ../spend/report.bend as Spend
+import ./spend-output.bend as S
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "./stdin.c"
@@ -26,6 +28,11 @@ def trace(valid: Bool, doc: W.Value, rows: V.Json) -> IO(Unit):
     case False{}: IO.die(Unit,1,"Expected a bounded thread evidence window")
     case True{}: report(TO.publication(TI.run(doc,rows)))
 
+def spend(valid: Bool, from: Nat, cutoff: Nat, partial: Bool, items: V.Json) -> IO(Unit):
+  match valid:
+    case False{}: IO.die(Unit,1,"Expected a bounded spend evidence window")
+    case True{}: report(S.report(Spend.report(from,cutoff,partial,I.rows(False{},J.items(V.JArr{items})))))
+
 def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
   match mode:
     case "transform-v1":
@@ -39,6 +46,10 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
         W.flag(doc,"partial"),I.rows(False{},J.items(V.JArr{items})))))
     case "transform-thread-traces":
       trace(Nat.is_lt(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs")),doc,items)
+    case "transform-spend-v1":
+      +from = Clocks.clock(doc,"windowStartMs")
+      +cutoff = Clocks.clock(doc,"cutoffMs")
+      spend(Nat.is_lt(from,cutoff),from,cutoff,W.flag(doc,"partial"),items)
     case _: IO.die(Unit,1,"Expected a Transform mode")
 
 def request(evidence: V.Json, doc: W.Value) -> IO(Unit):
