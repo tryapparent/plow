@@ -2,6 +2,13 @@
   "stream": "Load",
   "features": [
     {
+      "id": "anomaly-publication",
+      "name": "Prepared activity anomaly views",
+      "entryPoint": "Query plow_read.time_anomalies and plow_read.spend_anomalies as a Dashboard reader.",
+      "expectedResult": "Read the observed value, comparable baseline, sample count, relative deviation and exact receipt locator at the same cutoff as the time or spend publication.",
+      "verification": "load/enablement/verification.json"
+    },
+    {
       "id": "critical-path-summary",
       "name": "Prepared seven-day critical-path views",
       "entryPoint": "Publish a critical-path summary through the Load CLI and query it as a Dashboard reader.",

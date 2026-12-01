@@ -30,6 +30,9 @@ const batch = {
   summary: {
     totals, categories: [{ activity: "Implement", totals }],
     days: [{ dayMs: cutoff - 20000, pointMs: cutoff, daily: totals, cumulative: totals }],
+    anomalies: [{ metric: "estimated_usd_nano", category: "Implement", activity: "File editing",
+      timestampMs: cutoff - 10000, observed: 310000, baseline: 200000, sampleSize: 5,
+      deviationBasisPoints: 5500, reference: { lineSha256: "fixture-usage" } }],
   },
   samples: [{
     sessionId: "session-fixture", timestampMs: cutoff - 10000, eventId: "usage-fixture",
@@ -48,6 +51,10 @@ assert.equal(read(`
   JOIN plow_read.spend_by_day d USING (cutoff_ms)
 `), "t");
 assert.equal(read("SELECT activity_reference->>'lineSha256' FROM plow_read.spend_receipts"), "fixture-edit");
+assert.equal(read(`
+  SELECT concat_ws('|', a.activity, a.observed, a.baseline, a.sample_size, a.deviation_basis_points)
+  FROM plow_read.spend_anomalies a JOIN plow_read.spend_receipts r USING (cutoff_ms, reference)
+`), "File editing|310000|200000|5|5500");
 assert.match(publish({ ...batch, partial: true }).stderr, /23505/);
 assert.match(publish(batch, reader).stderr, /42501/);
 
@@ -57,6 +64,7 @@ assert.equal(later.cutoffMs, cutoff + 1);
 assert.deepEqual(receipt(batch), later);
 assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_anomalies"), "0");
 console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");
 
 const command = "publish-critical-path-summary";
@@ -69,6 +77,9 @@ const time = {
       {classification: "command_execution", durationMs: 222750},
     ],
     points: [{timestampMs: cutoff, cumulative: {durationMs: 326000, modelMs: 103250}}],
+    anomalies: [{metric:"runtime_ms",category:"command_execution",activity:"Rust lint",at:cutoff-1000,
+      observed:2000,baseline:1000,sampleSize:5,deviationBasisPoints:10000,
+      reference:{lineSha256:"fixture-command"}}],
   },
 };
 const timeReceipt = receipt(time, command);
@@ -82,6 +93,10 @@ assert.equal(read(`
   JOIN plow_read.critical_path_by_activity a USING (cutoff_ms)
   WHERE a.classification = 'model_call' AND d.timestamp_ms = d.cutoff_ms
 `), "t");
+assert.equal(read(`
+  SELECT concat_ws('|', a.metric, a.sample_size, a.reference->>'lineSha256')
+  FROM plow_read.time_anomalies a JOIN plow_read.critical_path_summary s USING (cutoff_ms)
+`), "runtime_ms|5|fixture-command");
 assert.match(publish({...time, partial: false}, ingest, command).stderr, /23505/);
 assert.match(publish(time, reader, command).stderr, /42501/);
 console.log("Load time proof passed for cutoff reconciliation, coverage, replay and reader permissions.");
