@@ -1,5 +1,6 @@
-set -euo pipefail
+set -Eeuo pipefail
 umask 077
+trap 'printf "Thread trace verification failed at %s:%s\n" "${BASH_SOURCE[0]}" "$LINENO" >&2' ERR
 
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 job=$(mktemp -d /tmp/apparent-dev-plow-thread-trace-XXXXXX)

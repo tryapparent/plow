@@ -31,16 +31,19 @@ jq -e '
   .results as $r |
   def rows($query): $r[$query].frames[0].data.values | transpose;
   def matchShare($query; $label): rows($query) as $rows |
-    ($rows | map(select(.[0] != null)) | last | .[3]) ==
-    ($rows | map(select(.[1] == $label)) | first | .[3]);
-  all($r[]; .status == 200 and .error == null) and
-  matchShare("A11"; "Model call") and matchShare("A32"; "Implement") and
-  any(rows("A32")[]; .[1] == "Implement" and .[3] == 0.5) and
-  any(rows("A13")[]; .[2] == "fixture:thread-selected" and .[3] == "run:fixture-run") and
-  any(rows("A17")[]; .[0] == "fixture:thread-selected" and .[1] as $run |
-    any(rows("A13")[]; .[2] == "fixture:thread-selected" and .[3] == $run)) and
-  any(rows("A15")[]; .[1:] == [120000,120000,120000,1]) and
-  any(rows("A19")[]; .[1] == 1) and
-  any(rows("A20")[]; .[1] == 0.00062) and
-  rows("A24") == [["openai", 2], ["Unknown", 1]]
+    ($rows | map(select(.[0] != null)) | last | .[3]) as $latest |
+    $latest != null and $latest == ($rows | map(select(.[1] == $label)) | first | .[3]);
+  if all($r[]; .status == 200 and .error == null) then {
+    measuredTimeShare: matchShare("A11"; "Model call"),
+    implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == 0.5)),
+    threadTimeline: any(rows("A13")[]; .[2] == "fixture:thread-selected" and .[3] == "run:fixture-run"),
+    cardRun: any(rows("A17")[]; .[0] == "fixture:thread-selected" and .[1] as $run |
+      any(rows("A13")[]; .[2] == "fixture:thread-selected" and .[3] == $run)),
+    prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),
+    mergedPrCount: any(rows("A19")[]; .[1] == 1),
+    dailyCost: any(rows("A20")[]; .[1] == 0.00062),
+    providerRequests: (rows("A24") == [["openai", 2], ["Unknown", 1]])
+  } else error("Time and Tokens query errors: " + ($r|map_values(select(.status != 200 or .error != null)|.error)|tostring)) end |
+  with_entries(select(.value == false)) | keys |
+  if length == 0 then true else error("Time and Tokens assertions failed: " + join(", ")) end
 ' "$job/time-tokens-frames.json" >/dev/null
