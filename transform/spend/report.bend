@@ -17,7 +17,18 @@ type Index is Data:
 
 type Sample is Data:
   Sample{session: String, at: Nat, event: String, ref: E.Reference, decision: R.Decision,
-    activity: A.Activity, actionRef: Maybe<&2,E.Reference>}
+    activity: A.Activity, actionRef: Maybe<&2,E.Reference>, usage: Usage}
+
+type Usage is Data:
+  Usage{provider: String, tokens: Nat}
+
+def reported(provider: String, tokens: Maybe<&2,Nat>) -> Usage:
+  match tokens:
+    case Some{tokens}: Usage{provider,tokens}
+    case None{}: Usage{provider,0n}
+
+def usage(+record: W.Value) -> Usage:
+  reported(W.prefer(W.field(record,"provider"),"Unknown"),W.clock(W.at(record,"last"),"total_tokens"))
 
 type Session is Data:
   Session{owner: String, previous: R.Prior, activity: A.Activity, actionRef: Maybe<&2,E.Reference>}
@@ -122,13 +133,13 @@ def reconcile_usage(+decision: R.Decision, +owner: String, at: Nat, event: Strin
   match decision:
     case R.Repeated{}:
       Prepared{Session{owner,prior,activity,action_ref},
-        next_sample(Sample{owner,at,event,ref,R.Repeated{},A.NoAction{},None{}},inside,samples)}
+        next_sample(Sample{owner,at,event,ref,R.Repeated{},A.NoAction{},None{},usage(record)},inside,samples)}
     case R.Count{estimated,False{}}:
       Prepared{Session{owner,next_prior(record,prior),A.NoAction{},None{}},
-        next_sample(Sample{owner,at,event,ref,R.Count{estimated,False{}},activity,action_ref},inside,samples)}
+        next_sample(Sample{owner,at,event,ref,R.Count{estimated,False{}},activity,action_ref,usage(record)},inside,samples)}
     case decision:
       Prepared{Session{owner,next_prior(record,prior),A.NoAction{},None{}},
-        next_sample(Sample{owner,at,event,ref,decision,A.NoAction{},None{}},inside,samples)}
+        next_sample(Sample{owner,at,event,ref,decision,A.NoAction{},None{},usage(record)},inside,samples)}
 
 def accumulate(kind: String, state: Session, at: Nat, event: String, +ref: E.Reference, +record: W.Value,
     inside: Bool, samples: List<&2,Sample>) -> Prepared:

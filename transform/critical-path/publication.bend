@@ -11,6 +11,9 @@ import ./main.bend as Critical
 import ./summary.bend as Time
 import ./observations.bend as Observed
 import ../overview/anomalies.bend as Anomaly
+import ./timeline.bend as Timeline
+import ../spend/report.bend as Spend
+import ../runtime/pair.bend as Pair
 
 def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence>,
     partial: Bool, t3_partial: Bool, +ci_partial: Bool) -> Trace.PreparedRows:
@@ -60,42 +63,66 @@ def trace_finish(state: TraceState) -> Trace.Publication:
 
 type RankedSummary is Data:
   RankedSummary{total: Time.Total, categories: List<&2,Time.Category>, points: List<&2,Time.Point>,
-    anomalyRevision: String, anomalies: List<&2,Anomaly.Anomaly>}
+    anomalyRevision: String, anomalies: List<&2,Anomaly.Anomaly>, timeline: List<&2,Timeline.Lane>, timelinePartial: Bool}
 
 type TimePublication is Data:
   TimePublication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool, summary: RankedSummary}
 
 type TimeState is Data:
-  TimeState{trace: TraceState, origins: Map<&2,Observed.Origin>}
+  TimeState{trace: TraceState, origins: Map<&2,Observed.Origin>, spending: List<&2,W.InputRow>, spendPartial: Bool, spendSeen: Bool}
 
 def time_start(from: Nat, to: Nat, observed: Nat) -> TimeState:
-  TimeState{trace_start(from,to,observed),Map.new(&2,Observed.Origin)}
+  TimeState{trace_start(from,to,observed),Map.new(&2,Observed.Origin),[],False{},False{}}
 
 def time_accept(state: TimeState, records: List<&2,S.Evidence>, native: List<&2,W.InputRow>,
     partial: Bool, t3_partial: Bool, ci_partial: Bool, rows: List<&2,W.InputRow>) -> TimeState:
   match state:
-    case TimeState{trace,origins}:
-      TimeState{trace_accept(trace,records,native,partial,t3_partial,ci_partial),Observed.index(rows,origins)}
+    case TimeState{trace,origins,spending,spend_partial,seen}:
+      TimeState{trace_accept(trace,records,native,partial,t3_partial,ci_partial),Observed.index(rows,origins),spending,spend_partial,seen}
+
+def time_usage(state: TimeState, rows: List<&2,W.InputRow>, partial: Bool) -> TimeState:
+  match state:
+    case TimeState{trace,origins,prior,prior_partial,_}:
+      TimeState{trace,origins,S.concat(~W.InputRow,[prior,rows]),Bool.or(prior_partial,partial),True{}}
 
 def paths(threads: List<&2,Trace.PublishedThread>) -> List<&2,List<&2,Critical.Interval>>:
   match threads:
     case []: []
     case Trace.PublishedThread{_,_,_,path} <> rest: path <> paths(rest)
 
-def ranked(summary: Time.Summary, anomalies: List<&2,Anomaly.Anomaly>) -> RankedSummary:
+def ranked(summary: Time.Summary, anomalies: List<&2,Anomaly.Anomaly>, timeline: List<&2,Timeline.Lane>, partial: Bool) -> RankedSummary:
   match summary:
-    case Time.Summary{total,categories,points}: RankedSummary{total,categories,points,Anomaly.revision(),anomalies}
+    case Time.Summary{total,categories,points}: RankedSummary{total,categories,points,Anomaly.revision(),anomalies,timeline,partial}
 
-def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>) -> TimePublication:
-  match publication:
-    case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads}:
+type Credits is Data:
+  Credits{rows: List<&2,Timeline.Credit>, partial: Bool}
+
+def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>, spending: Credits) -> TimePublication:
+  match publication spending:
+    case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads} Credits{credits,spend_partial}:
       TimePublication{version,from,to,partial,ci_partial,
         ranked(Time.summary(S.concat(~Critical.Interval,paths(threads)),from,to),
-          Anomaly.rank(Bool.or(partial,ci_partial),Observed.threads(threads,(origins,[])),from,to))}
+          Anomaly.rank(Bool.or(partial,ci_partial),Observed.threads(threads,(origins,[])),from,to),
+          Timeline.lanes(threads,Nat.sub(to,7200000n),to,credits,[]),Bool.or(spend_partial,Bool.or(partial,ci_partial)))}
+
+def matched_spending(report: Spend.Report, runs: List<&2,S.Evidence>) -> Credits:
+  match report:
+    case Spend.Report{_,_,False{},_,samples}:
+      Credits{Timeline.credits(samples,(Timeline.bindings(runs,Map.new(&2,List<&2,Timeline.Binding>)),[])),False{}}
+    case _: Credits{[],True{}}
+
+def finish_time(+local: Trace.PreparedRows, calls: List<&2,Pair.Call>, +from: Nat, +to: Nat,
+    origins: Map<&2,Observed.Origin>, spending: List<&2,W.InputRow>, spend_partial: Bool) -> TimePublication:
+  match local:
+    case Trace.PreparedRows{runs,_,_,_}:
+      summarize(Trace.publication(local,calls,from,to),origins,
+        matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs))
 
 def time_finish(state: TimeState) -> TimePublication:
   match state:
-    case TimeState{trace,origins}: summarize(trace_finish(trace),origins)
+    case TimeState{TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial},origins,spending,spend_partial,seen}:
+      local calls = prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
+      finish_time(local,calls,from,to,origins,spending,Bool.or(spend_partial,Bool.not(seen)))
 
 def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, to: Nat, observed: Nat,
     partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:

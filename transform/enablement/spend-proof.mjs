@@ -58,6 +58,17 @@ assert.deepEqual(attributed.summary.days.at(-1).cumulative, attributed.summary.t
 assert.equal(attributed.summary.categories.reduce((sum,row)=>sum+row.totals.estimatedUsdNano,0),
   attributed.summary.totals.estimatedUsdNano);
 assert.equal(mixed.summary.totals.unattributedRequests, 1);
+const otherProvider = observation("20", 50, 600);
+otherProvider.record.provider = "fixture-provider";
+const unknownProvider = observation("21", 60, 750);
+delete unknownProvider.record.provider;
+const byProvider = run([...rows,otherProvider,unknownProvider]);
+assert.deepEqual(byProvider.summary.providers, [
+  {provider:"Unknown",requestCount:1}, {provider:"fixture-provider",requestCount:1}, {provider:"openai",requestCount:2},
+]);
+assert.equal(byProvider.summary.totals.usageRequests, 4);
+assert.equal(byProvider.summary.days.at(-1).daily.reportedTokens, 600);
+assert.deepEqual(run([]).summary.providers, []);
 const earlier = -2 * 86400000;
 const baseline = Array.from({length:5}, (_, i) => [
   action((100+i).toString(16), earlier+i*10, "functions.apply_patch"),

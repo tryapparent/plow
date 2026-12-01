@@ -10,7 +10,7 @@
     {
       "name": "Comparable observed activity anomalies",
       "command": "PLOW_THREAD_TRACE_MODULE=/absolute/thread-trace.mjs PLOW_TRANSFORM_BINARY=/absolute/transform bash transform/enablement/verify.sh",
-      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples. Each result includes the exact source digest. Sparse and partial histories emit empty rankings."
+      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples. Each result includes the exact source digest. Sparse and partial histories emit empty rankings. The timeline returns a scoped run with a spend-labeled block and its original classified segments."
     },
     {
       "name": "Critical-path activity and model-call trend",
@@ -21,7 +21,7 @@
       "name": "Native spend receipt preparation",
       "command": "node transform/enablement/spend-proof.mjs \"$PLOW_TRANSFORM_BINARY\"",
       "requires": ["A native Transform executable built with --compile-native"],
-      "expectedResult": "A prior receipt anchors usage in the window. Replay and reordered input match. Late arrivals update the selected request. Missing prices and clocks surface coverage. One observed edit credits Implement with a source locator. Mixed actions are unattributed. The final cumulative point agrees with the activity and overall totals."
+      "expectedResult": "A prior receipt anchors usage in the window. Replay and reordered input match. Late arrivals update the selected request. Missing prices and clocks surface coverage. One observed edit credits Implement with a source locator. Mixed actions are unattributed. The final cumulative point agrees with the activity and overall totals. Reconciled requests from two providers and an unknown provider contribute once to the provider denominator and daily reported tokens, including unpriced requests."
     },
     {
       "name": "Verified CI waits in the thread trace",

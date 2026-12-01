@@ -38,8 +38,9 @@ function episode(index, start, duration) {
 
 const baseline = Array.from({length:5}, (_, i) => episode(i, cutoff-2*day+i*10000, 1000)).flat();
 const spike = episode(5,cutoff-10000,2000);
-const run = (evidence, partial = false) => {
+const run = (evidence, partial = false, spending) => {
   const input = [{windowStartMs:cutoff-7*day,cutoffMs:cutoff,observedMs:cutoff}, {evidence,partial},
+    ...(spending ? [{spendEvidence:spending}] : []),
     {complete:true}].map(JSON.stringify).join("\n")+"\n";
   return JSON.parse(execFileSync(process.execPath, ["transform/cli/main.ts","--critical-path-summary-stream"], {
     env:{...process.env,PLOW_THREAD_TRACE_MODULE:process.argv[2]},input,encoding:"utf8"
@@ -54,4 +55,21 @@ assert.deepEqual(result.summary.anomalies.map(a=>[a.metric,a.category,a.activity
 ]);
 assert.deepEqual(run([...baseline.slice(4),...spike]).summary.anomalies,[]);
 assert.deepEqual(run([...baseline,...spike],true).summary.anomalies,[]);
+
+const start = cutoff-20000;
+const owner = episode(6,start,1000)[0];
+const edit = row("codex_history",{kind:"function_call",eventId:"edit",sessionId:"fixture-session-6",
+  timestampMs:start+10,toolName:"functions.apply_patch"});
+const usage = row("codex_history",{kind:"token_count",eventId:"usage",sessionId:"fixture-session-6",
+  timestampMs:start+20,provider:"openai",model:"gpt-6.2-sol",lastIncludesReasoning:true,
+  last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,output_tokens:25,
+    reasoning_output_tokens:18,total_tokens:150},cumulative:{total_tokens:150}});
+const timeline = run([...baseline,...spike,owner],false,[edit,usage]).summary.timeline;
+const lane = timeline.find(x=>x.runKey==="run:run-6");
+assert.equal(lane.threadKey,"fixture:thread-6");
+assert.equal(lane.status,"completed");
+assert.deepEqual(lane.blocks.map(b=>[b.startMs,b.endMs,b.classification,b.modelMs]),[
+  [start,start+3000,"Implement",3000],
+]);
+assert.equal(lane.blocks[0].segments[0].spendActivity,"Implement");
 console.log("Time anomaly stream verified comparable wait and runtime samples, exact evidence, and sparse and partial coverage.");
