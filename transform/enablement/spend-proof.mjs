@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+const base = 1796000000000;
+const observation = (name, offset, total, model = "gpt-6.2-sol") => {
+  const timestampMs = base + offset;
+  return {
+    reference: { version: 1, labels: { plow_source: "codex_history" },
+      timestampNs: String(BigInt(timestampMs) * 1000000n), lineSha256: name.padStart(64, "0") },
+    record: { eventId: name, sessionId: "session-a", timestampMs, kind: "token_count",
+      model, provider:"openai", lastIncludesReasoning:true,
+      last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
+        output_tokens:25,reasoning_output_tokens:18,total_tokens:150},
+      cumulative:{total_tokens:total} }
+  };
+};
+const prior = observation("a",0,150);
+const live = observation("b",10,300);
+const replay = observation("c",20,300);
+const unknownPrice = observation("d",30,450,"fixture-unknown");
+const absentClock = observation("e",40,600);
+delete absentClock.record.timestampMs;
+const rows = [prior, live, replay, unknownPrice, absentClock];
+const run = evidence => JSON.parse(execFileSync(process.argv[2], ["+RTS", "--threads", "2", "-RTS"], {
+  input:JSON.stringify({mode:"transform-spend-v1",windowStartMs:base+1,cutoffMs:base+100,partial:false,evidence}),
+  encoding:"utf8"
+}));
+const report=run(rows);
+assert.deepEqual(run([...rows].reverse().concat(live)),report);
+assert.equal(report.partial,true);
+assert.equal(report.unresolvedReceipts,1);
+assert.deepEqual(report.samples.map(row=>[row.eventId,row.status,row.estimatedUsdNano]),[
+  ["b","estimated",310000],["c","repeated",null],["d","unknown_price",null]]);
+assert.equal(report.samples[0].reference.lineSha256,live.reference.lineSha256);
+const late = observation("f",5,300);
+assert.deepEqual(run([...rows,late]).samples.map(row=>[row.eventId,row.status]),[
+  ["f","estimated"],["b","repeated"],["c","repeated"],["d","unknown_price"],
+]);
+const conflicting = observation("f",10,301);
+const conflicted = run([...rows,conflicting]);
+assert.equal(conflicted.unresolvedReceipts,2);
+assert.ok(!conflicted.samples.some(row=>row.eventId==="b" || row.eventId==="f"));
+console.log("Native spend proof passed for cutoff lookback, replay, late arrivals, conflicts, unknown coverage and source locators.");
