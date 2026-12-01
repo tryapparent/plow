@@ -9,7 +9,7 @@ body{margin:0}
 .scene{position:relative;container-type:inline-size;isolation:isolate;overflow:hidden}
 .scene>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .field{--text-shadow:var(--ink);min-height:min(56.25vw,75svh);background:var(--earth);color:var(--cream)}
-.field :is(h1,p,.mark){paint-order:stroke fill;-webkit-text-stroke:1.5px var(--text-shadow);text-shadow:0 0 3px var(--text-shadow),0 0 11px var(--text-shadow)}
+.field :is(h1,p,.mark){text-shadow:0 0 2px var(--text-shadow)}
 .mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em}
 .github-stars{position:absolute;top:8%;right:6.4%;display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--white)}
 .github-stars img{display:block;width:auto;height:24px}
@@ -84,7 +84,7 @@ body{margin:0}
 .loop{position:relative;max-width:60rem;margin:clamp(24px,3vw,42px) auto 0}
 .loop-ring{position:absolute;color:var(--earth)}
 .loop-ring span{position:absolute;display:grid;place-items:center;width:36px;height:36px;background:var(--white);font:700 28px/1 system-ui,sans-serif;transform:translate(-50%,-50%)}
-.loop-stages{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"run collect" "use analyze";gap:54px 70px;align-items:center;margin:0;padding:0;list-style:none}
+.loop-stages{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"run collect" "use analyze";gap:40px 70px;align-items:center;margin:0;padding:0;list-style:none}
 .loop-stages li{padding:clamp(15px,1.65vw,24px);border:1px solid var(--earth);border-radius:4px;background:var(--cream)}
 .loop-stages h3{font-size:clamp(23px,1.8vw,28px)}
 .loop-stages p{margin-top:7px;font:400 18px/1.45 var(--small)}
@@ -94,13 +94,13 @@ body{margin:0}
 .loop-use{grid-area:use}
 @media(min-width:851px){
  .loop-ring{inset:0}
- .loop-ring::before{content:"";position:absolute;inset:calc((100% - 54px) / 4.5) 24% calc((100% - 54px) * 1.25 / 4.5);border:2px solid var(--earth);border-radius:16px}
- .loop-ring span:nth-child(1){top:calc((100% - 54px) / 4.5);left:50%}
+ .loop-ring::before{content:"";position:absolute;inset:calc((100% - 40px) / 4.5) 24% calc((100% - 40px) * 1.25 / 4.5);border:2px solid var(--earth);border-radius:16px}
+ .loop-ring span:nth-child(1){top:calc((100% - 40px) / 4.5);left:50%}
  .loop-ring span:nth-child(2){left:76%}
- .loop-ring span:nth-child(3){top:calc(100% - (100% - 54px) * 1.25 / 4.5);left:50%}
+ .loop-ring span:nth-child(3){top:calc(100% - (100% - 40px) * 1.25 / 4.5);left:50%}
  .loop-ring span:nth-child(4){left:24%}
  .loop-stages{grid-template-rows:1fr 1.25fr}
- .loop-ring span:nth-child(2),.loop-ring span:nth-child(4){top:calc((100% - 54px) / 2.25 + 27px)}
+ .loop-ring span:nth-child(2),.loop-ring span:nth-child(4){top:calc((100% - 40px) / 2.25 + 20px)}
 }
 @media(max-width:850px){
  .loop{max-width:32rem;padding-inline-end:15px}
@@ -150,7 +150,7 @@ body{margin:0}
  .hero-actions{margin-top:16px;gap:8px}
  .github-stars{background:transparent;padding-inline:0}
  .github-stars img{height:20px}
- .field :is(h1,p,.mark){-webkit-text-stroke:0;text-shadow:0 0 1px var(--text-shadow)}
+ .field :is(h1,p,.mark){text-shadow:0 0 1px var(--text-shadow)}
  .track span{font-size:12px}
  .loop-stages li{padding:14px}
  .loop-stages p{font-size:17px}
