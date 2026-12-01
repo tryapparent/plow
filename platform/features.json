@@ -19,7 +19,7 @@
       "id": "durable-critical-path-summary",
       "name": "Scheduled seven-day critical-path summary",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "The worker publishes a weekly critical-path activity breakdown and model-call trend at the same cutoff, including evidence older than 48 hours while keeping the existing waterfall window.",
+      "expectedResult": "The worker publishes a weekly critical-path activity breakdown and model-call trend at the same cutoff, including evidence older than 48 hours while keeping the existing waterfall window. Re-registration reconciles the weekly scan's inactivity timeout without changing the registered deployment.",
       "verification": "platform/enablement/verification.json"
     },
     {

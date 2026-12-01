@@ -167,8 +167,13 @@ before=$(compose ps -q)
 compose up -d --wait --wait-timeout 120 loki postgres grafana-etl plow-etl
 [[ $(compose ps -q) == "$before" ]]
 bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
+critical_url="http://$admin/services/PlowCriticalPath"
+critical_deployment=$(curl -fsS --max-time 10 "$critical_url" | jq -er .deployment_id)
+curl -fsS --max-time 10 -X PATCH "$critical_url" --json '{"inactivity_timeout":"4m"}' > /dev/null
 compose run --rm --no-deps plow-etl-register
 compose run --rm --no-deps plow-etl-register
+curl -fsS --max-time 10 "$critical_url" |
+  jq -e --arg deployment "$critical_deployment" '.deployment_id == $deployment and .inactivity_timeout == "13m"' > /dev/null
 curl -fsS --max-time 10 "http://$admin/deployments" |
   jq -e '.deployments | map(.id) | sort | select(length == 6 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
