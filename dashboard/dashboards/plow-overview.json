@@ -101,7 +101,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), intervals AS (\n  SELECT greatest(start_ms, lo) AS started, least(end_ms, hi) AS ended,\n         (classification = 'model_call')::integer AS model\n  FROM plow_read.thread_critical_path CROSS JOIN bounds\n  WHERE end_ms > lo AND start_ms < hi AND lo < hi\n    AND classification <> 'human_wait'\n), events AS (\n  SELECT at_ms, model_delta, total_delta, false AS sample\n  FROM intervals CROSS JOIN LATERAL (VALUES\n    (started, model, 1), (ended, -model, -1)\n  ) AS edges(at_ms, model_delta, total_delta)\n  UNION ALL\n  SELECT first_ms + (hi - first_ms) * step / 120, 0, 0, true\n  FROM bounds CROSS JOIN (SELECT min(started) AS first_ms FROM intervals) AS observed\n  CROSS JOIN generate_series(1, 120) AS steps(step)\n  WHERE first_ms < hi\n), ticks AS (\n  SELECT at_ms, sum(model_delta) AS model_delta, sum(total_delta) AS total_delta,\n         bool_or(sample) AS sample\n  FROM events\n  GROUP BY at_ms\n), rates AS (\n  SELECT at_ms, sample, at_ms - lag(at_ms, 1, at_ms) OVER (ORDER BY at_ms) AS elapsed,\n         sum(model_delta) OVER prior AS model_rate, sum(total_delta) OVER prior AS total_rate\n  FROM ticks\n  WINDOW prior AS (ORDER BY at_ms ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)\n), totals AS (\n  SELECT at_ms, sample,\n         sum(model_rate * elapsed) OVER (ORDER BY at_ms) AS model_ms,\n         sum(total_rate * elapsed) OVER (ORDER BY at_ms) AS total_ms\n  FROM rates\n)\nSELECT to_timestamp(at_ms / 1000.0) AS time,\n       (model_ms / total_ms)::double precision AS \"Model call share\"\nFROM totals\nWHERE sample AND total_ms > 0\nORDER BY at_ms",
+          "rawSql": "WITH requested AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS requested_lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS requested_hi\n), bounds AS (\n  SELECT greatest(requested_lo, window_start_ms) AS lo,\n         least(requested_hi, cutoff_ms) AS hi\n  FROM requested CROSS JOIN plow_read.thread_trace_publication\n), intervals AS (\n  SELECT greatest(start_ms, lo) AS started, least(end_ms, hi) AS ended,\n         (classification = 'model_call')::integer AS model\n  FROM plow_read.thread_critical_path CROSS JOIN bounds\n  WHERE end_ms > lo AND start_ms < hi AND lo < hi\n    AND classification <> 'human_wait'\n), events AS (\n  SELECT at_ms, model_delta, total_delta, false AS sample\n  FROM intervals CROSS JOIN LATERAL (VALUES\n    (started, model, 1), (ended, -model, -1)\n  ) AS edges(at_ms, model_delta, total_delta)\n  UNION ALL\n  SELECT first_ms + (hi - first_ms) * step / 120, 0, 0, true\n  FROM bounds CROSS JOIN (SELECT min(started) AS first_ms FROM intervals) AS observed\n  CROSS JOIN generate_series(1, 120) AS steps(step)\n  WHERE first_ms < hi\n), ticks AS (\n  SELECT at_ms, sum(model_delta) AS model_delta, sum(total_delta) AS total_delta,\n         bool_or(sample) AS sample\n  FROM events\n  GROUP BY at_ms\n), rates AS (\n  SELECT at_ms, sample, at_ms - lag(at_ms, 1, at_ms) OVER (ORDER BY at_ms) AS elapsed,\n         sum(model_delta) OVER prior AS model_rate, sum(total_delta) OVER prior AS total_rate\n  FROM ticks\n  WINDOW prior AS (ORDER BY at_ms ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)\n), totals AS (\n  SELECT at_ms, sample,\n         sum(model_rate * elapsed) OVER (ORDER BY at_ms) AS model_ms,\n         sum(total_rate * elapsed) OVER (ORDER BY at_ms) AS total_ms\n  FROM rates\n)\nSELECT to_timestamp(at_ms / 1000.0) AS time,\n       (model_ms / total_ms)::double precision AS \"Model call share\"\nFROM totals\nWHERE sample AND total_ms > 0\nORDER BY at_ms",
           "refId": "A"
         }
       ],
@@ -207,8 +207,39 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH bounds AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS hi\n), totals AS (\n  SELECT classification, sum(least(end_ms, hi) - greatest(start_ms, lo)) AS elapsed_ms\n  FROM plow_read.thread_critical_path CROSS JOIN bounds\n  WHERE end_ms > lo AND start_ms < hi AND lo < hi\n    AND classification <> 'human_wait'\n  GROUP BY classification\n)\nSELECT CASE classification\n         WHEN 'model_call' THEN 'Model call'\n         WHEN 'command_execution' THEN 'Command execution'\n         WHEN 'admission_wait' THEN 'Admission wait'\n         WHEN 'notification_wait' THEN 'Waiting for notification'\n         WHEN 'scheduled_wait' THEN 'Between scheduled runs'\n         WHEN 'agent_handoff_wait' THEN 'Waiting for agent handoff'\n         WHEN 'ci_wait' THEN 'Waiting for CI'\n         WHEN 'ci_queue' THEN 'CI queue'\n         WHEN 'ci_execution' THEN 'CI execution'\n         WHEN 'process_wait' THEN 'Waiting for process output'\n         WHEN 'tool_call' THEN 'Tool call'\n         ELSE classification END AS \"Activity\", elapsed_ms::double precision AS \"Elapsed time\",\n       (elapsed_ms / sum(elapsed_ms) OVER ())::double precision AS \"Share of elapsed time\",\n       CASE WHEN classification = 'model_call' THEN 0 ELSE 1 END AS \"_color\"\nFROM totals\nORDER BY elapsed_ms DESC, classification",
+          "rawSql": "WITH requested AS (\n  SELECT (extract(epoch FROM $__timeFrom()::timestamptz) * 1000)::bigint AS requested_lo,\n         (extract(epoch FROM $__timeTo()::timestamptz) * 1000)::bigint AS requested_hi\n), bounds AS (\n  SELECT requested_lo, requested_hi, publication.cutoff_ms, publication.partial,\n         publication.ci_partial, publication.unlinked_codex,\n         greatest(requested_lo, publication.window_start_ms) AS lo,\n         least(requested_hi, publication.cutoff_ms) AS hi\n  FROM requested LEFT JOIN plow_read.thread_trace_publication publication ON true\n), totals AS (\n  SELECT classification, sum(least(end_ms, hi) - greatest(start_ms, lo)) AS elapsed_ms\n  FROM plow_read.thread_critical_path CROSS JOIN bounds\n  WHERE cutoff_ms IS NOT NULL AND end_ms > lo AND start_ms < hi AND lo < hi\n    AND classification <> 'human_wait'\n  GROUP BY classification\n)\nSELECT CASE classification\n         WHEN 'model_call' THEN 'Model call'\n         WHEN 'command_execution' THEN 'Command execution'\n         WHEN 'admission_wait' THEN 'Admission wait'\n         WHEN 'notification_wait' THEN 'Waiting for notification'\n         WHEN 'scheduled_wait' THEN 'Between scheduled runs'\n         WHEN 'agent_handoff_wait' THEN 'Waiting for agent handoff'\n         WHEN 'ci_wait' THEN 'Waiting for CI'\n         WHEN 'ci_queue' THEN 'CI queue'\n         WHEN 'ci_execution' THEN 'CI execution'\n         WHEN 'process_wait' THEN 'Waiting for process output'\n         WHEN 'tool_call' THEN 'Tool call'\n         ELSE classification END AS \"Activity\", elapsed_ms::double precision AS \"Elapsed time\",\n       (elapsed_ms / sum(elapsed_ms) OVER ())::double precision AS \"Share of elapsed time\",\n       CASE WHEN classification = 'model_call' THEN 0 ELSE 1 END AS \"_color\",\n       to_timestamp(requested_lo / 1000.0) AS \"Requested from (UTC)\",\n       to_timestamp(requested_hi / 1000.0) AS \"Requested to (UTC)\",\n       CASE WHEN cutoff_ms IS NOT NULL AND lo < hi THEN to_timestamp(lo / 1000.0) END AS \"Effective from (UTC)\",\n       CASE WHEN cutoff_ms IS NOT NULL AND lo < hi THEN to_timestamp(hi / 1000.0) END AS \"Effective to (UTC)\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Trace cutoff (UTC)\",\n       CASE WHEN cutoff_ms IS NULL THEN 'No trace publication'\n            WHEN lo >= hi THEN 'Outside trace window'\n            WHEN lo <> requested_lo OR hi <> requested_hi OR partial OR ci_partial OR unlinked_codex > 0 THEN 'Partial'\n            ELSE 'Complete' END AS \"Coverage\",\n       partial AS \"Trace source partial\", ci_partial AS \"CI source partial\",\n       unlinked_codex AS \"Unlinked Codex records\"\nFROM bounds LEFT JOIN totals ON true\nORDER BY elapsed_ms DESC, classification",
           "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Activity",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Activity",
+                "Elapsed time",
+                "Share of elapsed time",
+                "_color"
+              ]
+            }
+          }
         }
       ],
       "title": "Delivery critical path",

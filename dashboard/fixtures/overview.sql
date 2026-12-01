@@ -89,14 +89,17 @@ INSERT INTO plow_read.overview_thread_phases VALUES
 GRANT SELECT ON plow_read.overview_snapshots, plow_read.latest_overview, plow_read.overview_operations,
   plow_read.overview_active_threads, plow_read.overview_thread_phases TO plow_reader;
 
-CREATE TABLE plow_read.thread_trace_publication (window_start_ms bigint, cutoff_ms bigint);
+CREATE TABLE plow_read.thread_trace_publication (
+  window_start_ms bigint, cutoff_ms bigint, partial boolean, ci_partial boolean, unlinked_codex bigint
+);
 CREATE TABLE plow_read.thread_trace_spans (
   thread_key text, id text, parent text, name text, source text, status text,
   start_ms bigint, end_ms bigint, tool_name text, classification text
 );
 
 INSERT INTO plow_read.thread_trace_publication
-SELECT cutoff_ms - 3600000, cutoff_ms - 100 FROM plow_read.overview_snapshots WHERE snapshot_id = 63;
+SELECT cutoff_ms - 3600000, cutoff_ms - 100, false, false, 0
+FROM plow_read.overview_snapshots WHERE snapshot_id = 63;
 
 INSERT INTO plow_read.thread_trace_spans
 SELECT 'fixture-a', id, parent, name, source, status, cutoff_ms + start_delta, cutoff_ms + end_delta, tool, classification
