@@ -6,6 +6,27 @@ Open **Runtime ranking** in Grafana. The first table shows up to three categorie
 
 The overview reads all three panels from one PostgreSQL query. Grafana reuses the result for the window and coverage panels. The invocation and source routes carry the original snapshot ID. SQL reads the published views, orders the rows for display and formats clocks. Transform owns ranking, thread attribution, and evidence coverage.
 
+## Time and Tokens
+
+Open the **plow** dashboard at UID `plow-time-tokens`. The model-call
+and implementation cost charts each share one datasource response with
+their latest value and treemap. Their denominators are measured delivery
+critical-path time and priced estimated API cost in the corresponding
+seven-day publication. The provider chart counts reconciled usage requests
+including those with unknown pricing or provider. PR merge counts use
+confirmed merge clocks, and percentile sample counts report usable
+open-to-merge clocks.
+
+Thread cards and bands carry the exact thread and run keys. The waterfall
+reads the original intervals for that run, including retained source clocks.
+For ranked anomalies, the evidence link opens the observed Loki stream at
+the retained source clock. The evidence digest identifies the record when
+more than one receipt shares that clock.
+
+Run the [Time and Tokens verification recipe](enablement/verification.json)
+to compare the prepared shares, delivery and provider data, and the keyed
+timeline drill-down as a Viewer.
+
 ## Opt-in candidate
 
 Include [etl.compose.yaml](enablement/deploy/etl.compose.yaml) in the loopback assembly alongside Load's PostgreSQL fragment. Start the `grafana-etl` service after the database and migrations are ready. Grafana uses the existing Plow image, with its own data volume, dashboard provider and native PostgreSQL datasource. PostgreSQL stays on the Compose network. The Grafana port binds to loopback.

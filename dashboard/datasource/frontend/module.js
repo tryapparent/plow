@@ -17,16 +17,19 @@ System.register(['@grafana/data', '@grafana/runtime'], function (exports) {
       class DataSource extends DataSourceWithBackend {
         async metricFindQuery(query, options) {
           const empty = (text) => [{ text, value: '{ span.plow.unavailable = true }' }];
-          const threadId = getTemplateSrv().replace(query, options?.scopedVars);
+          const [threadId, selection] = getTemplateSrv().replace(query, options?.scopedVars).split('\n');
           if (!threadId || threadId === '$thread' || !options?.range) {
             return empty('Select a thread by title or open one from Overview.');
           }
           const { from, to } = options.range;
+          const separator = selection?.lastIndexOf('|') ?? -1;
+          const runKey = separator > 0 && selection.slice(0, separator) === threadId
+            ? selection.slice(separator + 1) : undefined;
           try {
             const result = await getBackendSrv().post('/api/ds/query', {
               from: String(from.valueOf()),
               to: String(to.valueOf()),
-              queries: [{ refId: 'ThreadTrace', datasource: { uid: this.uid, type: this.type }, view: 'threadTrace', threadId }],
+              queries: [{ refId: 'ThreadTrace', datasource: { uid: this.uid, type: this.type }, view: 'threadTrace', threadId, runKey }],
             }, { showErrorAlert: false });
             const trace = result.results.ThreadTrace;
             if (trace.error) return empty(trace.error);

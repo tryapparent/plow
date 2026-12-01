@@ -1,0 +1,1418 @@
+{
+  "description": "Time, cost, and thread activity.",
+  "editable": true,
+  "links": [],
+  "schemaVersion": 41,
+  "tags": [],
+  "timepicker": {
+    "hidden": true
+  },
+  "timezone": "utc",
+  "refresh": "30s",
+  "uid": "plow-time-tokens",
+  "title": "plow",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 10,
+      "options": {
+        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #FFF4DF; background: #392820 url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "transparent": true,
+      "type": "marcusolsson-dynamictext-panel"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Cumulative share of delivery critical-path time in the latest seven-day publication. The last point uses the same cutoff and denominator as the treemap.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#6A934F",
+            "mode": "fixed"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "decimals": 1,
+          "max": 1,
+          "min": 0,
+          "noValue": "No delivery critical-path time",
+          "unit": "percentunit",
+          "displayName": "Model call share"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 3
+      },
+      "hideTimeOverride": true,
+      "id": 11,
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH trend AS (\n  SELECT to_timestamp(timestamp_ms / 1000.0) AS time,\n         model_ms::double precision / nullif(duration_ms, 0) AS \"Model call share\"\n  FROM plow_read.model_call_share_series\n), tiles AS (\n  SELECT CASE a.classification\n    WHEN 'model_call' THEN 'Model call'\n    WHEN 'ci_wait' THEN 'Waiting for CI'\n    WHEN 'ci_queue' THEN 'CI queue'\n    WHEN 'ci_execution' THEN 'CI execution'\n    WHEN 'scheduled_wait' THEN 'Between scheduled runs'\n    WHEN 'agent_handoff_wait' THEN 'Waiting for agent handoff'\n    WHEN 'notification_wait' THEN 'Waiting for notification'\n    WHEN 'process_wait' THEN 'Waiting for process output'\n    WHEN 'unlabeled' THEN 'Unlabeled'\n    ELSE initcap(replace(a.classification, '_', ' '))\n  END AS \"Activity\", a.duration_ms AS \"Elapsed time\",\n         a.duration_ms::double precision / nullif((s.total->>'durationMs')::double precision, 0) AS \"Share\",\n         CASE WHEN a.classification = 'model_call' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.critical_path_by_activity a JOIN plow_read.critical_path_summary s USING (cutoff_ms)\n  WHERE a.duration_ms > 0\n  ORDER BY a.duration_ms DESC, a.classification\n)\nSELECT time, NULL::text AS \"Activity\", NULL::bigint AS \"Elapsed time\", \"Model call share\" AS \"Share\", NULL::integer AS \"_color\"\nFROM trend\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Elapsed time\", \"Share\", \"_color\"\nFROM tiles\nORDER BY time NULLS LAST, \"Elapsed time\" DESC",
+          "editorMode": "code"
+        }
+      ],
+      "timeFrom": "7d",
+      "title": "",
+      "type": "timeseries",
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "time",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "time",
+                "Share"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#6A934F",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "noValue": "No delivery critical-path time",
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 3
+      },
+      "hideTimeOverride": true,
+      "id": 42,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 42
+        },
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 11,
+          "withTransforms": true
+        }
+      ],
+      "timeFrom": "7d",
+      "title": "Model call share",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Cumulative share of estimated API spend in the latest seven-day publication. The last point uses the same cutoff and denominator as the treemap.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#6A934F",
+            "mode": "fixed"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 18,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "decimals": 1,
+          "min": 0,
+          "noValue": "No spend data",
+          "unit": "percentunit",
+          "max": 1,
+          "displayName": "Implementation cost share"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 3
+      },
+      "hideTimeOverride": true,
+      "id": 32,
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH trend AS (\n  SELECT to_timestamp(point_ms / 1000.0) AS time,\n         (cumulative->>'implementationUsdNano')::double precision /\n         nullif((cumulative->>'estimatedUsdNano')::double precision, 0) AS \"Implementation cost share\"\n  FROM plow_read.spend_by_day\n), tiles AS (\n  SELECT a.activity AS \"Activity\", (a.totals->>'estimatedUsdNano')::double precision / 1000000000 AS \"Estimated API cost\",\n         (a.totals->>'estimatedUsdNano')::double precision / nullif((s.totals->>'estimatedUsdNano')::double precision, 0) AS \"Share\",\n         CASE WHEN a.activity = 'Implement' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.spend_by_activity a JOIN plow_read.spend_latest s USING (cutoff_ms)\n  WHERE (a.totals->>'estimatedUsdNano')::bigint > 0\n  ORDER BY \"Estimated API cost\" DESC, a.activity\n)\nSELECT time, NULL::text AS \"Activity\", NULL::double precision AS \"Estimated API cost\", \"Implementation cost share\" AS \"Share\", NULL::integer AS \"_color\"\nFROM trend\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Estimated API cost\", \"Share\", \"_color\"\nFROM tiles\nORDER BY time NULLS LAST, \"Estimated API cost\" DESC",
+          "editorMode": "code"
+        }
+      ],
+      "timeFrom": "7d",
+      "title": "",
+      "type": "timeseries",
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "time",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "time",
+                "Share"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#6A934F",
+            "mode": "fixed"
+          },
+          "decimals": 1,
+          "noValue": "No spend data",
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 3
+      },
+      "hideTimeOverride": true,
+      "id": 43,
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "text": {
+          "valueSize": 42
+        },
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 32,
+          "withTransforms": true
+        }
+      ],
+      "timeFrom": "7d",
+      "title": "Implementation cost share",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "description": "Seven-day delivery critical path. Human-input waits are excluded from the share.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#A3B395",
+            "mode": "fixed"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_color"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "#6A934F"
+                    },
+                    {
+                      "value": 1,
+                      "color": "#A3B395"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Elapsed time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "id": 12,
+      "options": {
+        "colorByField": "_color",
+        "sizeField": "Elapsed time",
+        "textField": "Activity",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Share"
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 11,
+          "withTransforms": false
+        }
+      ],
+      "title": "Delivery critical path · 7 days",
+      "type": "marcusolsson-treemap-panel",
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Activity",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Activity",
+                "Elapsed time",
+                "Share",
+                "_color"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "description": "Estimated API cost by observed activity. The denominator includes priced usage with unknown activity. Missing usage and prices are omitted from the estimate.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#A3B395",
+            "mode": "fixed"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_color"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "value": null,
+                      "color": "#6A934F"
+                    },
+                    {
+                      "value": 1,
+                      "color": "#A3B395"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estimated API cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "id": 31,
+      "options": {
+        "colorByField": "_color",
+        "sizeField": "Estimated API cost",
+        "textField": "Activity",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Share"
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 32,
+          "withTransforms": false
+        }
+      ],
+      "title": "Token spend by activity · 7 days",
+      "type": "marcusolsson-treemap-panel",
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Activity",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Activity",
+                "Estimated API cost",
+                "Share",
+                "_color"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 18
+      },
+      "title": "Wait & runtime anomalies · 7 days",
+      "type": "table",
+      "description": "The latest 24 hours compared with the prior six days. A ranking requires at least five comparable observations and complete source coverage.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Prior average"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurationms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Increase"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence digest"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 145
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open observed source evidence",
+                    "url": "explore?schemaVersion=1&orgId=1&panes=${__data.fields[\"Evidence query\"]:percentencode}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence query"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1 AS \"Observed\", baseline::double precision / 1 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.time_anomalies\nORDER BY deviation_basis_points DESC, activity, timestamp_ms DESC",
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 18
+      },
+      "title": "Spend anomalies · 7 days",
+      "type": "table",
+      "description": "The latest 24 hours compared with the prior six days. A ranking requires at least five comparable observations and complete source coverage.",
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Observed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Prior average"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Increase"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence digest"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 145
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open observed source evidence",
+                    "url": "explore?schemaVersion=1&orgId=1&panes=${__data.fields[\"Evidence query\"]:percentencode}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence query"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1000000000 AS \"Observed\", baseline::double precision / 1000000000 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.spend_anomalies\nORDER BY deviation_basis_points DESC, activity, timestamp_ms DESC",
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Latest observed run for each thread in the two-hour timeline.",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "id": 17,
+      "options": {
+        "afterRender": "const root = context.element.querySelector('.plow-status');\nconst frame = context.panelData.series.find(series => series.refId === 'A');\nif (!root || !frame) return;\nconst value = (name, index) => frame.fields.find(field => field.name === name)?.values[index];\nconst colors = { Implement:'#6A934F', Verify:'#92A5D5', Investigate:'#FFF4DF', Delivery:'#A36E9D', human_wait:'#D1C66B' };\nroot.replaceChildren();\nfor (let index = 0; index < frame.length; index++) {\n  const thread = value('Thread key',index);\n  const run = value('Run key',index);\n  const activity = value('Activity',index);\n  const card = document.createElement('article');\n  const title = document.createElement('strong');\n  const link = document.createElement('a');\n  const status = document.createElement('span');\n  const params = new URLSearchParams({'var-thread':thread,'var-run':thread+'|'+run,from:'now-48h',to:'now'});\n  link.href = 'd/plow-thread-details/plow-thread-details?' + params;\n  link.textContent = value('Thread',index);\n  status.textContent = value('Status',index) || 'Status unknown';\n  card.style.backgroundColor = colors[activity] || '#A3B395';\n  title.append(link);\n  card.append(title,status);\n  root.append(card);\n}",
+        "defaultContent": "<p>No observed threads in the two-hour window</p>",
+        "editor": {
+          "format": "html"
+        },
+        "styles": "\n.plow-status { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; }\n.plow-status article { padding:8px; color:#1A130D; border-radius:4px; }\n.plow-status span { display:block; font-size:13px; margin-top:2px; }\n.plow-status article { padding:6px 8px; }.plow-status span { font-size:12px; }\n.plow-status a,.plow-status a:hover {color:inherit;text-decoration:underline;text-underline-offset:2px}.plow-status a:focus-visible {outline:2px solid currentColor;outline-offset:2px}\n.plow-status strong span {display:inline;margin:0;font:inherit}.plow-status article {background:#A3B395}",
+        "renderMode": "data",
+        "content": "<div class=\"plow-status\"></div>"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH titles AS (\n  SELECT DISTINCT ON (thread_key) thread_key, nullif(btrim(title), '') AS title\n  FROM plow_read.overview_active_threads\n  WHERE nullif(btrim(title), '') IS NOT NULL\n  ORDER BY thread_key, observed_at DESC, snapshot_id DESC\n), recent AS (\n  SELECT DISTINCT ON (thread_key) thread_key, run_key, status, start_ms, end_ms, blocks\n  FROM plow_read.timeline_runs\n  ORDER BY thread_key, end_ms DESC, start_ms DESC, run_key\n)\nSELECT r.thread_key AS \"Thread key\", r.run_key AS \"Run key\", coalesce(t.title, r.thread_key) AS \"Thread\",\n       nullif(r.status,'') AS \"Status\", r.blocks->-1->>'classification' AS \"Activity\"\nFROM recent r\nLEFT JOIN titles t USING (thread_key)\nORDER BY r.end_ms DESC, r.thread_key",
+          "editorMode": "code"
+        }
+      ],
+      "title": "Threads",
+      "type": "marcusolsson-dynamictext-panel"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "The latest two-hour publication. Open any run to see its original intervals and source clocks.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#A3B395",
+            "mode": "fixed"
+          },
+          "custom": {
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "axisWidth": 305
+          },
+          "displayName": "${__field.labels.Thread}",
+          "links": [
+            {
+              "title": "Open exact run waterfall",
+              "url": "d/plow-thread-details/plow-thread-details?var-thread=${__field.labels[\"Thread key\"]:percentencode}&var-run=${__field.labels[\"Thread key\"]:percentencode}%7C${__field.labels[\"Run key\"]:percentencode}&from=now-48h&to=now"
+            }
+          ],
+          "mappings": [
+            {
+              "options": {
+                "model_call": {
+                  "color": "#6A934F",
+                  "index": 0,
+                  "text": "Model call"
+                },
+                "Agent run": {
+                  "color": "#6A934F",
+                  "index": 1,
+                  "text": "Agent run"
+                },
+                "human_wait": {
+                  "color": "#D1C66B",
+                  "index": 2,
+                  "text": "Waiting for human input"
+                },
+                "admission_wait": {
+                  "color": "#A3B395",
+                  "index": 3,
+                  "text": "Admission wait"
+                },
+                "notification_wait": {
+                  "color": "#A3B395",
+                  "index": 4,
+                  "text": "Waiting for notification"
+                },
+                "scheduled_wait": {
+                  "color": "#A3B395",
+                  "index": 14,
+                  "text": "Between scheduled runs"
+                },
+                "agent_handoff_wait": {
+                  "color": "#A3B395",
+                  "index": 15,
+                  "text": "Waiting for agent handoff"
+                },
+                "command_execution": {
+                  "color": "#A3B395",
+                  "index": 5,
+                  "text": "Command execution"
+                },
+                "ci_wait": {
+                  "color": "#A3B395",
+                  "text": "Waiting for CI"
+                },
+                "ci_queue": {
+                  "color": "#A3B395",
+                  "index": 6,
+                  "text": "CI queue"
+                },
+                "ci_execution": {
+                  "color": "#A3B395",
+                  "index": 7,
+                  "text": "CI execution"
+                },
+                "process_wait": {
+                  "color": "#A3B395",
+                  "index": 8,
+                  "text": "Waiting for process output"
+                },
+                "tool_call": {
+                  "color": "#A3B395",
+                  "index": 9,
+                  "text": "Tool call"
+                },
+                "Rust test": {
+                  "color": "#92A5D5",
+                  "index": 10,
+                  "text": "Rust test"
+                },
+                "JavaScript test": {
+                  "color": "#92A5D5",
+                  "index": 11,
+                  "text": "JavaScript test"
+                },
+                "Rust build": {
+                  "color": "#C685C6",
+                  "index": 12,
+                  "text": "Rust build"
+                },
+                "unlabeled": {
+                  "color": "#A3B395",
+                  "index": 13,
+                  "text": "Unlabeled"
+                },
+                "Implement": {
+                  "index": 16,
+                  "color": "#6A934F",
+                  "text": "Implement"
+                },
+                "Verify": {
+                  "index": 17,
+                  "color": "#92A5D5",
+                  "text": "Verify"
+                },
+                "Investigate": {
+                  "index": 18,
+                  "color": "#FFF4DF",
+                  "text": "Investigate"
+                },
+                "Delivery": {
+                  "index": 19,
+                  "color": "#A36E9D",
+                  "text": "Delivery"
+                },
+                "Report": {
+                  "index": 20,
+                  "color": "#A3B395",
+                  "text": "Report"
+                },
+                "Unattributed": {
+                  "index": 21,
+                  "color": "#7C826B",
+                  "text": "Unattributed"
+                }
+              },
+              "type": "value"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 15,
+        "w": 24,
+        "x": 0,
+        "y": 35
+      },
+      "id": 13,
+      "interval": "1ms",
+      "options": {
+        "alignValue": "center",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mergeValues": false,
+        "perPage": 10,
+        "rowHeight": 0.54,
+        "showValue": "never",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH titles AS (\n  SELECT DISTINCT ON (thread_key) thread_key, nullif(btrim(title), '') AS title\n  FROM plow_read.overview_active_threads\n  WHERE nullif(btrim(title), '') IS NOT NULL\n  ORDER BY thread_key, observed_at DESC, snapshot_id DESC\n)\nSELECT to_timestamp(b.start_ms / 1000.0) AS time, to_timestamp(b.end_ms / 1000.0) AS timeend,\n       b.thread_key AS \"Thread key\", b.run_key AS \"Run key\",\n       coalesce(t.title, b.thread_key) AS \"Thread\", b.classification AS \"Classification\"\nFROM plow_read.timeline_blocks b\nLEFT JOIN titles t USING (thread_key)\nORDER BY b.start_ms, b.thread_key, b.run_key",
+          "editorMode": "code"
+        }
+      ],
+      "title": "Thread activity · Last 2 hours",
+      "type": "state-timeline",
+      "timeFrom": "2h",
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "Thread key",
+              "Run key",
+              "Thread"
+            ],
+            "keepFields": false
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "UTC merge days. The tooltip includes the number of usable open-to-merge samples. Evidence without usable clocks contributes only to the separate merge count.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "axisLabel": "Elapsed time",
+            "axisWidth": 92,
+            "drawStyle": "line",
+            "fillOpacity": 16,
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 1,
+          "min": 0,
+          "unit": "ms"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#6D7FAA",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p90"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#828BAF",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "p50"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p99"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "#9196AE",
+                  "mode": "fixed"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "p90"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration samples"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              },
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "viz": true,
+                  "legend": true,
+                  "tooltip": false
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 50
+      },
+      "hideTimeOverride": true,
+      "id": 15,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day_utc AS time, p50_ms AS p50, p90_ms AS p90, p99_ms AS p99,\n       sample_count AS \"Duration samples\"\nFROM plow_read.pr_cycle_time WHERE day_utc >= date_trunc('day', cutoff AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '6 days'\n  AND day_utc < cutoff\nORDER BY time",
+          "editorMode": "code"
+        }
+      ],
+      "timeFrom": "7d",
+      "title": "PR open to merge · 7 days",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Estimated API-equivalent cost of priced requests by UTC day. Days without a priceable request have no estimate.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#92A5D5",
+            "mode": "fixed"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 22,
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "usage",
+              "mode": "normal"
+            }
+          },
+          "min": 0,
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 50
+      },
+      "hideTimeOverride": true,
+      "id": 20,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT to_timestamp(day_ms / 1000.0) AS time,\n       CASE WHEN (daily->>'pricedRequests')::bigint > 0\n            THEN (daily->>'estimatedUsdNano')::double precision / 1000000000 END AS \"Estimated API cost\"\nFROM plow_read.spend_by_day\nORDER BY time",
+          "editorMode": "code"
+        }
+      ],
+      "timeFrom": "7d",
+      "title": "Estimated cost by day",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Distinct pull requests with a confirmed merge time, grouped by UTC day.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#FFF4DF",
+            "mode": "fixed"
+          },
+          "custom": {
+            "axisLabel": "PRs",
+            "axisWidth": 92,
+            "drawStyle": "bars",
+            "fillOpacity": 82,
+            "lineWidth": 0
+          },
+          "decimals": 0,
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 59
+      },
+      "hideTimeOverride": true,
+      "id": 19,
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day_utc AS time,\n       CASE WHEN partial THEN 'Merged PRs (partial source)' ELSE 'Merged PRs' END AS metric,\n       merged_count AS value\nFROM plow_read.pr_cycle_time WHERE day_utc >= date_trunc('day', cutoff AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '6 days'\n  AND day_utc < cutoff\nORDER BY time",
+          "editorMode": "code"
+        }
+      ],
+      "timeFrom": "7d",
+      "title": "PRs merged per day",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Share of all reconciled usage requests by model provider in the same seven-day spend window. Unknown providers are included. Current coverage is retained Codex receipts.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "fixedColor": "#4F5C42",
+            "mode": "fixed"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 59
+      },
+      "id": 24,
+      "options": {
+        "displayLabels": [
+          "name",
+          "percent"
+        ],
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": false,
+          "values": [
+            "percent"
+          ]
+        },
+        "pieType": "pie",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Requests$/",
+          "values": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT provider AS \"Provider\", request_count AS \"Requests\"\nFROM plow_read.spend_by_provider\nORDER BY request_count DESC, provider",
+          "editorMode": "code"
+        }
+      ],
+      "title": "Provider share",
+      "type": "piechart"
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,46 @@
+jq -nc --argjson start "$start" '
+  def timed($offset; $fields):
+    ($start+$offset) as $at | [($at|tostring)+"000000",($fields+{timestampMs:$at}|tojson)];
+  def usage($id; $total):
+    {kind:"token_count",eventId:$id,sessionId:"time-tokens-usage",model:"gpt-6.2-sol",provider:"openai",
+     lastIncludesReasoning:true,cumulative:{total_tokens:$total},
+     last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
+           output_tokens:25,reasoning_output_tokens:18,total_tokens:150}};
+  {streams:[{stream:{plow_source:"codex_history", fixture:"time-tokens"}, values:[
+    timed(4000; usage("tt-first";150)),
+    timed(4500; {kind:"function_call",eventId:"tt-edit",sessionId:"time-tokens-usage",toolName:"functions.apply_patch"}),
+    timed(5000; usage("tt-second";300)),
+    timed(5500; usage("tt-unknown";450)+{model:"unsupported",provider:null})
+  ]},{stream:{plow_source:"github_history",fixture:"time-tokens"},values:[
+    timed(6000; {kind:"github_pr",eventId:"tt-merge",repository:"fixture/plow",prNumber:"15",status:"merged",
+      openedMs:($start-114000),mergedMs:($start+6000)})
+  ]}]}' > "$job/time-tokens-evidence.json"
+curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' --json @"$job/time-tokens-evidence.json" "http://$loki/loki/api/v1/push"
+for publication in PlowSpend/roll PlowCycleTime/cycleTime; do
+  curl -fsS --max-time 90 --json @"$job/roll.json" "http://$restate/$publication" > "$job/${publication%%/*}.json"
+done
+
+api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens-dashboard.json"
+jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
+jq -c --arg from "$((cutoff-604800000))" --arg to "$cutoff" '
+  {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]
+    | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))]}
+' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
+api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
+jq -e '
+  .results as $r |
+  def rows($query): $r[$query].frames[0].data.values | transpose;
+  def matchShare($query; $label): rows($query) as $rows |
+    ($rows | map(select(.[0] != null)) | last | .[3]) ==
+    ($rows | map(select(.[1] == $label)) | first | .[3]);
+  all($r[]; .status == 200 and .error == null) and
+  matchShare("A11"; "Model call") and matchShare("A32"; "Implement") and
+  any(rows("A32")[]; .[1] == "Implement" and .[3] == 0.5) and
+  any(rows("A13")[]; .[2] == "fixture:thread-selected" and .[3] == "run:fixture-run") and
+  any(rows("A17")[]; .[0] == "fixture:thread-selected" and .[1] as $run |
+    any(rows("A13")[]; .[2] == "fixture:thread-selected" and .[3] == $run)) and
+  any(rows("A15")[]; .[1:] == [120000,120000,120000,1]) and
+  any(rows("A19")[]; .[1] == 1) and
+  any(rows("A20")[]; .[1] == 0.00062) and
+  rows("A24") == [["openai", 2], ["Unknown", 1]]
+' "$job/time-tokens-frames.json" >/dev/null
