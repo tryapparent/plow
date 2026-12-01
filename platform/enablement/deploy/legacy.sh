@@ -172,6 +172,9 @@ PLOW_OVERVIEW_READER_REVISION=$(stat -c '%i:%Y' "$PLOW_OVERVIEW_READER_FILE")
 export PLOW_OVERVIEW_READER_REVISION
 "${compose[@]}" config --quiet
 if [[ $mode == --access ]]; then
+  if [[ -n ${PLOW_GRAFANA_SOURCE:-} && ${PLOW_ACCESS_IMAGE:-} =~ ^plow-grafana-greenfield:[a-f0-9]{12}$ ]]; then
+    bash platform/enablement/deploy/time-tokens.sh
+  fi
   recreate=()
   existing=$("${compose[@]}" ps --all --quiet grafana)
   if [[ -n $existing ]]; then
@@ -214,6 +217,11 @@ admin "$backend/api/users/$viewer_id/orgs" | jq -e 'length == 1 and .[0].role ==
 ) 9>"$PLOW_LGTM_WORKDIR/grafana-star-defaults.lock"
 admin "$backend/api/dashboards/uid/plow-overview" |
   jq -e '.dashboard.uid == "plow-overview" and .meta.provisioned' > /dev/null
+if [[ $mode == --access && -n ${PLOW_GRAFANA_SOURCE:-} && ${PLOW_ACCESS_IMAGE:-} =~ ^plow-grafana-greenfield:[a-f0-9]{12}$ ]]; then
+  curl -fsS --max-time 15 "${admin_socket[@]}" -H "$viewer_header: $PLOW_TAILNET_VIEWER" \
+    "$backend/api/dashboards/uid/plow-time-tokens" |
+    jq -e '.dashboard.uid == "plow-time-tokens" and .meta.provisioned' > /dev/null
+fi
 retired_refresh=$(docker ps -aq --filter "label=com.docker.compose.project=$project" \
   --filter 'label=com.docker.compose.service=activity-refresh')
 if [[ -n $retired_refresh ]]; then

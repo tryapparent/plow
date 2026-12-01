@@ -78,13 +78,14 @@ export async function transformSpend(windowStartMs: number, cutoffMs: number,
 }
 
 export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
-    hours: ReturnType<typeof readThreadTraceHours>, summary = false) {
+    hours: ReturnType<typeof readThreadTraceHours>, spending?: {evidence: unknown[]; partial: boolean}) {
   async function* frames() {
     yield JSON.stringify({ cutoffMs, windowStartMs, observedMs }) + "\n";
     for await (const hour of hours) yield JSON.stringify(hour) + "\n";
+    if (spending) yield JSON.stringify({ spendEvidence: spending.evidence, partial: spending.partial }) + "\n";
     yield '{"complete":true}\n';
   }
-  const mode = summary ? "--critical-path-summary-stream" : "--thread-trace-stream";
+  const mode = spending ? "--critical-path-summary-stream" : "--thread-trace-stream";
   const prepared = await stage(process.execPath, ["transform/cli/main.ts", mode],
     frames(), process.env, threadTraceOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");

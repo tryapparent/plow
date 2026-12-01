@@ -1,5 +1,6 @@
-set -euo pipefail
+set -Eeuo pipefail
 umask 077
+trap 'printf "Thread trace verification failed at %s:%s\n" "${BASH_SOURCE[0]}" "$LINENO" >&2' ERR
 
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 job=$(mktemp -d /tmp/apparent-dev-plow-thread-trace-XXXXXX)
@@ -148,6 +149,9 @@ SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
          GROUP BY classification ORDER BY classification") == $'command_execution|31000\nunlabeled|1000' ]]
 source dashboard/enablement/thread-trace/path-proof.sh
 source dashboard/enablement/thread-trace/ci-wait.sh
+curl -fsS --max-time 120 --json @"$job/roll.json" \
+  "http://$restate/PlowCriticalPath/roll" > "$job/published-timeline.json"
+source dashboard/enablement/thread-trace/time-tokens.sh
 compose stop loki
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
@@ -168,6 +172,7 @@ jq -n --arg id "$id" '{from:"0",to:"0",queries:[{
   refId:"A",queryType:"traceId",query:$id,datasource:{type:"tempo",uid:"plow-tempo"}}]}' > "$job/grafana-query.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/grafana-query.json" "$origin/api/ds/query" > "$job/grafana-tempo.json"
 jq -e '.results.A.status == 200 and (.results.A.frames | length > 0)' "$job/grafana-tempo.json" > /dev/null
+source dashboard/enablement/thread-trace/time-tokens-run.sh
 jq --arg from "$((start+46010))" --arg to "$((start+46020))" '.from=$from | .to=$to' "$job/lookup.json" > "$job/narrow.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/narrow.json" "$origin/api/ds/query" > "$job/narrow-result.json"
 narrow_id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/narrow-result.json")

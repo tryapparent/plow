@@ -22,6 +22,14 @@ Their rolling window is at most seven days. The last cumulative point is at
 the exact published cutoff, with Implement cost and total estimated cost
 available as distinct amounts.
 
+Daily reported tokens sum the last-request totals of reconciled usage
+receipts, including requests that could not be priced. Provider share uses
+the number of those requests by observed model provider divided by all of
+those requests in the same window. Receipts without a provider count toward
+the Unknown slice. Replays and unresolved usage contribute to neither
+measure. Empty evidence publishes no provider slices. The present input
+coverage is retained Codex usage.
+
 The pricing revision records a Standard short-context text API equivalent
 estimate based on [OpenAI's published rates](https://developers.openai.com/api/docs/pricing).
 Amounts are integer billionths of a US dollar. Cache reads receive their

@@ -108,6 +108,7 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 	var model struct {
 		View     string `json:"view"`
 		ThreadID string `json:"threadId"`
+		RunKey   string `json:"runKey"`
 	}
 	if len(query.JSON) > 8<<10 || json.Unmarshal(query.JSON, &model) != nil || model.View != "threadTrace" {
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Invalid thread trace query")
@@ -116,7 +117,7 @@ func (ds *datasource) query(ctx context.Context, query backend.DataQuery) backen
 	if window.From.Before(minTime) || window.To.After(maxTime) || !window.To.After(window.From) || window.To.Sub(window.From) > maxRange {
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Select a valid time range of at most 7 days")
 	}
-	return ds.threadDetail(ctx, window, model.ThreadID)
+	return ds.threadDetail(ctx, window, model.ThreadID, model.RunKey)
 }
 
 func (ds *datasource) CheckHealth(ctx context.Context, _ *backend.CheckHealthRequest) (*backend.CheckHealthResult, error) {

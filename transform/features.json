@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "run-timeline",
+      "name": "Grouped two-hour run timeline",
+      "entryPoint": "Publish a critical-path summary with recent usage and action evidence.",
+      "expectedResult": "Each lane retains its scoped thread and run keys. Consecutive short intervals form blocks of at most five minutes. A strict model-call majority uses the matched spend activity. Other blocks use their dominant time category. Long spans and gaps retain their boundaries.",
+      "verification": "transform/enablement/verification.json"
+    },
+    {
       "id": "activity-anomalies",
       "name": "Observed wait, runtime, and spend anomalies",
       "entryPoint": "Publish a seven-day critical-path or spend report from complete evidence.",
@@ -61,7 +68,7 @@
       "id": "pr-cycle-time",
       "name": "Pull request cycle time percentiles",
       "entryPoint": "Submit transform-pr-cycle-time-v1 with the observed merge receipts for the requested window.",
-      "expectedResult": "See UTC-day and UTC-hour summaries with nearest-rank p50, p90 and p95. Repeated PR evidence counts once, and unverifiable durations are absent.",
+      "expectedResult": "See UTC-day and UTC-hour summaries with nearest-rank p50, p90, p95 and p99. Repeated PR evidence counts once. Merges with confirmed clocks count even when the start time is unknown. The percentile sample count covers merges with a usable duration.",
       "verification": "platform/enablement/verification.json"
     }
   ]

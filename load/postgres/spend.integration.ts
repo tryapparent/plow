@@ -23,12 +23,13 @@ const receipt = (batch: unknown, command?: string) => {
 
 const cutoff = 1796000100000;
 const totals = { estimatedUsdNano: 310000, implementationUsdNano: 310000, pricedRequests: 1,
-  unpricedReceipts: 0, unattributedRequests: 0 };
+  unpricedReceipts: 0, unattributedRequests: 0, usageRequests: 1, reportedTokens: 150 };
 const batch = {
   cutoffMs: cutoff, windowStartMs: cutoff - 604800000, pricingRevision: "price-fixture",
   attributionRevision: "activity-fixture", partial: false, unresolvedReceipts: 0,
   summary: {
     totals, categories: [{ activity: "Implement", totals }],
+    providers: [{ provider: "openai", requestCount: 1 }],
     days: [{ dayMs: cutoff - 20000, pointMs: cutoff, daily: totals, cumulative: totals }],
     anomalies: [{ metric: "estimated_usd_nano", category: "Implement", activity: "File editing",
       timestampMs: cutoff - 10000, observed: 310000, baseline: 200000, sampleSize: 5,
@@ -51,6 +52,7 @@ assert.equal(read(`
   JOIN plow_read.spend_by_day d USING (cutoff_ms)
 `), "t");
 assert.equal(read("SELECT activity_reference->>'lineSha256' FROM plow_read.spend_receipts"), "fixture-edit");
+assert.equal(read("SELECT provider || '|' || request_count || '|' || eligible_requests FROM plow_read.spend_by_provider"), "openai|1|1");
 assert.equal(read(`
   SELECT concat_ws('|', a.activity, a.observed, a.baseline, a.sample_size, a.deviation_basis_points)
   FROM plow_read.spend_anomalies a JOIN plow_read.spend_receipts r USING (cutoff_ms, reference)
@@ -65,6 +67,7 @@ assert.deepEqual(receipt(batch), later);
 assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_anomalies"), "0");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_by_provider"), "0");
 console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");
 
 const command = "publish-critical-path-summary";
@@ -80,6 +83,10 @@ const time = {
     anomalies: [{metric:"runtime_ms",category:"command_execution",activity:"Rust lint",at:cutoff-1000,
       observed:2000,baseline:1000,sampleSize:5,deviationBasisPoints:10000,
       reference:{lineSha256:"fixture-command"}}],
+    timelinePartial: false,
+    timeline: [{threadKey:"fixture:thread",runKey:"run:example",status:"completed",startMs:cutoff-3000,endMs:cutoff-1000,
+      blocks:[{startMs:cutoff-3000,endMs:cutoff-1000,classification:"Implement",modelMs:2000,
+        segments:[{startMs:cutoff-3000,endMs:cutoff-1000,classification:"model_call",spendActivity:"Implement"}]}]}],
   },
 };
 const timeReceipt = receipt(time, command);
@@ -97,6 +104,13 @@ assert.equal(read(`
   SELECT concat_ws('|', a.metric, a.sample_size, a.reference->>'lineSha256')
   FROM plow_read.time_anomalies a JOIN plow_read.critical_path_summary s USING (cutoff_ms)
 `), "runtime_ms|5|fixture-command");
+assert.equal(read(`
+  SELECT concat_ws('|', r.thread_key, r.run_key, b.classification, b.segments->0->>'spendActivity',
+                        p.cutoff_ms - p.window_start_ms, p.partial)
+  FROM plow_read.timeline_publication p
+  JOIN plow_read.timeline_runs r USING (cutoff_ms)
+  JOIN plow_read.timeline_blocks b USING (cutoff_ms, thread_key, run_key)
+`), "fixture:thread|run:example|Implement|Implement|7200000|f");
 assert.match(publish({...time, partial: false}, ingest, command).stderr, /23505/);
 assert.match(publish(time, reader, command).stderr, /42501/);
 console.log("Load time proof passed for cutoff reconciliation, coverage, replay and reader permissions.");

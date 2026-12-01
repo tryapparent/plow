@@ -41,20 +41,26 @@ def activity_status(activity: A.Activity) -> V.Json:
 
 def sample(value: S.Sample) -> V.Json:
   match value:
-    case S.Sample{session,at,event,ref,result,+activity,action_ref}:
+    case S.Sample{session,at,event,ref,result,+activity,action_ref,_}:
       J.obj(("sessionId",J.str(session)) <> ("timestampMs",O.number(at)) <> ("eventId",J.str(event)) <>
         ("reference",Evidence.reference(ref)) <> ("activity",category(activity)) <>
         ("activityStatus",activity_status(activity)) <> ("activityReference",activity_reference(activity,action_ref)) <> decision(result))
 
 def totals(value: B.Totals) -> V.Json:
   match value:
-    case B.Totals{cost,implementation,priced,unknown,unattributed}:
+    case B.Totals{cost,implementation,priced,unknown,unattributed,requests,tokens}:
       J.obj([("estimatedUsdNano",O.number(cost)),("implementationUsdNano",O.number(implementation)),
-        ("pricedRequests",O.number(priced)),("unpricedReceipts",O.number(unknown)),("unattributedRequests",O.number(unattributed))])
+        ("pricedRequests",O.number(priced)),("unpricedReceipts",O.number(unknown)),("unattributedRequests",O.number(unattributed)),
+        ("usageRequests",O.number(requests)),("reportedTokens",O.number(tokens))])
 
 def bucket(value: B.Category) -> V.Json:
   match value:
     case B.Category{name,counts}: J.obj([("activity",J.str(name)),("totals",totals(counts))])
+
+def provider(value: B.Category) -> V.Json:
+  match value:
+    case B.Category{name,B.Totals{_,_,_,_,_,requests,_}}:
+      J.obj([("provider",J.str(name)),("requestCount",O.number(requests))])
 
 def day(value: B.Day) -> V.Json:
   match value:
@@ -70,8 +76,9 @@ def anomaly(value: Anomaly.Anomaly) -> V.Json:
 
 def summary(value: B.Summary, anomalies: List<&2,Anomaly.Anomaly>) -> V.Json:
   match value:
-    case B.Summary{counts,categories,days}:
+    case B.Summary{counts,categories,providers,days}:
       J.obj([("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),
+        ("providers",O.array(~B.Category,~provider,providers)),
         ("days",O.array(~B.Day,~day,days)),("anomalyRevision",J.str(Anomaly.revision())),
         ("anomalies",O.array(~Anomaly.Anomaly,~anomaly,anomalies))])
 

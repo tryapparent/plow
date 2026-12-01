@@ -84,6 +84,10 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   const finish = summary ? policy.time_finish : policy.trace_finish;
   const start = summary ? policy.time_start : policy.trace_start;
   const accept = (state: unknown, frame: Record<string, unknown>) => {
+    if (summary && Array.isArray(frame.spendEvidence)) {
+      return policy.time_usage(state, bendList(frame.spendEvidence.map(row =>
+        ({ $: "InputRow", encoded: "", value: wire(row) }))), frame.partial === true);
+    }
     const { rows, codex, coverage } = traceBatch(frame);
     if (summary) {
       const source = (frame.evidence as unknown[]).map(value => {

@@ -32,11 +32,15 @@ type threadTrace struct {
 	Unknown             int
 	Partial, CIPartial  bool
 	WindowStart, Cutoff int64
+	RunKey              string
 }
 
-func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange, thread string) backend.DataResponse {
+func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange, thread, run string) backend.DataResponse {
 	if !threadKey.MatchString(thread) || len(thread) > 512 {
 		return backend.ErrDataResponse(backend.StatusBadRequest, "Enter a valid thread key or open a thread from Overview")
+	}
+	if run != "" && (!strings.HasPrefix(run, "run:") || len(run) <= 4 || len(run) > 512 || !threadKey.MatchString(run)) {
+		return backend.ErrDataResponse(backend.StatusBadRequest, "Invalid run key")
 	}
 	if ds.tempoIngest == nil || ds.tempo == nil {
 		return backend.ErrDataResponse(backend.Status(http.StatusServiceUnavailable), "Thread traces need Tempo query and ingest endpoints")
@@ -49,7 +53,7 @@ func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange
 		return *policyFailure(backend.StatusTimeout, "Thread trace request timed out")
 	}
 
-	report, failure := ds.loadThreadTrace(ctx, window, thread)
+	report, failure := ds.loadThreadTrace(ctx, window, thread, run)
 	if failure != nil {
 		return *failure
 	}
@@ -119,6 +123,9 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 			traceAttribute("plow.ci.partial", strconv.FormatBool(report.CIPartial)),
 			traceAttribute("plow.evidence.unknown_timing", strconv.Itoa(report.Unknown)),
 		},
+	}
+	if report.RunKey != "" {
+		root.Attributes = append(root.Attributes, traceAttribute("plow.run.key", report.RunKey))
 	}
 	t3Spans, ciSpans, codexSpans, estimatedSpans := []*trace.Span{root}, []*trace.Span{}, []*trace.Span{}, []*trace.Span{}
 	for _, row := range report.Spans {

@@ -27,11 +27,18 @@ func openPostgres(host, database, user, mode, password string) (*sql.DB, error) 
 	return db, nil
 }
 
-func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRange, thread string) (threadTrace, *backend.DataResponse) {
+func (ds *datasource) loadThreadTrace(ctx context.Context, window backend.TimeRange, thread, run string) (threadTrace, *backend.DataResponse) {
 	const query = `
-WITH RECURSIVE waterfall AS NOT MATERIALIZED (
+WITH RECURSIVE candidates AS NOT MATERIALIZED (
     SELECT * FROM plow_read.thread_trace_spans
     WHERE thread_key = $1
+), owned(id) AS (
+    SELECT id FROM candidates WHERE $4 <> '' AND id = $4 AND source = 't3_history' AND parent = ''
+    UNION
+    SELECT child.id FROM candidates child JOIN owned parent ON child.parent = parent.id
+), waterfall AS NOT MATERIALIZED (
+    SELECT * FROM candidates
+    WHERE ($4 = '' OR id IN (SELECT id FROM owned))
       AND (source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%')
 ), visible(id) AS (
     (SELECT id FROM waterfall
@@ -63,7 +70,8 @@ LEFT JOIN plow_read.thread_trace_threads AS thread ON thread.thread_key = $1`
 
 	var report threadTrace
 	var spans []byte
-	err := ds.db.QueryRowContext(readCtx, query, thread, window.From.UnixMilli(), window.To.UnixMilli()).
+	report.RunKey = run
+	err := ds.db.QueryRowContext(readCtx, query, thread, window.From.UnixMilli(), window.To.UnixMilli(), run).
 		Scan(&report.WindowStart, &report.Cutoff, &report.Partial, &report.CIPartial, &report.Unknown, &spans)
 	if errors.Is(err, sql.ErrNoRows) {
 		return report, nil

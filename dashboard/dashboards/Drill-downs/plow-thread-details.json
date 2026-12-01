@@ -40,6 +40,14 @@
         "options": []
       },
       {
+        "name": "run",
+        "type": "textbox",
+        "hide": 2,
+        "query": "",
+        "current": {"text": "", "value": ""},
+        "options": []
+      },
+      {
         "name": "traceId",
         "type": "query",
         "hide": 2,
@@ -49,8 +57,8 @@
           "uid": "plow-thread-trace"
         },
         "refresh": 2,
-        "query": "$thread",
-        "definition": "$thread",
+        "query": "$thread\n$run",
+        "definition": "$thread\n$run",
         "current": {
           "text": "Select a thread by title or open one from Overview.",
           "value": "{ span.plow.unavailable = true }"
