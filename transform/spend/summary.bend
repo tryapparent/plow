@@ -3,6 +3,7 @@ import ./report.bend as S
 import ./reconcile.bend as R
 import ./pricing.bend as P
 import ./attribution.bend as A
+import ../overview/anomalies.bend as Anomaly
 
 type Totals is Data:
   Totals{estimatedUsdNano: Nat, implementationUsdNano: Nat, priced: Nat, unpriced: Nat, unattributed: Nat}
@@ -29,7 +30,7 @@ def add(a: Totals, b: Totals) -> Totals:
 
 def activity_name(activity: A.Activity) -> String:
   match activity:
-    case A.Observed{label}: label
+    case A.Observed{label,_}: label
     case _: "Unattributed"
 
 def amount(estimate: P.Estimate, +name: String) -> Totals:
@@ -92,3 +93,10 @@ def summarize(buckets: Buckets, +from: Nat, +cutoff: Nat) -> Summary:
 
 def summary(samples: List<&2,S.Sample>, from: Nat, cutoff: Nat) -> Summary:
   summarize(group(samples,Buckets{zero(),Map.new(&2,Category),Map.new(&2,Totals)}),from,cutoff)
+
+def observations(samples: List<&2,S.Sample>) -> List<&2,Anomaly.Observation>:
+  match samples:
+    case []: []
+    case S.Sample{_,at,_,ref,R.Count{P.Estimated{amount},False{}},A.Observed{category,activity},Some{_}} <> rest:
+      Anomaly.Observation{"estimated_usd_nano",category,activity,at,amount,ref} <> observations(rest)
+    case _ <> rest: observations(rest)

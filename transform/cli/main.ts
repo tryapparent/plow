@@ -82,12 +82,25 @@ function traceBatch(request: Record<string, unknown>) {
 async function threadTrace(module: string, request?: Record<string, unknown>, summary = false) {
   const { default: policy } = await import(pathToFileURL(module).href);
   const finish = summary ? policy.time_finish : policy.trace_finish;
+  const start = summary ? policy.time_start : policy.trace_start;
   const accept = (state: unknown, frame: Record<string, unknown>) => {
     const { rows, codex, coverage } = traceBatch(frame);
+    if (summary) {
+      const source = (frame.evidence as unknown[]).map(value => {
+        const row = object(value, "source evidence");
+        const record = object(row.record, "source record");
+        return { $: "InputRow", encoded: "", value: wire({reference: row.reference, record: {
+          eventId: record.eventId ?? null, run: {id: object(record.run ?? {}, "run").id ?? null},
+          kind: record.kind ?? null, sessionId: record.sessionId ?? null, callId: record.callId ?? null,
+          jobName: record.jobName ?? null, stepName: record.stepName ?? null,
+        }}) };
+      });
+      return policy.time_accept(state, rows, codex, ...coverage, bendList(source));
+    }
     return policy.trace_accept(state, rows, codex, ...coverage);
   };
   if (request) {
-    const state = accept(policy.trace_start(...traceWindow(request)), request);
+    const state = accept(start(...traceWindow(request)), request);
     process.stdout.write(JSON.stringify(finish(state), serialize) + "\n");
     return;
   }
@@ -96,7 +109,7 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
     if (complete) throw Error("Unexpected frame after thread evidence completion");
     const frame = object(JSON.parse(line), "thread evidence frame");
-    if (state === undefined) state = policy.trace_start(...traceWindow(frame));
+    if (state === undefined) state = start(...traceWindow(frame));
     else if (frame.complete === true) complete = true;
     else state = accept(state, frame);
   }

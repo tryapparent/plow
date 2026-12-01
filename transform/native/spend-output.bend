@@ -9,6 +9,7 @@ import ../spend/reconcile.bend as R
 import ../spend/report.bend as S
 import ../spend/attribution.bend as A
 import ../spend/summary.bend as B
+import ../overview/anomalies.bend as Anomaly
 
 def estimate(value: P.Estimate) -> List<&1,String & V.Json>:
   match value:
@@ -23,17 +24,17 @@ def decision(value: R.Decision) -> List<&1,String & V.Json>:
 
 def category(activity: A.Activity) -> V.Json:
   match activity:
-    case A.Observed{label}: J.str(label)
+    case A.Observed{label,_}: J.str(label)
     case _: V.JNull{}
 
 def activity_reference(activity: A.Activity, ref: Maybe<&2,E.Reference>) -> V.Json:
   match activity:
-    case A.Observed{_}: O.optional(E.Reference,Evidence.reference,ref)
+    case A.Observed{_,_}: O.optional(E.Reference,Evidence.reference,ref)
     case _: V.JNull{}
 
 def activity_status(activity: A.Activity) -> V.Json:
   match activity:
-    case A.Observed{_}: J.str("classified")
+    case A.Observed{_,_}: J.str("classified")
     case A.Mixed{}: J.str("mixed_actions")
     case A.Unclassified{}: J.str("unclassified_action")
     case A.NoAction{}: J.str("no_attributable_action")
@@ -60,14 +61,24 @@ def day(value: B.Day) -> V.Json:
     case B.Day{start,point,daily,cumulative}:
       J.obj([("dayMs",O.number(start)),("pointMs",O.number(point)),("daily",totals(daily)),("cumulative",totals(cumulative))])
 
-def summary(value: B.Summary) -> V.Json:
+def anomaly(value: Anomaly.Anomaly) -> V.Json:
+  match value:
+    case Anomaly.Anomaly{metric,category,activity,at,observed,baseline,n,bps,ref}:
+      J.obj([("metric",J.str(metric)),("category",J.str(category)),("activity",J.str(activity)),
+        ("timestampMs",O.number(at)),("observed",O.number(observed)),("baseline",O.number(baseline)),
+        ("sampleSize",O.number(n)),("deviationBasisPoints",O.number(bps)),("reference",Evidence.reference(ref))])
+
+def summary(value: B.Summary, anomalies: List<&2,Anomaly.Anomaly>) -> V.Json:
   match value:
     case B.Summary{counts,categories,days}:
-      J.obj([("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),("days",O.array(~B.Day,~day,days))])
+      J.obj([("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),
+        ("days",O.array(~B.Day,~day,days)),("anomalyRevision",J.str(Anomaly.revision())),
+        ("anomalies",O.array(~Anomaly.Anomaly,~anomaly,anomalies))])
 
 def report(value: S.Report) -> V.Json:
   match value:
-    case S.Report{+from,+cutoff,partial,unknown,+samples}:
+    case S.Report{+from,+cutoff,+partial,unknown,+samples}:
       J.obj([("windowStartMs",O.number(from)),("cutoffMs",O.number(cutoff)),("pricingRevision",J.str(P.revision())),
         ("attributionRevision",J.str(A.revision())),("partial",J.bool(partial)),("unresolvedReceipts",O.number(unknown)),
-        ("summary",summary(B.summary(samples,from,cutoff))),("samples",O.array(~S.Sample,~sample,samples))])
+        ("summary",summary(B.summary(samples,from,cutoff),Anomaly.rank(partial,B.observations(samples),from,cutoff))),
+        ("samples",O.array(~S.Sample,~sample,samples))])

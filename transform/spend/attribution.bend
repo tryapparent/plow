@@ -4,27 +4,27 @@ import ../runtime/classify.bend as C
 type Activity is Data:
   NoAction{}
   Unclassified{}
-  Observed{category: String}
+  Observed{category: String, activity: String}
   Mixed{}
 
 def revision() -> String:
-  "codex-observed-actions-v1"
+  "codex-observed-actions-v2"
 
 def command(label: String) -> Activity:
   match label:
-    case "File editing": Observed{"Implement"}
-    case "File inspection": Observed{"Investigate"}
-    case "Image inspection": Observed{"Investigate"}
-    case "Web search": Observed{"Investigate"}
-    case "Git inspection": Observed{"Investigate"}
-    case "Rust build": Observed{"Verify"}
-    case "Rust check": Observed{"Verify"}
-    case "Rust test": Observed{"Verify"}
-    case "Rust lint": Observed{"Verify"}
-    case "JavaScript test": Observed{"Verify"}
-    case "Shell check": Observed{"Verify"}
-    case "Git push": Observed{"Delivery"}
-    case "Git commit": Observed{"Delivery"}
+    case "File editing": Observed{"Implement","File editing"}
+    case "File inspection": Observed{"Investigate","File inspection"}
+    case "Image inspection": Observed{"Investigate","Image inspection"}
+    case "Web search": Observed{"Investigate","Web search"}
+    case "Git inspection": Observed{"Investigate","Git inspection"}
+    case "Rust build": Observed{"Verify","Rust build"}
+    case "Rust check": Observed{"Verify","Rust check"}
+    case "Rust test": Observed{"Verify","Rust test"}
+    case "Rust lint": Observed{"Verify","Rust lint"}
+    case "JavaScript test": Observed{"Verify","JavaScript test"}
+    case "Shell check": Observed{"Verify","Shell check"}
+    case "Git push": Observed{"Delivery","Git push"}
+    case "Git commit": Observed{"Delivery","Git commit"}
     case _: Unclassified{}
 
 def classified(label: C.CodexLabel) -> Activity:
@@ -39,6 +39,6 @@ def merge(previous: Activity, current: Activity) -> Activity:
     case NoAction{} one: one
     case one NoAction{}: one
     case Unclassified{} Unclassified{}: Unclassified{}
-    case Observed{+one} Observed{other}:
-      Bool.pick(Activity,String.eq(one,other),Observed{one},Mixed{})
+    case Observed{+one,+a} Observed{other,b}:
+      Bool.pick(Activity,String.eq(one,other),Observed{one,Bool.pick(String,String.eq(a,b),a,"")},Mixed{})
     case _ _: Mixed{}

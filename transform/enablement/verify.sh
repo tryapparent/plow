@@ -7,3 +7,6 @@ npm run verify -- transform
 if [[ -n ${PLOW_TRANSFORM_BINARY:-} ]]; then
   node transform/enablement/spend-proof.mjs "$PLOW_TRANSFORM_BINARY"
 fi
+if [[ -n ${PLOW_THREAD_TRACE_MODULE:-} ]]; then
+  node transform/enablement/time-anomaly-proof.mjs "$PLOW_THREAD_TRACE_MODULE"
+fi
