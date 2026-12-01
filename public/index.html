@@ -120,27 +120,6 @@
    <p class="loop-repeat"><strong><span aria-hidden="true">↻</span> Next run</strong> An agent improves a slow check. Plow compares the next run to see if it got faster.</p>
   </div>
  </section>
- <section class="trace-section" aria-labelledby="trace-title">
-  <div class="trace-copy">
-   <h2 id="trace-title">Give your agents the trace behind each bottleneck.</h2>
-   <p>Plow connects agent runs, tool calls, CI jobs, and release steps in one trace. Your coding agents get read-only access to the prepared evidence, so they can pinpoint a failure and find its source.</p>
-   <p>Each step keeps its timing and source. Plow groups related calls and redacts credentials before agents read the records.</p>
-  </div>
-  <figure class="dashboard trace">
-   <figcaption>Export reports <small>· Example trace · 43 min</small></figcaption>
-   <div class="trace-axis" aria-hidden="true"><span>Start</span><span>43 min</span></div>
-   <ol role="list">
-    <li><div><span>Prepare the export change</span><small>T3 agent run · 0–12 min</small></div><div class="trace-track" aria-hidden="true"><span style="--at:0%;--length:27.9%"></span></div></li>
-    <li class="trace-child"><div><span>Read export route and run tests</span><small>Codex tool call within agent run · 2–7 min</small></div><div class="trace-track" aria-hidden="true"><span class="tools" style="--at:4.65%;--length:11.63%"></span></div></li>
-    <li><div><span>Wait for a runner</span><small>GitHub Actions queue · 12–13 min</small></div><div class="trace-track" aria-hidden="true"><span class="runner-wait" style="--at:27.9%;--length:2.33%"></span></div></li>
-    <li><div><span>Verify the pull request</span><small>GitHub Actions job · 13–22 min</small></div><div class="trace-track" aria-hidden="true"><span class="tests" style="--at:30.23%;--length:20.93%"></span></div></li>
-    <li><div><span>Verify the landed commit</span><small>GitHub Actions job · 22–34 min</small></div><div class="trace-track" aria-hidden="true"><span class="tests" style="--at:51.16%;--length:27.91%"></span></div></li>
-    <li><div><span>Publish installer <span class="trace-failed">Failed</span></span><small>Release publication log · HTTP 500</small><small>34 min–34 min 40 sec</small></div><div class="trace-track" aria-hidden="true"><span class="build" style="--at:79.07%;--length:1.55%"></span></div></li>
-    <li><div><span>Retry and publish installer</span><small>Release · 35–38 min</small></div><div class="trace-track" aria-hidden="true"><span class="build" style="--at:81.4%;--length:6.98%"></span></div></li>
-    <li><div><span>Verify download and launch</span><small>Customer access · 38–43 min</small></div><div class="trace-track" aria-hidden="true"><span class="tools" style="--at:88.37%;--length:11.63%"></span></div></li>
-   </ol>
-  </figure>
- </section>
 </main>
  <footer class="footer">
   <img src="./assets/blade.jpg" width="1600" height="900" loading="lazy" alt="">

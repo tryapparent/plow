@@ -5,7 +5,7 @@
       "id": "landing-page",
       "name": "Plow landing page",
       "entryPoint": "Deploy with public/enablement/deploy/compose.yaml using public as the Compose project directory, then open the landing page.",
-      "expectedResult": "Read what holds up releases over The Long Field. See time and cost bottlenecks together, then see individual delivery time, token spending, and agent activity views. Follow the illustrated collection, analysis, dashboard and agent feedback loop. Inspect a detailed trace with linked agent, CI, and release steps. Find the project contact action beside the Wet Iron artwork.",
+      "expectedResult": "Read what holds up releases over The Long Field. See time and cost bottlenecks together, then see individual delivery time, token spending, and agent activity views. Follow the illustrated collection, analysis, dashboard and agent feedback loop. Find the project contact action beside the Wet Iron artwork.",
       "verification": "public/enablement/verification.json"
     },
     {
