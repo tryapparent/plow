@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css">
+<link rel="stylesheet" href="./assets/landing/site.css?v=1eecb371e9de">
 
 </head>
 <body class="plow">
@@ -25,12 +25,12 @@
   <article class="showcase-row">
    <div class="showcase-copy">
     <h2 id="dashboard-title">Find your biggest bottlenecks.</h2>
-    <p>Have your coding agent investigate the top finding each morning and fix the cause.</p>
+    <p>Start with the finding that matters most to you. Give your agent the evidence so it can investigate the cause.</p>
    </div>
    <figure class="dashboard findings" aria-label="Example bottlenecks">
     <ol>
      <li class="cost">
-      <div class="finding-head"><span>Repeated diagnosis after failed checks</span><strong>+$232</strong></div>
+      <div class="finding-head"><span>Repeated diagnosis after failed runs</span><strong>+$232</strong></div>
       <p>$358 estimated spend vs $126 baseline</p>
      </li>
      <li class="time">
@@ -81,7 +81,7 @@
    <figure class="dashboard timeline">
     <figcaption>Thread activity</figcaption>
     <ol>
-     <li><span>Export reports</span><div class="track" role="img" aria-label="Checks, release, then more checks"><span class="tests" data-phase="CI" style="--start:1;--length:2"></span><span class="build" data-phase="Ship" style="--start:3;--length:3"></span><span class="tests" data-phase="CI" style="--start:8;--length:5"></span></div></li>
+     <li><span>Export reports</span><div class="track" role="img" aria-label="Implementation, CI checks, then release and access verification"><span data-phase="Dev" style="--start:1;--length:3"></span><span class="tests" data-phase="CI" style="--start:4;--length:6"></span><span class="build" data-phase="Ship" style="--start:10;--length:3"></span></div></li>
      <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev" style="--start:1;--length:3"></span><span class="wait" data-phase="Wait" style="--start:4;--length:4"></span><span data-phase="Dev" style="--start:8;--length:5"></span></div></li>
      <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev" style="--start:2;--length:5"></span><span class="tests" data-phase="CI" style="--start:7;--length:3"></span></div></li>
     </ol>
@@ -92,32 +92,35 @@
  <section class="how-plow-works" aria-labelledby="how-title">
   <h2 id="how-title">How Plow works</h2>
   <div class="loop">
-   <div class="loop-ring" aria-hidden="true"><span>↘</span><span>↙</span><span>↖</span><span>↗</span></div>
+   <div class="loop-ring" aria-hidden="true"><span>→</span><span>↓</span><span>←</span><span>↑</span></div>
    <ol class="loop-stages" role="list">
     <li class="loop-run">
      <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
      <h3>Coding agents work</h3>
-     <p>Agents change code, run tools, and trigger CI.</p>
+     <p>Agents edit code, run tools, and trigger CI.</p>
     </li>
     <li class="loop-collect">
      <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
      <h3>Plow collects data</h3>
-     <p>Plow reads agent sessions, tool activity, and CI runs.</p>
+     <p>Plow gathers records from agent sessions, tool calls, and CI.</p>
     </li>
     <li class="loop-analyze">
      <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
      <h3>Plow finds bottlenecks</h3>
-     <p>It connects the records, measures time and spend, and surfaces unusual slowdowns and costs.</p>
+     <p>Plow connects related records and flags work that takes more time or tokens than usual.</p>
     </li>
     <li class="loop-use">
      <h3>Use the findings</h3>
      <div class="loop-outputs">
-      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People review ranked findings.</span></p>
-      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>Agents trace a finding to its source.</span></p>
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see which failures keep recurring.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>Agents use cleaned records to find and fix the source of a recurring failure.</span></p>
+     </div>
+     <div class="loop-repeat">
+      <strong><span aria-hidden="true">↻</span> Back to coding agents</strong>
+      <p>Plow checks the next run for fewer retries and less time spent on diagnosis.</p>
      </div>
     </li>
    </ol>
-   <p class="loop-repeat"><strong><span aria-hidden="true">↻</span> Next run</strong> An agent improves a slow check. Plow compares the next run to see if it got faster.</p>
   </div>
  </section>
 </main>

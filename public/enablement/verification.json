@@ -19,7 +19,7 @@
       "name": "Public delivery",
       "command": "PLOW_SITE_VERIFY_ORIGIN=https://plow.tryapparent.com bash public/enablement/verify.sh",
       "requires": ["The loopback check prerequisites", "HTTPS access to the public hostname"],
-      "verifies": "The live homepage, brand page and public assets match the checked-out revision's package by status, media type and bytes. The field image is checked at the versioned URL both pages load."
+      "verifies": "The live homepage, brand page and public assets match the checked-out revision's package by status, media type and bytes. The field image and landing stylesheet are checked at the versioned URLs the pages load."
     },
     {
       "name": "Visual brand guide palette",
