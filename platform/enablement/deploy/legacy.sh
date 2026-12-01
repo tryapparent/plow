@@ -172,6 +172,9 @@ PLOW_OVERVIEW_READER_REVISION=$(stat -c '%i:%Y' "$PLOW_OVERVIEW_READER_FILE")
 export PLOW_OVERVIEW_READER_REVISION
 "${compose[@]}" config --quiet
 if [[ $mode == --access ]]; then
+  if [[ -n ${PLOW_GRAFANA_SOURCE:-} && ${PLOW_ACCESS_IMAGE:-} =~ ^plow-grafana-greenfield:[a-f0-9]{12}$ ]]; then
+    bash platform/enablement/deploy/time-tokens.sh
+  fi
   recreate=()
   existing=$("${compose[@]}" ps --all --quiet grafana)
   if [[ -n $existing ]]; then

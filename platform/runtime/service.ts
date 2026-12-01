@@ -150,8 +150,14 @@ const time = restate.service({
       if (cutoff < timeWindowMs + threadLookbackMs) throw new restate.TerminalError("Cutoff precedes the critical path window", { errorCode: 400 });
       const start = cutoff - timeWindowMs;
       const observed = await ctx.date.now();
-      const prepared = await ctx.run("prepare-critical-path-summary", () => transformThreadTraces(cutoff, start, observed,
-        readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint), true), retry);
+      const prepared = await ctx.run("prepare-critical-path-summary", async () => {
+        const recent = range(ns(cutoff - threadLookbackMs), ns(cutoff));
+        const [usage, actions] = await Promise.all([readCodexUsage(recent, endpoint), readCodexActions(recent, endpoint)]);
+        return transformThreadTraces(cutoff, start, observed,
+          readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint), {
+            evidence: [...usage.evidence, ...actions.evidence], partial: usage.partial || actions.partial,
+          });
+      }, retry);
       return ctx.run("publish-critical-path-summary", () => publishThreadTraces(prepared, true), retry);
     },
   },

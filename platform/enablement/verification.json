@@ -57,6 +57,16 @@
   ],
   "recipes": [
     {
+      "name": "Protected Time and Tokens release",
+      "command": "bash platform/enablement/deploy/time-tokens.sh --check",
+      "evidence": "Under the existing protected delivery environment, verify that the landed release resolves the mounted credential files, existing Codex scope and state, and three tracked Compose definitions. Confirm the timer journal identifies the exact passing main workflow before rollout. After rollout, verify cutoffs through the protected Viewer and reapply to check for unchanged worker and capture containers."
+    },
+    {
+      "name": "Two-hour timeline publication and drill-down",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh",
+      "evidence": "Publish the critical-path timeline through Restate with synthetic T3 and Codex evidence. Read published run keys and ungrouped detail in Grafana after stopping Loki. Resolve the run through the native Tempo datasource path."
+    },
+    {
       "name": "Seven-day time summary on loopback",
       "command": "bash platform/enablement/verify.sh",
       "evidence": "Publish a dated thread from outside the 48-hour drill-down window, replay the publication, and query Grafana for matching category totals and a final model-call point at the same seven-day cutoff."
@@ -69,7 +79,7 @@
     {
       "name": "PR cycle time on loopback",
       "command": "bash platform/enablement/verify.sh",
-      "evidence": "Read known daily and hourly p50, p90 and p95 and merge counts in the provisioned Grafana dashboard. The fixture tests repeated PR revisions, repository-scoped identity, missing and reversed clocks, conflicting clocks, a day with no merges, out-of-order publication, replay and automatic scheduling.",
+      "evidence": "Read known daily and hourly percentiles and merge counts in the provisioned Grafana dashboard. The prepared daily view also returns p99 and the number of usable duration samples. The fixture tests repeated PR revisions, repository-scoped identity, missing and reversed clocks, conflicting clocks, a day with no merges, out-of-order publication, replay and automatic scheduling.",
       "fixture": "dashboard/README.md#pr-cycle-time"
     },
     {

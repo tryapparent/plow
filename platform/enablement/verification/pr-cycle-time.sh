@@ -30,6 +30,8 @@ older_cycle=$(jq -nc --argjson cutoff "$((cycle_cutoff - 1))" '{cutoffMs:$cutoff
 invoke PlowCycleTime/cycleTime "$older_cycle" cycle-older > "$job/pr-cycle-older.json"
 [[ $(postgres "SELECT cutoff_ms FROM plow_load.pr_cycle_time") == "$cycle_cutoff" ]]
 [[ $(postgres "SELECT count(*) FROM plow_read.pr_cycle_time") == 28 ]]
+[[ $(postgres "SELECT merged_count, sample_count, p99_ms FROM plow_read.pr_cycle_time
+  WHERE day_utc = to_timestamp($cycle_fixture_day / 1000.0)") == '23|20|6000000' ]]
 
 grafana_api dashboards/uid/plow-pr-cycle-time > "$job/pr-cycle-dashboard.json"
 jq -c --arg from "$cycle_fixture_day" --arg to "$((cycle_fixture_day + 345600000 - 1))" '
@@ -39,7 +41,7 @@ grafana_api ds/query --json @"$job/pr-cycle-query.json" > "$job/pr-cycle-grafana
 jq -e '
   any(.results.A.frames[]; (.schema.fields | map(.name)) == ["Time","p50","p90","p95"] and
     .data.values[1:] == [[3000000,3600000,null,1800000],[5400000,6480000,null,1800000],[5700000,6840000,null,1800000]]) and
-  any(.results.B.frames[]; .schema.fields[1].name == "Merged PRs (partial evidence)" and .data.values[1] == [20,20,0,1])
+  any(.results.B.frames[]; .schema.fields[1].name == "Merged PRs (partial evidence)" and .data.values[1] == [23,20,0,1])
 ' "$job/pr-cycle-grafana.json"
 jq -c --arg from "$cycle_fixture_day" --arg to "$((cycle_fixture_day + 86400000 - 1))" '
   {from:$from,to:$to,queries:.dashboard.panels[0].targets}
@@ -53,5 +55,5 @@ jq -e '
     [[null,3000000,4500000,null],[null,5400000,5700000,null],[null,5700000,5850000,null]]
 ' "$job/pr-cycle-hour-grafana.json"
 jq -e '
-  .results.B.frames[0].data.values[1] | .[11:15] == [0,19,1,0] and add == 20
+  .results.B.frames[0].data.values[1] | .[11:15] == [0,22,1,0] and add == 23
 ' "$job/pr-cycle-hour-grafana.json"

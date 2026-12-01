@@ -91,3 +91,22 @@ activity. Bend2 projects the critical paths and publishes only the activity
 totals and cumulative points for the week. The separate waterfall
 publication continues to cover 48 hours. Apply the Load migration before
 registering the worker and verify both publications through their read views.
+
+## Time and Tokens delivery on Clanker
+
+The existing protected Grafana delivery timer runs the landed Platform
+entry point before switching the dashboard image. The entry point requires
+a successful repository-policy run for the exact revision on `main`.
+It uses the configured inputs already attached to the `plow-load`,
+`plow-etl-production`, and `plow-grafana` Compose projects. PostgreSQL
+migrations apply without rotating role credentials. Capture retains the
+shared spool and state volume. A worker refresh retains the Restate journal
+and re-registers the rolling schedules. Unrelated Grafana edits reuse
+the installed worker and capture images.
+
+Use the protected delivery journal to match the verified CI run to the
+installed release. Query `plow_read.spend_latest`,
+`plow_read.critical_path_summary`, `plow_read.timeline_publication`, and
+`plow_read.pr_cycle_time` as the Grafana Viewer to verify the published
+cutoffs and coverage. The retained Codex worker resumes from its persisted
+checkpoints and revisits sessions that predate the usage capture format.
