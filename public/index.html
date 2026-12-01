@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css?v=256be6692359">
+<link rel="stylesheet" href="./assets/landing/site.css?v=7380da49f003">
 
 </head>
 <body class="plow">
@@ -28,23 +28,24 @@
   <article class="showcase-row">
    <div class="showcase-copy">
     <h2 id="dashboard-title">Find your bottlenecks.</h2>
-    <p>Example week versus a typical week. Start with diagnosis to cut spend, or tests to save time.</p>
+    <p>Example week versus baseline. Start with diagnosis to cut spend or tests to save time.</p>
    </div>
    <figure class="dashboard findings" aria-label="Example bottlenecks">
     <ul>
      <li class="cost">
       <div class="finding-head"><span>Repeated diagnosis after failed runs</span><strong>+$232</strong></div>
       <p>$358 estimated spend vs $126 baseline</p>
-      <p class="finding-action">Ask your agent which test keeps failing. Compare retries after a fix.</p>
+      <p class="finding-action">Fix the flaky test, then compare retries.</p>
      </li>
      <li class="time">
       <div class="finding-head"><span>Rust integration tests</span><strong>+132 min</strong></div>
       <p>204 min runtime vs 72 min baseline</p>
-      <p class="finding-action">Ask which test setup took longest.</p>
+      <p class="finding-action">Find the slowest test setup.</p>
      </li>
      <li class="cost">
       <div class="finding-head"><span>Large patch revisions</span><strong>+$167</strong></div>
       <p>$415 estimated spend vs $248 baseline</p>
+      <p class="finding-action">Check what triggered the rework.</p>
      </li>
     </ul>
    </figure>
@@ -75,17 +76,17 @@
      <h3>Use the findings</h3>
      <div class="loop-outputs">
       <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People spot repeated diagnosis.</span></p>
-      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Agent data</strong><br>Agents query run records to trace failures to a flaky test.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Agent data</strong><br>Agents query run records daily to find and fix the flaky test.</span></p>
      </div>
      <div class="loop-repeat">
       <strong><span aria-hidden="true">↻</span> Next run</strong>
-      <p>After a fix, compare retries and diagnosis time with the previous run.</p>
+      <p>Compare retries and diagnosis time after the fix.</p>
      </div>
     </li>
    </ol>
   </div>
  </section>
- <section class="showcase" aria-label="Dashboard breakdowns">
+ <section class="showcase breakdowns" aria-label="Dashboard breakdowns">
   <article class="showcase-row reverse" id="delivery">
    <div class="showcase-copy">
     <h2>See where time goes.</h2>
