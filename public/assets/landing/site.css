@@ -146,7 +146,7 @@ body{margin:0}
  .showcase h2 + p{margin-top:12px}
  .showcase-row{gap:20px}
  .treemap ul{min-height:180px}
- .time-map ul{height:270px;grid-template-rows:minmax(0,8.84fr) minmax(0,6.66fr) minmax(0,4fr)}
+ .time-map ul{height:236px;grid-template-rows:minmax(0,8.84fr) minmax(0,6.66fr) minmax(0,4fr)}
  .treemap li{justify-content:flex-start;gap:4px;padding:7px;font-size:clamp(13px,3.8vw,15px);line-height:1.2}
  .hero-actions .cta{margin-top:0;padding-inline:12px}
  .hero-actions{margin-top:16px;gap:8px}

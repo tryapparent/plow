@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css?v=ac1956dfb71f">
+<link rel="stylesheet" href="./assets/landing/site.css?v=6607b10e8fc5">
 
 </head>
 <body class="plow">
@@ -33,9 +33,9 @@
    <figure class="dashboard findings" aria-label="Example bottlenecks">
     <ul>
      <li class="cost">
-      <div class="finding-head"><span>Repeated diagnosis of a flaky test</span><strong>+$232</strong></div>
+      <div class="finding-head"><span>Repeated diagnosis of a flaky export test</span><strong>+$232</strong></div>
       <p>$358 vs $126 estimated spend</p>
-      <p class="finding-action"><strong>Fix first.</strong> Repair the test behind the biggest spend increase.</p>
+      <p class="finding-action"><strong>Fix first.</strong> Repair the export test behind the biggest spend increase.</p>
      </li>
      <li class="time">
       <div class="finding-head"><span>Rust integration tests</span><strong>+132 min</strong></div>
@@ -75,8 +75,8 @@
     <li class="loop-use">
      <h3>Use the findings</h3>
      <div class="loop-outputs">
-      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see what the flaky test costs.</span></p>
-      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Agent data</strong><br>Agents query run records daily to find and fix the flaky test.</span></p>
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see what the export test costs.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Agent data</strong><br>Agents query run records daily to trace and fix failures.</span></p>
      </div>
      <div class="loop-repeat">
       <strong><span aria-hidden="true">↻</span> Verify the fix</strong>
@@ -121,7 +121,7 @@
    <figure class="dashboard timeline">
     <figcaption>Example thread sequence</figcaption>
     <ol>
-     <li><span>Export reports</span><div class="track" role="img" aria-label="Implementation, CI checks, then release and access verification"><span data-phase="Dev"></span><span class="tests" data-phase="CI"></span><span class="build" data-phase="Ship"></span></div></li>
+     <li><span>Report export fix</span><div class="track" role="img" aria-label="CI check, repeated check, then release and access verification"><span class="tests" data-phase="CI"></span><span class="tests" data-phase="CI"></span><span class="build" data-phase="Ship"></span></div></li>
      <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev"></span><span class="wait" data-phase="Wait"></span><span data-phase="Dev"></span></div></li>
      <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev"></span><span class="tests" data-phase="CI"></span></div></li>
     </ol>
