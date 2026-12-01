@@ -45,7 +45,7 @@ body{margin:0}
 .findings .time strong{color:#92a5d5}
 .findings p{margin-top:4px;color:#d9c9b4;font-size:14px}
 .treemap ul{display:grid;gap:4px;min-height:290px}
-.time-map ul{grid-template-columns:31.61fr 20.67fr;grid-template-rows:8.84fr 6.66fr 5.17fr}
+.time-map ul{grid-template-columns:31.61fr 19.5fr;grid-template-rows:8.84fr 6.66fr 4fr}
 .spend-map ul{grid-template-columns:760fr 1154fr;grid-template-rows:600fr 554fr}
 .treemap li{display:flex;flex-direction:column;justify-content:space-between;gap:7px;min-width:0;padding:clamp(9px,1.5vw,20px);border-radius:3px;background:var(--bar,#6a934f);color:var(--ink);font-size:clamp(14px,1.35vw,19px);overflow-wrap:anywhere}
 .treemap li:first-child{grid-row:1 / -1}
@@ -152,10 +152,13 @@ body{margin:0}
  .showcase h2 + p{margin-top:12px}
  .showcase-row{gap:20px}
  .treemap ul{min-height:220px}
- .time-map ul{height:336px;grid-template-rows:minmax(0,8.84fr) minmax(0,6.66fr) minmax(0,5.17fr)}
+ .time-map ul{min-height:336px;grid-template-rows:minmax(0,8.84fr) minmax(0,6.66fr) minmax(75px,4fr)}
  .treemap li{justify-content:flex-start}
- .hero-actions .cta{margin-top:0}
- .hero-actions{margin-top:16px}
+ .hero-actions .cta{margin-top:0;padding-inline:12px}
+ .hero-actions{margin-top:16px;gap:8px}
+ .github-stars{background:transparent;padding-inline:0}
+ .github-stars img{height:20px}
+ .field :is(h1,p,.mark){-webkit-text-stroke:.8px var(--text-shadow);text-shadow:0 0 2px var(--text-shadow),0 0 6px var(--text-shadow)}
  .track span{font-size:12px}
  .loop-stages li{padding:14px}
  .loop-stages p{font-size:17px}
