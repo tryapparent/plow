@@ -9,6 +9,7 @@ const threadWindowMs = 2 * dayMs;
 const threadLookbackMs = 3 * 60 * 60 * 1000;
 const overviewLookbackMs = 60 * 60 * 1000;
 const spendWindowMs = 7 * dayMs;
+const timeWindowMs = 7 * dayMs;
 const nanosPerMilli = 1_000_000n;
 const retry = { initialRetryInterval: 1_000, maxRetryInterval: 30_000, maxRetryDuration: 5 * 60 * 1000 };
 const endpoint = {
@@ -140,6 +141,22 @@ const spend = restate.service({
   },
 });
 
+const time = restate.service({
+  name: "PlowCriticalPath",
+  options: { inactivityTimeout: 4 * 60 * 1000 },
+  handlers: {
+    async roll(ctx: restate.Context, input: { cutoffMs: number }) {
+      const cutoff = milliseconds(input?.cutoffMs);
+      if (cutoff < timeWindowMs + threadLookbackMs) throw new restate.TerminalError("Cutoff precedes the critical path window", { errorCode: 400 });
+      const start = cutoff - timeWindowMs;
+      const observed = await ctx.date.now();
+      const prepared = await ctx.run("prepare-critical-path-summary", () => transformThreadTraces(cutoff, start, observed,
+        readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint), true), retry);
+      return ctx.run("publish-critical-path-summary", () => publishThreadTraces(prepared, true), retry);
+    },
+  },
+});
+
 function rollingSchedule(name: string, send: (ctx: restate.ObjectContext, cutoffMs: number) => void, period = intervalMs) {
   return restate.object({
     name,
@@ -183,10 +200,15 @@ const spendSchedule = rollingSchedule("PlowSpendSchedule", (ctx, cutoffMs) => {
   ctx.serviceSendClient(spend).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `spend-v1-${cutoffMs}` }));
 }, 3 * intervalMs);
 
+const timeSchedule = rollingSchedule("PlowCriticalPathSchedule", (ctx, cutoffMs) => {
+  ctx.serviceSendClient(time).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `time-v1-${cutoffMs}` }));
+}, 3 * intervalMs);
+
 await Promise.all([
   restate.serve({ port: 9080, services: [etl, schedule] }),
   restate.serve({ port: 9081, services: [overview, overviewSchedule] }),
   restate.serve({ port: 9082, services: [threadTraces, threadTraceSchedule] }),
   restate.serve({ port: 9083, services: [cycleTime, cycleTimeSchedule] }),
   restate.serve({ port: 9084, services: [spend, spendSchedule] }),
+  restate.serve({ port: 9085, services: [time, timeSchedule] }),
 ]);
