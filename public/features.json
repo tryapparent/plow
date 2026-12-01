@@ -5,8 +5,8 @@
       "id": "landing-page",
       "name": "Plow landing page",
       "entryPoint": "Deploy with public/enablement/deploy/compose.yaml using public as the Compose project directory, then open the landing page.",
-      "expectedResult": "Read what Plow measures, see The Long Field hero with a small plow team, and explore the illustrated delivery-time example.",
-      "verification": "public/enablement/verify.sh"
+      "expectedResult": "Read why Plow was built over The Long Field, then compare delivery time and estimated API costs in a sample dashboard. Open full-size chart captures, follow the two-hour thread timeline, and see unusual waits and costs alongside their baselines.",
+      "verification": "public/enablement/verification.json"
     },
     {
       "id": "brand-guide",

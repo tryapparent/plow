@@ -31,7 +31,13 @@
       "name": "The Long Field artwork",
       "command": "Open / and /brand/#art on the candidate public site at 1440 px and 320 px.",
       "requires": ["Candidate public site", "Web browser"],
-      "verifies": "Both pages use the same landscape asset. The landing hero shows the small plow team and readable cream copy against the sky. Tab to the delivery link and confirm visible keyboard focus. The Artwork section explains scale, brushwork, grading, and crop checks."
+      "verifies": "Both pages use the same landscape asset. The landing hero shows the small plow team and readable cream copy against the sky. Tab to the dashboard link and confirm visible keyboard focus. The Artwork section explains scale, brushwork, grading, and crop checks."
+    },
+    {
+      "name": "Homepage dashboard preview",
+      "command": "Open / on the packaged site at 1440 px, 390 px and 320 px. Tab to See the dashboard and press Enter. Follow each chart link and return with the browser Back command.",
+      "requires": ["Packaged loopback site", "Web browser"],
+      "verifies": "The hero explains why Plow was built and opens directly onto the sample dashboard. The first row pairs time and estimated API cost breakdowns, followed by the two-hour thread timeline and the time and spend anomalies. Charts stack at phone widths with no page overflow. Chart links have visible focus, open the matching full-size image, and work with JavaScript disabled. Existing /#delivery links reach the time and cost breakdowns."
     }
   ]
 }

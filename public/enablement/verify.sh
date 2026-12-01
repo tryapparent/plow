@@ -58,7 +58,8 @@ compare_site() {
   compare_route "$origin" / "$site/index.html" text/html
   compare_route "$origin" /brand/ "$site/brand/index.html" text/html
   compare_route "$origin" /brand/style.css "$site/brand/style.css" text/css
-  for file in "$site/assets/"*; do
+  for file in "$site/assets/"**/*; do
+    [[ -f $file ]] || continue
     case "$file" in
       *.jpg) mime=image/jpeg ;;
       *.png) mime=image/png ;;
@@ -66,7 +67,7 @@ compare_site() {
       *.woff2) mime=font/woff2 ;;
       *) printf 'Unsupported site asset %s\n' "${file##*/}" >&2; return 1 ;;
     esac
-    route="/assets/${file##*/}"
+    route=${file#"$site"}
     if [[ $route == /assets/field.jpg ]]; then
       route+="?v=$field_version"
     fi
@@ -74,6 +75,7 @@ compare_site() {
   done
 }
 
+shopt -s globstar
 compose config --quiet
 compose up -d --wait --wait-timeout 60
 container=$(compose ps -q plow-public)
