@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css?v=ea86437795ca">
+<link rel="stylesheet" href="./assets/landing/site.css?v=1e71f86732d8">
 
 </head>
 <body class="plow">
@@ -82,11 +82,11 @@
     <p>Follow the sequence of edits, checks, releases, and waits in each thread.</p>
    </div>
    <figure class="dashboard timeline">
-    <figcaption>Thread activity</figcaption>
+    <figcaption>Thread activity <small>· Example sequence</small></figcaption>
     <ol>
-     <li><span>Export reports</span><div class="track" role="img" aria-label="Implementation, CI checks, then release and access verification"><span data-phase="Dev" style="--start:1;--length:3"></span><span class="tests" data-phase="CI" style="--start:4;--length:6"></span><span class="build" data-phase="Ship" style="--start:10;--length:3"></span></div></li>
-     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev" style="--start:1;--length:3"></span><span class="wait" data-phase="Wait" style="--start:4;--length:4"></span><span data-phase="Dev" style="--start:8;--length:5"></span></div></li>
-     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev" style="--start:2;--length:5"></span><span class="tests" data-phase="CI" style="--start:7;--length:3"></span></div></li>
+     <li><span>Export reports</span><div class="track" role="img" aria-label="Implementation, CI checks, then release and access verification"><span data-phase="Dev"></span><span class="tests" data-phase="CI"></span><span class="build" data-phase="Ship"></span></div></li>
+     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev"></span><span class="wait" data-phase="Wait"></span><span data-phase="Dev"></span></div></li>
+     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev"></span><span class="tests" data-phase="CI"></span></div></li>
     </ol>
     <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Wait · Human input</div></div>
    </figure>
@@ -99,28 +99,28 @@
    <ol class="loop-stages" role="list">
     <li class="loop-run">
      <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
-     <h3>Coding agents work</h3>
+     <h3>Coding agents</h3>
      <p>Agents edit code, run tools, and trigger CI.</p>
     </li>
     <li class="loop-collect">
      <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
-     <h3>Plow collects data</h3>
-     <p>Plow gathers records from agent sessions, tool calls, and CI.</p>
+     <h3>Collect data</h3>
+     <p>Agent sessions, tool calls, and CI runs.</p>
     </li>
     <li class="loop-analyze">
      <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-     <h3>Plow finds bottlenecks</h3>
-     <p>Plow connects related records and flags work that takes more time or tokens than usual.</p>
+     <h3>Find bottlenecks</h3>
+     <p>Plow links records and flags unusual time or spend.</p>
     </li>
     <li class="loop-use">
      <h3>Use the findings</h3>
      <div class="loop-outputs">
-      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see how much repeated diagnosis costs.</span></p>
-      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>An agent reads the failed-run records and can fix a cause such as a flaky test.</span></p>
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see the cost of repeated diagnosis.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>An agent can trace failed runs to a flaky test and fix it.</span></p>
      </div>
      <div class="loop-repeat">
-      <strong><span aria-hidden="true">↻</span> Back to coding agents</strong>
-      <p>Plow compares retries and diagnosis time on the next run.</p>
+      <strong><span aria-hidden="true">↻</span> Next run</strong>
+      <p>Run again. Plow compares retries and diagnosis time.</p>
      </div>
     </li>
    </ol>
