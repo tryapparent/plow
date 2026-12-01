@@ -87,7 +87,7 @@ body{margin:0}
 .loop-stages{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"run collect" "use analyze";gap:40px 70px;align-items:center;margin:0;padding:0;list-style:none}
 .loop-stages li{padding:clamp(15px,1.65vw,24px);border:1px solid var(--earth);border-radius:4px;background:var(--cream)}
 .loop-stages h3{font-size:clamp(23px,1.8vw,28px)}
-.loop-stages p{margin-top:7px;font:400 18px/1.45 var(--small)}
+.loop-stages p{margin-top:7px;font:18px/1.45 var(--small)}
 .loop-run{grid-area:run}
 .loop-collect{grid-area:collect}
 .loop-analyze{grid-area:analyze}
@@ -106,6 +106,7 @@ body{margin:0}
 @media(max-width:850px){
  .loop{max-width:32rem;padding-inline-end:15px}
  .loop-ring{inset:30px 0 25px auto;width:22px;border:solid var(--earth);border-width:2px 2px 2px 0;border-radius:0 12px 12px 0}
+ .loop-ring::after{content:"Next run";position:absolute;top:50%;right:-8px;writing-mode:vertical-rl;rotate:180deg;background:var(--white);font:14px var(--small)}
  .loop-ring span{display:none}
  .loop-ring span:nth-child(4){display:grid;right:-18px;top:0;transform:translateY(-50%) rotate(-90deg);font-size:24px}
  .loop-stages{grid-template-columns:minmax(0,1fr);grid-template-areas:"run" "collect" "analyze" "use";gap:23px}
@@ -130,7 +131,7 @@ body{margin:0}
 .loop-outputs p{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:start;gap:8px}
 .loop-outputs strong,.finding-action strong{font-family:"Young Serif",Georgia,serif;font-weight:400}
 .loop-outputs p + p{margin-top:14px}
-.output-mark{display:inline-grid;place-items:center;width:22px;height:18px;margin-inline-end:3px;border:1px solid var(--earth);border-radius:2px}
+.output-mark{display:inline-grid;place-items:center;width:22px;height:18px;border:1px solid var(--earth);border-radius:2px}
 .board-mark::before{content:"";width:12px;height:8px;background:linear-gradient(90deg,var(--meadow) 55%,transparent 55%,transparent 68%,var(--earth) 68%)}
 .data-mark::before{content:"‹›";font:700 14px/1 system-ui,sans-serif}
 
