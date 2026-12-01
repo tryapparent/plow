@@ -16,9 +16,9 @@ Open the [visual brand guide](brand/) for examples and downloadable wordmarks.
 
 ## Wordmark and type
 
-- Set **plow** and display headlines in **Young Serif Regular (400)**. Use the lowercase wordmark on its own with clear space of roughly one lowercase letter around it. Use Ink on White or Original Cream on Wet Earth. Transparent wordmarks are supplied in [Ink](assets/plow-ink.png) and [Original Cream](assets/plow-cream.png).
+- Set **plow** and display headlines in **Young Serif Regular (400)**. Use the lowercase wordmark on its own with clear space of roughly one lowercase letter around it. Use Ink on White or Original Cream on Wet Earth. On The Long Field, use Original Cream on dark desktop crops and Ink on the lighter phone crop. Transparent wordmarks are supplied in [Ink](assets/plow-ink.png) and [Original Cream](assets/plow-cream.png).
 - Use **Young Serif Regular (400)** for main copy, including the intro at 17–23 px on the landing page. Use **Source Serif 4 Regular (400)** with optical sizing at 12–14 px for labels, timestamps, and controls.
-- At a 1,440 px composition width, use roughly 100 px for the hero, 76 px for the second display headline, 42 px for the wordmark,. At a 375 px width, use 34 px for the hero, 25 px for the second headline, 24 px for the wordmark,.
+- At a 1,440 px composition width, use roughly 86 px for the hero, 58 px for dashboard headlines, and 42 px for the wordmark. At a 375 px width, use 34 px for the hero, 32 px for dashboard headlines, and 24 px for the wordmark.
 
 ## Color
 
@@ -94,14 +94,14 @@ At a given viewport size, keep the page frame and surrounding regions in place d
 
 ## Homepage copy
 
-> **Know your ground.**
+> **Unblock your agents**
 >
-> See where your coding agents get stuck, from the first message to a feature in customers’ hands.
+> Coding agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.
 
-**Primary action** · See a delivery. Show one feature’s path from thread to release, the elapsed time, and where to look first. Show the access check separately from the publication time. The bundled reference uses a labeled illustrative delivery. Live copy can use a verified example with the same structure.
+**Primary action** · See what to fix. Lead with one list of time and spend bottlenecks, then show separate breakdowns and the thread timeline. Explain how a daily coding agent run can act on the top finding. Use Wet Iron and a contact action in the footer.
 
 See the [landing-page reference](index.html) and the artwork and font licenses in [assets](assets/).
 
 ## Hosting
 
-The landing page is at `/` and the visual guide is at `/brand/`. Both use local artwork and font assets. The labeled delivery example on the landing page is illustrative. See the [public site delivery guide](enablement/README.md) for packaging, Compose and verification.
+The landing page is at `/` and the visual guide is at `/brand/`. Both use local artwork and font assets. The landing dashboard illustrates findings and their supporting data in HTML. See the [public site delivery guide](enablement/README.md) for packaging, Compose and verification.

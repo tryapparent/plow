@@ -4,75 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<style>
-@font-face{font-family:"Young Serif";src:url("./assets/youngserif.woff2") format("woff2");font-weight:400;font-style:normal}
-@font-face{font-family:"Source Serif 4";src:url("./assets/source-serif-4.woff2") format("woff2");font-weight:400;font-style:normal}
-:root{--ink:#1a130d;--white:#ffffff;--earth:#392820;--meadow:#6a934f;--cream:#fff4df}
-*{box-sizing:border-box}
-body{margin:0}
-.plow{font:400 16px/1.5 "Young Serif",Georgia,serif;color:var(--ink);font-synthesis:none}
-:root{--small:"Source Serif 4",Georgia,serif}
-.plow :is(h1,h2,h3,p,figure){margin:0}
-.scene{position:relative;container-type:inline-size;isolation:isolate;overflow:hidden;aspect-ratio:16/9}
-.scene>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.field{background:var(--earth);color:var(--cream)}
-.field::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 44%,transparent) 36%,transparent 73%)}
-.mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em;color:var(--cream)}
-.github-stars{position:absolute;top:8%;right:6.4%;display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--white)}
-.github-stars img{display:block;width:auto;height:24px}
-.github-stars:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
-.field .copy{position:absolute;left:6.4%;right:6.4%;top:21%;max-width:min(625px,72%)}
-.plow :is(h1,h2,h3){font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
-.plow h1{font-size:clamp(39px,7.25cqw,100px)}
-.scene p{margin-top:.65em;font-size:clamp(17px,2.2cqw,23px);line-height:1.42;text-wrap:pretty}
-.field p{max-width:44ch}
-.example :is(.context,.duration,.checkpoints){font-family:var(--small);font-optical-sizing:auto}
-.cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(12px,2.2cqw,26px);padding:7px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--meadow);color:var(--ink);font-family:var(--small);font-optical-sizing:auto;font-size:14px;font-weight:400;text-decoration:none}
-.cta:hover{text-decoration:underline;text-underline-offset:.2em}
-.cta:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
-.blade{background:var(--earth);color:var(--cream)}
-.blade::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,transparent 32%,color-mix(in srgb,var(--ink) 45%,transparent) 42%)}
-.blade .copy{position:absolute;top:28%;left:50%;right:6.4%}
-.blade h2{font-size:clamp(28px,5.8cqw,76px)}
-.blade p{max-width:34ch}
-.delivery{display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1.35fr);background:var(--white);color:var(--ink)}
-.hands{position:relative;overflow:hidden;min-height:290px;background:var(--earth)}
-.hands img{position:absolute;width:195%;height:100%;object-fit:cover;object-position:left center}
-.example{padding:clamp(24px,5vw,54px);min-width:0}
-.example h2{font-size:clamp(30px,5vw,54px)}
-.example .lead{max-width:44ch;margin-top:10px;font-size:17px;text-wrap:pretty}
-.example .context{margin:clamp(24px,4vw,40px) 0 5px;color:var(--earth);font-size:13px}
-.example h3{font-size:clamp(23px,3vw,34px)}
-.example .duration{margin-top:8px;color:var(--earth);font-size:14px}
-.checkpoints{--delivery-minutes:190;display:grid;gap:12px;max-width:38rem;margin:20px 0 0;padding:0;list-style:none;font-size:14px}
-.checkpoint{display:flex;justify-content:space-between;gap:12px}
-.checkpoints time{font-variant-numeric:tabular-nums}
-.checkpoints .stage{margin-top:2px;color:var(--earth);font-size:13px}
-.stage-bar{display:block;width:calc(var(--minutes) / var(--delivery-minutes) * 100%);height:9px;margin-top:4px;border-radius:2px;background:var(--earth)}
-.stage-bar.longest{background:var(--meadow)}
-.example .finding{max-width:52ch;margin-top:15px;text-wrap:pretty}
-@media(forced-colors:active){
- .stage-bar,.stage-bar.longest{forced-color-adjust:none;background:CanvasText}
-}
-@media(max-width:600px){
- .field{aspect-ratio:auto;min-height:450px}
- .field>img{object-position:82% center}
- .field::before{background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 54%,transparent) 0%,color-mix(in srgb,var(--ink) 44%,transparent) 47%,transparent 72%)}
- .field .copy{position:relative;padding:87px 6.4% 35px;left:auto;right:auto;top:auto;max-width:none}
- .field h1{font-size:clamp(34px,8.8cqw,48px)}
- .field p{max-width:34ch}
- .blade{aspect-ratio:auto}
- .blade>img{object-position:24% center}
- .blade .copy{position:relative;inset:auto;min-height:75cqw;padding:12.75cqw 5% 20px 42%;text-shadow:0 1px 7px var(--ink)}
- .blade h2{font-size:clamp(24px,6.8cqw,39px)}
- .delivery{grid-template-columns:1fr}
- .hands{aspect-ratio:2/1;min-height:0}
- .hands img{width:195%;height:100%;object-position:left 46%}
-}
-</style>
+<link rel="stylesheet" href="./assets/landing/site.css">
+
 </head>
-<body>
-<main class="plow">
+<body class="plow">
+<main>
  <header class="scene field">
   <img src="./assets/field.jpg?v=e1170e8f1497" alt="">
   <div class="mark" aria-label="Plow">plow</div>
@@ -80,50 +16,139 @@ body{margin:0}
    <img src="https://img.shields.io/github/stars/tryapparent/plow?style=flat&amp;label=GitHub%20stars&amp;color=392820&amp;labelColor=1a130d&amp;logo=github" width="113" height="20" alt="Plow GitHub stars" referrerpolicy="no-referrer">
   </a>
   <div class="copy">
-   <h1>Know your ground.</h1>
-   <p>See where your coding agents get stuck, from the first message to a feature in customers’ hands.</p>
-   <a class="cta" href="#delivery">See a delivery <span aria-hidden="true">↓</span></a>
+   <h1>Unblock your agents</h1>
+   <p>Coding agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.</p>
+   <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
   </div>
  </header>
- <section class="scene blade" aria-labelledby="ground">
-  <img src="./assets/blade.jpg" alt="">
-  <div class="copy">
-   <h2 id="ground">Good code starts with good ground.</h2>
-   <p>The codebase, checks, and tools shape what agents can do.</p>
+ <section class="showcase" id="dashboard" aria-labelledby="dashboard-title">
+  <article class="showcase-row">
+   <div class="showcase-copy">
+    <h2 id="dashboard-title">Find your biggest bottlenecks.</h2>
+    <p>Have your coding agent investigate the top finding each morning and fix the cause.</p>
+   </div>
+   <figure class="dashboard findings" aria-label="Example bottlenecks">
+    <ol>
+     <li class="cost">
+      <div class="finding-head"><span>Repeated diagnosis after failed checks</span><strong>+$232</strong></div>
+      <p>$358 estimated spend vs $126 baseline</p>
+     </li>
+     <li class="time">
+      <div class="finding-head"><span>Rust integration tests</span><strong>+132 min</strong></div>
+      <p>204 min runtime vs 72 min baseline</p>
+     </li>
+     <li class="cost">
+      <div class="finding-head"><span>Large patch revisions</span><strong>+$167</strong></div>
+      <p>$415 estimated spend vs $248 baseline</p>
+     </li>
+    </ol>
+   </figure>
+  </article>
+  <article class="showcase-row reverse" id="delivery">
+   <div class="showcase-copy">
+    <h2>See where delivery time goes.</h2>
+    <p>Compare model calls, tools, and tests to see which part of the work takes longest.</p>
+   </div>
+   <figure class="dashboard treemap time-map">
+    <figcaption>Delivery time <small>· 7 days</small></figcaption>
+    <ul>
+     <li class="implement"><span>Model calls</span><strong>31.61 hr</strong></li>
+     <li class="tools"><span>Search and read files</span><strong>8.84 hr</strong></li>
+     <li class="tests"><span>JavaScript tests</span><strong>6.66 hr</strong></li>
+     <li class="tests"><span>Rust integration tests</span><strong>5.17 hr</strong></li>
+    </ul>
+   </figure>
+  </article>
+  <article class="showcase-row">
+   <div class="showcase-copy">
+    <h2>Track what your agents spend tokens on.</h2>
+    <p>See what debugging, implementation, and verification add to your API bill.</p>
+   </div>
+   <figure class="dashboard treemap spend-map">
+    <figcaption>Estimated API spend <small>· 7 days</small></figcaption>
+    <ul>
+     <li class="investigate"><span>Investigate</span><strong>$760</strong></li>
+     <li class="implement"><span>Implementation</span><strong>$600</strong></li>
+     <li class="tests"><span>Verification</span><strong>$554</strong></li>
+    </ul>
+   </figure>
+  </article>
+  <article class="showcase-row reverse">
+   <div class="showcase-copy">
+    <h2>See what your agents are doing.</h2>
+    <p>Follow each thread to spot a stuck check, a handoff, or an agent waiting for you.</p>
+   </div>
+   <figure class="dashboard timeline">
+    <figcaption>Thread activity</figcaption>
+    <ol>
+     <li><span>Export reports</span><div class="track" role="img" aria-label="Checks, release, then more checks"><span class="tests" data-phase="CI" style="--start:1;--length:2"></span><span class="build" data-phase="Ship" style="--start:3;--length:3"></span><span class="tests" data-phase="CI" style="--start:8;--length:5"></span></div></li>
+     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev" style="--start:1;--length:3"></span><span class="wait" data-phase="Wait" style="--start:4;--length:4"></span><span data-phase="Dev" style="--start:8;--length:5"></span></div></li>
+     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev" style="--start:2;--length:5"></span><span class="tests" data-phase="CI" style="--start:7;--length:3"></span></div></li>
+    </ol>
+    <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Wait · Human input</div></div>
+   </figure>
+  </article>
+ </section>
+ <section class="how-plow-works" aria-labelledby="how-title">
+  <h2 id="how-title">How Plow works</h2>
+  <div class="loop">
+   <div class="loop-ring" aria-hidden="true"><span>↘</span><span>↙</span><span>↖</span><span>↗</span></div>
+   <ol class="loop-stages" role="list">
+    <li class="loop-run">
+     <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
+     <h3>Coding agents work</h3>
+     <p>Agents change code, run tools, and trigger CI.</p>
+    </li>
+    <li class="loop-collect">
+     <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
+     <h3>Plow collects data</h3>
+     <p>Plow reads agent sessions, tool activity, and CI runs.</p>
+    </li>
+    <li class="loop-analyze">
+     <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+     <h3>Plow finds bottlenecks</h3>
+     <p>It connects the records, measures time and spend, and surfaces unusual slowdowns and costs.</p>
+    </li>
+    <li class="loop-use">
+     <h3>Use the findings</h3>
+     <div class="loop-outputs">
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People review ranked findings.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>Agents trace a finding to its source.</span></p>
+     </div>
+    </li>
+   </ol>
+   <p class="loop-repeat"><strong><span aria-hidden="true">↻</span> Next run</strong> An agent improves a slow check. Plow compares the next run to see if it got faster.</p>
   </div>
  </section>
- <section class="delivery" id="delivery" aria-labelledby="delivery-title">
-  <figure class="hands">
-   <img src="./assets/hands.jpg" alt="">
-  </figure>
-  <div class="example">
-   <h2 id="delivery-title">Are your agents thinking or waiting?</h2>
-   <p class="lead">A coding agent can spend more time waiting on tools and checks than working on the change.</p>
-   <p class="context">Illustrative delivery</p>
-   <h3 id="example-title">A feature reaches customers.</h3>
-   <p class="duration">3 hours 10 minutes from thread start to release</p>
-   <ol class="checkpoints" role="list" aria-label="Delivery milestones and stage durations">
-    <li><div class="checkpoint">Thread started <time datetime="09:00">09:00</time></div></li>
-    <li>
-     <div class="checkpoint">Pull request opened <time datetime="09:25">09:25</time></div>
-     <p class="stage">25 min from thread start</p>
-     <span class="stage-bar" style="--minutes:25" aria-hidden="true"></span>
-    </li>
-    <li>
-     <div class="checkpoint">Pull request merged <time datetime="11:40">11:40</time></div>
-     <p class="stage">2 hr 15 min from opening</p>
-     <span class="stage-bar longest" style="--minutes:135" aria-hidden="true"></span>
-    </li>
-    <li>
-     <div class="checkpoint">Release published <time datetime="12:10">12:10</time></div>
-     <p class="stage">30 min from merge</p>
-     <span class="stage-bar" style="--minutes:30" aria-hidden="true"></span>
-    </li>
-    <li><div class="checkpoint">Access verified <time datetime="12:12">12:12</time></div></li>
-   </ol>
-   <p class="finding">Look here first. The pull request spent 2 hours 15 minutes between opening and merge.</p>
+ <section class="trace-section" aria-labelledby="trace-title">
+  <div class="trace-copy">
+   <h2 id="trace-title">Give your agents the trace behind each bottleneck.</h2>
+   <p>Plow connects agent runs, tool calls, CI jobs, and release steps in one trace. Your coding agents get read-only access to the prepared evidence, so they can pinpoint a failure and find its source.</p>
+   <p>Each step keeps its timing and source. Plow groups related calls and redacts credentials before agents read the records.</p>
   </div>
+  <figure class="dashboard trace">
+   <figcaption>Export reports <small>· Example trace · 43 min</small></figcaption>
+   <div class="trace-axis" aria-hidden="true"><span>Start</span><span>43 min</span></div>
+   <ol role="list">
+    <li><div><span>Prepare the export change</span><small>T3 agent run · 0–12 min</small></div><div class="trace-track" aria-hidden="true"><span style="--at:0%;--length:27.9%"></span></div></li>
+    <li class="trace-child"><div><span>Read export route and run tests</span><small>Codex tool call within agent run · 2–7 min</small></div><div class="trace-track" aria-hidden="true"><span class="tools" style="--at:4.65%;--length:11.63%"></span></div></li>
+    <li><div><span>Wait for a runner</span><small>GitHub Actions queue · 12–13 min</small></div><div class="trace-track" aria-hidden="true"><span class="runner-wait" style="--at:27.9%;--length:2.33%"></span></div></li>
+    <li><div><span>Verify the pull request</span><small>GitHub Actions job · 13–22 min</small></div><div class="trace-track" aria-hidden="true"><span class="tests" style="--at:30.23%;--length:20.93%"></span></div></li>
+    <li><div><span>Verify the landed commit</span><small>GitHub Actions job · 22–34 min</small></div><div class="trace-track" aria-hidden="true"><span class="tests" style="--at:51.16%;--length:27.91%"></span></div></li>
+    <li><div><span>Publish installer <span class="trace-failed">Failed</span></span><small>Release publication log · HTTP 500</small><small>34 min–34 min 40 sec</small></div><div class="trace-track" aria-hidden="true"><span class="build" style="--at:79.07%;--length:1.55%"></span></div></li>
+    <li><div><span>Retry and publish installer</span><small>Release · 35–38 min</small></div><div class="trace-track" aria-hidden="true"><span class="build" style="--at:81.4%;--length:6.98%"></span></div></li>
+    <li><div><span>Verify download and launch</span><small>Customer access · 38–43 min</small></div><div class="trace-track" aria-hidden="true"><span class="tools" style="--at:88.37%;--length:11.63%"></span></div></li>
+   </ol>
+  </figure>
  </section>
 </main>
+ <footer class="footer">
+  <img src="./assets/blade.jpg" width="1600" height="900" loading="lazy" alt="">
+  <div class="footer-copy">
+   <h2>Good code starts with good ground.</h2>
+   <p>Engineering starts with the code and extends to how agents work and how their changes reach people. That’s the ground we have to tend.</p>
+   <a class="cta" href="https://calendar.google.com/appointments/schedules/AcZssZ2FaHtWEJxmL9bRWB7a9fawBnCYVOWfOmqXFK6KoSsZ8YBVRaskPK-XY6auhAF6ECEFDQGQWL7Y">Book a call <span aria-hidden="true">↗</span></a>
+  </div>
+ </footer>
 </body>
 </html>

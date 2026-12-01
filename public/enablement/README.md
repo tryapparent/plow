@@ -2,6 +2,8 @@
 
 The site ships the checked-in HTML for `/` and `/brand/` with their artwork, fonts and licenses. It has no generated page bundle or dependency on the Plow evidence stores. Build and verification use shell for Git, filesystem, Compose and HTTP I/O. Caddy and GitHub Actions consume their native YAML configurations. The machine-readable commands live in [verification.json](verification.json).
 
+The homepage dashboard uses HTML and CSS. Its illustrative values come from the Plow Time & Tokens demo. Keep tile area proportional to each displayed time or cost within its chart and give the timeline a text reading order. The site has no dependency on a Grafana session.
+
 ## Package a committed revision
 
 Run from the repository root with Git, Bash and gzip. Use a private job directory for the archive and extracted files.
