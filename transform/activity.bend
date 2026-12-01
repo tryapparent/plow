@@ -38,9 +38,8 @@ def one_missing(a: String, b: String) -> Bool:
     case _ _: False{}
 
 def same_revision(+previous: S.Evidence, +record: S.Evidence, ci_attempt: Bool) -> Bool:
-  +same = String.eq(signature(previous,False{}),signature(record,False{}))
   +sparse = Bool.and(ci_attempt,one_missing(pr_claim(previous),pr_claim(record)))
-  Bool.or(same,Bool.and(sparse,String.eq(signature(previous,True{}),signature(record,True{}))))
+  String.eq(signature(previous,sparse),signature(record,sparse))
 
 def ownership_key(row: S.Evidence) -> String:
   match row:
@@ -77,6 +76,26 @@ def with_input(row: S.Evidence, input: P.TextClaim, match_claim: P.TextClaim) ->
       S.Evidence{source,kind,id,thread,run,session,group,status,stamp,seen,revision,a,b,c,repo,attempt,sha,job,
         P.text_value(input),S.ToolEvidence{P.fingerprint_value(match_claim),syntax}}
 
+def merge_revision(same: Bool, +previous: S.Evidence, +input: P.TextClaim, +match_claim: P.TextClaim,
+    +record: S.Evidence, revision: Nat, +kind: String, +ci_attempt: Bool) -> Receipt:
+  match same:
+    case True{}:
+      +richer = Bool.or(Bool.and(ci_attempt,W.named(pr_claim(record))),
+        Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")))
+      Current{Bool.pick(S.Evidence,richer,record,previous),
+        P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))}
+    case False{}:
+      Conflict{revision,kind,Bool.pick(Maybe<&2,S.Evidence>,ci_attempt,agree(Some{previous},record),None{})}
+
+def resolve_current(newer: Bool, older: Bool, +previous: S.Evidence, input: P.TextClaim, match_claim: P.TextClaim,
+    +record: S.Evidence, revision: Nat, +kind: String) -> Receipt:
+  match newer older:
+    case True{} _: current(record)
+    case False{} True{}: Current{previous,input,match_claim}
+    case False{} False{}:
+      +ci_attempt = String.eq(kind,"github_actions_attempt")
+      merge_revision(same_revision(previous,record,ci_attempt),previous,input,match_claim,record,revision,kind,ci_attempt)
+
 def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) -> Receipt:
   match prior:
     case Missing{}: current(record)
@@ -86,20 +105,12 @@ def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) 
     case Current{+previous,+input,+match_claim}:
       match previous:
         case S.Evidence{_,_,_,_,_,_,_,_,_,_,+at,_,_,_,_,_,_,_,_,_}:
-          +ci_attempt = String.eq(kind,"github_actions_attempt")
-          +ownership = Bool.pick(Maybe<&2,S.Evidence>,ci_attempt,agree(Some{previous},record),None{})
-          +richer = Bool.or(Bool.and(ci_attempt,W.named(pr_claim(record))),
-            Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")))
-          Bool.pick(Receipt,Nat.is_lt(at,revision),current(record),
-            Bool.pick(Receipt,Nat.is_lt(revision,at),Current{previous,input,match_claim},
-              Bool.pick(Receipt,same_revision(previous,record,ci_attempt),
-                Current{Bool.pick(S.Evidence,richer,record,previous),
-                  P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))},
-                Conflict{revision,kind,ownership})))
+          resolve_current(Nat.is_lt(at,revision),Nat.is_lt(revision,at),previous,input,match_claim,record,revision,kind)
 
 def update(entry: Map<&2, Receipt> & Receipt, id: String, record: S.Evidence, revision: Nat, kind: String) -> Map<&2, Receipt>:
   match entry:
-    case (table, prior): Map.set(&2,Receipt,table,id,resolve(prior,record,revision,kind))
+    case (table, Missing{}): Map.set(&2,Receipt,table,id,current(record))
+    case (table, prior): Map.put(&2,Receipt,table,id,resolve(prior,record,revision,kind))
 
 def entity(item: S.Evidence) -> String:
   match item:
@@ -107,7 +118,8 @@ def entity(item: S.Evidence) -> String:
       +action = Bool.or(String.eq(kind,"github_actions_job"),String.eq(kind,"github_actions_attempt"))
       +step = String.eq(kind,"github_actions_step")
       +job_key = key(repo,key(run,key(attempt,job)))
-      key(source,key(receipt_kind(kind),Bool.pick(String,step,key(job_key,Nat.show(first)),Bool.pick(String,action,job_key,id))))
+      +receipt = Bool.pick(String,step,key(job_key,Nat.show(first)),Bool.pick(String,action,job_key,id))
+      key(String.reverse(receipt),key(source,receipt_kind(kind)))
 
 def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<&2, Receipt>) -> Map<&2, Receipt>:
   match items:
