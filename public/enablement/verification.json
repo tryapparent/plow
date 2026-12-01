@@ -37,7 +37,7 @@
       "name": "Homepage dashboard preview",
       "command": "Open / on the packaged site at 1440 px, 390 px and 320 px. Tab to See what to fix and press Enter. Read the bottleneck list and each supporting view, read How Plow works, then tab to the contact action.",
       "requires": ["Packaged loopback site", "Web browser"],
-      "verifies": "The hero leads to a single list that interleaves time and cost findings with baselines. The HTML treemaps show proportional tiles for delivery time and estimated API spend. The thread timeline has no fixed time-window label. Charts reflow with no page overflow and render with JavaScript disabled. How Plow works shows illustrated stages and the clockwise loop at desktop widths and a top-to-bottom reading order at phone widths. Confirm both the dashboard and agent query appear in the final stage. The hero and Wet Iron footer booking links have visible keyboard focus and the same destination. Existing /#delivery links reach the time breakdown."
+      "verifies": "A single hero sentence explains how Plow helps prioritize fixes to save time and tokens. The hero leads to a single list that interleaves time and cost findings with baselines. The HTML treemaps show proportional tiles for delivery time and estimated API spend. The thread timeline has no fixed time-window label. Charts reflow with no page overflow and render with JavaScript disabled. How Plow works shows illustrated stages and the clockwise loop at desktop widths and a top-to-bottom reading order at phone widths. Confirm both the dashboard and agent query appear in the final stage. The hero and Wet Iron footer booking links have visible keyboard focus and the same destination. Existing /#delivery links reach the time breakdown."
     }
   ]
 }
