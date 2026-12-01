@@ -9,12 +9,12 @@ body{margin:0}
 .scene{position:relative;container-type:inline-size;isolation:isolate;overflow:hidden}
 .scene>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .field{--text-shadow:var(--ink);min-height:min(56.25vw,75svh);background:var(--earth);color:var(--cream)}
-.field :is(h1,p,.mark){text-shadow:0 0 2px var(--text-shadow)}
+.field :is(h1,p,.mark){text-shadow:0 0 1px var(--text-shadow)}
 .mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em}
 .github-stars{position:absolute;top:8%;right:6.4%;display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--white)}
 .github-stars img{display:block;width:auto;height:24px}
 .github-stars:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
-.field .copy{max-width:min(87.2%,69rem);margin-inline-start:6.4%;padding-block:clamp(110px,11cqw,170px) clamp(100px,10cqw,160px)}
+.field .copy{max-width:min(87.2%,69rem);margin-inline-start:6.4%;padding-block:clamp(110px,14.25cqw,206px) clamp(100px,10cqw,160px)}
 .plow :is(h1,h2,h3){font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
 .plow h1{max-width:23ch;font-size:clamp(40px,6cqw,88px)}
 .field p{max-width:61ch;margin-top:clamp(20px,2.4vw,36px);font-size:clamp(17px,1.5cqw,22px);line-height:1.42;text-wrap:pretty}
@@ -26,8 +26,8 @@ body{margin:0}
 
 .showcase{background:var(--white);padding:clamp(44px,5.2vw,80px) max(6.4%,calc((100% - 1320px) / 2))}
 .showcase-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:clamp(28px,6vw,88px);align-items:center}
-.showcase-row:first-child{align-items:start}
-.showcase-row + .showcase-row{margin-top:clamp(56px,9vw,132px)}
+#dashboard .showcase-row{align-items:start}
+.showcase-row + .showcase-row{margin-top:clamp(42px,5vw,72px)}
 .showcase-row.reverse{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
 .reverse > .showcase-copy{grid-column:2;grid-row:1}
 .reverse > .dashboard{grid-column:1;grid-row:1}
@@ -79,7 +79,7 @@ body{margin:0}
  .timeline li{grid-template-columns:minmax(0,1fr);gap:4px}
 }
 
-.how-plow-works{padding:clamp(48px,5vw,76px) max(6.4%,calc((100% - 1120px) / 2));background:var(--white)}
+.how-plow-works{padding:clamp(36px,4vw,60px) max(6.4%,calc((100% - 1120px) / 2));background:var(--white)}
 .how-plow-works h2{font-size:clamp(34px,4.5vw,62px);text-align:center}
 .loop{position:relative;max-width:60rem;margin:clamp(24px,3vw,42px) auto 0}
 .loop-ring{position:absolute;color:var(--earth)}
@@ -99,6 +99,7 @@ body{margin:0}
  .loop-ring span:nth-child(2){left:76%}
  .loop-ring span:nth-child(3){top:calc(100% - (100% - 40px) * 1.25 / 4.5);left:50%}
  .loop-ring span:nth-child(4){left:24%}
+ .loop-ring span:nth-child(4)::after{content:"Next run";position:absolute;left:100%;white-space:nowrap;font:16px var(--small);padding:4px;background:var(--white)}
  .loop-stages{grid-template-rows:1fr 1.25fr}
  .loop-ring span:nth-child(2),.loop-ring span:nth-child(4){top:calc((100% - 40px) / 2.25 + 20px)}
 }
@@ -150,7 +151,6 @@ body{margin:0}
  .hero-actions{margin-top:16px;gap:8px}
  .github-stars{background:transparent;padding-inline:0}
  .github-stars img{height:20px}
- .field :is(h1,p,.mark){text-shadow:0 0 1px var(--text-shadow)}
  .track span{font-size:12px}
  .loop-stages li{padding:14px}
  .loop-stages p{font-size:17px}

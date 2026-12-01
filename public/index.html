@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css?v=df4da6509ce2">
+<link rel="stylesheet" href="./assets/landing/site.css?v=faeab1c124d7">
 
 </head>
 <body class="plow">
@@ -28,7 +28,7 @@
   <article class="showcase-row">
    <div class="showcase-copy">
     <h2 id="dashboard-title">Find your bottlenecks.</h2>
-    <p>Example changes versus a typical week.</p>
+    <p>Example changes versus a typical week. To cut spend, start with the biggest cost increase.</p>
    </div>
    <figure class="dashboard findings" aria-label="Example bottlenecks">
     <ul>
@@ -48,6 +48,43 @@
     </ul>
    </figure>
   </article>
+
+ </section>
+ <section class="how-plow-works" aria-labelledby="how-title">
+  <h2 id="how-title">How Plow works</h2>
+  <div class="loop">
+   <div class="loop-ring" aria-hidden="true"><span>→</span><span>↓</span><span>←</span><span>↑</span></div>
+   <ol class="loop-stages" role="list">
+    <li class="loop-run">
+     <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
+     <h3>Coding agents</h3>
+     <p>Edits, tools, and checks.</p>
+    </li>
+    <li class="loop-collect">
+     <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
+     <h3>Collect data</h3>
+     <p>Agent sessions, tool calls, and CI runs.</p>
+    </li>
+    <li class="loop-analyze">
+     <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+     <h3>Find bottlenecks</h3>
+     <p>Link records and flag unusual time or spend.</p>
+    </li>
+    <li class="loop-use">
+     <h3>Use the findings</h3>
+     <div class="loop-outputs">
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People spot repeated diagnosis.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Agent data</strong><br>Agents trace failures to a flaky test.</span></p>
+     </div>
+     <div class="loop-repeat">
+      <strong><span aria-hidden="true">↻</span> Next run</strong>
+      <p>After a fix, compare retries and diagnosis time with the previous run.</p>
+     </div>
+    </li>
+   </ol>
+  </div>
+ </section>
+ <section class="showcase" aria-label="Dashboard breakdowns">
   <article class="showcase-row reverse" id="delivery">
    <div class="showcase-copy">
     <h2>See where time goes.</h2>
@@ -89,40 +126,6 @@
     <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Wait · Human input</div></div>
    </figure>
   </article>
- </section>
- <section class="how-plow-works" aria-labelledby="how-title">
-  <h2 id="how-title">How Plow works</h2>
-  <div class="loop">
-   <div class="loop-ring" aria-hidden="true"><span>→</span><span>↓</span><span>←</span><span>↑</span></div>
-   <ol class="loop-stages" role="list">
-    <li class="loop-run">
-     <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
-     <h3>Coding agents</h3>
-     <p>Edits, tools, and checks.</p>
-    </li>
-    <li class="loop-collect">
-     <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
-     <h3>Collect data</h3>
-     <p>Agent sessions, tool calls, and CI runs.</p>
-    </li>
-    <li class="loop-analyze">
-     <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-     <h3>Find bottlenecks</h3>
-     <p>Link records and flag unusual time or spend.</p>
-    </li>
-    <li class="loop-use">
-     <h3>Use the findings</h3>
-     <div class="loop-outputs">
-      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People spot repeated diagnosis.</span></p>
-      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Agent data</strong><br>Agents trace failures to a flaky test.</span></p>
-     </div>
-     <div class="loop-repeat">
-      <strong><span aria-hidden="true">↻</span> Next run</strong>
-      <p>After a fix, compare retries and diagnosis time with the previous run.</p>
-     </div>
-    </li>
-   </ol>
-  </div>
  </section>
 </main>
  <footer class="footer">
