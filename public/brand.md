@@ -16,7 +16,7 @@ Open the [visual brand guide](brand/) for examples and downloadable wordmarks.
 
 ## Wordmark and type
 
-- Set **plow** and display headlines in **Young Serif Regular (400)**. Use the lowercase wordmark on its own with clear space of roughly one lowercase letter around it. Use Ink on White or Original Cream on Wet Earth. Transparent wordmarks are supplied in [Ink](assets/plow-ink.png) and [Original Cream](assets/plow-cream.png).
+- Set **plow** and display headlines in **Young Serif Regular (400)**. Use the lowercase wordmark on its own with clear space of roughly one lowercase letter around it. Use Ink on White or Original Cream on Wet Earth. On The Long Field, use Original Cream on dark desktop crops and Ink on the lighter phone crop. Transparent wordmarks are supplied in [Ink](assets/plow-ink.png) and [Original Cream](assets/plow-cream.png).
 - Use **Young Serif Regular (400)** for main copy, including the intro at 17–23 px on the landing page. Use **Source Serif 4 Regular (400)** with optical sizing at 12–14 px for labels, timestamps, and controls.
 - At a 1,440 px composition width, use roughly 82 px for the hero, 48 px for dashboard preview headlines, and 42 px for the wordmark. At a 375 px width, use 34 px for the hero, 29 px for dashboard preview headlines, and 24 px for the wordmark.
 
@@ -96,9 +96,9 @@ At a given viewport size, keep the page frame and surrounding regions in place d
 
 > **Small fixes got slower.**
 >
-> Our coding agents kept pushing changes and waiting for CI. We built Plow to show what slowed them down and what it cost.
+> CI kept our agents waiting. Plow helps you ship faster and waste fewer tokens.
 
-**Primary action** · See the dashboard. Show delivery time and estimated API costs together, then show what individual threads did over two hours and which activities exceeded their baselines. Label the captures as sample data.
+**Primary action** · See what to fix. Lead with the wait and spend anomalies, then show time and token spend and the two-hour thread timeline. Explain how a scheduled coding agent can act on the top finding. Label the captures as sample data.
 
 See the [landing-page reference](index.html) and the artwork and font licenses in [assets](assets/).
 

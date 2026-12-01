@@ -15,9 +15,9 @@ body{margin:0}
 .plow :is(h1,h2,h3,p,figure){margin:0}
 .scene{position:relative;container-type:inline-size;isolation:isolate;overflow:hidden}
 .scene>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.field{min-height:56.25vw;background:var(--earth);color:var(--cream)}
-.field::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 66%,transparent) 34%,transparent 77%)}
-.mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em;color:var(--cream)}
+.field{--text-shadow:var(--ink);min-height:56.25vw;background:var(--earth);color:var(--cream)}
+.field :is(h1,p,.mark){text-shadow:0 0 3px var(--text-shadow)}
+.mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em}
 .github-stars{position:absolute;top:8%;right:6.4%;display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--white)}
 .github-stars img{display:block;width:auto;height:24px}
 .github-stars:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
@@ -29,27 +29,28 @@ body{margin:0}
 .cta:hover{text-decoration:underline;text-underline-offset:.2em}
 .cta:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
 .showcase{background:var(--cream);padding:clamp(32px,5vw,76px) max(6.4%,calc((100% - 1320px) / 2))}
-.showcase-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:clamp(22px,3.8vw,60px);align-items:center}
+.showcase-row{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,2.4fr);gap:clamp(22px,3.8vw,60px);align-items:center}
 .showcase-row + .showcase-row{margin-top:clamp(36px,6vw,88px)}
-.showcase-row.timeline{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr)}
-.timeline .showcase-copy{grid-column:2;grid-row:1}
-.timeline figure{grid-column:1;grid-row:1}
+.showcase-row.reverse{grid-template-columns:minmax(0,2.4fr) minmax(0,1.16fr)}
+.reverse > .showcase-copy{grid-column:2;grid-row:1}
+.reverse > .chart-pair{grid-column:1;grid-row:1}
 .showcase h2{font-size:clamp(29px,3.3vw,48px)}
+.showcase h2#dashboard-title{font-size:clamp(34px,4vw,58px)}
+.showcase h2 + p{max-width:29ch;margin-top:12px;font-size:clamp(17px,1.35vw,20px)}
 .showcase .sample-note{margin-bottom:10px;font:400 14px/1.4 var(--small);color:var(--earth)}
 .chart-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .showcase figure{min-width:0}
 .showcase img{display:block;width:100%;height:auto;border-radius:4px;background:var(--ink);color:var(--cream)}
 .showcase figcaption{margin-top:5px}
-.showcase figcaption a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--earth);font:400 14px/1.35 var(--small);text-underline-offset:.2em}
-.showcase figcaption a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.showcase a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--earth);font:400 14px/1.35 var(--small);text-underline-offset:.2em}
+.showcase a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:850px){
- .showcase-row,.showcase-row.timeline{grid-template-columns:minmax(0,1fr)}
- .timeline .showcase-copy,.timeline figure{grid-row:auto;grid-column:auto}
+ .showcase-row,.showcase-row.reverse{grid-template-columns:minmax(0,1fr)}
+ .reverse > .showcase-copy,.reverse > .chart-pair{grid-row:auto;grid-column:auto}
 }
 @media(max-width:600px){
- .field{min-height:450px}
- .field>img{object-position:82% center}
- .field::before{background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 68%,transparent) 61%,transparent 89%)}
+ .field{--text-shadow:var(--cream);min-height:450px;background:var(--cream);color:var(--ink)}
+ .field>img{object-position:right center}
  .field .copy{padding-block:96px 110px}
  .field h1{font-size:clamp(34px,8.8cqw,48px)}
  .field p{max-width:34ch}
@@ -69,15 +70,32 @@ body{margin:0}
   </a>
   <div class="copy">
    <h1>Small fixes got slower.</h1>
-   <p>Our coding agents kept pushing changes and waiting for CI. We built Plow to show what slowed them down and what it cost.</p>
-   <a class="cta" href="#dashboard">See the dashboard <span aria-hidden="true">↓</span></a>
+   <p>CI kept our agents waiting. Plow helps you ship faster and waste fewer tokens.</p>
+   <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
   </div>
  </header>
  <section class="showcase" id="dashboard" aria-labelledby="dashboard-title">
-  <div class="showcase-row" id="delivery">
+  <div class="showcase-row">
    <div class="showcase-copy">
     <p class="sample-note">Sample data</p>
-    <h2 id="dashboard-title">Time and token spend</h2>
+    <h2 id="dashboard-title">What’s worth fixing first?</h2>
+    <p>Schedule your agent to investigate and fix Plow’s top bottleneck each morning.</p>
+    <a href="https://github.com/tryapparent/plow/blob/main/dashboard/README.md#grafana-mcp">Connect an agent <span aria-hidden="true">↗</span></a>
+   </div>
+   <div class="chart-pair">
+    <figure>
+     <img src="./assets/dashboard/wait-anomalies.png" width="700" height="372" loading="lazy" decoding="async" alt="The biggest runtime anomaly is cargo test --test integration. It took 204 minutes against a 72-minute baseline, an increase of 132 minutes.">
+     <figcaption><a href="./assets/dashboard/wait-anomalies.png">Time anomalies <span aria-hidden="true">↗</span></a></figcaption>
+    </figure>
+    <figure>
+     <img src="./assets/dashboard/spend-anomalies.png" width="700" height="372" loading="lazy" decoding="async" alt="The biggest spend anomaly is repeat diagnosis after failed checks. It cost an estimated $358 against a $126 baseline, an increase of $232.">
+     <figcaption><a href="./assets/dashboard/spend-anomalies.png">Spend anomalies <span aria-hidden="true">↗</span></a></figcaption>
+    </figure>
+   </div>
+  </div>
+  <div class="showcase-row reverse" id="delivery">
+   <div class="showcase-copy">
+    <h2>Time and token spend</h2>
    </div>
    <div class="chart-pair">
     <figure>
@@ -90,29 +108,14 @@ body{margin:0}
     </figure>
    </div>
   </div>
-  <div class="showcase-row timeline">
+  <div class="showcase-row">
    <div class="showcase-copy">
-    <h2>What did your agents do in the last two hours?</h2>
+    <h2>The last two hours</h2>
    </div>
    <figure>
     <img src="./assets/dashboard/thread-activity.png" width="1408" height="562" loading="lazy" decoding="async" alt="Two hours of activity across twelve sample threads. Export reports ran CI several times, while Update sign-in alternated between implementation, tool calls, and waiting for input.">
     <figcaption><a href="./assets/dashboard/thread-activity.png">Thread timeline <span aria-hidden="true">↗</span></a></figcaption>
    </figure>
-  </div>
-  <div class="showcase-row">
-   <div class="showcase-copy">
-    <h2>What’s worth fixing first?</h2>
-   </div>
-   <div class="chart-pair">
-    <figure>
-     <img src="./assets/dashboard/wait-anomalies.png" width="700" height="372" loading="lazy" decoding="async" alt="The biggest runtime anomaly is cargo test --test integration. It took 204 minutes against a 72-minute baseline, an increase of 132 minutes.">
-     <figcaption><a href="./assets/dashboard/wait-anomalies.png">Time anomalies <span aria-hidden="true">↗</span></a></figcaption>
-    </figure>
-    <figure>
-     <img src="./assets/dashboard/spend-anomalies.png" width="700" height="372" loading="lazy" decoding="async" alt="The biggest spend anomaly is repeat diagnosis after failed checks. It cost an estimated $358 against a $126 baseline, an increase of $232.">
-     <figcaption><a href="./assets/dashboard/spend-anomalies.png">Spend anomalies <span aria-hidden="true">↗</span></a></figcaption>
-    </figure>
-   </div>
   </div>
  </section>
 </main>
