@@ -72,4 +72,9 @@ assert.deepEqual(lane.blocks.map(b=>[b.startMs,b.endMs,b.classification,b.modelM
   [start,start+3000,"Implement",3000],
 ]);
 assert.equal(lane.blocks[0].segments[0].spendActivity,"Implement");
+const retained = Array.from({length:16000}, (_, i) => episode(i, cutoff-3*day, 1000)[0]);
+const weekly = run(retained).summary;
+assert.equal(weekly.total.durationMs,retained.length*3000);
+assert.equal(weekly.total.modelMs,weekly.total.durationMs);
+assert.deepEqual(weekly.timeline,[]);
 console.log("Time anomaly stream verified comparable wait and runtime samples, exact evidence, and sparse and partial coverage.");

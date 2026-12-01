@@ -85,10 +85,10 @@ def time_usage(state: TimeState, rows: List<&2,W.InputRow>, partial: Bool) -> Ti
     case TimeState{trace,origins,prior,prior_partial,_}:
       TimeState{trace,origins,S.concat(~W.InputRow,[prior,rows]),Bool.or(prior_partial,partial),True{}}
 
-def paths(threads: List<&2,Trace.PublishedThread>) -> List<&2,List<&2,Critical.Interval>>:
+def paths(threads: List<&2,Trace.PublishedThread>, out: List<&2,List<&2,Critical.Interval>>) -> List<&2,List<&2,Critical.Interval>>:
   match threads:
-    case []: []
-    case Trace.PublishedThread{_,_,_,path} <> rest: path <> paths(rest)
+    case []: List.reverse(&2,List<&2,Critical.Interval>,out)
+    case Trace.PublishedThread{_,_,_,path} <> rest: paths(rest,path <> out)
 
 def ranked(summary: Time.Summary, anomalies: List<&2,Anomaly.Anomaly>, timeline: List<&2,Timeline.Lane>, partial: Bool) -> RankedSummary:
   match summary:
@@ -101,7 +101,7 @@ def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>, 
   match publication spending:
     case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads} Credits{credits,spend_partial}:
       TimePublication{version,from,to,partial,ci_partial,
-        ranked(Time.summary(S.concat(~Critical.Interval,paths(threads)),from,to),
+        ranked(Time.summary(S.concat(~Critical.Interval,paths(threads,[])),from,to),
           Anomaly.rank(Bool.or(partial,ci_partial),Observed.threads(threads,(origins,[])),from,to),
           Timeline.lanes(threads,Nat.sub(to,7200000n),to,credits,[]),Bool.or(spend_partial,Bool.or(partial,ci_partial)))}
 
