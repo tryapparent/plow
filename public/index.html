@@ -80,7 +80,7 @@
      </div>
      <div class="loop-repeat">
       <strong><span aria-hidden="true">↻</span> Verify the fix</strong>
-      <p>On the next run, compare retries and diagnosis time.</p>
+      <p>On the next run, compare retries, diagnosis time, and estimated spend.</p>
      </div>
     </li>
    </ol>
@@ -122,10 +122,10 @@
     <figcaption>Example thread sequence</figcaption>
     <ol>
      <li><span>Report export fix</span><div class="track" role="img" aria-label="CI check, repeated check, then release and access verification"><span class="tests" data-phase="CI"></span><span class="tests" data-phase="CI"></span><span class="build" data-phase="Ship"></span></div></li>
-     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for PR review, then implementation"><span data-phase="Dev"></span><span class="wait" data-phase="Review"></span><span data-phase="Dev"></span></div></li>
+     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for PR approval, then implementation"><span data-phase="Dev"></span><span class="wait" data-phase="Wait"></span><span data-phase="Dev"></span></div></li>
      <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev"></span><span class="tests" data-phase="CI"></span></div></li>
     </ol>
-    <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Review · PR approval</div></div>
+    <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Wait · PR approval pending</div></div>
    </figure>
   </article>
  </section>
