@@ -2,7 +2,7 @@
 
 The site ships the checked-in HTML for `/` and `/brand/` with their artwork, fonts and licenses. It has no generated page bundle or dependency on the Plow evidence stores. Build and verification use shell for Git, filesystem, Compose and HTTP I/O. Caddy and GitHub Actions consume their native YAML configurations. The machine-readable commands live in [verification.json](verification.json).
 
-The homepage dashboard images are panel captures from the Plow `plow-vision-time-tokens` Grafana demo, made in the Plow theme at 1440 × 900 on December 1, 2026. They show synthetic activity. Capture the paired time and spend panels in the same dashboard view and check that each share matches its treemap tile. When updating an image, update its alternative text with the values and activity it shows.
+The homepage dashboard uses HTML and CSS. Its illustrative values come from the Plow Time & Tokens demo. Keep each time or cost bar proportional to the highest displayed value for that unit and give the timeline a text reading order. The site has no dependency on a Grafana session.
 
 ## Package a committed revision
 

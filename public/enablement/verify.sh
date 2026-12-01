@@ -62,6 +62,7 @@ compare_site() {
     [[ -f $file ]] || continue
     case "$file" in
       *.jpg) mime=image/jpeg ;;
+      *.css) mime=text/css ;;
       *.png) mime=image/png ;;
       *.txt) mime=text/plain ;;
       *.woff2) mime=font/woff2 ;;

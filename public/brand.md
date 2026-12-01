@@ -18,7 +18,7 @@ Open the [visual brand guide](brand/) for examples and downloadable wordmarks.
 
 - Set **plow** and display headlines in **Young Serif Regular (400)**. Use the lowercase wordmark on its own with clear space of roughly one lowercase letter around it. Use Ink on White or Original Cream on Wet Earth. On The Long Field, use Original Cream on dark desktop crops and Ink on the lighter phone crop. Transparent wordmarks are supplied in [Ink](assets/plow-ink.png) and [Original Cream](assets/plow-cream.png).
 - Use **Young Serif Regular (400)** for main copy, including the intro at 17–23 px on the landing page. Use **Source Serif 4 Regular (400)** with optical sizing at 12–14 px for labels, timestamps, and controls.
-- At a 1,440 px composition width, use roughly 82 px for the hero, 48 px for dashboard preview headlines, and 42 px for the wordmark. At a 375 px width, use 34 px for the hero, 29 px for dashboard preview headlines, and 24 px for the wordmark.
+- At a 1,440 px composition width, use roughly 86 px for the hero, 58 px for dashboard headlines, and 42 px for the wordmark. At a 375 px width, use 34 px for the hero, 32 px for dashboard headlines, and 24 px for the wordmark.
 
 ## Color
 
@@ -94,14 +94,14 @@ At a given viewport size, keep the page frame and surrounding regions in place d
 
 ## Homepage copy
 
-> **Small fixes got slower.**
+> **Find what’s holding up your releases.**
 >
-> CI kept our agents waiting. Plow helps you ship faster and waste fewer tokens.
+> Agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.
 
-**Primary action** · See what to fix. Lead with the wait and spend anomalies, then show time and token spend and the two-hour thread timeline. Explain how a scheduled coding agent can act on the top finding. Label the captures as sample data.
+**Primary action** · See what to fix. Lead with one list of time and spend bottlenecks, then show separate breakdowns and the thread timeline. Explain how a daily coding agent run can act on the top finding. Use Wet Iron and a contact action in the footer.
 
 See the [landing-page reference](index.html) and the artwork and font licenses in [assets](assets/).
 
 ## Hosting
 
-The landing page is at `/` and the visual guide is at `/brand/`. Both use local artwork and font assets. The landing dashboard shows labeled sample data. See the [public site delivery guide](enablement/README.md) for packaging, Compose and verification.
+The landing page is at `/` and the visual guide is at `/brand/`. Both use local artwork and font assets. The landing dashboard illustrates findings and their supporting data in HTML. See the [public site delivery guide](enablement/README.md) for packaging, Compose and verification.

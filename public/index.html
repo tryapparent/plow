@@ -4,64 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<style>
-@font-face{font-family:"Young Serif";src:url("./assets/youngserif.woff2") format("woff2");font-weight:400;font-style:normal}
-@font-face{font-family:"Source Serif 4";src:url("./assets/source-serif-4.woff2") format("woff2");font-weight:400;font-style:normal}
-:root{--ink:#1a130d;--white:#ffffff;--earth:#392820;--meadow:#6a934f;--cream:#fff4df}
-*{box-sizing:border-box}
-body{margin:0}
-.plow{font:400 16px/1.5 "Young Serif",Georgia,serif;color:var(--ink);font-synthesis:none}
-:root{--small:"Source Serif 4",Georgia,serif}
-.plow :is(h1,h2,h3,p,figure){margin:0}
-.scene{position:relative;container-type:inline-size;isolation:isolate;overflow:hidden}
-.scene>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.field{--text-shadow:var(--ink);min-height:56.25vw;background:var(--earth);color:var(--cream)}
-.field :is(h1,p,.mark){text-shadow:0 0 3px var(--text-shadow)}
-.mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em}
-.github-stars{position:absolute;top:8%;right:6.4%;display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--white)}
-.github-stars img{display:block;width:auto;height:24px}
-.github-stars:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
-.field .copy{max-width:min(87.2%,41rem);margin-inline-start:6.4%;padding-block:clamp(100px,10.5cqw,160px) clamp(96px,10cqw,150px)}
-.plow :is(h1,h2,h3){font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
-.plow h1{max-width:14ch;font-size:clamp(38px,5.7cqw,82px)}
-.field p{max-width:48ch;margin-top:.7em;font-size:clamp(17px,1.5cqw,22px);line-height:1.42;text-wrap:pretty}
-.cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(12px,2.2cqw,26px);padding:7px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--meadow);color:var(--ink);font-family:var(--small);font-optical-sizing:auto;font-size:14px;font-weight:400;text-decoration:none}
-.cta:hover{text-decoration:underline;text-underline-offset:.2em}
-.cta:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
-.showcase{background:var(--cream);padding:clamp(32px,5vw,76px) max(6.4%,calc((100% - 1320px) / 2))}
-.showcase-row{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,2.4fr);gap:clamp(22px,3.8vw,60px);align-items:center}
-.showcase-row + .showcase-row{margin-top:clamp(36px,6vw,88px)}
-.showcase-row.reverse{grid-template-columns:minmax(0,2.4fr) minmax(0,1.16fr)}
-.reverse > .showcase-copy{grid-column:2;grid-row:1}
-.reverse > .chart-pair{grid-column:1;grid-row:1}
-.showcase h2{font-size:clamp(29px,3.3vw,48px)}
-.showcase h2#dashboard-title{font-size:clamp(34px,4vw,58px)}
-.showcase h2 + p{max-width:29ch;margin-top:12px;font-size:clamp(17px,1.35vw,20px)}
-.showcase .sample-note{margin-bottom:10px;font:400 14px/1.4 var(--small);color:var(--earth)}
-.chart-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.showcase figure{min-width:0}
-.showcase img{display:block;width:100%;height:auto;border-radius:4px;background:var(--ink);color:var(--cream)}
-.showcase figcaption{margin-top:5px}
-.showcase a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--earth);font:400 14px/1.35 var(--small);text-underline-offset:.2em}
-.showcase a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-@media(max-width:850px){
- .showcase-row,.showcase-row.reverse{grid-template-columns:minmax(0,1fr)}
- .reverse > .showcase-copy,.reverse > .chart-pair{grid-row:auto;grid-column:auto}
-}
-@media(max-width:600px){
- .field{--text-shadow:var(--cream);min-height:450px;background:var(--cream);color:var(--ink)}
- .field>img{object-position:right center}
- .field .copy{padding-block:96px 110px}
- .field h1{font-size:clamp(34px,8.8cqw,48px)}
- .field p{max-width:34ch}
-}
-@media(max-width:520px){
- .chart-pair{grid-template-columns:minmax(0,1fr)}
-}
-</style>
+<link rel="stylesheet" href="./assets/landing/site.css">
+
 </head>
-<body>
-<main class="plow">
+<body class="plow">
+<main>
  <header class="scene field">
   <img src="./assets/field.jpg?v=e1170e8f1497" alt="">
   <div class="mark" aria-label="Plow">plow</div>
@@ -69,55 +16,88 @@ body{margin:0}
    <img src="https://img.shields.io/github/stars/tryapparent/plow?style=flat&amp;label=GitHub%20stars&amp;color=392820&amp;labelColor=1a130d&amp;logo=github" width="113" height="20" alt="Plow GitHub stars" referrerpolicy="no-referrer">
   </a>
   <div class="copy">
-   <h1>Small fixes got slower.</h1>
-   <p>CI kept our agents waiting. Plow helps you ship faster and waste fewer tokens.</p>
+   <h1>Find what’s holding up your releases.</h1>
+   <p>Agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.</p>
    <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
   </div>
  </header>
  <section class="showcase" id="dashboard" aria-labelledby="dashboard-title">
-  <div class="showcase-row">
+  <article class="showcase-row">
    <div class="showcase-copy">
-    <p class="sample-note">Sample data</p>
-    <h2 id="dashboard-title">What’s worth fixing first?</h2>
-    <p>Schedule your agent to investigate and fix Plow’s top bottleneck each morning.</p>
-    <a href="https://github.com/tryapparent/plow/blob/main/dashboard/README.md#grafana-mcp">Connect an agent <span aria-hidden="true">↗</span></a>
+    <h2 id="dashboard-title">Find your biggest bottlenecks.</h2>
+    <p>Have your coding agent investigate the top finding each morning and fix the cause.</p>
    </div>
-   <div class="chart-pair">
-    <figure>
-     <img src="./assets/dashboard/wait-anomalies.png" width="700" height="372" loading="lazy" decoding="async" alt="The biggest runtime anomaly is cargo test --test integration. It took 204 minutes against a 72-minute baseline, an increase of 132 minutes.">
-     <figcaption><a href="./assets/dashboard/wait-anomalies.png">Time anomalies <span aria-hidden="true">↗</span></a></figcaption>
-    </figure>
-    <figure>
-     <img src="./assets/dashboard/spend-anomalies.png" width="700" height="372" loading="lazy" decoding="async" alt="The biggest spend anomaly is repeat diagnosis after failed checks. It cost an estimated $358 against a $126 baseline, an increase of $232.">
-     <figcaption><a href="./assets/dashboard/spend-anomalies.png">Spend anomalies <span aria-hidden="true">↗</span></a></figcaption>
-    </figure>
-   </div>
-  </div>
-  <div class="showcase-row reverse" id="delivery">
-   <div class="showcase-copy">
-    <h2>Time and token spend</h2>
-   </div>
-   <div class="chart-pair">
-    <figure>
-     <img src="./assets/dashboard/delivery-time.png" width="700" height="562" loading="lazy" decoding="async" alt="Seven days of delivery time. Model calls account for 39.9% of the critical path. Tests, builds, tools, and waits make up the rest.">
-     <figcaption><a href="./assets/dashboard/delivery-time.png">Time breakdown <span aria-hidden="true">↗</span></a></figcaption>
-    </figure>
-    <figure>
-     <img src="./assets/dashboard/token-spend.png" width="700" height="562" loading="lazy" decoding="async" alt="Seven days of estimated API costs. Implementation accounts for 18.4%. Investigation is the largest category at $760.">
-     <figcaption><a href="./assets/dashboard/token-spend.png">Token spend <span aria-hidden="true">↗</span></a></figcaption>
-    </figure>
-   </div>
-  </div>
-  <div class="showcase-row">
-   <div class="showcase-copy">
-    <h2>The last two hours</h2>
-   </div>
-   <figure>
-    <img src="./assets/dashboard/thread-activity.png" width="1408" height="562" loading="lazy" decoding="async" alt="Two hours of activity across twelve sample threads. Export reports ran CI several times, while Update sign-in alternated between implementation, tool calls, and waiting for input.">
-    <figcaption><a href="./assets/dashboard/thread-activity.png">Thread timeline <span aria-hidden="true">↗</span></a></figcaption>
+   <figure class="dashboard findings">
+    <figcaption>Bottlenecks <small>· Example week</small></figcaption>
+    <ol>
+     <li class="cost">
+      <div class="finding-head"><span>Repeated diagnosis after failed checks</span><strong>+$232</strong></div>
+      <p>$358 estimated spend vs $126 baseline</p>
+     </li>
+     <li class="time">
+      <div class="finding-head"><span>Rust integration tests</span><strong>+132 min</strong></div>
+      <p>204 min runtime vs 72 min baseline</p>
+     </li>
+     <li class="cost">
+      <div class="finding-head"><span>Large patch revisions</span><strong>+$167</strong></div>
+      <p>$415 estimated spend vs $248 baseline</p>
+     </li>
+    </ol>
    </figure>
-  </div>
+  </article>
+  <article class="showcase-row reverse" id="delivery">
+   <div class="showcase-copy">
+    <h2>See where delivery time goes.</h2>
+    <p>Compare model calls, tools, and tests to see which part of the work takes longest.</p>
+   </div>
+   <figure class="dashboard bars">
+    <figcaption>Delivery time <small>· 7 days</small></figcaption>
+    <ul>
+     <li><div class="finding-head"><span>Model calls</span><strong class="metric">31.61 hr</strong></div><span class="bar" style="--width:100%" aria-hidden="true"></span></li>
+     <li><div class="finding-head"><span>Search and read files</span><strong class="metric">8.84 hr</strong></div><span class="bar tools" style="--width:27.97%" aria-hidden="true"></span></li>
+     <li><div class="finding-head"><span>JavaScript tests</span><strong class="metric">6.66 hr</strong></div><span class="bar tests" style="--width:21.07%" aria-hidden="true"></span></li>
+     <li><div class="finding-head"><span>Rust integration tests</span><strong class="metric">5.17 hr</strong></div><span class="bar tests" style="--width:16.36%" aria-hidden="true"></span></li>
+    </ul>
+   </figure>
+  </article>
+  <article class="showcase-row">
+   <div class="showcase-copy">
+    <h2>Track what your agents spend tokens on.</h2>
+    <p>See what debugging, implementation, and verification add to your API bill.</p>
+   </div>
+   <figure class="dashboard bars">
+    <figcaption>Estimated API spend <small>· 7 days</small></figcaption>
+    <ul>
+     <li><div class="finding-head"><span>Investigation</span><strong class="metric">$760</strong></div><span class="bar wait" style="--width:100%" aria-hidden="true"></span></li>
+     <li><div class="finding-head"><span>Implementation</span><strong class="metric">$600</strong></div><span class="bar" style="--width:78.95%" aria-hidden="true"></span></li>
+     <li><div class="finding-head"><span>Verification</span><strong class="metric">$554</strong></div><span class="bar tests" style="--width:72.89%" aria-hidden="true"></span></li>
+    </ul>
+   </figure>
+  </article>
+  <article class="showcase-row reverse">
+   <div class="showcase-copy">
+    <h2>See what your agents are doing.</h2>
+    <p>Follow each thread to spot a stuck check, a handoff, or an agent waiting for you.</p>
+   </div>
+   <figure class="dashboard timeline">
+    <figcaption>Thread activity <small>· 2 hours</small></figcaption>
+    <ol>
+     <li><span>Export reports</span><div class="track" role="img" aria-label="Checks, release, then more checks"><span class="tests" style="--start:1;--length:2"></span><span class="build" style="--start:3;--length:3"></span><span class="tests" style="--start:8;--length:5"></span></div></li>
+     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span style="--start:1;--length:3"></span><span class="wait" style="--start:4;--length:4"></span><span style="--start:8;--length:5"></span></div></li>
+     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span style="--start:2;--length:5"></span><span class="tests" style="--start:7;--length:3"></span></div></li>
+    </ol>
+    <div class="key"><div><span></span>Implementation</div><div><span class="tests"></span>Checks</div><div><span class="build"></span>Release</div><div><span class="wait"></span>Waiting for input</div></div>
+   </figure>
+  </article>
  </section>
 </main>
+ <footer class="footer">
+  <img src="./assets/blade.jpg" width="1600" height="900" loading="lazy" alt="">
+  <div class="footer-copy">
+   <h2>Good code starts with good ground.</h2>
+   <p>Engineering starts with the code and extends to how agents work and how their changes reach people. That’s the ground we have to tend.</p>
+   <a class="cta" href="https://discord.gg/ZRGZwV32M">Talk to us on Discord <span aria-hidden="true">↗</span></a>
+  </div>
+ </footer>
 </body>
 </html>

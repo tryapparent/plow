@@ -35,9 +35,9 @@
     },
     {
       "name": "Homepage dashboard preview",
-      "command": "Open / on the packaged site at 1440 px, 390 px and 320 px. Tab to See what to fix and press Enter. Follow each chart link and return with the browser Back command.",
+      "command": "Open / on the packaged site at 1440 px, 390 px and 320 px. Tab to See what to fix and press Enter. Read the bottleneck list and each supporting view, then tab to the contact action.",
       "requires": ["Packaged loopback site", "Web browser"],
-      "verifies": "The hero leads directly to the top wait and spend anomalies on sample data. The first row describes a daily agent run and links to the read-only MCP guide. The time and estimated API cost breakdowns and thread timeline follow. Charts stack at phone widths with no page overflow. Chart links have visible focus, open the matching full-size image, and work with JavaScript disabled. Existing /#delivery links reach the time and cost breakdowns."
+      "verifies": "The hero leads to a single list that interleaves time and cost findings with baselines. One HTML chart per row shows delivery time, estimated API spend, and thread activity. Charts reflow with no page overflow and render with JavaScript disabled. The Wet Iron footer has a visible keyboard focus state on the project Discord link. Existing /#delivery links reach the time breakdown."
     }
   ]
 }
