@@ -81,3 +81,13 @@ usage capture for the source window to contain usage. Verify in the
 scheduled spend scenario in [verification.json](enablement/verification.json)
 and read the publication cutoff and pricing revision in
 `plow_read.spend_latest`.
+
+## Scheduled critical-path summary
+
+The existing ETL worker exposes `POST /PlowCriticalPath/roll` on internal
+port 9085. Its fifteen-minute schedule streams the seven-day evidence
+window and the same three-hour lookback used to recover overlapping thread
+activity. Bend2 projects the critical paths and publishes only the activity
+totals and cumulative points for the week. The separate waterfall
+publication continues to cover 48 hours. Apply the Load migration before
+registering the worker and verify both publications through their read views.

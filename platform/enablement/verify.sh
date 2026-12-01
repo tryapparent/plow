@@ -170,7 +170,7 @@ bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 compose run --rm --no-deps plow-etl-register
 compose run --rm --no-deps plow-etl-register
 curl -fsS --max-time 10 "http://$admin/deployments" |
-  jq -e '.deployments | map(.id) | sort | select(length == 5 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
+  jq -e '.deployments | map(.id) | sort | select(length == 6 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
   postgres "SELECT cutoff_ms FROM plow_load.snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
     > "$job/scheduled-cutoff.txt"
@@ -185,6 +185,7 @@ done
 [[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt && -s $job/scheduled-spend.txt ]]
 source platform/enablement/verification/pr-cycle-time.sh
 source platform/enablement/verification/spend.sh
+source platform/enablement/verification/critical-path.sh
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
 admin=$(compose port restate 9070)
 [[ $admin == 127.0.0.1:* ]]
@@ -196,4 +197,5 @@ curl -fsS --max-time 5 "http://$admin/services/PlowOverview" >/dev/null
 curl -fsS --max-time 5 "http://$admin/services/PlowThreadTraces" >/dev/null
 curl -fsS --max-time 5 "http://$admin/services/PlowCycleTime" >/dev/null
 curl -fsS --max-time 5 "http://$admin/services/PlowSpend" >/dev/null
+curl -fsS --max-time 5 "http://$admin/services/PlowCriticalPath" >/dev/null
 printf 'ETL candidate evidence: %s\n' "$job"

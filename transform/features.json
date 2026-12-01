@@ -2,6 +2,20 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "activity-anomalies",
+      "name": "Observed wait, runtime, and spend anomalies",
+      "entryPoint": "Publish a seven-day critical-path or spend report from complete evidence.",
+      "expectedResult": "Rank the highest recent observation per comparable activity when it exceeds its prior mean by at least 50 percent and the baseline has five or more observations. Preserve source evidence and omit ranking for incomplete coverage.",
+      "verification": "transform/enablement/verification.json"
+    },
+    {
+      "id": "critical-path-summary",
+      "name": "Seven-day critical-path totals and model-call trend",
+      "entryPoint": "Send thread evidence batches to the compiled critical-path summary stream.",
+      "expectedResult": "The final trend point and activity categories share the same clipped window and observed duration. Human waits are excluded and incomplete source coverage is retained.",
+      "verification": "transform/enablement/verification.json"
+    },
+    {
       "id": "codex-spend-preparation",
       "name": "Estimated spend from observed Codex usage",
       "entryPoint": "Submit retained Codex usage receipts to the native transform-spend-v1 mode.",

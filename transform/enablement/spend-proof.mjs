@@ -20,8 +20,8 @@ const unknownPrice = observation("d",30,450,"fixture-unknown");
 const absentClock = observation("e",40,600);
 delete absentClock.record.timestampMs;
 const rows = [prior, live, replay, unknownPrice, absentClock];
-const run = evidence => JSON.parse(execFileSync(process.argv[2], ["+RTS", "--threads", "2", "-RTS"], {
-  input:JSON.stringify({mode:"transform-spend-v1",windowStartMs:base+1,cutoffMs:base+100,partial:false,evidence}),
+const run = (evidence, windowStartMs = base+1, cutoffMs = base+100, partial = false) => JSON.parse(execFileSync(process.argv[2], ["+RTS", "--threads", "2", "-RTS"], {
+  input:JSON.stringify({mode:"transform-spend-v1",windowStartMs,cutoffMs,partial,evidence}),
   encoding:"utf8"
 }));
 const report=run(rows);
@@ -58,4 +58,20 @@ assert.deepEqual(attributed.summary.days.at(-1).cumulative, attributed.summary.t
 assert.equal(attributed.summary.categories.reduce((sum,row)=>sum+row.totals.estimatedUsdNano,0),
   attributed.summary.totals.estimatedUsdNano);
 assert.equal(mixed.summary.totals.unattributedRequests, 1);
+const earlier = -2 * 86400000;
+const baseline = Array.from({length:5}, (_, i) => [
+  action((100+i).toString(16), earlier+i*10, "functions.apply_patch"),
+  observation((200+i).toString(16), earlier+i*10+1,150*(i+1)),
+]).flat();
+const spike = observation("ee",2,1000);
+spike.record.last.output_tokens = 125;
+spike.record.last.total_tokens = 250;
+const recent = [action("ef",1,"functions.apply_patch"),spike];
+const ranked = run([...baseline,...recent],base-3*86400000);
+assert.deepEqual(ranked.summary.anomalies.map(({metric,category,activity,observed,baseline,sampleSize,deviationBasisPoints,reference}) =>
+  [metric,category,activity,observed,baseline,sampleSize,deviationBasisPoints,reference.lineSha256]), [
+  ["estimated_usd_nano","Implement","File editing",1310000,310000,5,32258,spike.reference.lineSha256],
+]);
+assert.deepEqual(run([...baseline.slice(2),...recent],base-3*86400000).summary.anomalies,[]);
+assert.deepEqual(run([...baseline,...recent],base-3*86400000,base+100,true).summary.anomalies,[]);
 console.log("Native spend proof passed for replay, late arrivals, source locators, attribution and matching daily and category totals.");

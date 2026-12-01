@@ -7,6 +7,10 @@ import ../thread-lifecycle.bend as Life
 import ../runtime/json.bend as W
 import ../runtime/transform-v1.bend as V
 import ./ci-waits.bend as Waits
+import ./main.bend as Critical
+import ./summary.bend as Time
+import ./observations.bend as Observed
+import ../overview/anomalies.bend as Anomaly
 
 def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence>,
     partial: Bool, t3_partial: Bool, +ci_partial: Bool) -> Trace.PreparedRows:
@@ -53,6 +57,45 @@ def trace_finish(state: TraceState) -> Trace.Publication:
     case TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial}:
       local calls = prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
       Trace.publication(local,calls,from,to)
+
+type RankedSummary is Data:
+  RankedSummary{total: Time.Total, categories: List<&2,Time.Category>, points: List<&2,Time.Point>,
+    anomalyRevision: String, anomalies: List<&2,Anomaly.Anomaly>}
+
+type TimePublication is Data:
+  TimePublication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool, summary: RankedSummary}
+
+type TimeState is Data:
+  TimeState{trace: TraceState, origins: Map<&2,Observed.Origin>}
+
+def time_start(from: Nat, to: Nat, observed: Nat) -> TimeState:
+  TimeState{trace_start(from,to,observed),Map.new(&2,Observed.Origin)}
+
+def time_accept(state: TimeState, records: List<&2,S.Evidence>, native: List<&2,W.InputRow>,
+    partial: Bool, t3_partial: Bool, ci_partial: Bool, rows: List<&2,W.InputRow>) -> TimeState:
+  match state:
+    case TimeState{trace,origins}:
+      TimeState{trace_accept(trace,records,native,partial,t3_partial,ci_partial),Observed.index(rows,origins)}
+
+def paths(threads: List<&2,Trace.PublishedThread>) -> List<&2,List<&2,Critical.Interval>>:
+  match threads:
+    case []: []
+    case Trace.PublishedThread{_,_,_,path} <> rest: path <> paths(rest)
+
+def ranked(summary: Time.Summary, anomalies: List<&2,Anomaly.Anomaly>) -> RankedSummary:
+  match summary:
+    case Time.Summary{total,categories,points}: RankedSummary{total,categories,points,Anomaly.revision(),anomalies}
+
+def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>) -> TimePublication:
+  match publication:
+    case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads}:
+      TimePublication{version,from,to,partial,ci_partial,
+        ranked(Time.summary(S.concat(~Critical.Interval,paths(threads)),from,to),
+          Anomaly.rank(Bool.or(partial,ci_partial),Observed.threads(threads,(origins,[])),from,to))}
+
+def time_finish(state: TimeState) -> TimePublication:
+  match state:
+    case TimeState{trace,origins}: summarize(trace_finish(trace),origins)
 
 def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, to: Nat, observed: Nat,
     partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:

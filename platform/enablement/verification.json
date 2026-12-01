@@ -57,6 +57,11 @@
   ],
   "recipes": [
     {
+      "name": "Seven-day time summary on loopback",
+      "command": "bash platform/enablement/verify.sh",
+      "evidence": "Publish a dated thread from outside the 48-hour drill-down window, replay the publication, and query Grafana for matching category totals and a final model-call point at the same seven-day cutoff."
+    },
+    {
       "name": "Estimated spend on loopback",
       "command": "bash platform/enablement/verify.sh",
       "evidence": "Read estimates and observed activity through Loki, the registered Restate worker, native Transform, Load, and Grafana. Verify the last cumulative amount at the published cutoff, replay receipt, late source evidence, an expired receipt and an unpriced model."
@@ -75,7 +80,7 @@
     {
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
-      "checks": ["fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time and spend publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all five Restate deployment IDs"]
+      "checks": ["fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs"]
     },
     {
       "name": "Standalone GitHub collection",

@@ -37,3 +37,16 @@ updates and populate a result summary without a source clock. These shapes
 need their own request identities and counter semantics before inclusion in
 a spend total. The Codex reconciliation input consumes Codex
 `token_count` receipts.
+
+## Activity comparisons
+
+The seven-day reports compare the highest eligible observation in the last
+24 hours with the mean of observations in the preceding six days. A group
+needs five prior samples, a positive baseline and an increase of at least
+50 percent. Comparisons are scoped to a common metric, category and fine
+activity. The spend observation needs a priced request with a single
+supported action class. The time observation needs an exact observed
+command or wait receipt. Derived command estimates and ambiguous receipt
+revisions stay out of the comparison. A report with incomplete relevant
+coverage publishes no ranking. The source locator points to the specific
+observed outlier and the comparison policy is versioned.

@@ -78,20 +78,21 @@ export async function transformSpend(windowStartMs: number, cutoffMs: number,
 }
 
 export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
-    hours: ReturnType<typeof readThreadTraceHours>) {
+    hours: ReturnType<typeof readThreadTraceHours>, summary = false) {
   async function* frames() {
     yield JSON.stringify({ cutoffMs, windowStartMs, observedMs }) + "\n";
     for await (const hour of hours) yield JSON.stringify(hour) + "\n";
     yield '{"complete":true}\n';
   }
-  const prepared = await stage(process.execPath, ["transform/cli/main.ts", "--thread-trace-stream"],
+  const mode = summary ? "--critical-path-summary-stream" : "--thread-trace-stream";
+  const prepared = await stage(process.execPath, ["transform/cli/main.ts", mode],
     frames(), process.env, threadTraceOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
-export function publishThreadTraces(compressed: string) {
+export function publishThreadTraces(compressed: string, summary = false) {
   const prepared = gunzipSync(Buffer.from(compressed, "base64"), { maxOutputLength: threadTraceOutputLimit });
-  return publish("publish-thread-traces", JSON.parse(prepared.toString("utf8")));
+  return publish(summary ? "publish-critical-path-summary" : "publish-thread-traces", JSON.parse(prepared.toString("utf8")));
 }
 
 export function publishSpend(compressed: string) {
@@ -99,7 +100,7 @@ export function publishSpend(compressed: string) {
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 
-export function publish(operation: "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-pr-cycle-time", prepared: unknown) {
+export function publish(operation: "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }
