@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css?v=d2aaaeae1294">
+<link rel="stylesheet" href="./assets/landing/site.css?v=ac1956dfb71f">
 
 </head>
 <body class="plow">
@@ -28,23 +28,23 @@
   <article class="showcase-row">
    <div class="showcase-copy">
     <h2 id="dashboard-title">Find your bottlenecks.</h2>
-    <p>Example week versus a typical week. Fix the flaky test to cut spend or speed up Rust tests to save time.</p>
+    <p>Example week versus a typical week.</p>
    </div>
    <figure class="dashboard findings" aria-label="Example bottlenecks">
     <ul>
      <li class="cost">
       <div class="finding-head"><span>Repeated diagnosis of a flaky test</span><strong>+$232</strong></div>
-      <p>$358 estimated spend vs $126 baseline</p>
-      <p class="finding-action">Fix the flaky test, then compare retries.</p>
+      <p>$358 vs $126 estimated spend</p>
+      <p class="finding-action"><strong>Fix first.</strong> Repair the test, then compare retries.</p>
      </li>
      <li class="time">
       <div class="finding-head"><span>Rust integration tests</span><strong>+132 min</strong></div>
-      <p>204 min runtime vs 72 min baseline</p>
+      <p>204 vs 72 min of test runtime</p>
       <p class="finding-action">Find the slowest test setup.</p>
      </li>
      <li class="cost">
       <div class="finding-head"><span>Large patch revisions</span><strong>+$167</strong></div>
-      <p>$415 estimated spend vs $248 baseline</p>
+      <p>$415 vs $248 estimated spend</p>
       <p class="finding-action">Check what triggered the rework.</p>
      </li>
     </ul>
@@ -92,7 +92,7 @@
     <h2>See where time goes.</h2>
    </div>
    <figure class="dashboard treemap time-map">
-    <figcaption>Recorded activity time <small>· Example week</small></figcaption>
+    <figcaption>Example week</figcaption>
     <ul>
      <li class="implement"><span>Model calls</span><strong>31.61 hr</strong></li>
      <li class="tools"><span>Search and read files</span><strong>8.84 hr</strong></li>
@@ -116,10 +116,10 @@
   </article>
   <article class="showcase-row reverse">
    <div class="showcase-copy">
-    <h2>Follow agent activity.</h2>
+    <h2>See what agents wait for.</h2>
    </div>
    <figure class="dashboard timeline">
-    <figcaption>Thread activity <small>· Example sequence</small></figcaption>
+    <figcaption>Example thread sequence</figcaption>
     <ol>
      <li><span>Export reports</span><div class="track" role="img" aria-label="Implementation, CI checks, then release and access verification"><span data-phase="Dev"></span><span class="tests" data-phase="CI"></span><span class="build" data-phase="Ship"></span></div></li>
      <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev"></span><span class="wait" data-phase="Wait"></span><span data-phase="Dev"></span></div></li>
