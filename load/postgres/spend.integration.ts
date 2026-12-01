@@ -12,11 +12,11 @@ const ingest = env("plow_ingest", process.env.PLOW_PG_WRITER_FILE!);
 const read = (sql: string) => execFileSync("psql", ["-X", "-qAtw", "-v", "ON_ERROR_STOP=1", "-c", sql], {
   env: reader, encoding: "utf8",
 }).trim();
-const publish = (batch: unknown, identity = ingest) => spawnSync(process.execPath, [writer, "publish-spend"], {
+const publish = (batch: unknown, identity = ingest, command = "publish-spend") => spawnSync(process.execPath, [writer, command], {
   input: JSON.stringify(batch), encoding: "utf8", env: identity,
 });
-const receipt = (batch: unknown) => {
-  const result = publish(batch);
+const receipt = (batch: unknown, command?: string) => {
+  const result = publish(batch, ingest, command);
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 };
@@ -58,3 +58,30 @@ assert.deepEqual(receipt(batch), later);
 assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
 console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");
+
+const command = "publish-critical-path-summary";
+const time = {
+  version: 1, cutoffMs: cutoff, windowStartMs: cutoff - 604800000, partial: true, ciPartial: false,
+  summary: {
+    total: {durationMs: 326000, modelMs: 103250},
+    categories: [
+      {classification: "model_call", durationMs: 103250},
+      {classification: "command_execution", durationMs: 222750},
+    ],
+    points: [{timestampMs: cutoff, cumulative: {durationMs: 326000, modelMs: 103250}}],
+  },
+};
+const timeReceipt = receipt(time, command);
+assert.deepEqual(receipt(time, command), timeReceipt);
+assert.equal(read(`
+  SELECT d.duration_ms = (s.total->>'durationMs')::bigint
+    AND d.model_ms = (s.total->>'modelMs')::bigint
+    AND d.model_ms = a.duration_ms
+    AND s.partial
+  FROM plow_read.critical_path_summary s JOIN plow_read.model_call_share_series d USING (cutoff_ms)
+  JOIN plow_read.critical_path_by_activity a USING (cutoff_ms)
+  WHERE a.classification = 'model_call' AND d.timestamp_ms = d.cutoff_ms
+`), "t");
+assert.match(publish({...time, partial: false}, ingest, command).stderr, /23505/);
+assert.match(publish(time, reader, command).stderr, /42501/);
+console.log("Load time proof passed for cutoff reconciliation, coverage, replay and reader permissions.");

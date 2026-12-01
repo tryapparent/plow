@@ -11,7 +11,8 @@
       "expectedEvidence": [
         "The reader joins the latest spend totals, a daily cumulative point and an activity total at a shared cutoff.",
         "Replay preserves the original receipt, while a conflicting publication or a read-only writer attempt fails.",
-        "An empty newer publication replaces the prior rows, and its partial flag is visible through the read interface."
+        "An empty newer publication replaces the prior rows, and its partial flag is visible through the read interface.",
+        "The seven-day critical-path total, model-call activity duration and final series point reconcile at the same cutoff, with partial coverage, replay and reader permissions."
       ]
     },
     {

@@ -7,10 +7,11 @@ const writer = new Map([
   ["publish-pr-cycle-time", "publish_pr_cycle_time"],
   ["publish-overview", "publish_overview"],
   ["publish-spend", "publish_spend"],
+  ["publish-critical-path-summary", "publish_critical_path_summary"],
   ["publish-thread-traces", "publish_thread_traces"],
 ]).get(process.argv[2]);
 if (!writer) {
-  console.error("Usage: node load/postgres/publish.ts upsert|publish|publish-overview|publish-spend|publish-thread-traces|publish-pr-cycle-time < prepared.json");
+  console.error("Usage: node load/postgres/publish.ts upsert|publish|publish-overview|publish-spend|publish-critical-path-summary|publish-thread-traces|publish-pr-cycle-time < prepared.json");
   process.exit(2);
 }
 
