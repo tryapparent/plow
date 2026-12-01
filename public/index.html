@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css?v=1eecb371e9de">
+<link rel="stylesheet" href="./assets/landing/site.css?v=27f50a5a0f72">
 
 </head>
 <body class="plow">
@@ -18,14 +18,17 @@
   <div class="copy">
    <h1>Unblock your agents</h1>
    <p>Coding agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.</p>
-   <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
+   <div class="hero-actions">
+    <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
+    <a class="cta hero-contact" href="https://calendar.google.com/appointments/schedules/AcZssZ2FaHtWEJxmL9bRWB7a9fawBnCYVOWfOmqXFK6KoSsZ8YBVRaskPK-XY6auhAF6ECEFDQGQWL7Y">Book a call <span aria-hidden="true">↗</span></a>
+   </div>
   </div>
  </header>
  <section class="showcase" id="dashboard" aria-labelledby="dashboard-title">
   <article class="showcase-row">
    <div class="showcase-copy">
     <h2 id="dashboard-title">Find your biggest bottlenecks.</h2>
-    <p>Start with the finding that matters most to you. Give your agent the evidence so it can investigate the cause.</p>
+    <p>Pick the time or cost increase that matters most to you. This example compares seven days of activity with its usual level.</p>
    </div>
    <figure class="dashboard findings" aria-label="Example bottlenecks">
     <ol>
@@ -47,15 +50,15 @@
   <article class="showcase-row reverse" id="delivery">
    <div class="showcase-copy">
     <h2>See where delivery time goes.</h2>
-    <p>Compare model calls, tools, and tests to see which part of the work takes longest.</p>
+    <p>See how much time was recorded for model calls, tools, and tests across runs.</p>
    </div>
    <figure class="dashboard treemap time-map">
-    <figcaption>Delivery time <small>· 7 days</small></figcaption>
+    <figcaption>Recorded activity time <small>· 7 days</small></figcaption>
     <ul>
      <li class="implement"><span>Model calls</span><strong>31.61 hr</strong></li>
      <li class="tools"><span>Search and read files</span><strong>8.84 hr</strong></li>
      <li class="tests"><span>JavaScript tests</span><strong>6.66 hr</strong></li>
-     <li class="tests"><span>Rust integration tests</span><strong>5.17 hr</strong></li>
+     <li class="tests"><span>Rust integration</span><strong>5.17 hr</strong></li>
     </ul>
    </figure>
   </article>
@@ -76,7 +79,7 @@
   <article class="showcase-row reverse">
    <div class="showcase-copy">
     <h2>See what your agents are doing.</h2>
-    <p>Follow each thread to spot a stuck check, a handoff, or an agent waiting for you.</p>
+    <p>See when each thread worked, ran checks, shipped a change, or waited for input.</p>
    </div>
    <figure class="dashboard timeline">
     <figcaption>Thread activity</figcaption>
@@ -112,12 +115,12 @@
     <li class="loop-use">
      <h3>Use the findings</h3>
      <div class="loop-outputs">
-      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see which failures keep recurring.</span></p>
-      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>Agents use cleaned records to find and fix the source of a recurring failure.</span></p>
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see the extra cost of repeated diagnosis.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>An agent reads the failed-run records. If they point to a flaky test, it can fix the test.</span></p>
      </div>
      <div class="loop-repeat">
       <strong><span aria-hidden="true">↻</span> Back to coding agents</strong>
-      <p>Plow checks the next run for fewer retries and less time spent on diagnosis.</p>
+      <p>Plow compares retries and diagnosis time on the next run.</p>
      </div>
     </li>
    </ol>

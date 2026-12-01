@@ -9,7 +9,7 @@ body{margin:0}
 .scene{position:relative;container-type:inline-size;isolation:isolate;overflow:hidden}
 .scene>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .field{--text-shadow:var(--ink);min-height:56.25vw;background:var(--earth);color:var(--cream)}
-.field :is(h1,p,.mark){text-shadow:0 0 3px var(--text-shadow),0 0 11px var(--text-shadow)}
+.field :is(h1,p,.mark){paint-order:stroke fill;-webkit-text-stroke:1.5px var(--text-shadow);text-shadow:0 0 3px var(--text-shadow),0 0 11px var(--text-shadow)}
 .mark{position:absolute;top:8%;left:6.4%;font:400 clamp(24px,3.5cqw,42px)/1 "Young Serif",Georgia,serif;letter-spacing:-.025em}
 .github-stars{position:absolute;top:8%;right:6.4%;display:flex;align-items:center;min-height:44px;padding:0 6px;border-radius:4px;background:var(--ink);color:var(--white)}
 .github-stars img{display:block;width:auto;height:24px}
@@ -19,6 +19,8 @@ body{margin:0}
 .plow h1{max-width:23ch;font-size:clamp(40px,6cqw,88px)}
 .field p{max-width:61ch;margin-top:clamp(20px,2.4vw,36px);font-size:clamp(17px,1.5cqw,22px);line-height:1.42;text-wrap:pretty}
 .cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(12px,2.2cqw,26px);padding:7px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--meadow);color:var(--ink);font-family:var(--small);font-optical-sizing:auto;font-size:14px;font-weight:400;text-decoration:none}
+.hero-actions{display:flex;flex-wrap:wrap;gap:12px}
+.hero-actions .hero-contact{background:var(--ink);color:var(--cream)}
 .cta:hover{text-decoration:underline;text-underline-offset:.2em}
 .cta:focus-visible{outline:3px solid var(--white);outline-offset:2px;box-shadow:0 0 0 7px var(--ink)}
 
@@ -150,6 +152,10 @@ body{margin:0}
  .showcase h2 + p{margin-top:12px}
  .showcase-row{gap:20px}
  .treemap ul{min-height:220px}
+ .time-map ul{height:336px;grid-template-rows:minmax(0,8.84fr) minmax(0,6.66fr) minmax(0,5.17fr)}
+ .treemap li{justify-content:flex-start}
+ .hero-actions .cta{margin-top:0}
+ .hero-actions{margin-top:16px}
  .track span{font-size:12px}
  .loop-stages li{padding:14px}
  .loop-stages p{font-size:17px}
