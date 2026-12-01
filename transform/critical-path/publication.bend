@@ -7,6 +7,8 @@ import ../thread-lifecycle.bend as Life
 import ../runtime/json.bend as W
 import ../runtime/transform-v1.bend as V
 import ./ci-waits.bend as Waits
+import ./main.bend as Critical
+import ./summary.bend as Time
 
 def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence>,
     partial: Bool, t3_partial: Bool, +ci_partial: Bool) -> Trace.PreparedRows:
@@ -53,6 +55,22 @@ def trace_finish(state: TraceState) -> Trace.Publication:
     case TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial}:
       local calls = prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
       Trace.publication(local,calls,from,to)
+
+type TimePublication is Data:
+  TimePublication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool, summary: Time.Summary}
+
+def paths(threads: List<&2,Trace.PublishedThread>) -> List<&2,List<&2,Critical.Interval>>:
+  match threads:
+    case []: []
+    case Trace.PublishedThread{_,_,_,path} <> rest: path <> paths(rest)
+
+def summarize(publication: Trace.Publication) -> TimePublication:
+  match publication:
+    case Trace.Publication{version,+from,+to,partial,ci_partial,_,threads}:
+      TimePublication{version,from,to,partial,ci_partial,Time.summary(S.concat(~Critical.Interval,paths(threads)),from,to)}
+
+def time_finish(state: TraceState) -> TimePublication:
+  summarize(trace_finish(state))
 
 def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, to: Nat, observed: Nat,
     partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:

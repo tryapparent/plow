@@ -8,6 +8,11 @@
   ],
   "recipes": [
     {
+      "name": "Critical-path activity and model-call trend",
+      "command": "bash platform/enablement/verify.sh",
+      "expectedResult": "Bend2 builds a seven-day summary from retained thread streams. Its final cumulative duration and model-call duration reconcile with the categorized output at the publication cutoff."
+    },
+    {
       "name": "Native spend receipt preparation",
       "command": "node transform/enablement/spend-proof.mjs \"$PLOW_TRANSFORM_BINARY\"",
       "requires": ["A native Transform executable built with --compile-native"],
