@@ -2,6 +2,7 @@ import Base
 import ../../readers/project.bend as P
 import 0x29d6f1ff259add9ea6c8f213fda12377/sha256.bend as Sha
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as J
+import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
 import ./tool.bend as T
 
@@ -30,3 +31,51 @@ def codex(wire_kind: String,+session: String,+call: String,clock: String, detail
   +type_valid = Bool.or(String.eq(kind,"function_call"),String.eq(kind,"function_call_output"))
   row : J.Val = J.Obj{T.tool_fields(kind,details,[P.text_field("kind",kind),P.text_field("eventId",String.append("codex:",Sha.hex_of_text(key))),P.text_field("sessionId",session),P.text_field("callId",call),P.clock_field("timestampMs",at)])}
   Bool.pick(String,Bool.and(valid,type_valid),P.render(row),"")
+
+type UsageCounter is Data:
+  UsageCounter{key: String, value: String}
+
+def usage_field(key: String, value: Maybe<&2,Nat>, rest: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match value:
+    case Some{number}: P.clock_field(key,number) <> rest
+    case None{}: rest
+
+def usage_fields(counters: List<&2,UsageCounter>) -> List<&1,Bytes.Bytes & J.Val>:
+  match counters:
+    case []: []
+    case UsageCounter{key,value} <> rest:
+      usage_field(key,Nat.read(value),usage_fields(rest))
+
+def dotted_parts(parts: List<&2,String>) -> Bool:
+  match parts:
+    case []: True{}
+    case part <> rest: Bool.and(P.token(part),dotted_parts(rest))
+
+def usage_identifier(+value: String) -> J.Val:
+  +valid = Bool.and(Nat.is_le(String.length(value),128n),dotted_parts(String.split(value,'.')))
+  Bool.pick(J.Val,Bool.and(Bool.not(String.is_empty(value)),valid),J.Str{J.utf8(value)},J.Null{})
+
+def usage_reasoning(value: String) -> J.Val:
+  match value:
+    case "true": J.Flag{True{}}
+    case "false": J.Flag{False{}}
+    case _: J.Null{}
+
+def token_count(+session: String, clock: Maybe<&2,Nat>, provider: String, model: String, turn: String, forked_from: String,
+    last: List<&2,UsageCounter>, cumulative: List<&2,UsageCounter>, reasoning: String) -> String:
+  match clock:
+    case None{}: ""
+    case Some{+at}:
+      +id = Sha.hex_of_text(String.concat([session,":",Nat.show(at)]))
+      row : J.Val = J.Obj{[
+        P.text_field("kind","token_count"),P.text_field("eventId",String.append("codex-usage:",id)),
+        P.text_field("sessionId",session),P.clock_field("timestampMs",at),
+        (J.utf8("provider"),usage_identifier(provider)),(J.utf8("model"),usage_identifier(model)),
+        (J.utf8("turnId"),usage_identifier(turn)),(J.utf8("forkedFromSessionId"),usage_identifier(forked_from)),
+        (J.utf8("last"),J.Obj{usage_fields(last)}),(J.utf8("cumulative"),J.Obj{usage_fields(cumulative)}),
+        (J.utf8("lastIncludesReasoning"),usage_reasoning(reasoning))]}
+      Bool.pick(String,P.token(session),P.render(row),"")
+
+def codex_usage(session: String, clock: String, provider: String, model: String, turn: String, forked_from: String,
+    last: List<&2,UsageCounter>, cumulative: List<&2,UsageCounter>, reasoning: String) -> String:
+  token_count(session,P.clock(clock),provider,model,turn,forked_from,last,cumulative,reasoning)

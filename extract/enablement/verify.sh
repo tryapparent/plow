@@ -13,6 +13,7 @@ export PLOW_CODEX_SCOPE=fixture-packaged
 export PLOW_CODEX_SESSIONS="$PLOW_LGTM_WORKDIR/rollouts"
 mkdir "$PLOW_CODEX_SESSIONS"
 cp extract/enablement/fixtures/codex.jsonl "$PLOW_CODEX_SESSIONS/rollout-fixture.jsonl"
+cp extract/enablement/fixtures/codex-usage.jsonl "$PLOW_CODEX_SESSIONS/rollout-usage.jsonl"
 mkdir "$PLOW_T3_PROVIDER_LOGS"
 job=${PLOW_LGTM_WORKDIR##*-}
 compose() { docker compose -f platform/legacy/compose.yaml -p "plow-extract-${job,,}" "$@"; }
@@ -38,3 +39,27 @@ PLOW_LOKI_ORIGIN="http://$loki" node --test extract/loki.test.ts extract/harness
 compose build codex-backfill
 compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
 [[ -n $(find "$PLOW_LGTM_WORKDIR/spool/codex" -name 'fixture-packaged-backfill-v2-*.jsonl' -print -quit) ]]
+PLOW_LOKI_ORIGIN="http://$loki" node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { readCodexUsage } from "./extract/loki.ts";
+
+const endpoint = { origin: process.env.PLOW_LOKI_ORIGIN, tenant: "plow-fixture" };
+const timestamp = BigInt(Date.parse("2025-06-03T12:00:13.000Z")) * 1_000_000n;
+const window = { startNs: String(timestamp - 1n), endNs: String(timestamp + 1n) };
+let result;
+for (let attempt = 0; attempt < 30; attempt++) {
+  result = await readCodexUsage(window, endpoint);
+  if (result.evidence.length) break;
+  await delay(500);
+}
+assert.equal(result.partial, false);
+assert.equal(result.evidence.length, 1);
+const [{ record, reference }] = result.evidence;
+assert.equal(reference.timestampNs, String(timestamp));
+assert.equal(record.model, "gpt-5.2");
+assert.equal(record.last.cached_input_tokens, 100);
+assert.equal(record.cumulative.total_tokens, 425);
+assert.doesNotMatch(JSON.stringify(record), /PRIVATE_FIXTURE/);
+console.log("Packaged Codex usage capture reached Loki with source clocks and counters");
+JS

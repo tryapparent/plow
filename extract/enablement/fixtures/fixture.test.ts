@@ -208,4 +208,36 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   capture("backfill");
   assert.equal(rows("codex").filter(row => /^(plain|compressed)-(parent|child)$/.test(row.sessionId)).length, 8);
   assert.doesNotMatch(JSON.stringify(rows("health")), /retained|rollout-/);
+
+  const usageRollout = join(root, "rollout-usage.jsonl");
+  const [usageMetadata, turn, ...usageEvents] = fixture("codex-usage.jsonl").split("\n");
+  writeFileSync(usageRollout, [usageMetadata, turn, ""].join("\n"));
+  utimesSync(usageRollout, tick, tick);
+  capture("live");
+  appendFileSync(usageRollout, usageEvents.join("\n"));
+  capture("live");
+  const usageRows = () => rows("codex").filter(row => row.kind === "token_count");
+  const usage = usageRows().find(row => row.sessionId === "fixture-usage-session");
+  assert.ok(usage);
+  assert.deepEqual([usage.provider, usage.model, usage.turnId, usage.forkedFromSessionId, usage.lastIncludesReasoning],
+    ["openai", "gpt-5.2", "fixture-turn", "fixture-parent-session", true]);
+  assert.deepEqual(usage.last, { input_tokens: 125, cached_input_tokens: 100, cache_write_input_tokens: 0,
+    output_tokens: 25, reasoning_output_tokens: 18, total_tokens: 150 });
+  assert.equal(usage.cumulative.total_tokens, 425);
+  const absent = usageRows().find(row => row.sessionId === "fixture-unknown-session");
+  assert.ok(absent);
+  assert.equal(absent.model, null);
+  assert.equal(absent.lastIncludesReasoning, null);
+  assert.deepEqual(absent.last, {});
+  assert.doesNotMatch(JSON.stringify(usageRows()), /PRIVATE_FIXTURE/);
+  capture("backfill");
+  assert.equal(usageRows().filter(row => row.eventId === usage.eventId).length, 2);
+  assert.equal(new Set(usageRows().map(row => row.eventId)).size, 2);
+  const checkpointPath = join(state, "codex-fixture-backfill.json");
+  const legacyState = JSON.parse(readFileSync(checkpointPath, "utf8"));
+  delete legacyState.paths[usageRollout].usage;
+  writeFileSync(checkpointPath, JSON.stringify(legacyState));
+  capture("backfill");
+  assert.equal(new Set(usageRows().map(row => row.eventId)).size, 2);
+  assert.ok(JSON.parse(readFileSync(checkpointPath, "utf8")).paths[usageRollout].usage);
 });

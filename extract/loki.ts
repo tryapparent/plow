@@ -184,6 +184,11 @@ export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
     overviewPageLimit);
 }
 
+export function readCodexUsage(input: Window, endpoint: LokiEndpoint) {
+  return readTraceSource(input, endpoint,
+    '{plow_source="codex_history"} | json usage_kind="kind" | usage_kind="token_count" or __error__!=""');
+}
+
 export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoint) {
   const [start, end] = interval(input);
   const hour = 3_600_000_000_000n;
