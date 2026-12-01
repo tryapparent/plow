@@ -6,12 +6,15 @@ import { setTimeout as wait } from "node:timers/promises";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, type WireList } from "../../readers/spool.ts";
 
-import { decode, noToolDetails, toolDetails, type ToolDetails } from "./input.ts";
+import { decode, noToolDetails, toolDetails, usageContext, usageFacts, type ToolDetails, type UsageContext } from "./input.ts";
 import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
 
 type CodexPolicy = {
   codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string;
+  codex_usage(session: string, clock: string, provider: string, model: string, turn: string, forkedFrom: string,
+    last: ReturnType<typeof usageFacts>["last"], cumulative: ReturnType<typeof usageFacts>["cumulative"],
+    includesReasoning: string): string;
   wrapped_shell_input(command: WireList<string>, exact: string, wrapper: string): string;
 };
 
@@ -51,7 +54,8 @@ export function projectRollout(policy: Projection, raw: string) {
   return output;
 }
 
-type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean };
+type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean;
+  usage?: UsageContext };
 type CodexState = { started: number; last: number; oldest: number; newest?: number; count: number; paths: Record<string, Mark>; retries?: Record<string, number> };
 
 function codexInventory(roots: string[]) {
@@ -131,7 +135,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
     const zstd = path.endsWith(".zst");
     const compressed = zstd || path.endsWith(".gz");
     const updated = Math.floor(st.mtimeMs);
-    const prior = previous?.inode === inode && (compressed
+    const prior = previous?.usage && previous.inode === inode && (compressed
       ? previous.size === st.size && previous.updated === updated
       : previous.offset <= st.size && (previous.offset !== st.size || previous.updated === updated) &&
         previous.anchor === anchor(file, previous.offset)) ? previous : undefined;
@@ -156,6 +160,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
     let oldest = 0;
     let newest = 0;
     let session = prior?.session ?? "";
+    let usage = prior?.usage ?? { provider: "", model: "", turn: "", forkedFrom: "" };
     for (const line of data.subarray(0, end + 1).toString("utf8").split("\n")) {
       const envelope = decode(line);
       const payload = object(envelope.payload);
@@ -163,6 +168,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
       const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1, noToolDetails);
       if (step.$ === "Rejected") throw Error("incomplete_projection");
       session = step.session;
+      usage = usageContext(usage, envelope.type, payload);
       if (Number(t) > 0) {
         oldest = oldest ? Math.min(oldest, Number(t)) : Number(t);
         newest = Math.max(newest, Number(t));
@@ -171,11 +177,17 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
         const event = policy.codex(string(payload.type), session, string(payload.call_id), t, details(payload));
         if (event) lines.push(event);
       }
+      if (envelope.type === "event_msg" && payload.type === "token_count") {
+        const { last, cumulative, includesReasoning } = usageFacts(payload);
+        const event = policy.codex_usage(session, t, usage.provider, usage.model, usage.turn, usage.forkedFrom,
+          last, cumulative, includesReasoning);
+        if (event) lines.push(event);
+      }
     }
     const next = offset + end + 1;
     const done = compressed ? eof && end === data.length - 1 : next === st.size;
     return { lines, oldest, newest, done,
-      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done } };
+      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage } };
   } finally {
     if (closeFile) closeSync(file);
   }
@@ -206,7 +218,7 @@ export async function captureCodex(lane: string, once: boolean) {
       eligible = compressed ? null : current.length;
       const pending = current.filter(item => {
         const mark = state.paths[item.id];
-        return !mark?.done || item.size !== mark.size || item.updated !== mark.updated;
+        return !mark?.done || !mark.usage || item.size !== mark.size || item.updated !== mark.updated;
       });
       scanned = current.length - pending.length;
       const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })));

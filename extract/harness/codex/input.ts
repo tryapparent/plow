@@ -1,5 +1,6 @@
 import { wireList, type WireList } from "../../readers/spool.ts";
 import { bashCommand } from "../../shell.ts";
+import { count } from "../wire.ts";
 
 type Fields = Record<string, unknown>;
 type NestedCall = { name: string; values: Fields; commands?: string[] };
@@ -33,6 +34,52 @@ export function decode(line: string) {
 }
 
 export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", shell: wireList([]), stdin: "", commandMatch: "" };
+
+export type UsageContext = {
+  provider: string;
+  model: string;
+  turn: string;
+  forkedFrom: string;
+};
+
+function usageIdentifier(value: unknown) {
+  return typeof value === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(value) ? value : "";
+}
+
+export function usageContext(prior: UsageContext, envelope: unknown, payload: Fields): UsageContext {
+  if (envelope === "session_meta") {
+    return { provider: usageIdentifier(payload.model_provider), model: "", turn: "",
+      forkedFrom: usageIdentifier(payload.forked_from_id) };
+  }
+  if (envelope === "turn_context") {
+    return { ...prior, model: usageIdentifier(payload.model), turn: usageIdentifier(payload.turn_id) };
+  }
+  return prior;
+}
+
+type UsageCounter = { $: "UsageCounter"; key: string; value: string };
+const usageKeys = [
+  "input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens",
+  "reasoning_output_tokens", "total_tokens",
+];
+
+function usageCounters(value: unknown): WireList<UsageCounter> {
+  const raw = object(value);
+  return wireList(usageKeys.flatMap(key => {
+    const value = count(raw?.[key]);
+    return value === undefined ? [] : [{ $: "UsageCounter", key, value: String(value) }];
+  }));
+}
+
+export function usageFacts(payload: Fields) {
+  const info = object(payload.info);
+  const includesReasoning = info?.last_usage_includes_reasoning;
+  return {
+    last: usageCounters(info?.last_token_usage),
+    cumulative: usageCounters(info?.total_token_usage),
+    includesReasoning: typeof includesReasoning === "boolean" ? String(includesReasoning) : "",
+  };
+}
 
 export function toolDetails(payload: Fields, match: (command?: string) => string = () => "",
     calls?: NestedCalls): ToolDetails {

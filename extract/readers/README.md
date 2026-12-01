@@ -203,7 +203,16 @@ tool results stay in the private source. Tools with unsupported input shapes kee
 their validated name. Live OTLP continues independently through the existing
 sanitized Tempo route.
 
-Existing checkpoints resume where they left off. For a targeted retained
+Codex token-count events retain the reported last and cumulative counters as
+separate objects, with optional provider, model, turn, fork lineage and
+reasoning inclusion facts. Missing fields are unknown. Session and turn
+context stays with the file checkpoint and is cleared across session
+boundaries. `readCodexUsage` reads these receipts from a bounded Loki range
+without consuming the thread trace's scan budget.
+
+On the first upgrade, the collector revisits eligible files whose checkpoints
+predate usage capture. Existing tool event identities and clocks survive the
+replay. Subsequent checkpoints resume where they left off. For a targeted retained
 replay, set `PLOW_CODEX_ROOTS` to one absolute `rollout-*.jsonl` file or its
 supported compressed equivalent. Set `PLOW_CAPTURE_STATE` to a separate private
 directory, retain the authorized source alias in `PLOW_CAPTURE_SCOPE`, and

@@ -1,0 +1,5 @@
+{"timestamp":"2025-06-03T12:00:11.000Z","type":"session_meta","payload":{"id":"fixture-usage-session","model_provider":"openai","forked_from_id":"fixture-parent-session","instructions":"PRIVATE_FIXTURE_INSTRUCTIONS"}}
+{"timestamp":"2025-06-03T12:00:12.000Z","type":"turn_context","payload":{"turn_id":"fixture-turn","model":"gpt-5.2","cwd":"/private/PRIVATE_FIXTURE"}}
+{"timestamp":"2025-06-03T12:00:13.000Z","type":"event_msg","payload":{"type":"token_count","info":{"last_usage_includes_reasoning":true,"last_token_usage":{"input_tokens":125,"cached_input_tokens":100,"cache_write_input_tokens":0,"output_tokens":25,"reasoning_output_tokens":18,"total_tokens":150,"private":"PRIVATE_FIXTURE"},"total_token_usage":{"input_tokens":375,"cached_input_tokens":210,"output_tokens":50,"reasoning_output_tokens":35,"total_tokens":425}}}}
+{"timestamp":"2025-06-03T12:00:14.000Z","type":"session_meta","payload":{"id":"fixture-unknown-session"}}
+{"timestamp":"2025-06-03T12:00:15.000Z","type":"event_msg","payload":{"type":"token_count","info":null}}
