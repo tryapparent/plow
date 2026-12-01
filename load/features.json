@@ -2,6 +2,13 @@
   "stream": "Load",
   "features": [
     {
+      "id": "run-timeline-publication",
+      "name": "Timeline run and block read views",
+      "entryPoint": "Query plow_read.timeline_runs and plow_read.timeline_blocks as a Dashboard reader.",
+      "expectedResult": "Each block and original segment join to the exact scoped thread and run from a single two-hour publication.",
+      "verification": "load/enablement/verification.json"
+    },
+    {
       "id": "anomaly-publication",
       "name": "Prepared activity anomaly views",
       "entryPoint": "Query plow_read.time_anomalies and plow_read.spend_anomalies as a Dashboard reader.",
@@ -54,7 +61,7 @@
       "id": "pr-cycle-time-publication",
       "name": "Prepared PR cycle time percentiles",
       "entryPoint": "Publish a prepared PR cycle time snapshot with the Load CLI.",
-      "expectedResult": "Read the latest coherent daily and hourly percentiles and sample counts through plow_read, with source cutoff and partial evidence. Replays and older cutoffs leave newer data intact.",
+      "expectedResult": "Read the latest coherent daily and hourly percentiles, confirmed merge counts and duration sample counts through plow_read, with source cutoff and partial evidence. Replays and older cutoffs leave newer data intact.",
       "verification": "platform/enablement/verification.json"
     }
   ]
