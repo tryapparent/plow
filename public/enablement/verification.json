@@ -31,7 +31,7 @@
       "name": "The Long Field artwork",
       "command": "Open / and /brand/#art on the candidate public site at 1440 px and 320 px.",
       "requires": ["Candidate public site", "Web browser"],
-      "verifies": "Both pages use the same landscape asset. The landing hero shows the small plow team in the painting without a gradient. The copy uses Original Cream at desktop width and Ink on the light phone crop. Tab to the dashboard link and confirm visible keyboard focus. The Artwork section explains scale, brushwork, grading, and crop checks."
+      "verifies": "Both pages use the same landscape asset. The landing hero shows the small plow team in the painting without a gradient. The copy uses Ink against the lightened painting at both widths. Tab to the dashboard link and confirm visible keyboard focus. The Artwork section explains scale, brushwork, grading, and crop checks."
     },
     {
       "name": "Homepage dashboard preview",
