@@ -148,6 +148,10 @@ query source reapplied | jq -e '[.Field,.Value] | transpose | any(.[0] == "Sourc
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
 
 source dashboard/enablement/overview-proof.sh
+PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID=plow-overview \
+  node dashboard/enablement/grafana-mcp.ts "$job/overview-critical-path-wide-request.json" \
+  "$job/overview-critical-path-wide.json" "$job/overview-critical-path-wide-mcp.json" \
+  --ignore-query-stats -p "$project" -f "$job/compose.yaml"
 
 api "$origin/api/dashboards/uid/plow-health" > "$job/plow-health.json"
 jq -e '.meta.provisioned and any(.dashboard.panels[]; .datasource.uid == "plow-collection-status")' "$job/plow-health.json" > /dev/null

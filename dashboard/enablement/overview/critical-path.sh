@@ -1,0 +1,61 @@
+critical_cutoff=$(sql -c 'SELECT cutoff_ms FROM plow_read.thread_trace_publication')
+trace_start=$(sql -c 'SELECT window_start_ms FROM plow_read.thread_trace_publication')
+critical_start=$((critical_cutoff-360000))
+overview_query plow-overview 12 overview-critical-path 63 "" "$critical_start" "$critical_cutoff" |
+  jq -e --argjson start "$critical_start" --argjson end "$critical_cutoff" '
+  .Activity == ["Model call","unlabeled","Command execution"]
+  and .["Elapsed time"] == [180000,180000,60000]
+  and (.["Share of elapsed time"] | map(. * 1000 | round)) == [429,429,143]
+  and ._color == [0,1,1]
+  and .Coverage == ["Complete","Complete","Complete"]
+  and (.["Effective from (UTC)"] | unique) == [$start]
+  and (.["Effective to (UTC)"] | unique) == [$end]
+' > /dev/null
+requested_end=$((critical_cutoff+60000))
+requested_start=$((requested_end-604800000))
+overview_query plow-overview 12 overview-critical-path-wide 63 "" "$requested_start" "$requested_end" |
+  jq -e --argjson from "$requested_start" --argjson to "$requested_end" --argjson start "$trace_start" --argjson end "$critical_cutoff" '
+    .["Elapsed time"] == [180000,180000,60000]
+    and (.["Requested from (UTC)"] | unique) == [$from]
+    and (.["Requested to (UTC)"] | unique) == [$to]
+    and (.["Effective from (UTC)"] | unique) == [$start]
+    and (.["Effective to (UTC)"] | unique) == [$end]
+    and (.["Trace cutoff (UTC)"] | unique) == [$end]
+    and (.Coverage | unique) == ["Partial"]
+  ' > /dev/null
+sql -c 'UPDATE plow_read.thread_trace_publication SET ci_partial = true, unlinked_codex = 3' > /dev/null
+overview_query plow-overview 12 overview-critical-path-source-gap 63 "" "$critical_start" "$critical_cutoff" |
+  jq -e '(.Coverage | unique) == ["Partial"] and (.["CI source partial"] | unique) == [true]
+    and (.["Trace source partial"] | unique) == [false] and (.["Unlinked Codex records"] | unique) == [3]' > /dev/null
+sql -c 'UPDATE plow_read.thread_trace_publication SET ci_partial = false, unlinked_codex = 0' > /dev/null
+critical_clipped_start=$((critical_cutoff-210000))
+critical_clipped_end=$((critical_cutoff-30000))
+overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$critical_clipped_start" "$critical_clipped_end" | jq -e '
+  .Activity == ["unlabeled","Command execution","Model call"]
+  and .["Elapsed time"] == [150000,60000,30000]
+  and (.["Share of elapsed time"] | map(. * 1000 | round)) == [625,250,125]
+' > /dev/null
+overview_query plow-overview 11 overview-share 63 "" "$critical_start" "$critical_cutoff" |
+  jq -e --argjson end "$critical_cutoff" --slurpfile tiles "$job/overview-critical-path.json" '
+    .Time[-1] == $end and (.Time | length) == 120
+    and .["Model call share"][0] == 1
+    and ([.Time, .["Model call share"]] | transpose | any(. == [$end-120000, 0.75]))
+    and .["Model call share"][-1] == $tiles[0].results.A.frames[0].data.values[2][0]
+  ' > /dev/null
+overview_query plow-overview 11 overview-share-clipped 63 "" "$critical_clipped_start" "$critical_clipped_end" |
+  jq -e --argjson end "$critical_clipped_end" --slurpfile tiles "$job/overview-critical-path-clipped.json" '
+    .Time[-1] == $end
+    and .["Model call share"][-1] == $tiles[0].results.A.frames[0].data.values[2][2]
+  ' > /dev/null
+overview_query plow-overview 11 overview-share-zero 63 "" "$((critical_cutoff-179000))" "$critical_cutoff" |
+  jq -e '(.["Model call share"] | length) > 0 and all(.["Model call share"][]; . == 0)' > /dev/null
+overview_query plow-overview 11 overview-share-sparse 63 "" "$((critical_cutoff-86400000))" "$critical_cutoff" |
+  jq -e --slurpfile full "$job/overview-share.json" '.Time == $full[0].results.A.frames[0].data.values[0]
+    and .["Model call share"] == $full[0].results.A.frames[0].data.values[1]' > /dev/null
+overview_query plow-overview 11 overview-share-empty 63 "" "$critical_cutoff" "$((critical_cutoff+60000))" |
+  jq -e '(.["Model call share"] | length) == 0' > /dev/null
+overview_query plow-overview 12 overview-critical-path-empty 63 "" "$critical_cutoff" "$((critical_cutoff+60000))" |
+  jq -e '.Activity == [null] and .["Elapsed time"] == [null] and .Coverage == ["Outside trace window"]
+    and .["Effective from (UTC)"] == [null] and .["Effective to (UTC)"] == [null]' > /dev/null
+overview_query plow-overview 12 overview-critical-path-quiet 63 "" "$trace_start" "$((trace_start+60000))" |
+  jq -e '.Activity == [null] and .Coverage == ["Complete"]' > /dev/null
