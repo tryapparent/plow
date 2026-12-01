@@ -16,7 +16,7 @@ Open the [visual brand guide](brand/) for examples and downloadable wordmarks.
 
 ## Wordmark and type
 
-- Set **plow** and display headlines in **Young Serif Regular (400)**. Use the lowercase wordmark on its own with clear space of roughly one lowercase letter around it. Use Ink on White or Original Cream on Wet Earth. On The Long Field, use Original Cream on dark desktop crops and Ink on the lighter phone crop. Transparent wordmarks are supplied in [Ink](assets/plow-ink.png) and [Original Cream](assets/plow-cream.png).
+- Set **plow** and display headlines in **Young Serif Regular (400)**. Use the lowercase wordmark on its own with clear space of roughly one lowercase letter around it. Use Ink on White or Original Cream on Wet Earth. On The Long Field, use Ink on light crops and Original Cream on dark crops. The landing page uses Ink on its lightened desktop and phone crops. Transparent wordmarks are supplied in [Ink](assets/plow-ink.png) and [Original Cream](assets/plow-cream.png).
 - Use **Young Serif Regular (400)** for main copy, including the intro at 17–23 px on the landing page. Use **Source Serif 4 Regular (400)** with optical sizing at 12–14 px for labels, timestamps, and controls.
 - At a 1,440 px composition width, use roughly 86 px for the hero, 58 px for dashboard headlines, and 42 px for the wordmark. At a 375 px width, use 34 px for the hero, 32 px for dashboard headlines, and 24 px for the wordmark.
 

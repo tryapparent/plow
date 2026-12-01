@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plow · Know your ground.</title>
-<link rel="stylesheet" href="./assets/landing/site.css">
+<link rel="stylesheet" href="./assets/landing/site.css?v=95198f4ff52b">
 
 </head>
 <body class="plow">
@@ -18,54 +18,96 @@
   <div class="copy">
    <h1>Unblock your agents</h1>
    <p>Coding agents rerun tests, wait for reviews, and spend tokens revisiting the same failures. Plow shows what takes time, what costs money, and what to fix first.</p>
-   <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
+   <div class="hero-actions">
+    <a class="cta" href="#dashboard">See what to fix <span aria-hidden="true">↓</span></a>
+    <a class="cta hero-contact" href="https://calendar.google.com/appointments/schedules/AcZssZ2FaHtWEJxmL9bRWB7a9fawBnCYVOWfOmqXFK6KoSsZ8YBVRaskPK-XY6auhAF6ECEFDQGQWL7Y">Book a call <span aria-hidden="true">↗</span></a>
+   </div>
   </div>
  </header>
  <section class="showcase" id="dashboard" aria-labelledby="dashboard-title">
   <article class="showcase-row">
    <div class="showcase-copy">
-    <h2 id="dashboard-title">Find your biggest bottlenecks.</h2>
-    <p>Have your coding agent investigate the top finding each morning and fix the cause.</p>
+    <h2 id="dashboard-title">Find your bottlenecks.</h2>
+    <p>Example week vs. prior week.</p>
    </div>
    <figure class="dashboard findings" aria-label="Example bottlenecks">
-    <ol>
+    <ul>
      <li class="cost">
-      <div class="finding-head"><span>Repeated diagnosis after failed checks</span><strong>+$232</strong></div>
-      <p>$358 estimated spend vs $126 baseline</p>
+      <div class="finding-head"><span>Repeated diagnosis of a flaky export test</span><strong>+$232</strong></div>
+      <p>$358 vs $126 estimated spend</p>
+      <p class="finding-action"><strong>Fix the export test first to cut spend.</strong></p>
      </li>
      <li class="time">
       <div class="finding-head"><span>Rust integration tests</span><strong>+132 min</strong></div>
-      <p>204 min runtime vs 72 min baseline</p>
+      <p>204 vs 72 min of test runtime</p>
+      <p class="finding-action">Trace the slowest test setup to save time.</p>
      </li>
      <li class="cost">
       <div class="finding-head"><span>Large patch revisions</span><strong>+$167</strong></div>
-      <p>$415 estimated spend vs $248 baseline</p>
+      <p>$415 vs $248 estimated spend</p>
+      <p class="finding-action">Check what triggered the rework.</p>
      </li>
-    </ol>
+    </ul>
    </figure>
   </article>
+
+ </section>
+ <section class="how-plow-works" aria-labelledby="how-title">
+  <h2 id="how-title">How Plow works</h2>
+  <div class="loop">
+   <div class="loop-ring" aria-hidden="true"><span>→</span><span>↓</span><span>←</span><span>↑</span></div>
+   <ol class="loop-stages" role="list">
+    <li class="loop-run">
+     <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
+     <h3>Coding agents</h3>
+     <p>Edits, tools, and checks.</p>
+     <span class="return-label" aria-hidden="true">Next run</span>
+    </li>
+    <li class="loop-collect">
+     <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
+     <h3>Collect data</h3>
+     <p>Agent sessions, tool calls, and CI runs.</p>
+    </li>
+    <li class="loop-analyze">
+     <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+     <h3>Find bottlenecks</h3>
+     <p>Link records and flag unusual time or spend.</p>
+    </li>
+    <li class="loop-use">
+     <h3>Use the findings</h3>
+     <div class="loop-outputs">
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People see the extra spend from repeat diagnosis.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Agent data</strong><br>Linked run records help a daily agent job fix the export test.</span></p>
+     </div>
+     <div class="loop-repeat">
+      <strong><span aria-hidden="true">↻</span> Verify the fix</strong>
+      <p>On the next run, compare retries, diagnosis time, and estimated spend.</p>
+     </div>
+    </li>
+   </ol>
+  </div>
+ </section>
+ <section class="showcase breakdowns" aria-label="Dashboard breakdowns">
   <article class="showcase-row reverse" id="delivery">
    <div class="showcase-copy">
-    <h2>See where delivery time goes.</h2>
-    <p>Compare model calls, tools, and tests to see which part of the work takes longest.</p>
+    <h2>See where time goes.</h2>
    </div>
    <figure class="dashboard treemap time-map">
-    <figcaption>Delivery time <small>· 7 days</small></figcaption>
+    <figcaption>Selected activities <small>(example week)</small></figcaption>
     <ul>
      <li class="implement"><span>Model calls</span><strong>31.61 hr</strong></li>
      <li class="tools"><span>Search and read files</span><strong>8.84 hr</strong></li>
      <li class="tests"><span>JavaScript tests</span><strong>6.66 hr</strong></li>
-     <li class="tests"><span>Rust integration tests</span><strong>5.17 hr</strong></li>
+     <li class="build"><span>Rust builds</span><strong>4 hr</strong></li>
     </ul>
    </figure>
   </article>
   <article class="showcase-row">
    <div class="showcase-copy">
-    <h2>Track what your agents spend tokens on.</h2>
-    <p>See what debugging, implementation, and verification add to your API bill.</p>
+    <h2>Track token costs.</h2>
    </div>
    <figure class="dashboard treemap spend-map">
-    <figcaption>Estimated API spend <small>· 7 days</small></figcaption>
+    <figcaption>Estimated API spend <small>· Example</small></figcaption>
     <ul>
      <li class="investigate"><span>Investigate</span><strong>$760</strong></li>
      <li class="implement"><span>Implementation</span><strong>$600</strong></li>
@@ -75,57 +117,25 @@
   </article>
   <article class="showcase-row reverse">
    <div class="showcase-copy">
-    <h2>See what your agents are doing.</h2>
-    <p>Follow each thread to spot a stuck check, a handoff, or an agent waiting for you.</p>
+    <h2>See what agents wait for.</h2>
    </div>
    <figure class="dashboard timeline">
-    <figcaption>Thread activity</figcaption>
+    <figcaption>Example thread sequence</figcaption>
     <ol>
-     <li><span>Export reports</span><div class="track" role="img" aria-label="Checks, release, then more checks"><span class="tests" data-phase="CI" style="--start:1;--length:2"></span><span class="build" data-phase="Ship" style="--start:3;--length:3"></span><span class="tests" data-phase="CI" style="--start:8;--length:5"></span></div></li>
-     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev" style="--start:1;--length:3"></span><span class="wait" data-phase="Wait" style="--start:4;--length:4"></span><span data-phase="Dev" style="--start:8;--length:5"></span></div></li>
-     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev" style="--start:2;--length:5"></span><span class="tests" data-phase="CI" style="--start:7;--length:3"></span></div></li>
+     <li><span>Report export fix</span><div class="track" role="img" aria-label="CI check failure, CI retry, then release and access verification"><span class="tests" data-phase="CI"></span><span class="tests" data-phase="CI retry"></span><span class="build" data-phase="Ship"></span></div></li>
+     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for PR approval, then implementation"><span data-phase="Dev"></span><span class="wait" data-phase="Wait"></span><span data-phase="Dev"></span></div></li>
+     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev"></span><span class="tests" data-phase="CI"></span></div></li>
     </ol>
-    <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Wait · Human input</div></div>
+    <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Wait · PR approval pending</div></div>
    </figure>
   </article>
- </section>
- <section class="how-plow-works" aria-labelledby="how-title">
-  <h2 id="how-title">How Plow works</h2>
-  <div class="loop">
-   <div class="loop-ring" aria-hidden="true"><span>↘</span><span>↙</span><span>↖</span><span>↗</span></div>
-   <ol class="loop-stages" role="list">
-    <li class="loop-run">
-     <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
-     <h3>Coding agents work</h3>
-     <p>Agents change code, run tools, and trigger CI.</p>
-    </li>
-    <li class="loop-collect">
-     <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
-     <h3>Plow collects data</h3>
-     <p>Plow reads agent sessions, tool activity, and CI runs.</p>
-    </li>
-    <li class="loop-analyze">
-     <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-     <h3>Plow finds bottlenecks</h3>
-     <p>It connects the records, measures time and spend, and surfaces unusual slowdowns and costs.</p>
-    </li>
-    <li class="loop-use">
-     <h3>Use the findings</h3>
-     <div class="loop-outputs">
-      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People review ranked findings.</span></p>
-      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>Agents trace a finding to its source.</span></p>
-     </div>
-    </li>
-   </ol>
-   <p class="loop-repeat"><strong><span aria-hidden="true">↻</span> Next run</strong> An agent improves a slow check. Plow compares the next run to see if it got faster.</p>
-  </div>
  </section>
 </main>
  <footer class="footer">
   <img src="./assets/blade.jpg" width="1600" height="900" loading="lazy" alt="">
   <div class="footer-copy">
    <h2>Good code starts with good ground.</h2>
-   <p>Engineering starts with the code and extends to how agents work and how their changes reach people. That’s the ground we have to tend.</p>
+   <p>Engineering spans code, agent behavior, and how changes ship. That’s the ground we tend.</p>
    <a class="cta" href="https://calendar.google.com/appointments/schedules/AcZssZ2FaHtWEJxmL9bRWB7a9fawBnCYVOWfOmqXFK6KoSsZ8YBVRaskPK-XY6auhAF6ECEFDQGQWL7Y">Book a call <span aria-hidden="true">↗</span></a>
   </div>
  </footer>

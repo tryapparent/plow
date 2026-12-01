@@ -23,6 +23,12 @@ for page in "$site/index.html" "$site/brand/index.html"; do
     exit 1
   fi
 done
+landing_hash=$(sha256sum "$site/assets/landing/site.css")
+landing_version=${landing_hash:0:12}
+if [[ $(<"$site/index.html") != *"/assets/landing/site.css?v=$landing_version\""* ]]; then
+  printf 'Expected landing stylesheet version %s in %s\n' "$landing_version" "$site/index.html" >&2
+  exit 1
+fi
 job=${work##*-}
 export PLOW_SITE_PORT=0
 compose() {
@@ -71,6 +77,8 @@ compare_site() {
     route=${file#"$site"}
     if [[ $route == /assets/field.jpg ]]; then
       route+="?v=$field_version"
+    elif [[ $route == /assets/landing/site.css ]]; then
+      route+="?v=$landing_version"
     fi
     compare_route "$origin" "$route" "$file" "$mime"
   done
