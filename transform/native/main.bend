@@ -49,7 +49,8 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
     case "transform-spend-v1":
       +from = Clocks.clock(doc,"windowStartMs")
       +cutoff = Clocks.clock(doc,"cutoffMs")
-      spend(Nat.is_lt(from,cutoff),from,cutoff,W.flag(doc,"partial"),items)
+      spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),
+        from,cutoff,W.flag(doc,"partial"),items)
     case _: IO.die(Unit,1,"Expected a Transform mode")
 
 def request(evidence: V.Json, doc: W.Value) -> IO(Unit):

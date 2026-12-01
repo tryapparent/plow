@@ -70,6 +70,13 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
     evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) });
 }
 
+export async function transformSpend(windowStartMs: number, cutoffMs: number,
+    slices: { evidence: unknown[]; partial: boolean }[]) {
+  const prepared = await runTransform({ mode: "transform-spend-v1", windowStartMs, cutoffMs,
+    evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) });
+  return gzipSync(JSON.stringify(prepared)).toString("base64");
+}
+
 export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
     hours: ReturnType<typeof readThreadTraceHours>) {
   async function* frames() {
@@ -87,7 +94,12 @@ export function publishThreadTraces(compressed: string) {
   return publish("publish-thread-traces", JSON.parse(prepared.toString("utf8")));
 }
 
-export function publish(operation: "upsert" | "publish" | "publish-overview" | "publish-thread-traces" | "publish-pr-cycle-time", prepared: unknown) {
+export function publishSpend(compressed: string) {
+  const prepared = gunzipSync(Buffer.from(compressed, "base64"), { maxOutputLength: 16 * 1024 * 1024 });
+  return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
+}
+
+export function publish(operation: "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-pr-cycle-time", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }

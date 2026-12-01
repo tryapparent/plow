@@ -53,6 +53,7 @@ await_sql() {
 scheduled="SELECT EXISTS (SELECT FROM plow_read.latest_snapshot)
   AND EXISTS (SELECT FROM plow_read.latest_overview)
   AND EXISTS (SELECT FROM plow_read.thread_trace_publication)
+  AND EXISTS (SELECT FROM plow_read.spend_latest)
   AND (SELECT count(*) FROM plow_read.pr_cycle_time) = 28"
 await_sql "$scheduled"
 
@@ -143,7 +144,7 @@ deployment_ids() {
     assert.ok(response.ok);
     const { deployments } = await response.json();
     const ids = deployments.map(deployment => deployment.id).sort();
-    assert.equal(ids.length, 4, "Expected four Restate deployments");
+    assert.equal(ids.length, 5, "Expected five Restate deployments");
     assert.equal(new Set(ids).size, ids.length, "Expected distinct deployment IDs");
     assert.ok(ids.every(id => typeof id === "string" && id.length > 0));
     process.stdout.write(JSON.stringify(ids));

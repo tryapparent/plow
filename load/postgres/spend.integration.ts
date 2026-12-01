@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const writer = fileURLToPath(new URL("./publish.ts", import.meta.url));
+const env = (PGUSER: string, passwordFile: string) => ({
+  ...process.env, PGUSER, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd(),
+});
+const reader = env("plow_dashboard", process.env.PLOW_PG_READER_FILE!);
+const ingest = env("plow_ingest", process.env.PLOW_PG_WRITER_FILE!);
+const read = (sql: string) => execFileSync("psql", ["-X", "-qAtw", "-v", "ON_ERROR_STOP=1", "-c", sql], {
+  env: reader, encoding: "utf8",
+}).trim();
+const publish = (batch: unknown, identity = ingest) => spawnSync(process.execPath, [writer, "publish-spend"], {
+  input: JSON.stringify(batch), encoding: "utf8", env: identity,
+});
+const receipt = (batch: unknown) => {
+  const result = publish(batch);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+};
+
+const cutoff = 1796000100000;
+const totals = { estimatedUsdNano: 310000, implementationUsdNano: 310000, pricedRequests: 1,
+  unpricedReceipts: 0, unattributedRequests: 0 };
+const batch = {
+  cutoffMs: cutoff, windowStartMs: cutoff - 604800000, pricingRevision: "price-fixture",
+  attributionRevision: "activity-fixture", partial: false, unresolvedReceipts: 0,
+  summary: {
+    totals, categories: [{ activity: "Implement", totals }],
+    days: [{ dayMs: cutoff - 20000, pointMs: cutoff, daily: totals, cumulative: totals }],
+  },
+  samples: [{
+    sessionId: "session-fixture", timestampMs: cutoff - 10000, eventId: "usage-fixture",
+    status: "estimated", estimatedUsdNano: 310000, usageGap: false, activity: "Implement",
+    activityStatus: "classified", reference: { lineSha256: "fixture-usage" },
+    activityReference: { lineSha256: "fixture-edit" },
+  }],
+};
+
+assert.equal(read("SELECT count(*) FROM plow_read.spend_latest"), "0");
+const original = receipt(batch);
+assert.deepEqual(receipt(batch), original);
+assert.equal(read(`
+  SELECT d.cumulative = s.totals AND a.totals = s.totals
+  FROM plow_read.spend_latest s JOIN plow_read.spend_by_activity a USING (cutoff_ms)
+  JOIN plow_read.spend_by_day d USING (cutoff_ms)
+`), "t");
+assert.equal(read("SELECT activity_reference->>'lineSha256' FROM plow_read.spend_receipts"), "fixture-edit");
+assert.match(publish({ ...batch, partial: true }).stderr, /23505/);
+assert.match(publish(batch, reader).stderr, /42501/);
+
+const later = receipt({ ...batch, windowStartMs: batch.windowStartMs + 1, cutoffMs: cutoff + 1,
+  partial: true, summary: { totals: {}, categories: [], days: [] }, samples: [] });
+assert.equal(later.cutoffMs, cutoff + 1);
+assert.deepEqual(receipt(batch), later);
+assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
+console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");

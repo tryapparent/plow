@@ -2,9 +2,10 @@ import Base
 import ../runtime/json.bend as W
 import ../runtime/event.bend as E
 import ./reconcile.bend as R
+import ./attribution.bend as A
 
 type Claim is Data:
-  Claim{session: String, at: Nat, event: String, digest: String, ref: E.Reference, record: W.Value}
+  Claim{session: String, at: Nat, event: String, kind: String, digest: String, ref: E.Reference, record: W.Value}
 
 type Slot is Data:
   Empty{}
@@ -15,7 +16,11 @@ type Index is Data:
   Index{slots: Map<&2,Slot>, unknown: Nat}
 
 type Sample is Data:
-  Sample{session: String, at: Nat, event: String, ref: E.Reference, decision: R.Decision}
+  Sample{session: String, at: Nat, event: String, ref: E.Reference, decision: R.Decision,
+    activity: A.Activity, actionRef: Maybe<&2,E.Reference>}
+
+type Session is Data:
+  Session{owner: String, previous: R.Prior, activity: A.Activity, actionRef: Maybe<&2,E.Reference>}
 
 type Report is Data:
   Report{from: Nat, cutoff: Nat, partial: Bool, unknown: Nat, samples: List<&2,Sample>}
@@ -29,12 +34,12 @@ def identify(+record: W.Value, +ref: W.Value, clock: Maybe<&2,Nat>, version: May
       +timestamp = W.field(ref,"timestampNs")
       +valid = Bool.and(W.named(session),Bool.and(W.named(event),Bool.and(W.named(digest),W.named(timestamp))))
       locator : E.Reference = E.Reference{1n,"codex_history",W.field(W.at(ref,"labels"),"plow_hour"),timestamp,digest}
-      Bool.pick(Slot,valid,Observed{Claim{session,Nat.add(at,1n),event,digest,locator,record}},Empty{})
+      Bool.pick(Slot,valid,Observed{Claim{session,Nat.add(at,1n),event,W.field(record,"kind"),digest,locator,record}},Empty{})
     case _ _: Empty{}
 
 def deduplicate(value: Slot, prior: Slot, +claim: Claim) -> Slot:
   match value prior:
-    case Observed{Claim{_,_,event,digest,_,_}} Observed{Claim{_,_,old_event,old_digest,_,_}}:
+    case Observed{Claim{_,_,event,_,digest,_,_}} Observed{Claim{_,_,old_event,_,old_digest,_,_}}:
       Bool.pick(Slot,Bool.and(String.eq(event,old_event),String.eq(digest,old_digest)),Observed{claim},Conflict{})
     case _ Empty{}: Observed{claim}
     case _ _: Conflict{}
@@ -43,16 +48,22 @@ def add(found: Map<&2,Slot> & Slot, key: String, +claim: Claim, unknown: Nat) ->
   match found:
     case (slots,prior): Index{Map.set(&2,Slot,slots,key,deduplicate(Observed{claim},prior,claim)),unknown}
 
+def identity(kind: String, at: Nat, event: String) -> String:
+  match kind:
+    case "token_count": W.key("usage",Nat.show(at))
+    case _: W.key("action",event)
+
 def ingest(decoded: Slot, indexed: Index) -> Index:
   match decoded indexed:
-    case Observed{Claim{+session,+at,event,digest,ref,record}} Index{slots,unknown}:
-      +key = W.key(session,Nat.show(at))
-      add(Map.get(Slot,Empty{},slots,key),key,Claim{session,at,event,digest,ref,record},unknown)
+    case Observed{Claim{+session,+at,+event,+kind,digest,ref,record}} Index{slots,unknown}:
+      +key = W.key(session,identity(kind,at,event))
+      add(Map.get(Slot,Empty{},slots,key),key,Claim{session,at,event,kind,digest,ref,record},unknown)
     case _ Index{slots,unknown}: Index{slots,Nat.add(unknown,1n)}
 
 def accepts(source: String, kind: String, +row: W.Value, +ref: W.Value, indexed: Index) -> Index:
   match source kind:
     case "codex_history" "token_count": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
+    case "codex_history" "function_call": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
     case _ _: indexed
 
 def index(rows: List<&2,W.InputRow>, indexed: Index) -> Index:
@@ -71,8 +82,9 @@ def collect(slots: List<&2,Slot>, +claims: List<&2,Claim>, +unknown: Nat) -> Lis
 
 def claim_before(a: Claim, b: Claim) -> Bool:
   match a b:
-    case Claim{+s,t,_,_,_,_} Claim{+u,v,_,_,_,_}:
-      Bool.pick(Bool,String.eq(s,u),Nat.is_lt(t,v),String.is_lt(s,u))
+    case Claim{+s,+t,+e,+k,_,_,_} Claim{+u,+v,+f,+l,_,_,_}:
+      +same_time = Bool.pick(Bool,String.eq(k,l),String.is_lt(e,f),String.is_lt(k,l))
+      Bool.pick(Bool,String.eq(s,u),Bool.pick(Bool,Nat.is_eq(t,v),same_time,Nat.is_lt(t,v)),String.is_lt(s,u))
 
 def remember(total: Maybe<&2,Nat>, last: String, +prior: R.Prior) -> R.Prior:
   match total prior:
@@ -84,22 +96,60 @@ def remember(total: Maybe<&2,Nat>, last: String, +prior: R.Prior) -> R.Prior:
 def next_prior(+record: W.Value, prior: R.Prior) -> R.Prior:
   remember(W.clock(W.at(record,"cumulative"),"total_tokens"),R.signature(W.at(record,"last")),prior)
 
-def prepare(claims: List<&2,Claim>, +session: String, +prior: R.Prior, +from: Nat, +cutoff: Nat,
-    +samples: List<&2,Sample>) -> List<&2,Sample>:
-  match claims:
-    case []: List.reverse(&2,Sample,samples)
-    case Claim{+owner,+at,event,_,ref,+record} <> rest:
-      +same = Bool.pick(R.Prior,String.eq(owner,session),prior,R.NoPrior{})
-      +inside = Bool.and(Nat.is_ge(at,from),Nat.is_lt(at,cutoff))
-      sample : Sample = Sample{owner,at,event,ref,R.reconcile(same,record)}
-      prepare(rest,owner,next_prior(record,same),from,cutoff,
-        Bool.pick(List<&2,Sample>,inside,sample <> samples,samples))
+def keep_reference(current: Maybe<&2,E.Reference>, first: E.Reference) -> Maybe<&2,E.Reference>:
+  match current:
+    case None{}: Some{first}
+    case Some{ref}: Some{ref}
+
+def observed_action(+record: W.Value) -> A.Activity:
+  A.observed(W.field(record,"toolName"),W.field(record,"toolInput"))
+
+def next_sample(+sample: Sample, +inside: Bool, +samples: List<&2,Sample>) -> List<&2,Sample>:
+  Bool.pick(List<&2,Sample>,inside,sample <> samples,samples)
+
+def session_for(+owner: String, state: Session) -> Session:
+  match state:
+    case Session{+current,prior,activity,ref}:
+      Bool.pick(Session,String.eq(owner,current),Session{current,prior,activity,ref},
+        Session{owner,R.NoPrior{},A.NoAction{},None{}})
+
+type Prepared is Data:
+  Prepared{state: Session, samples: List<&2,Sample>}
+
+def reconcile_usage(+decision: R.Decision, +owner: String, at: Nat, event: String, ref: E.Reference,
+    +record: W.Value, +prior: R.Prior, +activity: A.Activity, +action_ref: Maybe<&2,E.Reference>, inside: Bool,
+    samples: List<&2,Sample>) -> Prepared:
+  match decision:
+    case R.Repeated{}:
+      Prepared{Session{owner,prior,activity,action_ref},
+        next_sample(Sample{owner,at,event,ref,R.Repeated{},A.NoAction{},None{}},inside,samples)}
+    case R.Count{estimated,False{}}:
+      Prepared{Session{owner,next_prior(record,prior),A.NoAction{},None{}},
+        next_sample(Sample{owner,at,event,ref,R.Count{estimated,False{}},activity,action_ref},inside,samples)}
+    case decision:
+      Prepared{Session{owner,next_prior(record,prior),A.NoAction{},None{}},
+        next_sample(Sample{owner,at,event,ref,decision,A.NoAction{},None{}},inside,samples)}
+
+def accumulate(kind: String, state: Session, at: Nat, event: String, +ref: E.Reference, +record: W.Value,
+    inside: Bool, samples: List<&2,Sample>) -> Prepared:
+  match kind state:
+    case "function_call" Session{owner,prior,activity,first}:
+      Prepared{Session{owner,prior,A.merge(activity,observed_action(record)),keep_reference(first,ref)},samples}
+    case _ Session{owner,+prior,activity,first}:
+      reconcile_usage(R.reconcile(prior,record),owner,at,event,ref,record,prior,activity,first,inside,samples)
+
+def prepare(claims: List<&2,Claim>, +from: Nat, +cutoff: Nat, result: Prepared) -> List<&2,Sample>:
+  match claims result:
+    case [] Prepared{_,samples}: List.reverse(&2,Sample,samples)
+    case Claim{owner,+at,event,kind,_,ref,record} <> rest Prepared{state,samples}:
+      prepare(rest,from,cutoff,accumulate(kind,session_for(owner,state),at,event,ref,record,
+        Bool.and(Nat.is_ge(at,from),Nat.is_lt(at,cutoff)),samples))
 
 def summarize(found: List<&2,Claim> & Nat, +from: Nat, +cutoff: Nat, partial: Bool) -> Report:
   match found:
     case (claims,+unknown):
       Report{from,cutoff,Bool.or(partial,Nat.is_gt(unknown,0n)),unknown,
-        prepare(List.sort(~Claim,~claim_before,claims),"",R.NoPrior{},from,cutoff,[])}
+        prepare(List.sort(~Claim,~claim_before,claims),from,cutoff,Prepared{Session{"",R.NoPrior{},A.NoAction{},None{}},[]})}
 
 def report_index(indexed: Index, from: Nat, cutoff: Nat, partial: Bool) -> Report:
   match indexed:

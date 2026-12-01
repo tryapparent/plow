@@ -1,0 +1,46 @@
+spend_cutoff=$(( $(date +%s%3N) + 60000 ))
+spend_base=$((spend_cutoff - 120000))
+jq -nc --argjson base "$spend_base" --argjson cutoff "$spend_cutoff" '
+  def entry: [(.timestampMs|tostring)+"000000",tojson];
+  def usage($id; $session; $at; $total; $model):
+    {kind:"token_count",eventId:$id,sessionId:$session,timestampMs:$at,provider:"openai",model:$model,
+     lastIncludesReasoning:true,last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
+       output_tokens:25,reasoning_output_tokens:18,total_tokens:150},cumulative:{total_tokens:$total}};
+  {streams:[{stream:{plow_source:"codex_history",fixture:"spend"},values:[
+    usage("spend-expired";"spend-old";$cutoff-604799998;150;"gpt-6.2-sol"),
+    usage("spend-first";"spend-session";$base;150;"gpt-6.2-sol"),
+    {kind:"function_call",eventId:"spend-edit",sessionId:"spend-session",timestampMs:($base+5),toolName:"functions.apply_patch"},
+    usage("spend-implement";"spend-session";$base+10;300;"gpt-6.2-sol"),
+    usage("spend-repeat";"spend-session";$base+20;300;"gpt-6.2-sol"),
+    usage("spend-unpriced";"spend-session";$base+30;450;"fixture-unknown")
+  ]|map(entry)}]}' > "$job/spend-evidence.json"
+loki_http loki/api/v1/push --json @"$job/spend-evidence.json"
+spend_request=$(jq -nc --argjson cutoff "$spend_cutoff" '{cutoffMs:$cutoff}')
+invoke PlowSpend/roll "$spend_request" spend-first > "$job/spend-first.json"
+invoke PlowSpend/roll "$spend_request" spend-replay > "$job/spend-replay.json"
+diff -u "$job/spend-first.json" "$job/spend-replay.json"
+[[ $(postgres "SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest") == 930000 ]]
+[[ $(postgres "SELECT activity_reference->>'lineSha256' IS NOT NULL FROM plow_read.spend_receipts WHERE event_id='spend-implement'") == t ]]
+
+jq -nc --argjson at "$((spend_base + 35))" '
+  {kind:"token_count",eventId:"spend-late",sessionId:"spend-session",timestampMs:$at,provider:"openai",model:"gpt-6.2-astra",
+   lastIncludesReasoning:true,last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
+      output_tokens:25,reasoning_output_tokens:18,total_tokens:150},cumulative:{total_tokens:600}} as $receipt |
+  {streams:[{stream:{plow_source:"codex_history",fixture:"spend"},values:[[($at|tostring)+"000000",($receipt|tojson)]]}]}' +    > "$job/spend-late-evidence.json"
+loki_http loki/api/v1/push --json @"$job/spend-late-evidence.json"
+spend_next=$((spend_cutoff + 4))
+invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$spend_next" '{cutoffMs:$cutoff}')" spend-refresh > "$job/spend-refresh.json"
+[[ $(postgres "SELECT count(*) FROM plow_read.spend_receipts WHERE event_id='spend-expired'") == 0 ]]
+[[ $(postgres "SELECT estimated_usd_nano FROM plow_read.spend_receipts WHERE event_id='spend-late'") == 1240000 ]]
+[[ $(postgres "SELECT status FROM plow_read.spend_receipts WHERE event_id='spend-unpriced'") == unknown_price ]]
+
+spend_query="SELECT (s.totals->>'estimatedUsdNano')::bigint AS estimated, (s.totals->>'implementationUsdNano')::bigint AS implementation,
+    s.totals = d.cumulative AS trend_matches
+  FROM plow_read.spend_latest s JOIN plow_read.spend_by_day d USING (cutoff_ms)
+  WHERE d.point_ms = s.cutoff_ms"
+jq -nc --arg sql "$spend_query" '{
+  from:"now-7d",to:"now",queries:[{refId:"A",datasource:{uid:"plow-runtime-postgres",type:"grafana-postgresql-datasource"},
+    format:"table",rawQuery:true,rawSql:$sql}]
+}' > "$job/spend-query.json"
+grafana_api ds/query --json @"$job/spend-query.json" > "$job/spend-grafana.json"
+jq -e '.results.A.frames[0].data.values == [[1860000],[310000],[true]]' "$job/spend-grafana.json"

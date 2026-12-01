@@ -3,9 +3,12 @@ import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
 import ./ranking-output.bend as Evidence
+import ../runtime/event.bend as E
 import ../spend/pricing.bend as P
 import ../spend/reconcile.bend as R
 import ../spend/report.bend as S
+import ../spend/attribution.bend as A
+import ../spend/summary.bend as B
 
 def estimate(value: P.Estimate) -> List<&1,String & V.Json>:
   match value:
@@ -18,14 +21,53 @@ def decision(value: R.Decision) -> List<&1,String & V.Json>:
     case R.Repeated{}: [("status",J.str("repeated")),("estimatedUsdNano",V.JNull{})]
     case R.Uncertain{reason}: [("status",J.str(reason)),("estimatedUsdNano",V.JNull{})]
 
+def category(activity: A.Activity) -> V.Json:
+  match activity:
+    case A.Observed{label}: J.str(label)
+    case _: V.JNull{}
+
+def activity_reference(activity: A.Activity, ref: Maybe<&2,E.Reference>) -> V.Json:
+  match activity:
+    case A.Observed{_}: O.optional(E.Reference,Evidence.reference,ref)
+    case _: V.JNull{}
+
+def activity_status(activity: A.Activity) -> V.Json:
+  match activity:
+    case A.Observed{_}: J.str("classified")
+    case A.Mixed{}: J.str("mixed_actions")
+    case A.Unclassified{}: J.str("unclassified_action")
+    case A.NoAction{}: J.str("no_attributable_action")
+
 def sample(value: S.Sample) -> V.Json:
   match value:
-    case S.Sample{session,at,event,ref,result}:
+    case S.Sample{session,at,event,ref,result,+activity,action_ref}:
       J.obj(("sessionId",J.str(session)) <> ("timestampMs",O.number(at)) <> ("eventId",J.str(event)) <>
-        ("reference",Evidence.reference(ref)) <> decision(result))
+        ("reference",Evidence.reference(ref)) <> ("activity",category(activity)) <>
+        ("activityStatus",activity_status(activity)) <> ("activityReference",activity_reference(activity,action_ref)) <> decision(result))
+
+def totals(value: B.Totals) -> V.Json:
+  match value:
+    case B.Totals{cost,implementation,priced,unknown,unattributed}:
+      J.obj([("estimatedUsdNano",O.number(cost)),("implementationUsdNano",O.number(implementation)),
+        ("pricedRequests",O.number(priced)),("unpricedReceipts",O.number(unknown)),("unattributedRequests",O.number(unattributed))])
+
+def bucket(value: B.Category) -> V.Json:
+  match value:
+    case B.Category{name,counts}: J.obj([("activity",J.str(name)),("totals",totals(counts))])
+
+def day(value: B.Day) -> V.Json:
+  match value:
+    case B.Day{start,point,daily,cumulative}:
+      J.obj([("dayMs",O.number(start)),("pointMs",O.number(point)),("daily",totals(daily)),("cumulative",totals(cumulative))])
+
+def summary(value: B.Summary) -> V.Json:
+  match value:
+    case B.Summary{counts,categories,days}:
+      J.obj([("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),("days",O.array(~B.Day,~day,days))])
 
 def report(value: S.Report) -> V.Json:
   match value:
-    case S.Report{from,cutoff,partial,unknown,samples}:
+    case S.Report{+from,+cutoff,partial,unknown,+samples}:
       J.obj([("windowStartMs",O.number(from)),("cutoffMs",O.number(cutoff)),("pricingRevision",J.str(P.revision())),
-        ("partial",J.bool(partial)),("unresolvedReceipts",O.number(unknown)),("samples",O.array(~S.Sample,~sample,samples))])
+        ("attributionRevision",J.str(A.revision())),("partial",J.bool(partial)),("unresolvedReceipts",O.number(unknown)),
+        ("summary",summary(B.summary(samples,from,cutoff))),("samples",O.array(~S.Sample,~sample,samples))])

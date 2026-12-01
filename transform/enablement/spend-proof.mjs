@@ -39,4 +39,23 @@ const conflicting = observation("f",10,301);
 const conflicted = run([...rows,conflicting]);
 assert.equal(conflicted.unresolvedReceipts,2);
 assert.ok(!conflicted.samples.some(row=>row.eventId==="b" || row.eventId==="f"));
-console.log("Native spend proof passed for cutoff lookback, replay, late arrivals, conflicts, unknown coverage and source locators.");
+const action = (id, offset, toolName, toolInput = "") => {
+  const {reference, record} = observation(id, offset, 0);
+  return {reference,record:{kind:"function_call",eventId:id,sessionId:record.sessionId,timestampMs:record.timestampMs,toolName,toolInput}};
+};
+const edit = action("a1", 4, "functions.apply_patch");
+const inspect = action("a2", 7, "functions.exec", "exec_command: git status");
+const attributed = run([...rows,edit]);
+assert.equal(attributed.samples[0].activity,"Implement");
+assert.equal(attributed.samples[0].activityReference.lineSha256,edit.reference.lineSha256);
+const mixed = run([...rows,edit,inspect]);
+assert.equal(mixed.samples[0].activity,null);
+assert.equal(mixed.samples[0].activityStatus,"mixed_actions");
+assert.equal(mixed.samples[0].activityReference,null);
+assert.equal(attributed.summary.totals.implementationUsdNano, 310000);
+assert.equal(attributed.summary.days.at(-1).pointMs, attributed.cutoffMs);
+assert.deepEqual(attributed.summary.days.at(-1).cumulative, attributed.summary.totals);
+assert.equal(attributed.summary.categories.reduce((sum,row)=>sum+row.totals.estimatedUsdNano,0),
+  attributed.summary.totals.estimatedUsdNano);
+assert.equal(mixed.summary.totals.unattributedRequests, 1);
+console.log("Native spend proof passed for replay, late arrivals, source locators, attribution and matching daily and category totals.");
