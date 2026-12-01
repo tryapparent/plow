@@ -1,6 +1,7 @@
 time_cutoff=$(( ($(date +%s%3N) / 900000 + 1) * 900000 + 1 ))
 time_fixture_start=$((time_cutoff - 3 * 86400000))
-node dashboard/enablement/thread-trace-evidence.mjs "$time_fixture_start" > "$job/time-evidence.json"
+node dashboard/enablement/thread-trace-evidence.mjs "$time_fixture_start" |
+  jq '.streams[].stream.fixture = "weekly-critical-path"' > "$job/time-evidence.json"
 loki_http loki/api/v1/push --json @"$job/time-evidence.json"
 time_request=$(jq -nc --argjson cutoff "$time_cutoff" '{cutoffMs:$cutoff}')
 invoke PlowCriticalPath/roll "$time_request" time-first > "$job/time-first.json"
