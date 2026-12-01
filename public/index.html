@@ -81,11 +81,11 @@
    <figure class="dashboard timeline">
     <figcaption>Thread activity</figcaption>
     <ol>
-     <li><span>Export reports</span><div class="track" role="img" aria-label="Checks, release, then more checks"><span class="tests" style="--start:1;--length:2"></span><span class="build" style="--start:3;--length:3"></span><span class="tests" style="--start:8;--length:5"></span></div></li>
-     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span style="--start:1;--length:3"></span><span class="wait" style="--start:4;--length:4"></span><span style="--start:8;--length:5"></span></div></li>
-     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span style="--start:2;--length:5"></span><span class="tests" style="--start:7;--length:3"></span></div></li>
+     <li><span>Export reports</span><div class="track" role="img" aria-label="Checks, release, then more checks"><span class="tests" data-phase="CI" style="--start:1;--length:2"></span><span class="build" data-phase="Ship" style="--start:3;--length:3"></span><span class="tests" data-phase="CI" style="--start:8;--length:5"></span></div></li>
+     <li><span>Update sign-in</span><div class="track" role="img" aria-label="Implementation, waiting for input, then implementation"><span data-phase="Dev" style="--start:1;--length:3"></span><span class="wait" data-phase="Wait" style="--start:4;--length:4"></span><span data-phase="Dev" style="--start:8;--length:5"></span></div></li>
+     <li><span>Repair onboarding</span><div class="track" role="img" aria-label="Implementation followed by checks"><span data-phase="Dev" style="--start:2;--length:5"></span><span class="tests" data-phase="CI" style="--start:7;--length:3"></span></div></li>
     </ol>
-    <div class="key"><div><span></span>Implementation</div><div><span class="tests"></span>Checks</div><div><span class="build"></span>Release</div><div><span class="wait"></span>Waiting for input</div></div>
+    <div class="key"><div><span></span>Dev · Implementation</div><div><span class="tests"></span>CI · Checks</div><div><span class="build"></span>Ship · Release</div><div><span class="wait"></span>Wait · Human input</div></div>
    </figure>
   </article>
  </section>
@@ -95,25 +95,51 @@
    <div class="loop-ring" aria-hidden="true"><span>↘</span><span>↙</span><span>↖</span><span>↗</span></div>
    <ol class="loop-stages" role="list">
     <li class="loop-run">
+     <div class="loop-art terminal-art" aria-hidden="true"><span>›</span><i></i><i></i></div>
      <h3>Coding agents work</h3>
      <p>Agents change code, run tools, and trigger CI.</p>
     </li>
     <li class="loop-collect">
-     <h3>Plow collects the data</h3>
+     <div class="loop-art records-art" aria-hidden="true"><i></i><i></i><i></i></div>
+     <h3>Plow collects data</h3>
      <p>Plow reads agent sessions, tool activity, and CI runs.</p>
     </li>
     <li class="loop-analyze">
+     <div class="loop-art anomaly-art" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
      <h3>Plow finds bottlenecks</h3>
      <p>It connects the records, measures time and spend, and surfaces unusual slowdowns and costs.</p>
     </li>
     <li class="loop-use">
      <h3>Use the findings</h3>
-     <p><strong>People</strong> see what to fix first in the dashboard.</p>
-     <p><strong>Agents</strong> query the data to improve code and checks before their next run.</p>
+     <div class="loop-outputs">
+      <p><span class="output-mark board-mark" aria-hidden="true"></span><span><strong>Dashboard</strong><br>People review ranked findings.</span></p>
+      <p><span class="output-mark data-mark" aria-hidden="true"></span><span><strong>Queryable data</strong><br>Agents trace a finding to its source.</span></p>
+     </div>
     </li>
    </ol>
-   <p class="loop-repeat">The next run shows what changed, and the cycle starts again.</p>
+   <p class="loop-repeat"><strong><span aria-hidden="true">↻</span> Next run</strong> An agent improves a slow check. Plow compares the next run to see if it got faster.</p>
   </div>
+ </section>
+ <section class="trace-section" aria-labelledby="trace-title">
+  <div class="trace-copy">
+   <h2 id="trace-title">Give your agents the trace behind each bottleneck.</h2>
+   <p>Plow connects agent runs, tool calls, CI jobs, and release steps in one trace. Your coding agents get read-only access to the prepared evidence, so they can pinpoint a failure and find its source.</p>
+   <p>Each step keeps its timing and source. Plow groups related calls and redacts credentials before agents read the records.</p>
+  </div>
+  <figure class="dashboard trace">
+   <figcaption>Export reports <small>· Example trace · 43 min</small></figcaption>
+   <div class="trace-axis" aria-hidden="true"><span>Start</span><span>43 min</span></div>
+   <ol role="list">
+    <li><div><span>Prepare the export change</span><small>T3 agent run · 0–12 min</small></div><div class="trace-track" aria-hidden="true"><span style="--at:0%;--length:27.9%"></span></div></li>
+    <li class="trace-child"><div><span>Read export route and run tests</span><small>Codex tool call within agent run · 2–7 min</small></div><div class="trace-track" aria-hidden="true"><span class="tools" style="--at:4.65%;--length:11.63%"></span></div></li>
+    <li><div><span>Wait for a runner</span><small>GitHub Actions queue · 12–13 min</small></div><div class="trace-track" aria-hidden="true"><span class="runner-wait" style="--at:27.9%;--length:2.33%"></span></div></li>
+    <li><div><span>Verify the pull request</span><small>GitHub Actions job · 13–22 min</small></div><div class="trace-track" aria-hidden="true"><span class="tests" style="--at:30.23%;--length:20.93%"></span></div></li>
+    <li><div><span>Verify the landed commit</span><small>GitHub Actions job · 22–34 min</small></div><div class="trace-track" aria-hidden="true"><span class="tests" style="--at:51.16%;--length:27.91%"></span></div></li>
+    <li><div><span>Publish installer <span class="trace-failed">Failed</span></span><small>Release publication log · HTTP 500</small><small>34 min–34 min 40 sec</small></div><div class="trace-track" aria-hidden="true"><span class="build" style="--at:79.07%;--length:1.55%"></span></div></li>
+    <li><div><span>Retry and publish installer</span><small>Release · 35–38 min</small></div><div class="trace-track" aria-hidden="true"><span class="build" style="--at:81.4%;--length:6.98%"></span></div></li>
+    <li><div><span>Verify download and launch</span><small>Customer access · 38–43 min</small></div><div class="trace-track" aria-hidden="true"><span class="tools" style="--at:88.37%;--length:11.63%"></span></div></li>
+   </ol>
+  </figure>
  </section>
 </main>
  <footer class="footer">
