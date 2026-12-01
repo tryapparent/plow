@@ -16,7 +16,7 @@ body{margin:0}
 .field .copy{max-width:min(87.2%,69rem);margin-inline-start:6.4%;padding-block:clamp(110px,14.25cqw,206px) clamp(100px,10cqw,160px)}
 .plow :is(h1,h2,h3){font-family:"Young Serif",Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.035em;text-wrap:balance}
 .plow h1{max-width:23ch;font-size:clamp(40px,6cqw,88px)}
-.field p{max-width:51ch;margin-top:clamp(20px,2.4vw,36px);font-size:clamp(17px,1.5cqw,22px);line-height:1.42;text-wrap:pretty}
+.field p{max-width:51ch;margin-top:clamp(20px,2.4vw,36px);font-size:clamp(17px,1.5cqw,22px);line-height:1.42;text-wrap:balance}
 .cta{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-top:clamp(12px,2.2cqw,26px);padding:7px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--meadow);color:var(--ink);font-family:var(--small);font-size:14px;text-decoration:none}
 .hero-actions{display:flex;flex-wrap:wrap;gap:12px}
 .hero-contact{background:var(--ink);color:var(--cream)}
@@ -62,6 +62,7 @@ body{margin:0}
 .tools{--bar:#a3b395}
 .footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:var(--earth);color:var(--cream)}
 .footer img{display:block;width:100%;height:100%;min-height:340px;object-fit:cover;object-position:25% center}
+.footer-copy p,.loop-repeat p{text-wrap:balance}
 .footer-copy{padding:clamp(38px,6.4vw,96px);align-self:center}
 .footer .cta{margin-top:24px}
 @media(max-width:850px){
