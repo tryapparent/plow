@@ -15,6 +15,7 @@ api "$origin/api/dashboards/uid/plow-runtime-breakdown" > "$job/plow-runtime-bre
 api "$origin/api/dashboards/uid/plow-pr-cycle-time" > "$job/plow-pr-cycle-time.json"
 jq -e --slurpfile cycle "$job/plow-pr-cycle-time.json" '
   .meta.provisioned and .dashboard.time == {from:"now-24h",to:"now"}
+  and (.dashboard.description | contains("Delivery critical path (panel 12)") and contains("POST /api/ds/query") and contains("datasource UID"))
   and .dashboard.timepicker.hidden == false
   and any(.dashboard.links[]; .title == "Plow health")
   and any(.dashboard.links[]; .title == "Runtime ranking")

@@ -1,4 +1,5 @@
 {
+  "description": "To query Plow as a Viewer, use the saved target from Delivery critical path (panel 12). Send it in queries to POST /api/ds/query with from and to as epoch-millisecond strings. The target supplies its datasource UID. Read coverage and trace lookup bounds in the result. Open Plow health for collector freshness.",
   "editable": false,
   "links": [
     {
