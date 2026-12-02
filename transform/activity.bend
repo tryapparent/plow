@@ -19,17 +19,22 @@ def key(+left: String,right: String) -> String:
 def receipt_kind(+kind: String) -> String:
   Bool.pick(String,String.eq(kind,"t3_scheduled_trigger"),"t3_human_input",kind)
 
-def signature(item: S.Evidence, +ci_attempt: Bool) -> String:
+def signature(item: S.Evidence, +ci_attempt: Bool, watch_missing_status: Bool) -> String:
   match item:
     case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,_,revision,a,b,c,repo,attempt,sha,job,_,_}:
       +evidence = Bool.pick(String,ci_attempt,"",id)
       +claim = Bool.pick(String,ci_attempt,"",group)
-      String.concat([key(source,receipt_kind(kind)),key(evidence,thread),key(run,session),key(claim,status),key(Nat.show(stamp),Nat.show(revision)),
+      +outcome = Bool.pick(String,watch_missing_status,"",status)
+      String.concat([key(source,receipt_kind(kind)),key(evidence,thread),key(run,session),key(claim,outcome),key(Nat.show(stamp),Nat.show(revision)),
         key(Nat.show(a),Nat.show(b)),key(Nat.show(c),repo),key(attempt,sha),job])
 
 def pr_claim(row: S.Evidence) -> String:
   match row:
     case S.Evidence{_,_,_,_,_,_,value,_,_,_,_,_,_,_,_,_,_,_,_,_}: value
+
+def status_claim(row: S.Evidence) -> String:
+  match row:
+    case S.Evidence{_,_,_,_,_,_,_,status,_,_,_,_,_,_,_,_,_,_,_,_}: status
 
 def one_missing(a: String, b: String) -> Bool:
   match a b:
@@ -37,9 +42,10 @@ def one_missing(a: String, b: String) -> Bool:
     case +present "": W.named(present)
     case _ _: False{}
 
-def same_revision(+previous: S.Evidence, +record: S.Evidence, ci_attempt: Bool) -> Bool:
+def same_revision(+previous: S.Evidence, +record: S.Evidence, ci_attempt: Bool, ci_watch: Bool) -> Bool:
   +sparse = Bool.and(ci_attempt,one_missing(pr_claim(previous),pr_claim(record)))
-  String.eq(signature(previous,sparse),signature(record,sparse))
+  +watch_sparse = Bool.and(ci_watch,one_missing(status_claim(previous),status_claim(record)))
+  String.eq(signature(previous,sparse,watch_sparse),signature(record,sparse,watch_sparse))
 
 def ownership_key(row: S.Evidence) -> String:
   match row:
@@ -77,11 +83,12 @@ def with_input(row: S.Evidence, input: P.TextClaim, match_claim: P.TextClaim) ->
         P.text_value(input),S.ToolEvidence{P.fingerprint_value(match_claim),syntax}}
 
 def merge_revision(same: Bool, +previous: S.Evidence, +input: P.TextClaim, +match_claim: P.TextClaim,
-    +record: S.Evidence, revision: Nat, +kind: String, +ci_attempt: Bool) -> Receipt:
+    +record: S.Evidence, revision: Nat, +kind: String, +ci_attempt: Bool, ci_watch: Bool) -> Receipt:
   match same:
     case True{}:
       +richer = Bool.or(Bool.and(ci_attempt,W.named(pr_claim(record))),
-        Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")))
+        Bool.or(Bool.and(ci_watch,W.named(status_claim(record))),
+          Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger"))))
       Current{Bool.pick(S.Evidence,richer,record,previous),
         P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))}
     case False{}:
@@ -94,7 +101,8 @@ def resolve_current(newer: Bool, older: Bool, +previous: S.Evidence, input: P.Te
     case False{} True{}: Current{previous,input,match_claim}
     case False{} False{}:
       +ci_attempt = String.eq(kind,"github_actions_attempt")
-      merge_revision(same_revision(previous,record,ci_attempt),previous,input,match_claim,record,revision,kind,ci_attempt)
+      +ci_watch = String.eq(kind,"t3_pr_watch_result")
+      merge_revision(same_revision(previous,record,ci_attempt,ci_watch),previous,input,match_claim,record,revision,kind,ci_attempt,ci_watch)
 
 def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) -> Receipt:
   match prior:
