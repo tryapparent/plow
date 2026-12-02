@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "ci-verifier-trend",
+      "name": "Daily Platform verifier execution",
+      "entryPoint": "Submit seven UTC days of retained verifier receipts to Transform.",
+      "expectedResult": "The daily median measures successful first-attempt verifier steps. Newer revisions replace older observations. Reruns, skipped jobs, conflicting receipts and unavailable clocks are counted separately.",
+      "verification": "dashboard/enablement/verification.json#ci-verifier-history"
+    },
+    {
       "id": "run-timeline",
       "name": "Grouped two-hour run timeline",
       "entryPoint": "Publish a critical-path summary with recent usage and action evidence.",
