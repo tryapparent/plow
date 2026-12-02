@@ -19,7 +19,7 @@
       "id": "ci-investigation-coverage",
       "name": "CI investigation coverage",
       "entryPoint": "Find CI investigation coverage in the Drill-downs folder. Query its saved panel 1 target A as a Viewer or through Grafana MCP.",
-      "expectedResult": "Read the latest 24-hour UTC publication and compare retained request coverage with exact tryapparent/plow matches. See unknown Plow denominators, priced matches, nullable observed estimates, and independent CI, usage and target coverage. A complete window can have zero matches.",
+      "expectedResult": "Read the latest 24-hour UTC publication. Compare observed usage, its priced subset, exact actions, known targets, matches and priced matches across the retained population. Exact tryapparent/plow matches have unknown preceding denominators. Read the reasons for excluded receipts, ambiguous IDs outside the counted population, nullable API cost, and CI, usage and target coverage. A complete window can have zero matches.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

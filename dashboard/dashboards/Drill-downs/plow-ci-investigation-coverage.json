@@ -45,7 +45,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Exact Plow counts matches to tryapparent/plow. Exact-action and known-target counts cover all retained requests. Unknown targets have no repository assignment. Unpriced requests can match. Complete collection can still yield zero matches."
+        "content": "Retained counts span all repositories, including unassigned receipts. Exact Plow covers verified matches to tryapparent/plow. Pricing covers a subset of observed receipts. Unpriced receipts can match."
       }
     },
     {
@@ -56,7 +56,7 @@
         "x": 0,
         "y": 2,
         "w": 24,
-        "h": 17
+        "h": 25
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -68,7 +68,32 @@
       },
       "fieldConfig": {
         "defaults": {},
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 240
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Retained population"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 240
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
@@ -79,9 +104,10 @@
           },
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH current AS (\n  SELECT *\n  FROM plow_read.spend_investigation_coverage\n  WHERE cutoff_ms - window_start_ms = 86400000\n)\nSELECT metric.label AS \"Evidence\", metric.retained AS \"Retained population\", metric.plow AS \"Exact Plow\"\nFROM (VALUES (1)) AS anchor(id)\nLEFT JOIN current ON true\nCROSS JOIN LATERAL (VALUES\n  (1, 'Match status',\n    CASE WHEN cutoff_ms IS NULL THEN 'No 24-hour publication'\n         WHEN matched_requests IS NULL THEN 'Coverage unavailable'\n         WHEN matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END,\n    CASE WHEN plow_matched_requests IS NULL THEN 'Unknown'\n         WHEN plow_matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END),\n  (2, 'Exact-action requests', coalesce(exact_action_requests::text, 'Unknown'), 'Unknown'),\n  (3, 'Requests with known CI target', coalesce(known_run_target_requests::text, 'Unknown'), 'Unknown'),\n  (4, 'Matched requests', coalesce(matched_requests::text, 'Unknown'), coalesce(plow_matched_requests::text, 'Unknown')),\n  (5, 'Priced matches', coalesce(priced_match_requests::text, 'Unknown'), coalesce(plow_priced_match_requests::text, 'Unknown')),\n  (6, 'Estimated API cost (USD)',\n    coalesce(trim_scale(estimated_usd_nano::numeric / 1000000000)::text, 'Unknown'),\n    coalesce(trim_scale(plow_estimated_usd_nano::numeric / 1000000000)::text, 'Unknown')),\n  (7, 'Window start (UTC)', to_char(to_timestamp(window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (8, 'Source cutoff (UTC)', to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (9, 'Published (UTC)', to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (10, 'CI collection', CASE ci_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (11, 'Usage collection', CASE spend_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (12, 'Target evidence', CASE target_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (13, 'Attribution revision', attribution_revision, NULL),\n  (14, 'Pricing revision', pricing_revision, NULL)\n) AS metric(position, label, retained, plow)\nORDER BY metric.position"
+          "rawSql": "WITH current AS (\n  SELECT *\n  FROM plow_read.spend_investigation_coverage\n  WHERE cutoff_ms - window_start_ms = 86400000\n)\nSELECT metric.label AS \"Evidence\", metric.retained AS \"Retained population\", metric.plow AS \"Exact Plow\"\nFROM (VALUES (1)) AS anchor(id)\nLEFT JOIN current ON true\nCROSS JOIN LATERAL (VALUES\n  (1, 'Match status',\n    CASE WHEN cutoff_ms IS NULL THEN 'No 24-hour publication'\n         WHEN matched_requests IS NULL THEN 'Coverage unavailable'\n         WHEN matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END,\n    CASE WHEN plow_matched_requests IS NULL THEN 'Unknown'\n         WHEN plow_matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END),\n  (2, 'Source cutoff (UTC)', to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (3, 'Observed usage receipts', coalesce(observed_receipts::text, 'Unknown'), 'Unknown'),\n  (4, 'Priced usage receipts', coalesce(priced_receipts::text, 'Unknown'), 'Unknown'),\n  (5, 'Exact-action requests', coalesce(exact_action_requests::text, 'Unknown'), 'Unknown'),\n  (6, 'Requests with known CI target', coalesce(known_run_target_requests::text, 'Unknown'), 'Unknown'),\n  (7, 'Matched requests', coalesce(matched_requests::text, 'Unknown'), coalesce(plow_matched_requests::text, 'Unknown')),\n  (8, 'Priced matches', coalesce(priced_match_requests::text, 'Unknown'), coalesce(plow_priced_match_requests::text, 'Unknown')),\n  (9, 'Estimated API cost (USD)',\n    coalesce(trim_scale(estimated_usd_nano::numeric / 1000000000)::text, 'Unknown'),\n    coalesce(trim_scale(plow_estimated_usd_nano::numeric / 1000000000)::text, 'Unknown')),\n  (10, 'Receipt exclusions', CASE\n    WHEN match_exclusions IS NULL THEN 'Unknown'\n    WHEN match_exclusions = '{}'::jsonb THEN 'None observed'\n    ELSE 'By reason below' END, NULL),\n  (11, 'Usage gap', match_exclusions->>'no_reconciled_request', NULL),\n  (12, 'No exact action', match_exclusions->>'no_exact_action', NULL),\n  (13, 'No literal CI target', match_exclusions->>'unknown_literal_target', NULL),\n  (14, 'CI run unavailable', match_exclusions->>'unknown_ci_run', NULL),\n  (15, 'CI completion unavailable', match_exclusions->>'unknown_ci_clock', NULL),\n  (16, 'Conflicting CI attempts', match_exclusions->>'ambiguous_attempt', NULL),\n  (17, 'Conflicting CI run identity', match_exclusions->>'ambiguous_run', NULL),\n  (18, 'Conflicting CI clocks', match_exclusions->>'ambiguous_ci_clock', NULL),\n  (19, 'Outside verified recovery', match_exclusions->>'outside_recovery', NULL),\n  (20, 'Requested attempt unverified', match_exclusions->>'unverified_attempt', NULL),\n  (21, 'Ambiguous receipt IDs', coalesce(ambiguous_receipt_ids::text, 'Unknown'), NULL),\n  (25, 'Window start (UTC)', to_char(to_timestamp(window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (26, 'Published (UTC)', to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (27, 'CI collection', CASE ci_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (28, 'Usage collection', CASE spend_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (29, 'Usage publication', CASE usage_publication_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (30, 'Unresolved usage receipts', coalesce(unresolved_receipts::text, 'Unknown'), NULL),\n  (31, 'Target evidence', CASE target_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (32, 'Attribution revision', attribution_revision, NULL),\n  (33, 'Pricing revision', pricing_revision, NULL)\n) AS metric(position, label, retained, plow)\nWHERE metric.position NOT BETWEEN 11 AND 20 OR metric.retained IS NOT NULL\nORDER BY metric.position"
         }
-      ]
+      ],
+      "description": "Each excluded observed receipt contributes one reason. Ambiguous receipt IDs are excluded before the receipt counts."
     }
   ]
 }
