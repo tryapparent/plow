@@ -5,8 +5,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +36,43 @@ type threadTrace struct {
 	Partial, CIPartial  bool
 	WindowStart, Cutoff int64
 	RunKey              string
+}
+
+var codexReceiptID = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,256}$`)
+
+func codexReceiptQuery(span threadSpan) string {
+	key, ok := strings.CutPrefix(span.ID, "codex:")
+	if !ok {
+		return ""
+	}
+	size, identity, ok := strings.Cut(key, ":")
+	length, err := strconv.Atoi(size)
+	if !ok || err != nil || length <= 0 || length >= len(identity) {
+		return ""
+	}
+	session, call := identity[:length], identity[length:]
+	if call != span.EvidenceID || !codexReceiptID.MatchString(session) || !codexReceiptID.MatchString(call) {
+		return ""
+	}
+	expr := fmt.Sprintf(`{plow_source="codex_history"}
+| json receipt_session="sessionId", receipt_call="callId", receipt_kind="kind", receipt_event="eventId"
+| receipt_session=%q and receipt_call=%q
+| receipt_kind=~"function_call|function_call_output"
+| line_format %q
+| keep plow_source, receipt_kind`, session, call,
+		`{{ if eq .receipt_kind "function_call" }}Request{{ else }}Result{{ end }} · {{ .receipt_event }}`)
+	payload, err := json.Marshal(map[string]any{
+		"from": strconv.FormatInt(span.Start, 10),
+		"to":   strconv.FormatInt(span.End+1, 10),
+		"queries": []map[string]any{{
+			"refId": "A", "expr": expr, "queryType": "range", "maxLines": 20,
+			"datasource": map[string]string{"type": "loki", "uid": "plow-source-evidence"},
+		}},
+	})
+	if err != nil {
+		return ""
+	}
+	return string(payload)
 }
 
 func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange, thread, run string) backend.DataResponse {
@@ -161,6 +201,12 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		}
 		if row.ActivityClassification != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.activity.classification", row.ActivityClassification))
+		}
+		if row.Source == "codex_history" && row.ActivityClassification == "process_wait" {
+			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.basis", "Codex request to result. Process runtime is unknown."))
+			if query := codexReceiptQuery(row); query != "" {
+				span.Attributes = append(span.Attributes, traceAttribute("plow.evidence.query", query))
+			}
 		}
 		if row.Classification != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.command.classification", row.Classification))
