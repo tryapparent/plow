@@ -14,11 +14,14 @@ def elapsed(start: Maybe<&2,Nat>, finish: Maybe<&2,Nat>) -> Maybe<&2,Nat>:
       Bool.pick(Maybe<&2,Nat>,Bool.and(Nat.is_gt(a,0n),Nat.is_le(a,b)),Some{Nat.sub(b,a)},None{})
     case _ _: None{}
 
-def clock(+row: W.Value, key: String, cutoff: Nat) -> Maybe<&2,Nat>:
-  match W.clock(row,key):
+def bounded_clock(value: Maybe<&2,Nat>, cutoff: Nat) -> Maybe<&2,Nat>:
+  match value:
     case Some{+at}:
       Bool.pick(Maybe<&2,Nat>,Bool.and(Nat.is_gt(at,0n),Nat.is_le(at,cutoff)),Some{at},None{})
     case _: None{}
+
+def clock(row: W.Value, key: String, cutoff: Nat) -> Maybe<&2,Nat>:
+  bounded_clock(W.clock(row,key),cutoff)
 
 def steps(items: List<&2,W.Field>, +cutoff: Nat) -> List<&2,Step>:
   match items:
