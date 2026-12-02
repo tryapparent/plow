@@ -184,7 +184,7 @@ function waitInput(name: string, values: Fields | undefined, nested: NestedCall 
   if (/^.*\/t3-build [^\r\n]* -- bash "\$proof\/(?:dashboard-)?verify\.sh"(?= |$)/m.test(command)) {
     return "command|dashboard/enablement/verify.sh";
   }
-  return "command";
+  return "";
 }
 
 function codexToolInput(payload: Fields, match: (command?: string) => string,
