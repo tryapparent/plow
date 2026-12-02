@@ -97,6 +97,7 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
           eventId: record.eventId ?? null, run: {id: object(record.run ?? {}, "run").id ?? null},
           kind: record.kind ?? null, sessionId: record.sessionId ?? null, callId: record.callId ?? null,
           jobName: record.jobName ?? null, stepName: record.stepName ?? null,
+          ...(record.kind === "operation" ? { startedMs: record.startedMs, completedMs: record.completedMs } : {}),
         }}) };
       });
       return policy.time_accept(state, rows, codex, ...coverage, bendList(source));
