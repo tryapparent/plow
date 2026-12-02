@@ -225,6 +225,7 @@ export async function captureCodex(lane: string, once: boolean) {
     let scanned = 0;
     let reason = "";
     let status = "retrying";
+    let continuingRecentReplay = false;
     try {
       const { items, compressed } = codexInventory(roots.split(":").filter(Boolean));
       const replayAfter = Date.now() - projectionReplayAgeMs;
@@ -244,7 +245,9 @@ export async function captureCodex(lane: string, once: boolean) {
       const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })), lane === "backfill" ? replay : undefined);
       for (const file of queue.slice(0, 8)) {
         try {
-          const result = await codexFile(file, state.paths[file], replay.has(file), project, events, details);
+          const previous = state.paths[file];
+          const reproject = replay.has(file);
+          const result = await codexFile(file, previous, reproject, project, events, details);
           publish(join(spool, "codex"), scope + "-" + lane, result.lines, 1024);
           state.paths[file] = { ...result.mark, projectionRevision: calls ? projectionRevision : undefined };
           delete retries[file];
@@ -253,6 +256,8 @@ export async function captureCodex(lane: string, once: boolean) {
           state.count += result.lines.length;
           scanned += Number(result.done);
           checkpoint(statePath, state);
+          continuingRecentReplay ||= lane === "backfill" && policy.continues_recent_replay(
+            result.done, reproject ? 0 : previous?.offset ?? 0, result.mark.offset, result.mark.updated, replayAfter);
         } catch (error) {
           retries[file] = Date.now();
           reason = error instanceof Error && ["record_limit", "incomplete_projection"].includes(error.message)
@@ -272,7 +277,7 @@ export async function captureCodex(lane: string, once: boolean) {
       policy.coverage(scope, "codex_coverage", lane, status, String(observed), state.oldest ? String(state.oldest) : "", state.last ? String(state.last) : ""),
     ], 1024);
     if (once && reason) process.exitCode = 1;
-    if (!once) await wait(30_000);
+    if (!once) await wait(continuingRecentReplay && !reason ? 2_000 : 30_000);
   } while (!once);
 }
 

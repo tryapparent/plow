@@ -136,3 +136,51 @@ for (const callId of ["fixture-dead-branch", "fixture-dynamic-patch"]) {
 assert.doesNotMatch(JSON.stringify(action.record), /PRIVATE_FIXTURE/);
 console.log("Packaged Codex usage and its action reached Loki with source clocks, turn IDs and counters");
 JS
+node --input-type=module - "$PLOW_CODEX_SESSIONS" <<'JS'
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const root = process.argv[2];
+const source = readFileSync(join(root, "rollout-usage.jsonl"), "utf8").trimEnd().split("\n").map(line => JSON.parse(line));
+const [metadata, turn] = source;
+metadata.payload.id = "fixture-multi-chunk";
+const usage = source.find(row => row.payload.type === "token_count");
+usage.timestamp = "2025-06-03T12:00:20.000Z";
+const filler = JSON.stringify({ timestamp: "2025-06-03T12:00:19.000Z", type: "event_msg",
+  payload: { type: "fixture_padding", text: "x".repeat(60 * 1024) } }) + "\n";
+writeFileSync(join(root, "rollout-multi-chunk.jsonl"),
+  [metadata, turn].map(row => JSON.stringify(row) + "\n").join("") + filler.repeat(160) + JSON.stringify(usage) + "\n");
+JS
+compose up -d --no-deps --no-build codex-backfill
+deadline=$((SECONDS + 18))
+completed=false
+while (( SECONDS < deadline )); do
+  if compose exec -T codex-backfill node --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    const state = JSON.parse(readFileSync("/state/codex-fixture-packaged-backfill.json", "utf8"));
+    const mark = state.paths["/input/sessions/rollout-multi-chunk.jsonl"];
+    process.exitCode = mark?.done && mark.offset > 8 * 1024 * 1024 ? 0 : 1;
+  ' < /dev/null; then
+    completed=true
+    break
+  fi
+  sleep 1
+done
+[[ $completed == true ]]
+PLOW_LOKI_ORIGIN="http://$loki" node --input-type=module <<'JS'
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { readCodexUsage } from "./extract/loki.ts";
+const endpoint = { origin: process.env.PLOW_LOKI_ORIGIN, tenant: "plow-fixture" };
+const stamp = BigInt(Date.parse("2025-06-03T12:00:20.000Z")) * 1_000_000n;
+const window = { startNs: String(stamp), endNs: String(stamp + 1n) };
+let capture;
+for (let attempt = 0; attempt < 30; attempt++) {
+  capture = await readCodexUsage(window, endpoint);
+  if (capture.evidence.length > 0) break;
+  await delay(500);
+}
+assert.equal(capture.partial, false);
+assert.equal(capture.evidence.length, 1);
+assert.equal(capture.evidence[0].record.sessionId, "fixture-multi-chunk");
+console.log("Packaged Codex backfill resumed a recent multi-chunk rollout before the idle poll interval");
+JS

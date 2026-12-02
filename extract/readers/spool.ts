@@ -16,6 +16,7 @@ export type Capture = {
   poll_priority(updated: number, retry: number, now: number): number;
   inventory(items: WireList<Target>): WireList<{ id: string }>;
   backfill_inventory(items: WireList<Target>): WireList<{ id: string }>;
+  continues_recent_replay(done: boolean, prior: number, next: number, updated: number, recentAfter: number): boolean;
 };
 
 export async function capturePolicy(scratch: string) {
