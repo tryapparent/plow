@@ -6,6 +6,8 @@ Open **Runtime ranking** in Grafana. The first table shows up to three categorie
 
 The overview reads all three panels from one PostgreSQL query. Grafana reuses the result for the window and coverage panels. The invocation and source routes carry the original snapshot ID. SQL reads the published views, orders the rows for display and formats clocks. Transform owns ranking, thread attribution, and evidence coverage.
 
+The raw ranking frame also returns **Snapshot**, **Ranking state**, **Runtime by source**, and **Next diagnostic**. Read the **Top 3 by measured runtime** target through Grafana MCP. **Runtime by source** is a JSON array with timed and untimed invocation counts from the returned snapshot only. A null **Rank** carries the diagnostic for a missing publication, no published invocation rows, no timed invocations, or timed invocations with no published rank. Follow the diagnostic in the same frame and use **Plow health** to check the affected source or publication. The requested dashboard range does not change the prepared ranking window.
+
 ## Time and Tokens
 
 Open the **plow** dashboard at UID `plow-time-tokens`. The model-call

@@ -127,7 +127,10 @@ query ranking ranked | jq -e '
   .Rank == [1,2,3] and .Runtime == [54000,26000,8000] and .Executions == [2,1,1]
   and .["Affected / active threads"] == ["2 / 10","1 / 10","1 / 10"]
   and .Freshness == ["Stale cutoff","Stale cutoff","Stale cutoff"]
-  and .Coverage == ["Partial","Partial","Partial"] and .["Unknown runtime"] == [1,1,1]' > /dev/null
+  and .Coverage == ["Partial","Partial","Partial"] and .["Unknown runtime"] == [1,1,1]
+  and (.Snapshot | unique) == ["41"] and (.["Ranking state"] | unique) == ["Ranked"]
+  and (.["Runtime by source"] | map(fromjson) | unique) == [[{source:"codex_history",timed:5,untimed:1}]]
+  and (.["Next diagnostic"] | unique) == [null]' > /dev/null
 verify_mcp ranking ranked
 query invocations selected | jq -e '.Session == ["fixture-session-A","fixture-session-B","fixture-session-A"]
   and .Runtime == [48000,6000,null]' > /dev/null
@@ -135,8 +138,21 @@ verify_mcp invocations selected
 
 sql -c "INSERT INTO plow_read.snapshots VALUES
  (42,1,0,(extract(epoch FROM now()) * 1000)::bigint,now(),'{\"partial\":false}',0)" > /dev/null
-query ranking empty | jq -e '._selection == [null] and .Rank == [null] and .Freshness == ["Current cutoff"]' > /dev/null
+query ranking empty | jq -e '._selection == [null] and .Rank == [null] and .Freshness == ["Current cutoff"]
+  and .Snapshot == ["42"] and .["Runtime by source"] == ["[]"] and .["Ranking state"] == ["No invocation rows published"]
+  and (.["Next diagnostic"][0] | contains("source volume"))' > /dev/null
 verify_mcp ranking empty
+sql -c "INSERT INTO plow_read.invocations (snapshot_id,source,session_id,invocation_id,evidence)
+  VALUES (42,'github_history','fixture-untimed-session','fixture-untimed','{}')" > /dev/null
+query ranking untimed | jq -e '.Snapshot == ["42"] and .Rank == [null] and .["Ranking state"] == ["No measured runtime"]
+  and (.["Runtime by source"][0] | fromjson) == [{source:"github_history",timed:0,untimed:1}]
+  and (.["Next diagnostic"][0] | contains("collector reports in Plow health"))' > /dev/null
+verify_mcp ranking untimed
+sql -c "UPDATE plow_read.invocations SET duration_ms = 1000 WHERE snapshot_id = 42" > /dev/null
+query ranking unranked | jq -e '.Rank == [null] and .["Ranking state"] == ["No ranked categories"]
+  and (.["Runtime by source"][0] | fromjson) == [{source:"github_history",timed:1,untimed:0}]
+  and (.["Next diagnostic"][0] | contains("classification coverage"))' > /dev/null
+sql -c 'DELETE FROM plow_read.invocations WHERE snapshot_id = 42' > /dev/null
 query source pinned | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
 verify_mcp source pinned
