@@ -128,7 +128,7 @@ func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange
 		coverage += " Partial source coverage."
 	}
 	if report.Unknown != 0 {
-		coverage += " Records with unknown timing in the publication: " + strconv.Itoa(report.Unknown) + "."
+		coverage += " Records with unknown timing across this published thread: " + strconv.Itoa(report.Unknown) + "."
 	}
 	return backend.DataResponse{Frames: data.Frames{data.NewFrame("Thread trace",
 		data.NewField("Trace ID", nil, []string{id}),
