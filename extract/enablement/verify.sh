@@ -63,7 +63,7 @@ compose up --no-deps -d loki alloy
 [[ $(compose ps -q loki alloy) == "$before" ]]
 loki=$(compose port loki 3100)
 [[ "$loki" == 127.0.0.1:* ]]
-PLOW_LOKI_ORIGIN="http://$loki" node --test extract/loki.test.ts extract/harness/import.integration.ts
+PLOW_LOKI_ORIGIN="http://$loki" node --test extract/loki.test.ts extract/enablement/loki-density.integration.ts extract/harness/import.integration.ts
 compose build codex-backfill
 compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
 [[ -n $(find "$PLOW_LGTM_WORKDIR/spool/codex" -name 'fixture-packaged-backfill-v2-*.jsonl' -print -quit) ]]
