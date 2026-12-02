@@ -108,6 +108,7 @@ verifier_query plow-ci-verifier-clock verifier-exact 2 3
 verifier_frames verifier-exact 2 | jq -e --slurpfile ref "$job/ci-verifier-pin.json" '
   .["CI run"] == ["101"] and .Job == ["10101"] and ( .Step == [5] or .Step == ["5"] )
   and .["Head SHA"] == ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
+  and (.["Receipt path"][0] | endswith("&hour=" + $ref[0].labels.plow_hour))
   and .["Loki nanoseconds"] == [$ref[0].timestampNs] and .["Receipt SHA-256"] == [$ref[0].lineSha256]
 ' > /dev/null
 verifier_frames verifier-exact 3 | jq -e '

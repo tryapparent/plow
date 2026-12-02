@@ -103,7 +103,7 @@ const lines = readdirSync(directory).filter(name => name.endsWith(".jsonl"))
 const receipts = lines.flatMap(line => {
   const record = JSON.parse(line);
   if (record.kind !== "github_actions_platform_verifier") return [];
-  const labels = { plow_source:"github_history", plow_hour:time(record.runCreatedMs).slice(0,13) };
+  const labels = { plow_source:"github_history", plow_hour:String(Math.floor(record.runCreatedMs / hour)) };
   const timestampNs = String(BigInt(record.runCreatedMs) * 1000000n);
   const lineSha256 = createHash("sha256").update(line).digest("hex");
   return [{record, reference:{version:1,labels,timestampNs,lineSha256}, line}];
