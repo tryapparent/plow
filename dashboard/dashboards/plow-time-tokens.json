@@ -800,6 +800,15 @@
       "id": 45,
       "type": "table",
       "title": "Spend opportunities · 24h",
+      "links": [
+        {
+          "title": "CI investigation coverage",
+          "url": "d/plow-ci-investigation-coverage/ci-investigation-coverage",
+          "keepTime": false,
+          "includeVars": false,
+          "targetBlank": false
+        }
+      ],
       "description": "Repeated same-commit CI recoveries, ordered by estimated spend on linked Codex requests, then by recovered runs. Estimates describe observed API usage. Savings are unknown. Partial estimates omit unpriced requests or runs without priced matches. Open receipts for the attempts and linked requests.",
       "gridPos": {
         "h": 10,
