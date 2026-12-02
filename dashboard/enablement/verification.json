@@ -63,7 +63,7 @@
     {
       "name": "Grafana MCP query parity",
       "command": "bash dashboard/enablement/verify.sh --mcp-probe QUERY DIRECT_RESULT MCP_RESULT COMPARISON [COMPOSE_ARGS...]",
-      "evidence": "The provisioned Viewer query returns the same data frames through Grafana MCP and the direct API. Writes and privileged reads are denied. Discover Plow overview through Viewer dashboard search and check its description names the saved Delivery critical path query and POST endpoint. Submit the provisioned target with its datasource UID.",
+      "evidence": "The provisioned Viewer query returns the same data frames through Grafana MCP and the direct API. Writes and privileged reads are denied. Discover Plow overview through Viewer dashboard search and check its description names the saved Delivery critical path query and POST endpoint. Submit the provisioned target with its datasource UID. Run verify.sh --mcp-status with the same Compose project and Viewer inputs. Expect JSON with status connected, dashboardUid plow-overview, and provisioned true.",
       "requires": [
         "Node 22.18 or newer",
         "Stack candidate with the Grafana MCP Compose service"

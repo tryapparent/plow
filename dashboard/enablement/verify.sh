@@ -1,10 +1,16 @@
 set -euo pipefail
 
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
-if [[ ${1:-} == --mcp-probe ]]; then
-  shift
-  exec node dashboard/enablement/grafana-mcp.ts "$@"
-fi
+case ${1:-} in
+  --mcp-probe)
+    shift
+    exec node dashboard/enablement/grafana-mcp.ts "$@"
+    ;;
+  --mcp-status)
+    shift
+    exec node dashboard/enablement/grafana-mcp.ts --status "$@"
+    ;;
+esac
 python3 platform/enablement/verification/dashboard-recovery.py
 root=$PWD
 job=$(mktemp -d /tmp/apparent-dev-plow-runtime-XXXXXX)
@@ -164,6 +170,8 @@ query source reapplied | jq -e '[.Field,.Value] | transpose | any(.[0] == "Sourc
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
 
 source dashboard/enablement/overview-proof.sh
+PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp bash dashboard/enablement/verify.sh --mcp-status -p "$project" -f "$job/compose.yaml" |
+  jq -e '. == {status:"connected",dashboardUid:"plow-overview",provisioned:true}' > /dev/null
 PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID=plow-overview \
   node dashboard/enablement/grafana-mcp.ts "$job/overview-critical-path-wide-request.json" \
   "$job/overview-critical-path-wide.json" "$job/overview-critical-path-wide-mcp.json" \
