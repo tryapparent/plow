@@ -54,8 +54,10 @@ export function projectRollout(policy: Projection, raw: string) {
   return output;
 }
 
-const projectionRevision = 1;
+const patchProjectionRevision = 1;
+const projectionRevision = 2;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
+const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
 type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean;
   usage?: UsageContext; projectionRevision?: number; replayedThrough?: number };
@@ -128,7 +130,7 @@ async function extendArchive(path: string, prior: ReturnType<typeof fstatSync>, 
 }
 
 async function codexFile(path: string, previous: Mark | undefined, reproject: boolean, project: Projection, policy: CodexPolicy,
-    details: (payload: Record<string, unknown>) => ToolDetails) {
+    details: (payload: Record<string, unknown>) => ToolDetails, turnReplayAfter: number) {
   const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   let closeFile = true;
   try {
@@ -184,7 +186,9 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
       }
       if (envelope.type === "response_item") {
         const tool = details(payload);
-        if (!previouslyRead || tool.nested === "apply_patch") {
+        const observedActionTurn = usage.turn !== "" && Number(t) >= turnReplayAfter &&
+          (payload.type === "function_call" || payload.type === "custom_tool_call");
+        if (!previouslyRead || tool.nested === "apply_patch" || observedActionTurn) {
           const event = policy.codex(string(payload.type), session, string(payload.call_id), t, usage.turn, tool);
           if (event) lines.push(event);
         }
@@ -228,12 +232,16 @@ export async function captureCodex(lane: string, once: boolean) {
     let continuingRecentReplay = false;
     try {
       const { items, compressed } = codexInventory(roots.split(":").filter(Boolean));
-      const replayAfter = Date.now() - projectionReplayAgeMs;
+      const now = Date.now();
+      const replayAfter = now - projectionReplayAgeMs;
+      const turnReplayAfter = now - actionTurnReplayAgeMs;
       const current = items.filter(item => lane === "backfill" || item.updated >= state.started || state.paths[item.id]);
       const replay = new Set(current.filter(({ id, updated }) => {
         const mark = state.paths[id];
-        return calls && lane === "backfill" && updated >= replayAfter &&
-          mark !== undefined && (mark.projectionRevision ?? 0) < projectionRevision;
+        const version = mark?.projectionRevision ?? 0;
+        return calls && lane === "backfill" && mark !== undefined &&
+          ((version < patchProjectionRevision && updated >= replayAfter) ||
+            (version < projectionRevision && updated >= turnReplayAfter));
       }).map(({ id }) => id));
       eligible = compressed ? null : current.length;
       const pending = current.filter(item => {
@@ -247,7 +255,7 @@ export async function captureCodex(lane: string, once: boolean) {
         try {
           const previous = state.paths[file];
           const reproject = replay.has(file);
-          const result = await codexFile(file, previous, reproject, project, events, details);
+          const result = await codexFile(file, previous, reproject, project, events, details, turnReplayAfter);
           publish(join(spool, "codex"), scope + "-" + lane, result.lines, 1024);
           state.paths[file] = { ...result.mark, projectionRevision: calls ? projectionRevision : undefined };
           delete retries[file];

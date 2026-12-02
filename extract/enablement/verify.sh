@@ -27,6 +27,19 @@ const call = {
 const beforeUsage = rollout.findIndex(line => JSON.parse(line).payload.type === "token_count");
 if (beforeUsage < 0) throw Error("Missing fixture usage");
 rollout.splice(beforeUsage, 0, JSON.stringify(call));
+const recentAt = new Date(Date.now() - 3_600_000).toISOString();
+const recent = (type, payload) => JSON.stringify({ timestamp: recentAt, type, payload });
+const recentCall = (call_id) => recent("response_item", {
+  type: "function_call", name: "functions.exec_command", call_id, arguments: JSON.stringify({ cmd: "git status" }),
+});
+rollout.push(
+  recent("session_meta", { id: "fixture-replay-turn" }),
+  recent("turn_context", { turn_id: "fixture-retained-turn" }),
+  recentCall("fixture-replayed-call"),
+  recent("response_item", { type: "function_call_output", call_id: "fixture-replayed-call", output: "synthetic" }),
+  recent("session_meta", { id: "fixture-replay-no-turn" }),
+  recentCall("fixture-no-turn-call"),
+);
 writeFileSync(file, rollout.join("\n") + "\n");
 JS
 mkdir "$PLOW_T3_PROVIDER_LOGS"
@@ -84,7 +97,8 @@ projection_receipt() {
     import { readFileSync } from "node:fs";
     const state = JSON.parse(readFileSync("/state/codex-fixture-packaged-backfill.json", "utf8"));
     const mark = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"))[1];
-    if (!mark.done || !mark.projectionRevision || state.count !== 1) throw Error("Expected one enriched retained action");
+    if (!mark.done || !mark.projectionRevision || state.count !== 2)
+      throw Error("Expected the retained patch and the recent action with an observed turn");
     const olderScanned = Object.keys(state.paths).filter(path => path.includes("/rollout-pending-")).length;
     if (olderScanned < 7) throw Error("Expected ordinary archive work to continue alongside the replay");
     console.log(JSON.stringify({ revision: mark.projectionRevision, records: state.count }));
