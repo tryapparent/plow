@@ -67,10 +67,7 @@ try {
     const admin = decode(await api({ endpoint: "/api/admin/settings" }));
     assert.equal(admin.status, 403);
     assert.equal(admin.data, "");
-    const result = await api({ endpoint: "/api/ds/query", method: "POST", body: readFileSync(queryFile, "utf8") });
-    assert.ok(!result.isError, JSON.stringify(result));
-    const response = decode(result);
-    assert.equal(response.status, 200);
+    const query = { endpoint: "/api/ds/query", method: "POST", body: readFileSync(queryFile, "utf8") };
     const expected = JSON.parse(readFileSync(directFile, "utf8"));
     function stableFrames(result: typeof expected) {
       if (comparison !== "--ignore-query-stats") return result;
@@ -82,7 +79,21 @@ try {
       }
       return stable;
     }
-    assert.deepEqual(stableFrames(response.data), stableFrames(expected));
+    const readQuery = async () => {
+      const result = await api(query);
+      assert.ok(!result.isError, JSON.stringify(result));
+      const response = decode(result);
+      assert.equal(response.status, 200);
+      assert.deepEqual(stableFrames(response.data), stableFrames(expected));
+      return response;
+    };
+    const response = await readQuery();
+    if (comparison === "--exact-repeat") {
+      await readQuery();
+      const projected = decode(await api({ ...query, jq: ".results | keys" }));
+      assert.equal(projected.status, 200);
+      assert.deepEqual(projected.data, Object.keys(expected.results).sort());
+    }
     writeFileSync(resultFile, JSON.stringify(response.data) + "\n", { mode: 0o600 });
     console.log("Grafana MCP returned the same data frames as the direct dashboard query.");
   }

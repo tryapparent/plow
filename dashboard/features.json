@@ -40,7 +40,7 @@
       "id": "private-viewer-access",
       "name": "Private Grafana Viewer access",
       "entryPoint": "Open the protected Grafana dashboard through the existing Access or Tailscale endpoint.",
-      "expectedResult": "An authorized Viewer can open dashboards and query read-only data. Requests without a valid identity are denied.",
+      "expectedResult": "An authorized Viewer can open dashboards and query read-only data. Requests without a valid identity are denied. The Grafana MCP bridge returns complete JSON-RPC replies for repeated queries with large results and supports bounded jq projections.",
       "verification": "dashboard/access/README.md#verify-and-apply"
     },
     {

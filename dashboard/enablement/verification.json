@@ -78,7 +78,7 @@
     {
       "name": "Protected Viewer and MCP socket on loopback",
       "command": "npm ci --prefix dashboard/access --ignore-scripts && bash dashboard/access/enablement/check.sh",
-      "evidence": "Isolated Grafana Access and Tailscale authentication, denied claims, Time and Tokens home and Viewer queries, retirement of Plow overview, PR cycle time, Runtime ranking and legacy datasources, migration of Thread Details into Drill-downs, and a read-only MCP socket query after Compose reapply.",
+      "evidence": "Isolated Grafana Access and Tailscale authentication, denied claims, Time and Tokens home and Viewer queries, retirement of Plow overview, PR cycle time, Runtime ranking and legacy datasources, and migration of Thread Details into Drill-downs. After Compose reapply, query the saved daily PR target and a synthetic multiline UTF-8 field larger than 128 KiB in one request. In one read-only MCP session, compare two consecutive full replies to the direct Grafana response, then verify the jq projection and access policy.",
       "requires": [
         "Docker Compose v2.20 or newer",
         "Node.js 22",
