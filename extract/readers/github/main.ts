@@ -108,9 +108,9 @@ async function main() {
       if (collectSteps && !repoState.stepDetailSince) {
         repoState.stepDetailSince = progress.live_floor(configuredFloor, nowSeconds(), nowSeconds(), 86_400);
       }
-      if (repository === "tryapparent/plow" && !repoState.verifierSince) {
-        repoState.verifierSince = Math.max(configuredFloor, nowSeconds() - 7 * 86400);
-        repoState.verifierRefresh = true;
+      if (repository === "tryapparent/plow" && !repoState.investigationSince) {
+        repoState.investigationSince = Math.max(configuredFloor, nowSeconds() - 7 * 86400);
+        repoState.investigationRefresh = true;
       }
       repoState.throttle ??= layout === "legacy" ? state.throttle : 0;
     }
