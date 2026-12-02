@@ -59,7 +59,9 @@ diff -u "$job/spend-first.json" "$job/spend-replay.json"
 [[ $(postgres "SELECT source_action IS NULL FROM plow_read.spend_receipts WHERE event_id='spend-repeat'") == t ]]
 [[ $(postgres "SELECT recovered_runs = 2 AND example_run_id = '20' AND failed_attempt = 1 AND recurring_workflows = 1 FROM plow_read.spend_ci_retries") == t ]]
 postgres "SELECT summary->'ciInvestigation' FROM plow_load.spend" | jq -e '
-  .matchedRequests == 1 and .pricedRequests == 1 and .matchedRuns == 1 and .estimatedUsdNano == 310000
+  .coverage == {observedReceipts:5,pricedReceipts:4,ambiguousReceiptIds:0,
+    exclusions:{no_exact_action:3,unknown_literal_target:1}}
+  and .matchedRequests == 1 and .pricedRequests == 1 and .matchedRuns == 1 and .estimatedUsdNano == 310000
   and .workflows == [{repository:"example/app",workflowId:"11",matchedRequests:1,pricedRequests:1,matchedRuns:1,estimatedUsdNano:310000}]'
 recovery_sql="SELECT run_id, attempt, outcome, source_receipt FROM plow_read.spend_ci_recovery_receipts
   WHERE repository = 'example/app' AND workflow_id = '11' AND cutoff_ms = $spend_cutoff ORDER BY run_id, attempt"
