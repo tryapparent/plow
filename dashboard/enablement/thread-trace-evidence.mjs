@@ -127,7 +127,7 @@ codex.push(
   ...command('critical-build-a', 22_000, 30_000, 'cargo build', 'critical-a'),
   ...command('critical-build-b', 12_000, 29_000, 'cargo build', 'critical-b'));
 const processWait = processWaitFixture(codexCall, criticalThread);
-t3.push(processWait.t3);
+t3.push(...processWait.t3);
 codex.push(...processWait.codex);
 const watch = watchFixture(start, criticalThread, trigger, t3.find(row => row.eventId === 'link'), attempt, job);
 t3.push(...watch.t3);

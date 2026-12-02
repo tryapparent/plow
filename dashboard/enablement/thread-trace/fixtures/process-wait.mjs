@@ -5,7 +5,11 @@ export function processWaitFixture(codexCall, criticalThread) {
     const [call, reply] = codexCall(id, from, to, { toolName, waitRequest: request }, observer);
     return [call, { ...reply, waitResult: result, waitPhase: phase }];
   };
-  return { t3: criticalThread(observer, 'completed', 7_000, 8_000, 38_000), codex: [
+  const previous = criticalThread('process-observer-prior', 'completed', 1_000, 1_000, 7_000, observer);
+  previous.run.sessionId = observer;
+  return { t3: [previous, criticalThread(observer, 'completed', 7_000, 8_000, 38_000)], codex: [
+    ...observerCall('observer-prior-command', 2_000, 3_000, 'command', 'process|17', '', 'exec'),
+    ...observerCall('observer-prior-cell', 4_000, 5_000, 'process|17', 'cell|g1:2', '', 'exec'),
     ...observerCall('observer-command', 9_000, 10_000, 'post-merge|fixture/repo|' + observerHead, 'process|17', '', 'exec'),
     ...observerCall('observer-cell', 11_000, 12_000, 'process|17', 'cell|g1:2', '', 'exec'),
     ...observerCall('observer-wait-a', 13_000, 16_000, 'cell|g1:2', 'cell|g1:2', ''),
