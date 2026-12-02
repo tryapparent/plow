@@ -49,12 +49,12 @@ function stage(program: string, args: string[], input: string | AsyncIterable<st
   });
 }
 
-function runTransform(payload: unknown, maxBuffer?: number) {
+function runTransform(payload: unknown, maxBuffer?: number, timeout?: number) {
   const binary = process.env.PLOW_TRANSFORM_BINARY;
   const input = JSON.stringify(payload);
   return binary
-    ? stage(binary, [], input, process.env, maxBuffer)
-    : stage(process.execPath, ["transform/cli/main.ts"], input, process.env, maxBuffer);
+    ? stage(binary, [], input, process.env, maxBuffer, timeout)
+    : stage(process.execPath, ["transform/cli/main.ts"], input, process.env, maxBuffer, timeout);
 }
 
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
@@ -96,8 +96,28 @@ export function spendInput(windowStartMs: number, cutoffMs: number, slices: Spen
   };
 }
 
-export async function transformSpend(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries?: SpendSlice) {
-  const prepared = await runTransform(spendInput(windowStartMs, cutoffMs, slices, ciRetries), spendOutputLimit);
+type Recovery = { runId: string };
+type PreparedSpend = { summary: { ciRecoveryEvidence?: Recovery[]; ciRecoveryChildren?: unknown } };
+
+export async function transformSpend(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries: SpendSlice,
+    readChildren: (runIds: string[]) => Promise<SpendSlice>) {
+  const prepared = await runTransform(spendInput(windowStartMs, cutoffMs, slices, ciRetries), spendOutputLimit) as PreparedSpend;
+  const targets = prepared.summary.ciRecoveryEvidence?.slice(0, 24) ?? [];
+  if (targets.length) {
+    try {
+      const { evidence, partial } = await readChildren(targets.map(({ runId }) => runId));
+      prepared.summary.ciRecoveryChildren = await runTransform({
+        mode: "transform-spend-child-evidence", evidence, ciEvidence: targets, partial,
+      }, undefined, 15_000);
+    } catch {
+      prepared.summary.ciRecoveryChildren = [];
+    }
+  }
+  const payload = JSON.stringify(prepared);
+  if (prepared.summary.ciRecoveryChildren === undefined || Buffer.byteLength(payload) <= spendOutputLimit) {
+    return gzipSync(payload).toString("base64");
+  }
+  delete prepared.summary.ciRecoveryChildren;
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 

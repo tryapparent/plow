@@ -9,6 +9,13 @@
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
+      "id": "failed-attempt-children",
+      "name": "Failed attempt job and step preparation",
+      "entryPoint": "Run transform-spend-child-evidence through the scheduled spend worker.",
+      "expectedResult": "Report terminal receipts at the failed attempt’s exact GitHub repository, run, attempt and head. Steps require a retained job ID and their exact step number. Compatible duplicates collapse, conflicting terminal revisions are withheld, and unknown source clocks stay null.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "run-timeline",
       "name": "Grouped two-hour run timeline",
       "entryPoint": "Publish a critical-path summary with recent usage and action evidence.",

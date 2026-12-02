@@ -9,6 +9,13 @@
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
+      "id": "spend-ci-child-receipts",
+      "name": "Prepared failed attempt child receipts",
+      "entryPoint": "Query plow_read.spend_ci_child_receipts as a Dashboard reader at the pinned cutoff.",
+      "expectedResult": "Read hosted IDs, labels, coverage and exact receipt coordinates alongside the failed attempt. Previous publications show unavailable child evidence.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "spend-investigation-coverage",
       "name": "Prepared CI investigation coverage",
       "entryPoint": "Query plow_read.spend_investigation_coverage as a Dashboard reader.",

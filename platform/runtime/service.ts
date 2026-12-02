@@ -1,5 +1,5 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
 import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
@@ -142,7 +142,8 @@ const spend = restate.service({
         }
         const ciRetries = await readCiRetryAttempts(range(ns(start), ns(cutoff)), endpoint)
           .catch(() => ({ evidence: [], partial: true }));
-        return transformSpend(start, cutoff, slices, ciRetries);
+        return transformSpend(start, cutoff, slices, ciRetries,
+          runIds => readCiRecoveryChildren(range(ns(Math.max(0, start - dayMs)), ns(cutoff)), endpoint, runIds));
       }, retry);
       return ctx.run("publish-spend", () => publishSpend(prepared), retry);
     },
