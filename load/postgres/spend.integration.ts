@@ -55,6 +55,7 @@ assert.equal(read(`
 `), "t");
 assert.equal(read("SELECT activity_reference->>'lineSha256' FROM plow_read.spend_receipts"), "fixture-edit");
 assert.equal(read("SELECT source_action IS NULL FROM plow_read.spend_receipts"), "t");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_recovery_receipts"), "0");
 assert.equal(read("SELECT provider || '|' || request_count || '|' || eligible_requests FROM plow_read.spend_by_provider"), "openai|1|1");
 assert.equal(read(`
   SELECT concat_ws('|', coverage.status, coverage.recent_groups, coverage.eligible_groups, coverage.source_partial,
@@ -70,18 +71,30 @@ assert.match(publish({ ...batch, partial: true }).stderr, /23505/);
 assert.match(publish(batch, reader).stderr, /42501/);
 
 const witnessed = { ...batch, windowStartMs: cutoff + 1 - 86400000, cutoffMs: cutoff + 1,
-  summary: { ...batch.summary, hours: [{ hourMs: cutoff - cutoff % 3600000, pointMs: cutoff + 1,
-    hourly: totals, cumulative: totals }] },
+  summary: {
+    ...batch.summary,
+    hours: [{ hourMs: cutoff - cutoff % 3600000, pointMs: cutoff + 1, hourly: totals, cumulative: totals }],
+    ciRecoveryEvidence: [{
+      repository: "fixture/project", workflowId: "10", runId: "20", headSha: "a".repeat(40),
+      failed: { attempt: 1, lastJobCompletedMs: cutoff - 20000, receipt: "fixture-failed-attempt" },
+      recovered: { attempt: 2, lastJobCompletedMs: cutoff - 10000, receipt: "fixture-recovered-attempt" },
+    }],
+  },
   samples: batch.samples.map(sample => ({ ...sample,
     sourceAction: { invocationId: "fixture-call", reference: sample.activityReference } })) };
 const witnessedReceipt = receipt(witnessed);
 assert.deepEqual(receipt(witnessed), witnessedReceipt);
 assert.equal(read(`
   SELECT h.hourly = s.totals AND h.cumulative = s.totals AND h.point_ms = s.cutoff_ms
+    AND s.cutoff_ms - s.window_start_ms = 86400000
   FROM plow_read.spend_latest s JOIN plow_read.spend_by_hour h USING (cutoff_ms)
 `), "t");
 assert.equal(read(`SELECT source_action->>'invocationId' FROM plow_read.spend_receipts
   WHERE source_action->'reference' = activity_reference`), "fixture-call");
+assert.equal(read(`SELECT concat_ws('|', r.repository, r.workflow_id, r.run_id, r.attempt, r.outcome, r.source_receipt)
+  FROM plow_read.spend_ci_recovery_receipts r JOIN plow_read.spend_latest s USING (cutoff_ms)
+  WHERE r.last_job_completed_ms >= r.window_start_ms AND r.last_job_completed_ms < r.cutoff_ms
+  ORDER BY r.attempt`), "fixture/project|10|20|1|failure|fixture-failed-attempt\nfixture/project|10|20|2|success|fixture-recovered-attempt");
 
 const later = receipt({ ...batch, windowStartMs: batch.windowStartMs + 2, cutoffMs: cutoff + 2,
   partial: true, summary: { totals: {}, categories: [], days: [] }, samples: [] });
@@ -89,6 +102,7 @@ assert.equal(later.cutoffMs, cutoff + 2);
 assert.deepEqual(receipt(batch), later);
 assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_recovery_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_anomalies"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_by_provider"), "0");
 assert.equal(read("SELECT status FROM plow_read.activity_anomaly_coverage WHERE kind='spend'"), "incomplete_collection");
