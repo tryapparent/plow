@@ -248,7 +248,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH trend AS (\n  SELECT to_timestamp(point_ms / 1000.0) AS time,\n         (cumulative->>'implementationUsdNano')::double precision /\n         nullif((cumulative->>'estimatedUsdNano')::double precision, 0) AS \"Implementation cost share\"\n  FROM plow_read.spend_by_day\n), tiles AS (\n  SELECT a.activity AS \"Activity\", (a.totals->>'estimatedUsdNano')::double precision / 1000000000 AS \"Estimated API cost\",\n         (a.totals->>'estimatedUsdNano')::double precision / nullif((s.totals->>'estimatedUsdNano')::double precision, 0) AS \"Share\",\n         CASE WHEN a.activity = 'Implement' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.spend_by_activity a JOIN plow_read.spend_latest s USING (cutoff_ms)\n  WHERE (a.totals->>'estimatedUsdNano')::bigint > 0\n  ORDER BY \"Estimated API cost\" DESC, a.activity\n)\nSELECT time, NULL::text AS \"Activity\", NULL::double precision AS \"Estimated API cost\", \"Implementation cost share\" AS \"Share\", NULL::integer AS \"_color\"\nFROM trend\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Estimated API cost\", \"Share\", \"_color\"\nFROM tiles\nORDER BY time NULLS LAST, \"Estimated API cost\" DESC",
+          "rawSql": "WITH trend AS (\n  SELECT point_ms, to_timestamp(point_ms / 1000.0) AS time,\n         (cumulative->>'implementationUsdNano')::double precision /\n         nullif((cumulative->>'estimatedUsdNano')::double precision, 0) AS \"Implementation cost share\"\n  FROM plow_read.spend_by_day\n), tiles AS (\n  SELECT a.activity AS \"Activity\", (a.totals->>'estimatedUsdNano')::double precision / 1000000000 AS \"Estimated API cost\",\n         (a.totals->>'estimatedUsdNano')::double precision / nullif((s.totals->>'estimatedUsdNano')::double precision, 0) AS \"Share\",\n         CASE WHEN a.activity = 'Implement' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.spend_by_activity a JOIN plow_read.spend_latest s USING (cutoff_ms)\n  WHERE (a.totals->>'estimatedUsdNano')::bigint > 0\n  ORDER BY \"Estimated API cost\" DESC, a.activity\n)\nSELECT time, NULL::text AS \"Activity\", NULL::double precision AS \"Estimated API cost\", \"Implementation cost share\" AS \"Share\", NULL::integer AS \"_color\",\n       coverage.unpriced_receipts AS \"Unpriced receipts\",\n       coverage.unattributed_usd_nano::double precision / 1000000000 AS \"Unattributed API cost\"\nFROM trend\nLEFT JOIN plow_read.spend_attribution_coverage coverage ON trend.point_ms = coverage.cutoff_ms\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Estimated API cost\", \"Share\", \"_color\", NULL::bigint, NULL::double precision\nFROM tiles\nORDER BY time NULLS LAST, \"Estimated API cost\" DESC",
           "editorMode": "code"
         }
       ],
@@ -290,18 +290,6 @@
         "type": "datasource",
         "uid": "-- Dashboard --"
       },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "fixedColor": "#6A934F",
-            "mode": "fixed"
-          },
-          "decimals": 1,
-          "noValue": "No spend data",
-          "unit": "percentunit"
-        },
-        "overrides": []
-      },
       "gridPos": {
         "h": 6,
         "w": 6,
@@ -311,33 +299,25 @@
       "hideTimeOverride": true,
       "id": 43,
       "options": {
-        "colorMode": "none",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "vertical",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "afterRender": "const root = context.element.querySelector('.plow-implementation');\nconst frame = context.panelData.series.find(series => series.fields.some(field => field.name === 'Unpriced receipts'));\nif (!root || !frame) return;\nconst value = (name, index) => frame.fields.find(field => field.name === name)?.values[index];\nlet latest = -1;\nfor (let index = 0; index < frame.length; index++) {\n  if (value('time', index) != null) latest = index;\n}\nif (latest < 0) return;\nconst share = value('Share', latest);\nroot.classList.toggle('no-estimate', share == null);\nroot.querySelector('strong').textContent = share == null ? 'No priced usage' :\n  new Intl.NumberFormat(undefined, {style:'percent', minimumFractionDigits:1, maximumFractionDigits:1}).format(share);\nconst count = value('Unpriced receipts', latest);\nconst amount = value('Unattributed API cost', latest);\nconst coverage = root.querySelector('p');\nif (count == null || amount == null) return;\nconst currency = new Intl.NumberFormat(undefined, {style:'currency', currency:'USD', maximumFractionDigits: amount > 0 && amount < 0.01 ? 9 : 2}).format(amount);\nconst receipts = new Intl.NumberFormat().format(count);\ncoverage.textContent = currency + ' unattributed · ' + receipts + ' unpriced';\n",
+        "defaultContent": "<p>Spend data unavailable</p>",
+        "editor": {
+          "format": "html"
         },
-        "text": {
-          "valueSize": 42
-        },
-        "textMode": "value",
-        "wideLayout": true
+        "styles": ".plow-implementation { box-sizing:border-box; min-height:11rem; display:grid; align-content:center; text-align:center; gap:0.5rem; padding:0.5rem; }\n.plow-implementation strong { font-size:2.625rem; line-height:1.15; font-weight:500; font-variant-numeric:tabular-nums; }\n.plow-implementation p { margin:0; font-size:0.8125rem; line-height:1.4; }\n.plow-implementation.no-estimate strong { font-size:1.25rem; }",
+        "renderMode": "data",
+        "content": "<div class=\"plow-implementation no-estimate\"><strong>Spend data unavailable</strong><p>Coverage unavailable</p></div>"
       },
       "targets": [
         {
           "refId": "A",
           "panelId": 32,
-          "withTransforms": true
+          "withTransforms": false
         }
       ],
       "timeFrom": "7d",
       "title": "Implementation cost share",
-      "type": "stat"
+      "type": "marcusolsson-dynamictext-panel"
     },
     {
       "datasource": {
@@ -693,6 +673,34 @@
                 "value": true
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Activity"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Category"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 195
+              },
+              {
+                "id": "displayName",
+                "value": "Category or reason"
+              }
+            ]
           }
         ]
       },
@@ -709,7 +717,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1 AS \"Observed\", baseline::double precision / 1 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.time_anomalies\nORDER BY deviation_basis_points DESC, activity, timestamp_ms DESC",
+          "rawSql": "WITH ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1 AS \"Observed\", baseline::double precision / 1 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.time_anomalies\n), coverage AS (\n  SELECT status, eligible_groups, source_partial, unresolved_receipts\n  FROM plow_read.activity_anomaly_coverage WHERE kind = 'time'\n)\nSELECT * FROM ranked\nUNION ALL\nSELECT coalesce((SELECT CASE status\n         WHEN 'zero_activity' THEN 'No recent activity'\n         WHEN 'incomplete_collection' THEN 'Incomplete collection'\n         WHEN 'insufficient_history' THEN 'Insufficient history'\n         WHEN 'no_outliers' THEN 'No outliers'\n         ELSE 'Coverage unavailable'\n       END FROM coverage), 'No publication') AS \"Activity\",\n       (SELECT CASE WHEN status = 'no_outliers' THEN eligible_groups || ' groups compared'\n         WHEN status = 'incomplete_collection' AND source_partial THEN 'Source scan incomplete'\n         WHEN status = 'incomplete_collection' AND unresolved_receipts > 0 THEN unresolved_receipts || ' unresolved receipts'\n       END FROM coverage),\n       NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n       NULL::double precision, NULL::timestamptz, NULL::text, NULL::text\nWHERE NOT EXISTS (SELECT 1 FROM ranked)\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
           "editorMode": "code"
         }
       ]
@@ -806,6 +814,34 @@
                 "value": true
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Activity"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Category"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 195
+              },
+              {
+                "id": "displayName",
+                "value": "Category or reason"
+              }
+            ]
           }
         ]
       },
@@ -822,7 +858,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1000000000 AS \"Observed\", baseline::double precision / 1000000000 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.spend_anomalies\nORDER BY deviation_basis_points DESC, activity, timestamp_ms DESC",
+          "rawSql": "WITH ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1000000000 AS \"Observed\", baseline::double precision / 1000000000 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.spend_anomalies\n), coverage AS (\n  SELECT status, eligible_groups, source_partial, unresolved_receipts\n  FROM plow_read.activity_anomaly_coverage WHERE kind = 'spend'\n)\nSELECT * FROM ranked\nUNION ALL\nSELECT coalesce((SELECT CASE status\n         WHEN 'zero_activity' THEN 'No recent activity'\n         WHEN 'incomplete_collection' THEN 'Incomplete collection'\n         WHEN 'insufficient_history' THEN 'Insufficient history'\n         WHEN 'no_outliers' THEN 'No outliers'\n         ELSE 'Coverage unavailable'\n       END FROM coverage), 'No publication') AS \"Activity\",\n       (SELECT CASE WHEN status = 'no_outliers' THEN eligible_groups || ' groups compared'\n         WHEN status = 'incomplete_collection' AND source_partial THEN 'Source scan incomplete'\n         WHEN status = 'incomplete_collection' AND unresolved_receipts > 0 THEN unresolved_receipts || ' unresolved receipts'\n       END FROM coverage),\n       NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n       NULL::double precision, NULL::timestamptz, NULL::text, NULL::text\nWHERE NOT EXISTS (SELECT 1 FROM ranked)\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
           "editorMode": "code"
         }
       ]
