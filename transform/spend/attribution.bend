@@ -8,7 +8,7 @@ type Activity is Data:
   Mixed{}
 
 def revision() -> String:
-  "codex-observed-actions-v3"
+  "codex-observed-actions-v4"
 
 def command(label: String) -> Activity:
   match label:
@@ -31,8 +31,9 @@ def classified(label: C.CodexLabel) -> Activity:
   match label:
     case C.CodexLabel{_,classification}: command(classification)
 
-def observed(tool: String, preview: String) -> Activity:
-  classified(C.codex_call(tool,preview))
+def observed(+tool: String, +preview: String) -> Activity:
+  +wrapped_patch = Bool.and(String.eq(C.tool_leaf(tool),"exec"),String.eq(preview,"apply_patch (arguments omitted)"))
+  Bool.pick(Activity,wrapped_patch,command("File editing"),classified(C.codex_call(tool,preview)))
 
 def merge(previous: Activity, current: Activity) -> Activity:
   match previous current:

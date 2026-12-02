@@ -21,6 +21,8 @@ When retained records agree on the action identity and source clock, a
 clock-only copy or an omitted preview can coexist with the richer observed
 record. Attribution keeps that record's exact locator. Conflicting observed
 tool names or previews are unresolved.
+The redacted preview for a directly wrapped patch request supplies file
+editing evidence and retains the wrapper request's source locator.
 The activity and daily views are summarized from the same priced requests.
 Their rolling window is at most seven days. The last cumulative point is at
 the exact published cutoff, with Implement cost and total estimated cost
