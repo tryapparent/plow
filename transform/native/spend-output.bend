@@ -76,18 +76,20 @@ def anomaly(value: Anomaly.Anomaly) -> V.Json:
         ("timestampMs",O.number(at)),("observed",O.number(observed)),("baseline",O.number(baseline)),
         ("sampleSize",O.number(n)),("deviationBasisPoints",O.number(bps)),("reference",Evidence.reference(ref))])
 
-def summary(value: B.Summary, anomalies: List<&2,Anomaly.Anomaly>) -> V.Json:
-  match value:
-    case B.Summary{counts,categories,providers,days}:
+def summary(value: B.Summary, evaluation: Anomaly.Evaluation, source_partial: Bool) -> V.Json:
+  match value evaluation:
+    case B.Summary{counts,categories,providers,days} Anomaly.Evaluation{Anomaly.Coverage{status,recent,eligible},anomalies}:
       J.obj([("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),
         ("providers",O.array(~B.Category,~provider,providers)),
         ("days",O.array(~B.Day,~day,days)),("anomalyRevision",J.str(Anomaly.revision())),
+        ("anomalyCoverage",J.obj([("status",J.str(status)),("recentGroups",O.number(recent)),
+          ("eligibleGroups",O.number(eligible)),("sourcePartial",J.bool(source_partial))])),
         ("anomalies",O.array(~Anomaly.Anomaly,~anomaly,anomalies))])
 
 def report(value: S.Report) -> V.Json:
   match value:
-    case S.Report{+from,+cutoff,+partial,unknown,+samples}:
+    case S.Report{+from,+cutoff,+partial,source_partial,unknown,+samples}:
       J.obj([("windowStartMs",O.number(from)),("cutoffMs",O.number(cutoff)),("pricingRevision",J.str(P.revision())),
         ("attributionRevision",J.str(A.revision())),("partial",J.bool(partial)),("unresolvedReceipts",O.number(unknown)),
-        ("summary",summary(B.summary(samples,from,cutoff),Anomaly.rank(partial,B.observations(samples),from,cutoff))),
+        ("summary",summary(B.summary(samples,from,cutoff),Anomaly.evaluate(partial,B.observations(samples),from,cutoff),source_partial)),
         ("samples",O.array(~S.Sample,~sample,samples))])

@@ -63,7 +63,8 @@ def trace_finish(state: TraceState) -> Trace.Publication:
 
 type RankedSummary is Data:
   RankedSummary{total: Time.Total, categories: List<&2,Time.Category>, points: List<&2,Time.Point>,
-    anomalyRevision: String, anomalies: List<&2,Anomaly.Anomaly>, timeline: List<&2,Timeline.Lane>, timelinePartial: Bool}
+    anomalyRevision: String, anomalyCoverage: Anomaly.Coverage, anomalies: List<&2,Anomaly.Anomaly>,
+    timeline: List<&2,Timeline.Lane>, timelinePartial: Bool}
 
 type TimePublication is Data:
   TimePublication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool, summary: RankedSummary}
@@ -90,9 +91,10 @@ def paths(threads: List<&2,Trace.PublishedThread>, out: List<&2,List<&2,Critical
     case []: List.reverse(&2,List<&2,Critical.Interval>,out)
     case Trace.PublishedThread{_,_,_,path} <> rest: paths(rest,path <> out)
 
-def ranked(summary: Time.Summary, anomalies: List<&2,Anomaly.Anomaly>, timeline: List<&2,Timeline.Lane>, partial: Bool) -> RankedSummary:
-  match summary:
-    case Time.Summary{total,categories,points}: RankedSummary{total,categories,points,Anomaly.revision(),anomalies,timeline,partial}
+def ranked(summary: Time.Summary, evaluation: Anomaly.Evaluation, timeline: List<&2,Timeline.Lane>, partial: Bool) -> RankedSummary:
+  match summary evaluation:
+    case Time.Summary{total,categories,points} Anomaly.Evaluation{coverage,anomalies}:
+      RankedSummary{total,categories,points,Anomaly.revision(),coverage,anomalies,timeline,partial}
 
 type Credits is Data:
   Credits{rows: List<&2,Timeline.Credit>, partial: Bool}
@@ -102,12 +104,12 @@ def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>, 
     case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads} Credits{credits,spend_partial}:
       TimePublication{version,from,to,partial,ci_partial,
         ranked(Time.summary(S.concat(~Critical.Interval,paths(threads,[])),from,to),
-          Anomaly.rank(Bool.or(partial,ci_partial),Observed.threads(threads,(origins,[])),from,to),
+          Anomaly.evaluate(Bool.or(partial,ci_partial),Observed.threads(threads,(origins,[])),from,to),
           Timeline.lanes(threads,Nat.sub(to,7200000n),to,credits,[]),Bool.or(spend_partial,Bool.or(partial,ci_partial)))}
 
 def matched_spending(report: Spend.Report, runs: List<&2,S.Evidence>) -> Credits:
   match report:
-    case Spend.Report{_,_,False{},_,samples}:
+    case Spend.Report{_,_,False{},_,_,samples}:
       Credits{Timeline.credits(samples,(Timeline.bindings(runs,Map.new(&2,List<&2,Timeline.Binding>)),[])),False{}}
     case _: Credits{[],True{}}
 

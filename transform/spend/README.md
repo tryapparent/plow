@@ -73,3 +73,9 @@ command or wait receipt. Derived command estimates and ambiguous receipt
 revisions stay out of the comparison. A report with incomplete relevant
 coverage publishes no ranking. The source locator points to the specific
 observed outlier and the comparison policy is versioned.
+
+Anomaly reports include the number of groups with recent observations and
+the number eligible for comparison. Zero recent activity, insufficient
+prior history, incomplete collection, a completed comparison with no
+outliers, and ranked outliers have distinct statuses. Source scan gaps
+also have a separate flag from unresolved receipt identity.

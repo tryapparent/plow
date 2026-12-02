@@ -38,7 +38,7 @@ type Session is Data:
   Session{owner: String, previous: R.Prior, actions: Actions}
 
 type Report is Data:
-  Report{from: Nat, cutoff: Nat, partial: Bool, unknown: Nat, samples: List<&2,Sample>}
+  Report{from: Nat, cutoff: Nat, partial: Bool, sourcePartial: Bool, unknown: Nat, samples: List<&2,Sample>}
 
 def identify(+record: W.Value, +ref: W.Value, clock: Maybe<&2,Nat>, version: Maybe<&2,Nat>) -> Slot:
   match clock version:
@@ -231,10 +231,10 @@ def prepare(claims: List<&2,Claim>, +from: Nat, +cutoff: Nat, result: Prepared) 
       prepare(rest,from,cutoff,accumulate(kind,session_for(owner,state),at,event,ref,record,
         Bool.and(Nat.is_ge(at,from),Nat.is_lt(at,cutoff)),samples))
 
-def summarize(found: List<&2,Claim> & Nat, +from: Nat, +cutoff: Nat, partial: Bool) -> Report:
+def summarize(found: List<&2,Claim> & Nat, +from: Nat, +cutoff: Nat, +partial: Bool) -> Report:
   match found:
     case (claims,+unknown):
-      Report{from,cutoff,Bool.or(partial,Nat.is_gt(unknown,0n)),unknown,
+      Report{from,cutoff,Bool.or(partial,Nat.is_gt(unknown,0n)),partial,unknown,
         prepare(S.sort(~Claim,~claim_before,claims),from,cutoff,Prepared{Session{"",R.NoPrior{},no_actions()},[]})}
 
 def report_index(indexed: Index, from: Nat, cutoff: Nat, partial: Bool) -> Report:
