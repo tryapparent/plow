@@ -61,17 +61,17 @@ def producer_result(value: WaitProducer) -> Maybe<&2,WaitFact>:
     case WaitProducer{1n,first}: first
     case _: None{}
 
-def producers_before(rows: List<&2,WaitFact>, +at: Nat, state: WaitProducer) -> WaitProducer:
+def producers_before(rows: List<&2,WaitFact>, +at: Nat, +lo: Nat, state: WaitProducer) -> WaitProducer:
   match rows state:
     case [] _: state
-    case WaitFact{id,start,+end,request,result,phase} <> rest WaitProducer{+count,first}:
-      +eligible = Nat.is_le(end,at)
-      producers_before(rest,at,WaitProducer{Nat.add(count,Bool.pick(Nat,eligible,1n,0n)),
+    case WaitFact{id,+start,+end,request,result,phase} <> rest WaitProducer{+count,first}:
+      +eligible = Bool.and(Nat.is_le(lo,start),Nat.is_le(end,at))
+      producers_before(rest,at,lo,WaitProducer{Nat.add(count,Bool.pick(Nat,eligible,1n,0n)),
         Bool.pick(Maybe<&2,WaitFact>,eligible,Some{WaitFact{id,start,end,request,result,phase}},first)})
 
-def before(found: Map<&2,List<&2,WaitFact>> & List<&2,WaitFact>, at: Nat) -> Maybe<&2,WaitFact>:
+def before(found: Map<&2,List<&2,WaitFact>> & List<&2,WaitFact>, at: Nat, lo: Nat) -> Maybe<&2,WaitFact>:
   match found:
-    case (_,rows): producer_result(producers_before(rows,at,WaitProducer{0n,None{}}))
+    case (_,rows): producer_result(producers_before(rows,at,lo,WaitProducer{0n,None{}}))
 
 def target_parts(parts: List<&2,String>, id: String) -> WaitTarget:
   match parts:
@@ -141,16 +141,16 @@ def target(found: Maybe<&2,WaitFact>) -> Maybe<&2,WaitTarget>:
     case Some{WaitFact{id,_,_,request,_,_}}: Some{target_parts(String.split(request,'|'),id)}
     case None{}: None{}
 
-def process_for(found: Maybe<&2,WaitFact>, index: Map<&2,List<&2,WaitFact>>) -> Maybe<&2,WaitTarget>:
+def process_for(found: Maybe<&2,WaitFact>, index: Map<&2,List<&2,WaitFact>>, lo: Nat) -> Maybe<&2,WaitTarget>:
   match found:
-    case Some{WaitFact{_,start,_,request,_,_}}: target(before(Map.get(List<&2,WaitFact>,[],index,request),start))
+    case Some{WaitFact{_,start,_,request,_,_}}: target(before(Map.get(List<&2,WaitFact>,[],index,request),start,lo))
     case None{}: None{}
 
 def group_known(span: Link.Span, fact: WaitFact, producer: Maybe<&2,WaitFact>,
-    index: Map<&2,List<&2,WaitFact>>, process: Bool, is_wait: Bool, state: WaitGrouping) -> WaitGrouping:
+    index: Map<&2,List<&2,WaitFact>>, lo: Nat, process: Bool, is_wait: Bool, state: WaitGrouping) -> WaitGrouping:
   match process is_wait:
     case True{} _: retain_poll(span,fact,target(producer),state)
-    case False{} True{}: collect_poll(span,fact,process_for(producer,index),state)
+    case False{} True{}: collect_poll(span,fact,process_for(producer,index,lo),state)
     case _ _: retain(span,state)
 
 def observed_phase(value: String, +repository: String, +head: String) -> String:
@@ -203,11 +203,11 @@ def facts(calls: List<&2,P.Call>, +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
         scope(session,req),scope(session,res),event} <> out,out))
     case _ <> rest: facts(rest,out)
 
-def group_fact(span: Link.Span, +fact: WaitFact, +index: Map<&2,List<&2,WaitFact>>, at: Nat,
+def group_fact(span: Link.Span, +fact: WaitFact, +index: Map<&2,List<&2,WaitFact>>, at: Nat, +lo: Nat,
     is_wait: Bool, state: WaitGrouping) -> WaitGrouping:
   match fact:
     case WaitFact{_,_,_,+request,_,_}:
-      group_known(span,fact,before(Map.get(List<&2,WaitFact>,[],index,request),at),index,
+      group_known(span,fact,before(Map.get(List<&2,WaitFact>,[],index,request),at,lo),index,lo,
         String.starts_with(request,"process|"),is_wait,state)
 
 def emit_groups(groups: List<&2,WaitGroup>, +out: WaitProjection) -> WaitProjection:
@@ -225,17 +225,28 @@ def grouped(value: WaitGrouping) -> WaitProjection:
   match value:
     case WaitGrouping{groups,trace}: emit_groups(Map.values(&2,WaitGroup,groups),WaitProjection{List.reverse(&2,Link.Span,trace),[]})
 
-def group_one(+span: Link.Span, index: Map<&2,List<&2,WaitFact>>, by_call: Map<&2,WaitFact>, state: WaitGrouping) -> WaitGrouping:
+def run_starts(rows: List<&2,Link.Span>, +out: Map<&2,Nat>) -> Map<&2,Nat>:
+  match rows:
+    case []: out
+    case Link.Span{id,_,"Agent run","t3_history",_,_,start,_,_,_,_,_,_,_} <> rest:
+      run_starts(rest,Map.set(&2,Nat,out,id,start))
+    case _ <> rest: run_starts(rest,out)
+
+def run_start(found: Map<&2,Nat> & Nat) -> Nat:
+  match found:
+    case (_,start): start
+
+def group_one(+span: Link.Span, index: Map<&2,List<&2,WaitFact>>, by_call: Map<&2,WaitFact>, runs: Map<&2,Nat>, state: WaitGrouping) -> WaitGrouping:
   match span:
-    case Link.Span{id,_,_,_,_,_,a,_,_,+tool,_,_,_,_}:
-      group_fact(span,get_fact(Map.get(WaitFact,empty_fact(),by_call,id)),index,a,
+    case Link.Span{id,parent,_,_,_,_,a,_,_,+tool,_,_,_,_}:
+      group_fact(span,get_fact(Map.get(WaitFact,empty_fact(),by_call,id)),index,a,run_start(Map.get(Nat,0n,runs,parent)),
         Bool.or(String.eq(tool,"wait"),String.eq(tool,"functions.wait")),state)
 
-def group_spans(spans: List<&2,Link.Span>, +index: Map<&2,List<&2,WaitFact>>, +by_call: Map<&2,WaitFact>, +out: WaitGrouping) -> WaitGrouping:
+def group_spans(spans: List<&2,Link.Span>, +index: Map<&2,List<&2,WaitFact>>, +by_call: Map<&2,WaitFact>, +runs: Map<&2,Nat>, +out: WaitGrouping) -> WaitGrouping:
   match spans:
     case []: out
-    case span <> rest: group_spans(rest,index,by_call,group_one(span,index,by_call,out))
+    case span <> rest: group_spans(rest,index,by_call,runs,group_one(span,index,by_call,runs,out))
 
-def project(spans: List<&2,Link.Span>, index: WaitIndex) -> WaitProjection:
+def project(+spans: List<&2,Link.Span>, index: WaitIndex) -> WaitProjection:
   match index:
-    case WaitIndex{handles,by_call}: grouped(group_spans(spans,handles,by_call,WaitGrouping{Map.new(&2,WaitGroup),[]}))
+    case WaitIndex{handles,by_call}: grouped(group_spans(spans,handles,by_call,run_starts(spans,Map.new(&2,Nat)),WaitGrouping{Map.new(&2,WaitGroup),[]}))
