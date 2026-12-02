@@ -96,8 +96,10 @@ fi
 [[ $# == 0 ]]
 
 landed=$(git -C "$PLOW_GRAFANA_SOURCE" rev-parse --verify "$revision^{commit}")
-run=$(gh run list --repo tryapparent/plow --workflow repository-policy.yml --event push --branch main \
-  --commit "$landed" --status success --limit 1 --json url --jq '.[0].url')
+runs=$(gh run list --repo tryapparent/plow --workflow repository-policy.yml --limit 50 \
+  --json headSha,headBranch,event,status,conclusion,url)
+run=$(jq -er --arg sha "$landed" '[.[] | select(.headSha == $sha and .headBranch == "main"
+  and .event == "push" and .status == "completed" and .conclusion == "success")][0].url' <<< "$runs")
 [[ $run =~ ^https://github\.com/tryapparent/plow/actions/runs/[0-9]+$ ]]
 if (( ${#codex[@]} )); then "${capture[@]}" build "${codex[0]}"; fi
 if [[ $update_worker == true ]]; then "${etl[@]}" build plow-etl; fi

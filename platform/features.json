@@ -5,7 +5,7 @@
       "id": "time-tokens-delivery",
       "name": "Protected Time and Tokens data delivery",
       "entryPoint": "Merge an eligible Time and Tokens Dashboard release through the existing protected delivery timer.",
-      "expectedResult": "The landed release applies the additive schema and refreshes the existing workers when their inputs change. The schedules publish into the existing PostgreSQL database and retain backup, capture state and the Restate journal.",
+      "expectedResult": "Producer deployment checks recent workflow results locally for the exact successful push to main. The landed release applies the additive schema and refreshes the existing workers when their inputs change. The schedules publish into the existing PostgreSQL database and retain backup, capture state and the Restate journal.",
       "verification": "platform/enablement/verification.json"
     },
     {
