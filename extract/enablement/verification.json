@@ -36,6 +36,7 @@
     "Plain and compressed Codex backfill resumes through a record larger than 8 MiB and attributes tool records to their session segment across restart and replay",
     "A retained rollout with a long wrapped command emits a shortened command preview and the following usage receipt through the packaged collector and Loki.",
     "Live and retained Codex capture preserve request tool names, empty process waits, and reviewed command arguments in static wrappers, including the build runner and npm install switches. A 37 ms exec retains a reviewed pipeline preview and redacts a private sibling command. A wrapped pipeline reading the root README retains the literal command and arguments. Credential-bearing inputs remain shortened or redacted. One literal shell request keeps the same matching fingerprint on replay. Private arguments and results stay out of collected evidence.",
+    "Run node --test extract/harness/codex/results/capture.test.ts to replay a synthetic guarded-push response through the Codex capture entry point. Check exact decompressed byte and output line locators, the direct result exit code, the wrapped result with unknown outcome and clock, omission of private output and unrecognized markers, and identical receipts after restart and compressed replay.",
     "original clocks and source labels",
     "Claude Code retained, Pi session and Antigravity live receipts pass through Alloy, Loki and compiled Transform. Check native identities, usage, content omissions, available clocks and replay.",
     "retained-history replay",

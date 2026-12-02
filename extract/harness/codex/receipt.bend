@@ -5,6 +5,7 @@ import 0x419ec39802735c4664960ab4b9d962e5/json.bend as J
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
 import ./tool.bend as T
+import ./results/project.bend as R
 
 def wrapped_shell_input(command: List<&2,String>, +exact: String, wrapper: String) -> String:
   +projected = T.shell_input(command,exact)
@@ -87,3 +88,7 @@ def token_count(+session: String, clock: Maybe<&2,Nat>, provider: String, model:
 def codex_usage(session: String, clock: String, provider: String, model: String, turn: String, forked_from: String,
     last: List<&2,UsageCounter>, cumulative: List<&2,UsageCounter>, reasoning: String) -> String:
   token_count(session,P.clock(clock),provider,model,turn,forked_from,last,cumulative,reasoning)
+
+
+def codex_push_result(session: String, call: String, clock: String, offset: String, exit: String, lines: List<&2,R.ResultLine>) -> String:
+  R.push_result(session,call,clock,offset,exit,lines)
