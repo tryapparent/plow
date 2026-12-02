@@ -57,7 +57,7 @@ jq -e --slurpfile band "$job/timeline-band.json" --slurpfile health "$job/timeli
 ' "$job/timeline-details.json" > "$job/timeline-exact.json"
 api --json @"$job/timeline-exact.json" "$origin/api/ds/query" > "$job/timeline-exact-result.json"
 band_trace=$(jq -er '.results.A.frames[0] |
-  select([.schema.fields[].name] == ["Trace ID", "Coverage"]) |
+  select([.schema.fields[].name][0:2] == ["Trace ID", "Coverage"]) |
   select(.data.values[1][0] | startswith("Published through ")) |
   .data.values[0][0] | select(test("^[a-f0-9]{32}$"))
 ' "$job/timeline-exact-result.json")
@@ -120,7 +120,7 @@ done
 
 jq -es '
   map(.results.A.frames[0] |
-    select([.schema.fields[].name] == ["Trace ID", "Coverage"]) | .data.values[1][0]) |
+    select([.schema.fields[].name][0:2] == ["Trace ID", "Coverage"]) | .data.values[1][0]) |
   length == 4 and
   (.[0] | endswith("Records with unknown timing across this published thread: 2.")) and
   .[0] == .[1] and .[0] == .[2] and

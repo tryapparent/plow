@@ -16,6 +16,12 @@
       "title": "Time and Tokens",
       "url": "d/plow-time-tokens/plow",
       "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Trace coverage",
+      "url": "d/plow-health/plow-health?viewPanel=panel-18",
+      "keepTime": false
     }
   ],
   "templating": {

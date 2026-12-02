@@ -51,7 +51,7 @@ WITH RECURSIVE candidates AS NOT MATERIALIZED (
     JOIN waterfall AS parent ON parent.id = span.parent
 )
 SELECT publication.window_start_ms, publication.cutoff_ms, publication.partial, publication.ci_partial,
-       coalesce(thread.unknown, 0),
+       coalesce(thread.unknown, 0), publication.published_at, to_jsonb(publication)->>'diagnostics',
        coalesce((SELECT jsonb_agg(to_jsonb(span)) FROM (
            SELECT source_span.id, parent, name, source, evidence_id AS "evidenceId", status, start_ms AS start, end_ms AS "end", url,
                   coalesce(to_jsonb(source_span)->>'tool_name', '') AS "toolName",
@@ -72,7 +72,7 @@ LEFT JOIN plow_read.thread_trace_threads AS thread ON thread.thread_key = $1`
 	var spans []byte
 	report.RunKey = run
 	err := ds.db.QueryRowContext(readCtx, query, thread, window.From.UnixMilli(), window.To.UnixMilli(), run).
-		Scan(&report.WindowStart, &report.Cutoff, &report.Partial, &report.CIPartial, &report.Unknown, &spans)
+		Scan(&report.WindowStart, &report.Cutoff, &report.Partial, &report.CIPartial, &report.Unknown, &report.Published, &report.Diagnostics, &spans)
 	if errors.Is(err, sql.ErrNoRows) {
 		return report, nil
 	}

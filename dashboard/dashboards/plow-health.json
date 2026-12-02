@@ -4,7 +4,7 @@
   "timezone": "utc",
   "uid": "plow-health",
   "title": "Plow health",
-  "description": "Use the saved Published outputs target (panel 16) for the latest publication clocks. The Thread traces row gives the 48-hour waterfall window, its cutoff, and the trace and CI source partial flags. Unlinked Codex records counts calls whose sessions have no unique T3 thread owner. Each call group counts once, even with multiple receipts or missing endpoint clocks. The field is null without a trace publication.\n\nFor Time and Tokens (plow-time-tokens, listed as plow in search), read the 24-hour totals and their coverage from the saved 24-hour time target (panel 11). Read bands and their separate two-hour coverage from Thread activity (panel 13). Use a band's keys and clocks to look up evidence in Plow Thread Details (plow-thread-details). Keep the lookup within the Thread traces window. If the band falls outside that window, try one that overlaps it. Thread Details reports timing gaps for the selected thread.\n\nFor collector status within the selected range, send all saved Source reports targets (panel 3) together to POST /api/ds/query with from and to as epoch-millisecond strings. Keep each saved datasource and refId. Match the instant frames by collector, scope, and lane labels. A gives report time, B gives status (1 working, 2 idle, 3 retrying, 4 blocked, 5 complete), C gives last success, and D gives records staged. Clocks are epoch milliseconds. A value of -1 is unknown. After all four queries succeed, a missing lane has no report in the selected range.",
+  "description": "Use the saved Published outputs target (panel 16) for the latest publication clocks. The Thread traces row gives the 48-hour waterfall window, its cutoff, and the trace and CI source partial flags. Unlinked Codex records counts calls whose sessions have no unique T3 thread owner. Each call group counts once, even with multiple receipts or missing endpoint clocks. The field is null without a trace publication. Use the saved Thread trace coverage diagnostics target (panel 18) to read input scan intervals and reasons at the same cutoff.\n\nFor Time and Tokens (plow-time-tokens, listed as plow in search), read the 24-hour totals and their coverage from the saved 24-hour time target (panel 11). Read bands and their separate two-hour coverage from Thread activity (panel 13). Use a band's keys and clocks to look up evidence in Plow Thread Details (plow-thread-details). Keep the lookup within the Thread traces window. If the band falls outside that window, try one that overlaps it. Thread Details reports timing gaps for the selected thread.\n\nFor collector status within the selected range, send all saved Source reports targets (panel 3) together to POST /api/ds/query with from and to as epoch-millisecond strings. Keep each saved datasource and refId. Match the instant frames by collector, scope, and lane labels. A gives report time, B gives status (1 working, 2 idle, 3 retrying, 4 blocked, 5 complete), C gives last success, and D gives records staged. Clocks are epoch milliseconds. A value of -1 is unknown. After all four queries succeed, a missing lane has no report in the selected range.",
   "tags": [
     "plow",
     "health"
@@ -577,6 +577,82 @@
           }
         }
       ]
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Thread trace coverage diagnostics",
+      "description": "Match the cutoff with Thread traces in Published outputs. Input rows show the scan interval. Transform rows count conflicting revisions excluded at that cutoff. CI coverage and unlinked Codex calls are listed separately from scan receipts.",
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH publication AS (\n  SELECT cutoff_ms, published_at, ci_partial, unlinked_codex, to_jsonb(p)->'diagnostics' AS diagnostics\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.thread_trace_publication AS p ON true\n), receipts AS (\n  SELECT CASE gap.source\n           WHEN 't3_activity' THEN 'T3 activity'\n           WHEN 't3_commands' THEN 'T3 commands'\n           WHEN 't3_ci_links' THEN 'T3 CI links'\n           WHEN 'github_actions' THEN 'GitHub Actions'\n           WHEN 'codex_calls' THEN 'Codex calls'\n         END AS source,\n         CASE gap.reason\n           WHEN 'loki_warning' THEN 'Loki returned warnings'\n           WHEN 'invalid_loki_entry' THEN 'Invalid Loki entry'\n           WHEN 'timestamp_limit' THEN 'Loki timestamp limit'\n           WHEN 'scan_budget' THEN 'Loki scan budget reached'\n           WHEN 'invalid_record' THEN 'Invalid source record'\n           WHEN 'syntax_budget' THEN 'Command syntax limit'\n         END AS reason,\n         gap.\"fromMs\" AS from_ms, gap.\"toMs\" AS to_ms\n  FROM publication\n  CROSS JOIN LATERAL jsonb_to_recordset(coalesce(nullif(diagnostics->'inputGaps', 'null'), '[]'))\n       AS gap(source text, reason text, \"fromMs\" bigint, \"toMs\" bigint)\n  UNION ALL\n  SELECT 'Transform', (diagnostics->>'revisionConflicts') || CASE diagnostics->>'revisionConflicts' WHEN '1' THEN ' revision conflict excluded' ELSE ' revision conflicts excluded' END, NULL, NULL\n  FROM publication WHERE (diagnostics->>'revisionConflicts')::bigint > 0\n  UNION ALL\n  SELECT 'CI coverage', 'CI evidence is partial', NULL, NULL\n  FROM publication WHERE ci_partial\n  UNION ALL\n  SELECT 'Codex linkage', unlinked_codex || CASE unlinked_codex WHEN 1 THEN ' unlinked Codex call' ELSE ' unlinked Codex calls' END, NULL, NULL\n  FROM publication WHERE unlinked_codex > 0\n  UNION ALL\n  SELECT NULL, CASE\n    WHEN cutoff_ms IS NULL THEN 'No publication'\n    WHEN diagnostics->>'inputAvailable' IS DISTINCT FROM 'true' THEN 'Input diagnostics unavailable'\n    ELSE 'No input or revision gaps'\n  END, NULL, NULL\n  FROM publication\n  WHERE diagnostics->>'inputAvailable' IS DISTINCT FROM 'true'\n     OR (jsonb_array_length(diagnostics->'inputGaps') = 0 AND (diagnostics->>'revisionConflicts')::bigint = 0)\n)\nSELECT source AS \"Source\", reason AS \"Reason\",\n       to_timestamp(from_ms / 1000.0) AS \"From (UTC)\", to_timestamp(to_ms / 1000.0) AS \"To (UTC)\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Cutoff (UTC)\", published_at AS \"Published\"\nFROM receipts CROSS JOIN publication\nORDER BY from_ms NULLS LAST, source NULLS LAST, reason"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": ["Source", "Reason", "From (UTC)", "To (UTC)", "Cutoff (UTC)"]
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—",
+          "custom": {
+            "minWidth": 112
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reason"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 218
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/ \\(UTC\\)$/"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "time:MM-DD HH:mm:ss"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

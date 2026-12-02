@@ -18,7 +18,7 @@ cleanup() {
     compose logs > "$job/compose.log" 2>&1 || true
   fi
   compose down --volumes > "$job/cleanup.log" 2>&1 || status=1
-  rm -f "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" "$PLOW_ETL_GRAFANA_PASSWORD_FILE"
+  rm -f "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/mcp-token"
   printf 'Thread trace verification evidence in %s\n' "$job"
   return "$status"
 }
@@ -50,34 +50,8 @@ curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: appli
   --data-binary @"$job/evidence.json" "http://$loki/loki/api/v1/push"
 
 cutoff=$((start + 110000))
-compose exec -T plow-etl node --input-type=module - "$start" "$cutoff" <<'JS'
-import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { readThreadTraceHours } from "./extract/loki.ts";
+source dashboard/enablement/thread-trace/coverage/verify.sh
 
-const [start, cutoffMs] = process.argv.slice(2).map(Number);
-const ns = ms => String(BigInt(ms) * 1_000_000n);
-const endpoint = { origin: process.env.PLOW_ETL_LOKI_ORIGIN, tenant: process.env.PLOW_ETL_LOKI_TENANT };
-const header = { windowStartMs: cutoffMs - 48 * 3_600_000, cutoffMs, observedMs: cutoffMs };
-const hours = [];
-for await (const hour of readThreadTraceHours({ startNs: ns(start), endNs: ns(cutoffMs) }, endpoint)) hours.push(hour);
-assert.equal(hours.length, 2);
-assert.ok(hours[0].evidence.some(({record}) => record.callId === "call-local" && record.kind === "function_call"));
-assert.ok(hours[1].evidence.some(({record}) => record.callId === "call-local" && record.kind === "function_call_output"));
-hours[0].partial = true;
-const run = (input, ...args) => spawnSync(process.execPath, ["transform/cli/main.ts", ...args], { input, encoding: "utf8" });
-const batch = run(JSON.stringify({ mode: "transform-thread-traces", ...header, partial: true,
-  evidence: hours.flatMap(hour => hour.evidence) }));
-assert.equal(batch.status, 0, batch.stderr);
-const frames = [header, ...hours].map(frame => JSON.stringify(frame)).join("\n") + "\n";
-const stream = run(frames + '{"complete":true}\n', "--thread-trace-stream");
-assert.equal(stream.status, 0, stream.stderr);
-assert.equal(stream.stdout, batch.stdout);
-const incomplete = run(frames, "--thread-trace-stream");
-assert.equal(incomplete.status, 1, incomplete.stderr);
-assert.equal(incomplete.stdout, "");
-assert.match(incomplete.stderr, /Incomplete thread evidence stream/);
-JS
 jq -n --argjson cutoff "$cutoff" '{cutoffMs:$cutoff}' > "$job/roll.json"
 for publication in published republished; do
   curl -fsS --max-time 80 --json @"$job/roll.json"     "http://$restate/PlowThreadTraces/roll" > "$job/$publication.json"
@@ -144,6 +118,7 @@ source "$trace_checks/ci-wait.sh"
 curl -fsS --max-time 120 --json @"$job/roll.json" \
   "http://$restate/PlowCriticalPath/roll" > "$job/published-timeline.json"
 source "$trace_checks/time-tokens.sh"
+publish_trace_coverage_fixture
 source "$trace_checks/codex-receipts.sh"
 compose stop loki
 source "$trace_checks/model-clock.sh"
@@ -159,6 +134,7 @@ for name in first replay; do
 done
 id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/first.json")
 [[ $(jq -er '.results.A.frames[0].data.values[0][0]' "$job/replay.json") == "$id" ]]
+verify_trace_coverage_lookup
 curl -fsS --max-time 10 "http://$tempo/api/traces/$id" > "$job/tempo.json"
 node "$trace_checks/tempo.mjs" "$start" "$job/tempo.json" > /dev/null
 
