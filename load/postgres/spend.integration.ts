@@ -58,6 +58,9 @@ assert.equal(read("SELECT source_action IS NULL FROM plow_read.spend_receipts"),
 assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_recovery_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_investigation_receipts"), "0");
 assert.equal(read("SELECT available FROM plow_read.spend_ci_investigation_coverage"), "f");
+assert.equal(read(`SELECT NOT available AND exact_action_requests IS NULL AND plow_matched_requests IS NULL
+  AND NOT has_table_privilege('plow_dashboard', 'plow_read.spend_investigation_coverage', 'UPDATE')
+  FROM plow_read.spend_investigation_coverage`), "t");
 assert.equal(read("SELECT provider || '|' || request_count || '|' || eligible_requests FROM plow_read.spend_by_provider"), "openai|1|1");
 assert.equal(read(`
   SELECT concat_ws('|', coverage.status, coverage.recent_groups, coverage.eligible_groups, coverage.source_partial,
@@ -77,18 +80,21 @@ const witnessed = { ...batch, windowStartMs: cutoff + 1 - 86400000, cutoffMs: cu
     ...batch.summary,
     hours: [{ hourMs: cutoff - cutoff % 3600000, pointMs: cutoff + 1, hourly: totals, cumulative: totals }],
     ciRecoveryEvidence: [{
-      repository: "fixture/project", workflowId: "10", runId: "20", headSha: "a".repeat(40),
+      repository: "tryapparent/plow", workflowId: "10", runId: "20", headSha: "a".repeat(40),
       failed: { attempt: 1, lastJobCompletedMs: cutoff - 20000, receipt: "fixture-failed-attempt" },
       recovered: { attempt: 2, lastJobCompletedMs: cutoff - 10000, receipt: "fixture-recovered-attempt" },
     }],
-    ciInvestigation: { ciSourcePartial:false, spendSourcePartial:true, targetPartial:false },
+    ciInvestigation: { ciSourcePartial:false, spendSourcePartial:true, targetPartial:false,
+      exactActionRequests:4, knownRunTargetRequests:3, matchedRequests:1, pricedRequests:1, estimatedUsdNano:310000,
+      workflows: [{ repository:"tryapparent/plow", workflowId:"10", matchedRequests:1, pricedRequests:1, estimatedUsdNano:310000 }],
+    },
     ciInvestigationEvidence: [{
-      repository: "fixture/project", workflowId: "10", runId: "20", headSha: "a".repeat(40),
+      repository: "tryapparent/plow", workflowId: "10", runId: "20", headSha: "a".repeat(40),
       actionTimestampMs: cutoff - 15000, failedAtMs: cutoff - 20000, recoveredAtMs: cutoff - 10000,
       failedAttempt: 1, failedReceipt: "fixture-failed-attempt", recoveredAttempt: 2, recoveredReceipt: "fixture-recovered-attempt",
       requestedAttempt: "1", sessionId: "session-fixture", eventId: "usage-fixture",
     }, {
-      repository: "fixture/project", workflowId: "10", runId: "20", headSha: "a".repeat(40),
+      repository: "tryapparent/plow", workflowId: "10", runId: "20", headSha: "a".repeat(40),
       actionTimestampMs: cutoff - 15000, failedAtMs: cutoff - 20000, recoveredAtMs: cutoff - 10000,
       requestedAttempt: "1", sessionId: "different-session", eventId: "usage-fixture",
     }],
@@ -107,15 +113,21 @@ assert.equal(read(`SELECT source_action->>'invocationId' FROM plow_read.spend_re
 assert.equal(read(`SELECT concat_ws('|', r.repository, r.workflow_id, r.run_id, r.attempt, r.outcome, r.source_receipt)
   FROM plow_read.spend_ci_recovery_receipts r JOIN plow_read.spend_latest s USING (cutoff_ms)
   WHERE r.last_job_completed_ms >= r.window_start_ms AND r.last_job_completed_ms < r.cutoff_ms
-  ORDER BY r.attempt`), "fixture/project|10|20|1|failure|fixture-failed-attempt\nfixture/project|10|20|2|success|fixture-recovered-attempt");
+  ORDER BY r.attempt`), "tryapparent/plow|10|20|1|failure|fixture-failed-attempt\ntryapparent/plow|10|20|2|success|fixture-recovered-attempt");
 assert.equal(read(`SELECT concat_ws('|', r.repository, r.run_id, r.requested_attempt, r.session_id, r.event_id,
     r.estimated_usd_nano, r.reference->>'lineSha256', r.source_action->>'invocationId',
     r.failed_attempt, r.failed_receipt, r.recovered_attempt, r.recovered_receipt,
     r.failed_at_ms < r.action_timestamp_ms AND r.action_timestamp_ms < r.recovered_at_ms)
   FROM plow_read.spend_ci_investigation_receipts r JOIN plow_read.spend_latest s USING (cutoff_ms)`),
-  "fixture/project|20|1|session-fixture|usage-fixture|310000|fixture-usage|fixture-call|1|fixture-failed-attempt|2|fixture-recovered-attempt|t");
+  "tryapparent/plow|20|1|session-fixture|usage-fixture|310000|fixture-usage|fixture-call|1|fixture-failed-attempt|2|fixture-recovered-attempt|t");
 assert.equal(read(`SELECT concat_ws('|', available, ci_source_partial, spend_source_partial, target_partial)
   FROM plow_read.spend_ci_investigation_coverage`), "t|f|t|f");
+assert.equal(read(`SELECT concat_ws('|', coverage.available, coverage.window_start_ms = spend.window_start_ms,
+    coverage.attribution_revision, coverage.exact_action_requests, coverage.known_run_target_requests,
+    coverage.matched_requests, coverage.priced_match_requests, coverage.plow_matched_requests,
+    coverage.plow_priced_match_requests, coverage.plow_estimated_usd_nano)
+  FROM plow_read.spend_investigation_coverage coverage JOIN plow_read.spend_latest spend USING (cutoff_ms)`),
+  "t|t|activity-fixture|4|3|1|1|1|1|310000");
 
 const later = receipt({ ...batch, windowStartMs: batch.windowStartMs + 2, cutoffMs: cutoff + 2,
   partial: true, summary: { totals: {}, categories: [], days: [] }, samples: [] });
