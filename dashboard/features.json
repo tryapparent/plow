@@ -5,7 +5,7 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens dashboard",
       "entryPoint": "Open the plow dashboard by UID plow-time-tokens.",
-      "expectedResult": "Read coherent time and estimated spend shares, unpriced and unattributed spend coverage, activity treemaps, anomaly evidence and empty states, two-hour threads, daily PR delivery, and model provider share from prepared publications. Follow a card or timeline band to its exact run in Tempo. The saved weekly time query returns trend, ranking, and publication coverage together through the Viewer and Grafana MCP query path. Overview directs the Viewer to the weekly time target and its independent publication window.",
+      "expectedResult": "Read coherent time and estimated spend shares, unpriced and unattributed spend coverage, activity treemaps, anomaly evidence and empty states, two-hour threads, daily PR delivery, and model provider share from prepared publications. Follow a card or timeline band to its exact run in Tempo. The saved weekly time query returns trend, ranking, and publication coverage together through the Viewer and Grafana MCP query path. Overview directs the Viewer to the weekly time target and its independent publication window. The saved cost target reports its own window, coverage, unresolved receipts, and estimation revisions.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
