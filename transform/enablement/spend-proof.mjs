@@ -20,10 +20,21 @@ const unknownPrice = observation("d",30,450,"fixture-unknown");
 const absentClock = observation("e",40,600);
 delete absentClock.record.timestampMs;
 const rows = [prior, live, replay, unknownPrice, absentClock];
-const run = (evidence, windowStartMs = base+1, cutoffMs = base+100, partial = false) => JSON.parse(execFileSync(process.argv[2], ["+RTS", "--threads", "2", "-RTS"], {
-  input:JSON.stringify({mode:"transform-spend-v1",windowStartMs,cutoffMs,partial,evidence}),
+const transform = request => JSON.parse(execFileSync(process.argv[2], ["+RTS", "--threads", "2", "-RTS"], {
+  input:JSON.stringify(request),
   encoding:"utf8"
 }));
+const run = (evidence, windowStartMs = base+1, cutoffMs = base+100, partial = false) => {
+  const legacy = transform({mode:"transform-spend-v1",windowStartMs,cutoffMs,partial,evidence});
+  const packed = evidence.map(({reference,record}) => [
+    reference.version,reference.labels.plow_hour,reference.timestampNs,reference.lineSha256,
+    ["kind","sessionId","eventId","timestampMs","callId","turnId","toolName","toolInput","provider","model",
+      "lastIncludesReasoning","forkedFromSessionId","last","cumulative"].map(key=>record[key]),
+  ]);
+  const compact = transform({mode:"transform-spend-v2",windowStartMs,cutoffMs,partial,evidence:packed});
+  assert.deepEqual(compact,legacy);
+  return compact;
+};
 const report=run(rows);
 assert.deepEqual(run([...rows].reverse().concat(live)),report);
 assert.equal(report.partial,true);
@@ -68,9 +79,11 @@ const attributed = run([...rows,edit]);
 assert.equal(attributed.samples[0].activity,"Implement");
 assert.equal(attributed.samples[0].activityReference.lineSha256,edit.reference.lineSha256);
 const wrappedEdit = action("a7", 4, "exec", "apply_patch (arguments omitted)");
+wrappedEdit.reference.labels.plow_hour = "2026-11-30T03";
 const wrapped = run([...rows,wrappedEdit]);
 assert.equal(wrapped.samples[0].activity,"Implement");
 assert.equal(wrapped.samples[0].activityReference.lineSha256,wrappedEdit.reference.lineSha256);
+assert.equal(wrapped.samples[0].activityReference.plowHour,wrappedEdit.reference.labels.plow_hour);
 const previousTurnEdit = { ...wrappedEdit, record:{ ...wrappedEdit.record, turnId:"earlier-turn" } };
 const currentTurnUsage = { ...live, record:{ ...live.record, turnId:"current-turn" } };
 const nextTurnInspect = { ...inspect, record:{ ...inspect.record, turnId:"current-turn" } };

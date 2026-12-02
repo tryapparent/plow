@@ -7,6 +7,12 @@ Pass earlier observations of the same session when available so the first
 in-window observation can be reconciled. The result retains source locators,
 pricing revision, sample status, and a count of unresolved receipts.
 
+The scheduled worker uses `transform-spend-v2` to reduce the size of the
+native input. Each row packs the source reference and projected record
+fields in positional arrays. Bend2 restores the evidence fields and
+uses the same reconciliation as the object input. Both formats preserve
+the available source hour, exact timestamp and digest.
+
 An equal cumulative total and equal last-request counters indicate a repeat.
 A positive cumulative jump larger than the last-request total counts the
 reported request and marks a gap. Conflicts and decreases yield no estimate.
