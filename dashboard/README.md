@@ -6,17 +6,18 @@ Open the **plow** dashboard at UID `plow-time-tokens`. The model-call
 and implementation cost charts each share one datasource response with
 their latest value and treemap. Their denominators are measured delivery
 critical-path time and priced estimated API cost in the corresponding
-seven-day publication. The provider chart counts reconciled usage requests
+24-hour publication. The cumulative trends have hourly points and the
+estimated cost panel shows hourly totals. The provider chart counts reconciled usage requests
 including those with unknown pricing or provider. PR merge counts use
 confirmed merge clocks, and percentile sample counts report usable
 open-to-merge clocks.
 
 Through Grafana MCP, send the saved target from panel 11 to
-`POST /api/ds/query` to read the weekly model-share trend and delivery
+`POST /api/ds/query` to read the hourly model-share trend and delivery
 critical-path ranking together. Use **Window start (UTC)**, **Source cutoff
 (UTC)**, **Published (UTC)**, and **Coverage** to qualify the result. The
 source and CI partial flags explain missing evidence within that published
-window. These rows come from the latest prepared week. The request's dates
+window. These rows come from the latest prepared 24-hour publication. The request's dates
 do not change that publication.
 
 The saved cost target in panel 32 reports its own publication window,
@@ -29,7 +30,7 @@ The latest implementation share shows what fraction of estimated API cost
 has any activity label, the estimated cost without a label, and how many
 receipts lack a price. The attributed cost share is only available when
 the window has priced usage. The anomaly tables explain
-empty results with the published coverage status. Recent activity without
+empty results with the published coverage status. The tables compare the last hour to the preceding 23 hours. Recent activity without
 five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.
 
@@ -39,7 +40,7 @@ row. The prior period runs from **Prior window start (UTC)** up to
 **Recent window start (UTC)**. The recent period runs from that boundary
 up to **Source cutoff (UTC)**. Both periods include their start and
 exclude their end. The query also returns the publication clock, raw
-coverage status, recent and eligible group counts, and the weekly
+coverage status, recent and eligible group counts, and the 24-hour
 publication’s source and CI partial flags. The dashboard time picker
 does not change these periods. Use Plow health for the separate thread
 trace publication’s unlinked Codex count.
@@ -94,7 +95,7 @@ Use the [Access gateway](access/README.md) for the protected deployment.
 ### Start with an existing Viewer connection
 
 1. Call `GET /api/search?type=dash-db` and find **plow** (UID `plow-time-tokens`).
-2. Read `GET /api/dashboards/uid/plow-time-tokens` and copy the saved weekly time target (panel 11), including its datasource UID. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
+2. Read `GET /api/dashboards/uid/plow-time-tokens` and copy the saved 24-hour time target (panel 11), including its datasource UID. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
 3. Call `POST /api/ds/query` with that target in `queries` and `from` and `to` in epoch milliseconds, encoded as strings. Compare the prepared window and source cutoff with the question’s time range.
 4. Use [Thread Details](#thread-details) for elapsed time on one thread and [Plow health](#plow-health) for publication and collector freshness.
 
@@ -186,4 +187,4 @@ Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise all three inpu
 
 ## PR cycle time
 
-Time and Tokens shows seven-day PR open-to-merge percentiles and daily confirmed merges. Run `bash platform/enablement/verify.sh` to exercise the underlying PR cycle-time publication from synthetic GitHub receipts and check the hourly and daily queries in the Grafana candidate.
+Time and Tokens shows hourly PR open-to-merge percentiles and confirmed merges over the latest 24 hours of the hourly publication. Run `bash dashboard/enablement/thread-trace-proof.sh` to verify both saved hourly queries with synthetic GitHub receipts and the provisioned dashboard.

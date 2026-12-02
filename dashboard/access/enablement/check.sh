@@ -115,6 +115,13 @@ compose up -d --wait --wait-timeout 90 postgres
 sql() { compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d plow "$@"; }
 sql < dashboard/fixtures/runtime.sql > "$PLOW_LGTM_WORKDIR/seed.log"
 sql < dashboard/fixtures/overview.sql >> "$PLOW_LGTM_WORKDIR/seed.log"
+sql < load/postgres/migrations/pr-cycle-time/021-pr-cycle-time-hour-view.sql >> "$PLOW_LGTM_WORKDIR/seed.log"
+sql <<'SQL' >> "$PLOW_LGTM_WORKDIR/seed.log"
+INSERT INTO plow_read.pr_cycle_time (day_utc, hours, partial)
+VALUES (date_trunc('day', now(), 'UTC'), jsonb_build_array(jsonb_build_object(
+  'hourMs', extract(epoch FROM date_trunc('hour', now()))::bigint * 1000, 'mergedCount', 20
+)), false);
+SQL
 sql -c "ALTER ROLE plow_dashboard PASSWORD '$(cat "$PLOW_PG_READER_FILE")'" > /dev/null
 compose build grafana-mcp
 compose -f "$PLOW_LGTM_WORKDIR/retiring.yaml" up -d --build --wait --wait-timeout 120 loki grafana
@@ -185,7 +192,7 @@ grafana_admin "$api/serviceaccounts/$account/tokens" -H 'Content-Type: applicati
   --data '{"name":"verification","secondsToLive":300}' | jq -er .key > "$PLOW_MCP_TOKEN_FILE"
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
 grafana_admin "$api/dashboards/uid/plow-time-tokens" | jq -ce '
-  {from:"now-7d",to:"now",queries:[.dashboard.panels[] | select(.id == 19) | .targets[0]]}
+  {from:"now-24h",to:"now",queries:[.dashboard.panels[] | select(.id == 19) | .targets[0]]}
 ' > "$PLOW_LGTM_WORKDIR/query.json"
 grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"

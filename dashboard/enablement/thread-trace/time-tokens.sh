@@ -25,16 +25,17 @@ done
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens-dashboard.json"
 jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
 jq -e '.dashboard |
-    (.description | contains("weekly time target (panel 11)") and contains("anomaly target (panel 16)"))
+    .time == {from:"now-24h",to:"now"}
+    and (.description | contains("24-hour time target (panel 11)") and contains("anomaly target (panel 16)"))
     and any(.panels[]; .id == 11 and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
     and any(.panels[]; .id == 13 and .transformations[1].options.fields == ["Thread key","Thread"])
   ' "$job/time-tokens-dashboard.json" > /dev/null
-jq -c --arg from "$((cutoff-604800000))" --arg to "$cutoff" '
+jq -c --arg from "$((cutoff-86400000))" --arg to "$cutoff" '
   {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]
     | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))]}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
-weekly_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
+published_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
 time_anomaly_counts=$(db "SELECT json_build_array(recent_groups,eligible_groups)
   FROM plow_read.activity_anomaly_coverage WHERE kind = 'time'")
 [[ $(db "SELECT EXISTS (SELECT FROM plow_read.thread_critical_path WHERE classification = 'scheduled_wait')
@@ -44,7 +45,7 @@ time_anomaly_counts=$(db "SELECT json_build_array(recent_groups,eligible_groups)
        WHERE classification NOT IN ('scheduled_wait','human_wait'))") == t ]]
 spend_coverage=$(db "SELECT json_build_array(window_start_ms,partial,unresolved_receipts,
   (totals->>'pricedRequests')::bigint,pricing_revision,attribution_revision) FROM plow_read.spend_latest")
-jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spend "$spend_coverage" \
+jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjson spend "$spend_coverage" \
   --argjson timeAnomalyCounts "$time_anomaly_counts" '
   .results as $r |
   def rows($query): $r[$query].frames[0].data.values | transpose;
@@ -58,19 +59,19 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spen
   (rows("A13") | map(.[2:4])) as $blocks |
   if all($r[]; .status == 200 and .error == null) then {
     measuredTimeShare: matchShare("A11"; "Model call"),
-    weeklyTimeCoverage: all(rows("A11")[];
-      .[5] == $cutoff-604800000 and .[6] == $cutoff and (.[7] | type) == "number"
-      and .[8] == (if $weekly[0] or $weekly[1] then "Partial" else "Complete" end)
-      and .[9:11] == $weekly),
+    publishedTimeCoverage: all(rows("A11")[];
+      .[5] == $cutoff-86400000 and .[6] == $cutoff and (.[7] | type) == "number"
+      and .[8] == (if $published[0] or $published[1] then "Partial" else "Complete" end)
+      and .[9:11] == $published),
     timeAnomalyCoverage: (records("A16") | length == 1 and all(.[];
       .Activity == "Incomplete collection" and .["Coverage status"] == "incomplete_collection"
-      and .["Prior window start (UTC)"] == $cutoff-604800000
-      and .["Recent window start (UTC)"] == $cutoff-86400000
+      and .["Prior window start (UTC)"] == $cutoff-86400000
+      and .["Recent window start (UTC)"] == $cutoff-3600000
       and .["Source cutoff (UTC)"] == $cutoff
       and .["Published (UTC)"] == rows("A11")[0][7]
       and [.["Recent groups"], .["Eligible groups"]] == $timeAnomalyCounts
       and .["Eligible groups"] == 0
-      and [.["Source partial"], .["CI source partial"]] == $weekly
+      and [.["Source partial"], .["CI source partial"]] == $published
       and .["Evidence digest"] == null and .["Evidence query"] == null and has("Receipt") and .Receipt == null)),
     implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == (1/3))),
     implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
@@ -90,7 +91,10 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spen
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
     prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),
     mergedPrCount: any(rows("A19")[]; .[1] == 1),
-    dailyCost: any(rows("A20")[]; .[1] == 0.00093),
+    hourlyTime: ([rows("A11")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
+    hourlySpend: ([rows("A32")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
+    hourlyPrs: (rows("A19") | length == 24 and all(.[]; .[0] % 3600000 == 0)),
+    hourlyCost: any(rows("A20")[]; .[0] % 3600000 == 0 and .[1] == 0.00093),
     providerRequests: (rows("A24") == [["openai", 3], ["Unknown", 1]])
   } else error("Time and Tokens query errors: " + ($r|map_values(select(.status != 200 or .error != null)|.error)|tostring)) end |
   with_entries(select(.value == false)) | keys |
