@@ -27,7 +27,8 @@ jq -c --arg from "$((cutoff-604800000))" --arg to "$cutoff" '
     | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))]}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
-jq -e '
+weekly_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
+jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" '
   .results as $r |
   def rows($query): $r[$query].frames[0].data.values | transpose;
   def matchShare($query; $label): rows($query) as $rows |
@@ -37,6 +38,10 @@ jq -e '
   (rows("A13") | map(.[2:4])) as $blocks |
   if all($r[]; .status == 200 and .error == null) then {
     measuredTimeShare: matchShare("A11"; "Model call"),
+    weeklyTimeCoverage: all(rows("A11")[];
+      .[5] == $cutoff-604800000 and .[6] == $cutoff and (.[7] | type) == "number"
+      and .[8] == (if $weekly[0] or $weekly[1] then "Partial" else "Complete" end)
+      and .[9:11] == $weekly),
     implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == 0.5)),
     implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
     spendAnomalyStatus: any(rows("A44")[]; .[0] == "Incomplete collection" and .[1] == "3 unresolved receipts" and .[8] == null),
