@@ -55,7 +55,9 @@ bounds, receipt identities and locator data for Viewer and MCP replay.
 
 The saved **Wait & runtime anomalies** target in panel 16 includes the
 published comparison scope with each ranked row or with the empty-state
-row. The prior period runs from **Prior window start (UTC)** up to
+row. **Tool-call elapsed time** measures a Codex request through its
+result. Command comparisons use single commands with a deterministic label
+and link to the request receipt. The prior period runs from **Prior window start (UTC)** up to
 **Recent window start (UTC)**. The recent period runs from that boundary
 up to **Source cutoff (UTC)**. Both periods include their start and
 exclude their end. The query also returns the publication clock, raw
