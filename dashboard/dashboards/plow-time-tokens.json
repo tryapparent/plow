@@ -1,7 +1,14 @@
 {
   "description": "Time, cost, and thread activity. For the prepared seven-day model-share trend and delivery critical-path ranking, use the saved weekly time target (panel 11). Read the publication cutoff and coverage with the totals. For the published wait and runtime comparison windows and coverage, use the saved anomaly target (panel 16).",
   "editable": true,
-  "links": [],
+  "links": [
+    {
+      "type": "link",
+      "title": "Plow health",
+      "url": "d/plow-health/plow-health",
+      "keepTime": false
+    }
+  ],
   "schemaVersion": 41,
   "tags": [],
   "timepicker": {
@@ -938,7 +945,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "The latest two-hour publication. Open any run to see its original intervals and source clocks.",
+      "description": "One row per thread in the latest two-hour publication. Gaps separate observed activity. Open a band to see the thread waterfall.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -953,8 +960,8 @@
           "displayName": "${__field.labels.Thread}",
           "links": [
             {
-              "title": "Open exact run waterfall",
-              "url": "d/plow-thread-details/plow-thread-details?var-thread=${__field.labels[\"Thread key\"]:percentencode}&var-run=${__field.labels[\"Thread key\"]:percentencode}%7C${__field.labels[\"Run key\"]:percentencode}&from=now-48h&to=now"
+              "title": "Open thread waterfall",
+              "url": "d/plow-thread-details/plow-thread-details?var-thread=${__field.labels[\"Thread key\"]:percentencode}&from=${__from}&to=${__to}"
             }
           ],
           "mappings": [
@@ -1123,11 +1130,24 @@
       "timeFrom": "2h",
       "transformations": [
         {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "time",
+                "timeend",
+                "Thread key",
+                "Thread",
+                "Classification"
+              ]
+            }
+          }
+        },
+        {
           "id": "partitionByValues",
           "options": {
             "fields": [
               "Thread key",
-              "Run key",
               "Thread"
             ],
             "keepFields": false

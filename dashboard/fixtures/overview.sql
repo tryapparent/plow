@@ -134,7 +134,8 @@ FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
 GRANT SELECT ON plow_read.thread_critical_path TO plow_reader;
 
 CREATE TABLE plow_read.pr_cycle_time (
-  day_utc timestamptz, merged_count bigint, p50_ms bigint, p90_ms bigint, p95_ms bigint, partial boolean, hours jsonb
+  day_utc timestamptz, merged_count bigint, p50_ms bigint, p90_ms bigint, p95_ms bigint, partial boolean, hours jsonb,
+  cutoff timestamptz NOT NULL DEFAULT now()
 );
 
 INSERT INTO plow_read.pr_cycle_time (day_utc, merged_count, p50_ms, p90_ms, p95_ms, partial)

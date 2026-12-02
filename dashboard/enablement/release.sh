@@ -89,8 +89,8 @@ viewer() {
 }
 viewer http://localhost/app/api/user | jq -e '.isGrafanaAdmin == false' >/dev/null
 viewer http://localhost/app/api/user/orgs | jq -e 'length == 1 and .[0].role == "Viewer"' >/dev/null
-viewer http://localhost/app/api/dashboards/uid/plow-overview |
-  jq -e '.meta.provisioned and .dashboard.uid == "plow-overview"' >/dev/null
+viewer http://localhost/app/api/dashboards/uid/plow-time-tokens |
+  jq -e '.meta.provisioned and .dashboard.uid == "plow-time-tokens"' >/dev/null
 viewer -H 'Content-Type: application/json' --data-binary \
   '{"from":"now-24h","to":"now","queries":[{"refId":"A","datasource":{"uid":"plow-runtime-postgres","type":"postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT EXISTS (SELECT 1 FROM plow_read.latest_overview) AS published"}]}' \
   http://localhost/app/api/ds/query | jq -e '.results.A.status == 200 and .results.A.frames[0].data.values == [[true]]' >/dev/null

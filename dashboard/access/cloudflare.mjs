@@ -127,7 +127,7 @@ function accessLogin(response, team) {
 async function signedOut(team) {
   const origin = 'https://' + host
   const statuses = {}
-  const protectedPaths = ['/app', '/app/', '/app/d/plow-overview/plow-overview', '/app/public/build/plow-cream.png',
+  const protectedPaths = ['/app', '/app/', '/app/d/plow-time-tokens/plow', '/app/public/build/plow-cream.png',
     '/app/api/ds/query', '/app/api/live/ws', '/app/mcp']
   for (const path of [...protectedPaths, '/', '/brand/', '/.well-known/cloudflare-access-protected-resource/app/mcp']) {
     const response = await fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(8_000) })

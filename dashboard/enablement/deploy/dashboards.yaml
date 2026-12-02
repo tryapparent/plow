@@ -3,6 +3,7 @@ providers:
   - name: Plow runtime
     type: file
     allowUiUpdates: false
+    disableDeletion: false
     options:
       path: /opt/plow/etl-dashboards
       foldersFromFilesStructure: true

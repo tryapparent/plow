@@ -18,8 +18,8 @@
   "links": [
     {
       "type": "link",
-      "title": "Plow overview",
-      "url": "d/plow-overview/plow-overview",
+      "title": "Time and Tokens",
+      "url": "d/plow-time-tokens/plow",
       "keepTime": false
     }
   ],
@@ -462,7 +462,7 @@
       "id": 16,
       "type": "table",
       "title": "Transform → Load · Published outputs",
-      "description": "Overview’s Delivery critical path and the native waterfall use Thread traces. Source cutoff shows the end of each input window. Published shows when Load stored the result. Freshness uses the configured cutoff threshold, which defaults to 15 minutes.",
+      "description": "The native waterfall uses Thread traces. Source cutoff shows the end of each input window. Published shows when Load stored the result. Freshness uses the configured cutoff threshold, which defaults to 15 minutes.",
       "gridPos": {
         "x": 0,
         "y": 20,
@@ -538,12 +538,6 @@
               ]
             }
           }
-        }
-      ],
-      "links": [
-        {
-          "title": "Open runtime ranking",
-          "url": "d/plow-runtime-ranking/runtime-ranking"
         }
       ]
     }

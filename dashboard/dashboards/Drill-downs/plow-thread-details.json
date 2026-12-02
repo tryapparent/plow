@@ -13,8 +13,8 @@
   "links": [
     {
       "type": "link",
-      "title": "Plow overview",
-      "url": "d/plow-overview/plow-overview",
+      "title": "Time and Tokens",
+      "url": "d/plow-time-tokens/plow",
       "keepTime": true
     }
   ],
@@ -60,7 +60,7 @@
         "query": "$thread\n$run",
         "definition": "$thread\n$run",
         "current": {
-          "text": "Select a thread by title or open one from Overview.",
+          "text": "Select a thread by title or open one from Time and Tokens.",
           "value": "{ span.plow.unavailable = true }"
         },
         "options": []

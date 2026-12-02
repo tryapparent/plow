@@ -24,14 +24,11 @@ done
 
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens-dashboard.json"
 jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
-api "$origin/api/dashboards/uid/plow-overview" |
-  jq -e --slurpfile weekly "$job/time-tokens-dashboard.json" '
-    $weekly[0].dashboard as $target |
-    (.dashboard.description | contains($target.uid) and contains("weekly time target (panel 11)"))
-    and ($target.description | contains("weekly time target (panel 11)"))
-    and ($target.description | contains("anomaly target (panel 16)"))
-    and any($target.panels[]; .id == 11 and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
-  ' > /dev/null
+jq -e '.dashboard |
+    (.description | contains("weekly time target (panel 11)") and contains("anomaly target (panel 16)"))
+    and any(.panels[]; .id == 11 and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
+    and any(.panels[]; .id == 13 and .transformations[1].options.fields == ["Thread key","Thread"])
+  ' "$job/time-tokens-dashboard.json" > /dev/null
 jq -c --arg from "$((cutoff-604800000))" --arg to "$cutoff" '
   {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]
     | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))]}
@@ -85,7 +82,9 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spen
       and .[10] == (if $spend[1] then "Partial" else "Complete" end)
       and .[11:15] == $spend[2:6]),
     spendAnomalyStatus: any(rows("A44")[]; .[0] == "Incomplete collection" and .[1] == "3 unresolved receipts" and .[8] == null),
-    threadTimeline: any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"]),
+    threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
+      and ([$blocks[] | select(.[0] == "fixture:critical-overlap") | .[1]] | unique
+        | index("run:scheduled-run") != null and index("run:handoff-run") != null)),
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
     prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),
     mergedPrCount: any(rows("A19")[]; .[1] == 1),

@@ -5,20 +5,20 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens dashboard",
       "entryPoint": "Open the plow dashboard by UID plow-time-tokens.",
-      "expectedResult": "Read coherent time and estimated spend shares, the percentage of estimated cost with an activity label, unpriced and unattributed spend coverage, activity treemaps, anomaly evidence and empty states, two-hour threads, daily PR delivery, and model provider share from prepared publications. Follow a card or timeline band to its exact run in Tempo. The saved weekly time query returns trend, ranking, and publication coverage together through the Viewer and Grafana MCP query path. The saved wait and runtime anomaly target returns its comparison boundaries, cutoff, publication clock, group counts and source flags with ranked or empty rows. From a ranked row with a source locator, a Viewer can open the receipt, check its exact clock and digest, retry a failed lookup, or copy its bounded Viewer query. Overview directs the Viewer to the weekly time target and its independent publication window. The saved cost target reports its own window, coverage, unresolved receipts, and estimation revisions.",
+      "expectedResult": "Read coherent time and estimated spend shares, the percentage of estimated cost with an activity label, unpriced and unattributed spend coverage, activity treemaps, anomaly evidence and empty states, two-hour threads, daily PR delivery, and model provider share from prepared publications. See one timeline row per scoped thread, with separate activity bands and gaps. Open its waterfall from any band or open the latest exact run from its thread card. The saved weekly time query returns trend, ranking, and publication coverage together through the Viewer and Grafana MCP query path. The saved wait and runtime anomaly target returns its comparison boundaries, cutoff, publication clock, group counts and source flags with ranked or empty rows. From a ranked row with a source locator, a Viewer can open the receipt, check its exact clock and digest, retry a failed lookup, or copy its bounded Viewer query. The saved cost target reports its own window, coverage, unresolved receipts, and estimation revisions.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
       "id": "exact-run-waterfall",
       "name": "Exact-run waterfall lookup",
-      "entryPoint": "Send the thread and run keys returned by the timeline datasource to the Thread Details datasource.",
+      "entryPoint": "Open a thread card or send its thread and run keys to the Thread Details datasource.",
       "expectedResult": "Tempo shows the selected run and its descendants. The trace retains the run key and the same safe source attributes as the thread lookup.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
       "id": "plow-theme",
       "name": "Plow dashboard theme",
-      "entryPoint": "Open Overview with the Plow theme selected.",
+      "entryPoint": "Open Time and Tokens with the Plow theme selected.",
       "expectedResult": "Dashboard cards, the canvas, the top bar, and the sidebar use Ink in the Plow theme. The theme picker offers Plow and Grafana Dark, and older Light or System choices render with Plow.",
       "verification": "dashboard/enablement/verification.json"
     },
@@ -26,29 +26,15 @@
       "id": "protected-delivery",
       "name": "Automatic protected Dashboard delivery",
       "entryPoint": "Merge a Dashboard or protected Time and Tokens producer change and let the Clanker delivery timer run once the Dashboard CI job on main passes.",
-      "expectedResult": "The protected Grafana service runs the verified revision and a Viewer can query the prepared Overview publication. The timer can recover existing dependencies from a duplicate Docker container ID and clear a retired Grafana listener. Reapplying a healthy release preserves the service and its data.",
+      "expectedResult": "The protected Grafana service runs the verified revision and opens Time and Tokens for a Viewer, and retires Plow overview, PR cycle time, and Runtime ranking. The Viewer can query prepared publications. The timer can recover existing dependencies from a duplicate Docker container ID and clear a retired Grafana listener. Reapplying a healthy release preserves the service and its data.",
       "verification": "dashboard/enablement/verification.json"
-    },
-    {
-      "id": "runtime-ranking",
-      "name": "Runtime Ranking",
-      "entryPoint": "Open Runtime Ranking in the ETL candidate and open a ranked category, then an invocation.",
-      "expectedResult": "See the top three categories by observed tool runtime and coverage. Open a ranked category or invocation in Drill-downs to inspect its pinned snapshot and source receipts. When the ranking is empty, the dashboard heading explains why and gives the next diagnostic. If an invocation link has a missing or invalid category selection, return to Runtime ranking to choose a category.",
-      "verification": "dashboard/README.md#verification"
     },
     {
       "id": "runtime-breakdown-command-classifications",
       "name": "Classified command runtime",
-      "entryPoint": "Open Runtime breakdown from Overview or zoom into Command execution.",
+      "entryPoint": "Open Runtime breakdown in the Drill-downs folder.",
       "expectedResult": "See T3 command activity classifications with measured command and estimated part timings counted in separate columns for the covered portion of the selected snapshot.",
       "verification": "dashboard/enablement/verification.json"
-    },
-    {
-      "id": "runtime-ranking-mcp",
-      "name": "Runtime ranking through Grafana MCP",
-      "entryPoint": "Connect the managed Grafana MCP client to the ETL candidate and read the Runtime Ranking dashboard.",
-      "expectedResult": "The Viewer can query the same ranking and coverage, follow snapshot-pinned evidence, and read the empty ranking reason, timing counts by source, and next diagnostic in the same response. After an interrupted connection, the Viewer status command can open a fresh session with the existing registration and confirm the provisioned Overview is reachable. The ranking response reports measured clock kinds and explains when only tool-envelope or CI-step clocks were measured. The same response identifies which sources supplied each clock kind.",
-      "verification": "dashboard/README.md#grafana-mcp"
     },
     {
       "id": "private-viewer-access",
@@ -58,31 +44,17 @@
       "verification": "dashboard/access/README.md#verify-and-apply"
     },
     {
-      "id": "etl-overview",
-      "name": "Plow overview",
-      "entryPoint": "Open Plow overview at Last 24 hours and adjust the range to inspect model call share history and thread activity in the selected range. Open Runtime ranking for invocation detail.",
-      "expectedResult": "The field banner shows the Original Cream plow wordmark over the painting, left-aligned and vertically centered. See the cumulative Model call share as a smooth line without point markers. The last point matches the Model call share in the Delivery critical path treemap in the upper right of Overview. The treemap sums critical-path time by activity classification across ended and active threads within the dashboard range, including Waiting for agent handoff. Both the selected-range and weekly rankings exclude scheduled gaps and waits for human input from the totals and shares. Thread activity retains both interval types. Compare PR cycle time percentiles and merge counts for the selected range beside the Thread activity timeline, which groups adjacent short critical-path intervals into bands labeled by the longest activity and restores detail on zoom. Use the inline command ranking to open invocations. The critical path credits confirmed waits on PR checks as Waiting for CI. The Grafana MCP query for Delivery critical path returns requested and effective UTC windows, source cutoff and coverage for the same ranking, including when there are no activity rows. Each activity row supplies the affected-thread count, its leading contributor’s total credited time within the effective window, and the bounds of one representative interval for opening the native thread trace. The Viewer can use dashboard search and the Overview description to discover the saved query and its datasource UID. The Viewer frame names the published activity class and explains the clocks behind known categories so planned gaps and CI or model timing can be interpreted separately.",
-      "verification": "dashboard/enablement/verification.json"
-    },
-    {
       "id": "pipeline-health",
       "name": "Plow health",
-      "entryPoint": "Open Plow health from the overview.",
+      "entryPoint": "Open Plow health from Time and Tokens.",
       "expectedResult": "See the latest collector reports per lane with cumulative records staged, total indexed evidence counts as bars and per-source counts as lines over the selected time range, and the freshness, coverage and publication clocks of the prepared overview, runtime ranking, and thread traces. The saved query returns the trace window and evidence gaps alongside the trace cutoff. The dashboard description tells Grafana MCP agents how to match and interpret the saved source report frames.",
       "verification": "dashboard/README.md#plow-health"
     },
     {
       "id": "thread-details",
       "name": "Thread details in Tempo",
-      "entryPoint": "Open a thread from Overview or search for its title in the Thread Details picker.",
+      "entryPoint": "Open a thread from the Time and Tokens timeline or search for its title in the Thread Details picker.",
       "expectedResult": "See Codex tool envelopes with their rollout request and result clocks, T3 lifecycle and inter-run waits, and linked GitHub Actions attempts, jobs and named steps in the native Tempo waterfall. Supported compound CI scripts show estimated command children. Open a Codex call or CI span to inspect its available safe input, classification and timing evidence. On a Codex process wait, copy the prepared Viewer query from Span attributes and use it to retrieve the request and result receipts. The span measures request to result and leaves process runtime unknown. If receipts are unavailable, check Thread traces and Codex collection in Plow health. Open Agent run span attributes to see why the enclosing run clock differs from credited Model call intervals, which can include harness overhead. Zoomed views keep the parents of visible spans. A confirmed PR-watch block appears as Waiting for CI with its PR link and matching GitHub spans available as children.",
-      "verification": "dashboard/enablement/verification.json"
-    },
-    {
-      "id": "pr-cycle-time",
-      "name": "PR cycle time percentiles",
-      "entryPoint": "Find PR Cycle Time on Plow Overview, or open its full-width view using the PR cycle time link.",
-      "expectedResult": "See p50, p90 and p95 for PR open to merge as solid slate-blue lines with shaded bands and no point markers. The lines show a trailing mean over 10% of the selected range and leave gaps on days without measurements. Merge counts appear as bars on the right axis. Ranges up to 48 hours use hourly buckets, and wider ranges use daily buckets.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

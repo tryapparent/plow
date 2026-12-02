@@ -1,8 +1,7 @@
-api "$origin/api/dashboards/uid/plow-overview" > "$job/model-dashboard.json"
 jq -e --arg from "$start" --arg to "$cutoff" '
   .dashboard | select(.description | contains("one representative interval") and contains("Agent run span attributes")) |
   {from:$from,to:$to,queries:[.panels[] | select(.id == 12) | .targets[0]]}
-' "$job/model-dashboard.json" > "$job/model-ranking-query.json"
+' "$job/overview-dashboard.json" > "$job/model-ranking-query.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/model-ranking-query.json" \
   "$origin/api/ds/query" > "$job/model-ranking.json"
 jq -e --argjson start "$start" --argjson cutoff "$cutoff" '

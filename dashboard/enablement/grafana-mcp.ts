@@ -12,7 +12,7 @@ if (statusMode && ["--help", "-h"].includes(args[1])) {
 const [queryFile, directFile, resultFile, comparison] = args;
 const composeArgs = args.slice(statusMode ? 1 : 4);
 const service = process.env.PLOW_MCP_COMPOSE_SERVICE ?? "grafana-mcp";
-const dashboardUid = process.env.PLOW_MCP_VERIFY_DASHBOARD_UID ?? "plow-overview";
+const dashboardUid = process.env.PLOW_MCP_VERIFY_DASHBOARD_UID ?? "plow-time-tokens";
 const child = spawn("docker", ["compose", ...composeArgs,
   "run", "--rm", "--no-deps", "-T", service,
 ], {
