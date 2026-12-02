@@ -33,6 +33,10 @@ function episode(index, start, duration, wait = duration) {
       toolName:"exec", toolInput:"write_stdin (empty input)", timestampMs:start+duration+2}),
     row("codex_history", {kind:"function_call_output", eventId:`result-${index}`, sessionId, callId,
       timestampMs:start+duration+wait+2}),
+    row("codex_history", {kind:"function_call", eventId:`shell-${index}`, sessionId, callId:`shell-${callId}`,
+      toolName:"exec", toolInput:`exec_command: ${command}`, timestampMs:start+1},syntax),
+    row("codex_history", {kind:"function_call_output", eventId:`shell-output-${index}`, sessionId, callId:`shell-${callId}`,
+      timestampMs:start+2*duration+1}),
   ];
 }
 
@@ -54,27 +58,49 @@ assert.ok(result.summary.points.slice(0,-1).every(point=>point.timestampMs%36000
 assert.deepEqual(result,run([...spike,...baseline].reverse()));
 assert.deepEqual(result.summary.anomalies.map(a=>[a.metric,a.category,a.activity,a.observed,a.baseline,a.sampleSize,
   a.increase,a.deviationBasisPoints,a.reference.lineSha256]), [
-  ["runtime_ms","command_execution","Rust lint",2000,217,5,1783,82000,spike[1].reference.lineSha256],
+  ["tool_call_elapsed_ms","command_execution","Rust lint",4000,434,5,3566,82000,spike[4].reference.lineSha256],
   ["wait_ms","process_wait","Wait for process output",2000,217,5,1783,82000,spike[2].reference.lineSha256],
 ]);
 assert.deepEqual(result.summary.anomalyCoverage,{status:"outliers",recentGroups:2,eligibleGroups:2});
-assert.deepEqual(run([...baseline.slice(4),...spike]).summary.anomalyCoverage,
+assert.deepEqual(run([...baseline.slice(6),...spike]).summary.anomalyCoverage,
   {status:"insufficient_history",recentGroups:2,eligibleGroups:0});
 const incomplete = run([...baseline,...spike],true).summary;
 assert.deepEqual(incomplete.anomalies,[]);
 assert.deepEqual(incomplete.anomalyCoverage,{status:"incomplete_collection",recentGroups:2,eligibleGroups:0});
+
+const commandsOnly = [...baseline,...spike].filter(({record}) => record.callId?.startsWith("shell-"));
+assert.deepEqual(run(commandsOnly).summary.anomalies, result.summary.anomalies.slice(0,1));
+const t3Only = [...baseline,...spike].filter(({reference}) => reference.labels.plow_source === "t3_history");
+assert.deepEqual(run(t3Only).summary.anomalies, []);
+assert.deepEqual(run(commandsOnly.filter(item => item !== spike[5])).summary.anomalies, []);
+const compound = row("codex_history", {...spike[4].record, toolInput:"exec_command: cargo clippy | cat"},
+    {...syntax,nodes:[
+    syntax.nodes[0],
+    {type:"pipeline",parent:0},
+    ...syntax.nodes.slice(1).map(node=>({...node,parent:node.parent+1})),
+    {type:"|",parent:1},
+    {type:"command",text:"cat",parent:1},
+    {type:"command_name",parent:7},
+    {type:"word",text:"cat",parent:8},
+  ]});
+assert.deepEqual(run(commandsOnly.map(item => item === spike[4] ? compound : item)).summary.anomalies, []);
+const multi = row("codex_history", {...spike[4].record, toolInput:"exec_commands:\ncargo clippy\ngit status"});
+assert.deepEqual(run(commandsOnly.map(item => item === spike[4] ? multi : item)).summary.anomalies, []);
+const substitution = row("codex_history", {...spike[4].record, toolInput:"exec_command: cargo clippy $(git status)"},
+  {...syntax,nodes:[...syntax.nodes,{type:"command_substitution",parent:1}]});
+assert.deepEqual(run(commandsOnly.map(item => item === spike[4] ? substitution : item)).summary.anomalies, []);
 
 const comparison = Array.from({length:23}, (_, i) =>
   episode(i+30,cutoff-(i+2)*3600000+10000,1000,300000)).flat();
 const longer = episode(60,cutoff-1800000,20000,600000);
 assert.deepEqual(run([...comparison,...longer]).summary.anomalies.map(a=>[a.metric,a.increase,a.deviationBasisPoints]), [
   ["wait_ms",300000,10000],
-  ["runtime_ms",19000,190000],
+  ["tool_call_elapsed_ms",38000,190000],
 ]);
 const moreOften = Array.from({length:10}, (_, i) =>
   episode(i+70,cutoff-900000+i*10000,1000)).flat();
 assert.deepEqual(run([...comparison,...moreOften]).summary.anomalies.map(a=>[a.metric,a.observed,a.baseline,a.increase]), [
-  ["runtime_ms",10000,1000,9000],
+  ["tool_call_elapsed_ms",20000,2000,18000],
 ]);
 
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
@@ -83,9 +109,9 @@ const startOnlyOperation = row("t3_history", {...completedOperation.record,
 const completedEpisode = spike.map(item => item === spike[1] ? completedOperation : item);
 const completionReport = run([...baseline,...completedEpisode]);
 assert.equal(completionReport.partial,false);
-assert.deepEqual(completionReport.summary.anomalies.find(a => a.metric === "runtime_ms").reference, {
-  version:1, plowSource:"t3_history", plowHour:"", timestampNs:completedOperation.reference.timestampNs,
-  lineSha256:completedOperation.reference.lineSha256,
+assert.deepEqual(completionReport.summary.anomalies.find(a => a.metric === "tool_call_elapsed_ms").reference, {
+  version:1, plowSource:"codex_history", plowHour:"", timestampNs:spike[4].reference.timestampNs,
+  lineSha256:spike[4].reference.lineSha256,
 });
 assert.deepEqual(run([...baseline,startOnlyOperation,...completedEpisode]),completionReport);
 assert.deepEqual(run([...baseline,...completedEpisode,startOnlyOperation]),completionReport);

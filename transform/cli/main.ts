@@ -69,7 +69,7 @@ function traceBatch(request: Record<string, unknown>) {
     const reference = object(row.reference, "reference");
     const source = field(object(reference.labels, "source labels").plow_source);
     if (source === "codex_history") {
-      codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record: row.record }) });
+      codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record: row.record, syntax: row.syntax ?? null }) });
     } else {
       rows.push(evidence(source, row.record, row.syntax));
     }
@@ -97,7 +97,6 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
           eventId: record.eventId ?? null, run: {id: object(record.run ?? {}, "run").id ?? null},
           kind: record.kind ?? null, sessionId: record.sessionId ?? null, callId: record.callId ?? null,
           jobName: record.jobName ?? null, stepName: record.stepName ?? null,
-          ...(record.kind === "operation" ? { startedMs: record.startedMs, completedMs: record.completedMs } : {}),
         }}) };
       });
       return policy.time_accept(state, rows, codex, ...coverage, bendList(source));

@@ -156,7 +156,7 @@ const time = restate.service({
         const recent = range(ns(cutoff - threadLookbackMs), ns(cutoff));
         const [usage, actions] = await Promise.all([readCodexUsage(recent, endpoint), readCodexActions(recent, endpoint)]);
         return transformThreadTraces(cutoff, start, observed,
-          readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint), {
+          readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint, { codexCommandSyntax: true }), {
             evidence: [...usage.evidence, ...actions.evidence], partial: usage.partial || actions.partial,
           });
       }, { ...retry, maxRetryAttempts: 2, maxRetryDuration: 30_000 });
