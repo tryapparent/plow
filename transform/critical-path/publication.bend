@@ -94,17 +94,17 @@ def paths(threads: List<&2,Trace.PublishedThread>, out: List<&2,List<&2,Critical
 def ranked(summary: Time.Summary, evaluation: Anomaly.Evaluation, timeline: List<&2,Timeline.Lane>, partial: Bool) -> RankedSummary:
   match summary evaluation:
     case Time.Summary{total,categories,points} Anomaly.Evaluation{coverage,anomalies}:
-      RankedSummary{total,categories,points,Anomaly.revision(),coverage,anomalies,timeline,partial}
+      RankedSummary{total,categories,points,String.append(Anomaly.revision(),"-codex-command-elapsed"),coverage,anomalies,timeline,partial}
 
 type Credits is Data:
   Credits{rows: List<&2,Timeline.Credit>, partial: Bool}
 
-def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>, spending: Credits) -> TimePublication:
+def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>, spending: Credits, calls: List<&2,Pair.Call>) -> TimePublication:
   match publication spending:
     case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads} Credits{credits,spend_partial}:
       TimePublication{version,from,to,partial,ci_partial,
         ranked(Time.summary(S.concat(~Critical.Interval,paths(threads,[])),from,to),
-          Anomaly.evaluate(Bool.or(partial,ci_partial),Observed.threads(threads,(origins,[])),from,to),
+          Anomaly.evaluate(Bool.or(partial,ci_partial),Observed.threads(threads,Observed.codex_commands(calls,(origins,[]))),from,to),
           Timeline.lanes(threads,Nat.sub(to,7200000n),to,credits,[]),Bool.or(spend_partial,Bool.or(partial,ci_partial)))}
 
 def matched_spending(report: Spend.Report, runs: List<&2,S.Evidence>) -> Credits:
@@ -113,12 +113,12 @@ def matched_spending(report: Spend.Report, runs: List<&2,S.Evidence>) -> Credits
       Credits{Timeline.credits(samples,(Timeline.bindings(runs,Map.new(&2,List<&2,Timeline.Binding>)),[])),False{}}
     case _: Credits{[],True{}}
 
-def finish_time(+local: Trace.PreparedRows, calls: List<&2,Pair.Call>, +from: Nat, +to: Nat,
+def finish_time(+local: Trace.PreparedRows, +calls: List<&2,Pair.Call>, +from: Nat, +to: Nat,
     origins: Map<&2,Observed.Origin>, spending: List<&2,W.InputRow>, spend_partial: Bool) -> TimePublication:
   match local:
     case Trace.PreparedRows{runs,_,_,_}:
       summarize(Trace.publication(local,calls,from,to),origins,
-        matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs))
+        matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs),calls)
 
 def time_finish(state: TimeState) -> TimePublication:
   match state:
