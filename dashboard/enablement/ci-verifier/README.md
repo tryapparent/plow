@@ -54,3 +54,44 @@ At 1440 and 1024 pixels in Plow and Dark, tab to a CI run and open it with Enter
 Confirm the exact run and attempt, navigate to the revision receipt and exercise
 the bounded query and copy control. Try attempt 2 on run 103 and confirm the exact
 selection is empty. Search for the dashboard by title and open it again.
+
+## Investigate a CI slowdown through Grafana MCP
+
+Use `grafana_api_request` to POST to `/api/ds/query` with `from` set to
+`now-7d`, `to` set to `now`, and one query with `refId: A`,
+`datasource: {uid: plow-runtime-postgres, type: postgres}`, `format: table`,
+and `rawQuery: true`. Put the following in `rawSql`. The datasource UID is
+part of the provisioned Viewer contract.
+
+```sql
+SELECT run_id, run_url, head_sha, run_created_ms, attempt_queue_ms, run_to_last_job_ms,
+       started_jobs::text, last_jobs::text, cutoff_ms, window_start_ms, read_partial, conflicts, rejected
+FROM plow_read.ci_run_investigation
+WHERE attempt = 1 AND conclusion = 'success'
+ORDER BY run_created_ms DESC, run_id DESC
+LIMIT 50
+```
+
+The view is scoped to the exact Plow repository-policy main push cohort. Query
+`plow_read.ci_verifier_days` at the same cutoff for sample counts and retained
+coverage, including when the bounded query returns no runs. For a Platform-only
+comparison, add `started_jobs ? 'platform'`
+to the filter. A job named `telemetry` identifies an inventory with the separate
+telemetry proof. Compare runs with comparable inventories before attributing a
+change in median to a slower verifier.
+
+To inspect one result, filter by its exact run ID and attempt. Select `jobs::text` for that run. The array
+lists each job’s ID, reviewed name, conclusion, timestamps, allocation wait and
+elapsed time. The nested `steps` array contains reviewed verifier steps and their
+elapsed time. A skipped job shows that it did not run. The job inventory supports
+observed selection; it contains no changed-path explanation. A null inventory
+means the receipt predates the upgraded collector. Unreviewed job names remain
+`Other jobs`, and arbitrary step labels and arguments are omitted.
+
+The first-attempt end-to-end clock ends at the last observed job completion. It
+is a lower bound on full workflow completion. Missing or invalid clocks and rerun
+elapsed time through last job completion are null. Inner phases of a single Bash
+step, such as cold image compilation and cache restore, still require that job’s
+source log. Use the run’s pinned evidence in **CI verifier execution** to verify
+the source receipt. The source log is linked by the exact GitHub run, attempt and
+job identity in the inventory.

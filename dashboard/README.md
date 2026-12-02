@@ -172,6 +172,8 @@ bash dashboard/enablement/verify.sh --mcp-status -p "$project" -f "$assembly"
 
 Keep the registration's runtime inputs and include every Compose file it uses. Set `PLOW_MCP_COMPOSE_SERVICE` if the registration uses a service other than `grafana-mcp`. The command starts a temporary read-only MCP session and returns JSON when it can discover and read the provisioned Time and Tokens dashboard. A failed check exits nonzero and writes the diagnostic to stderr. After reconnecting, repeat the interrupted read using the original range.
 
+Use the [CI slowdown query](enablement/ci-verifier/README.md#investigate-a-ci-slowdown-through-grafana-mcp) to compare successful main pushes, inspect job selection, and drill down to reviewed verifier steps.
+
 ### Configure an isolated Viewer connection
 
 Use the optional `grafana-etl-mcp` Compose service in the same project as the ETL candidate. It uses the managed Grafana MCP bridge over stdio. The bridge can find dashboards, read provisioned dashboard definitions, and query the same frames as a Grafana Viewer.
