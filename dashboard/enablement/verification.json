@@ -97,7 +97,7 @@
     {
       "name": "Plow health from source reports and PostgreSQL publications",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "The Viewer sees current, missing and stale publication states. Open Plow health and check that Extract · Source reports shows Records staged for the latest report per lane. The protected check verifies positive GitHub totals, unknown and zero values. It also verifies source volume and totals across adjacent hours and an empty range. In Plow and Dark themes, confirm native bars and source lines share a labeled count axis and follow the time picker.",
+      "evidence": "The Viewer sees current, missing and stale publication states. Query the saved Published outputs target through Grafana MCP and verify the Thread traces row includes its window, cutoff, source coverage flags and unlinked Codex record count. Open Plow health and check that Extract · Source reports shows Records staged for the latest report per lane. The protected check verifies positive GitHub totals, unknown and zero values. It also verifies source volume and totals across adjacent hours and an empty range. In Plow and Dark themes, confirm native bars and source lines share a labeled count axis and follow the time picker.",
       "fixture": "dashboard/README.md#plow-health"
     },
     {

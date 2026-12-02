@@ -461,12 +461,12 @@
       "id": 16,
       "type": "table",
       "title": "Transform → Load · Published outputs",
-      "description": "Latest prepared outputs available in PostgreSQL. Source cutoff shows the end of the input window. Published shows when Load stored the result. Freshness uses the configured cutoff threshold, which defaults to 15 minutes.",
+      "description": "Overview’s Delivery critical path and the native waterfall use Thread traces. Source cutoff shows the end of each input window. Published shows when Load stored the result. Freshness uses the configured cutoff threshold, which defaults to 15 minutes.",
       "gridPos": {
         "x": 0,
         "y": 20,
         "w": 24,
-        "h": 5
+        "h": 6
       },
       "datasource": {
         "type": "postgres",
@@ -482,7 +482,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH outputs AS (\n  SELECT 1 AS ordering, 'Overview' AS output, snapshot_id, cutoff_ms, published_at, coverage\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.latest_overview ON true\n  UNION ALL\n  SELECT 2, 'Runtime ranking', snapshot_id, cutoff_ms, published_at, coverage\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.latest_snapshot ON true\n)\nSELECT output AS \"Output\",\n       CASE WHEN snapshot_id IS NULL THEN 'No publication'\n            WHEN to_timestamp(cutoff_ms / 1000.0) <\n                 now() - make_interval(mins => coalesce(nullif(current_setting('plow.stale_after_minutes', true), ''), '15')::int)\n              THEN 'Stale'\n            ELSE 'Recent'\n       END AS \"Freshness\",\n       CASE coverage->>'partial' WHEN 'true' THEN 'Partial'\n                                 WHEN 'false' THEN 'Complete'\n                                 ELSE 'Unknown'\n       END AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\",\n       published_at AS \"Published\",\n       snapshot_id::text AS \"Snapshot\"\nFROM outputs ORDER BY ordering"
+          "rawSql": "WITH outputs AS (\n  SELECT 1 AS ordering, 'Overview' AS output, snapshot_id, cutoff_ms, published_at,\n         CASE coverage->>'partial' WHEN 'true' THEN true WHEN 'false' THEN false END AS partial, NULL::bigint AS window_start_ms,\n         NULL::boolean AS trace_partial, NULL::boolean AS ci_partial, NULL::bigint AS unlinked_codex\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.latest_overview ON true\n  UNION ALL\n  SELECT 2, 'Runtime ranking', snapshot_id, cutoff_ms, published_at,\n         CASE coverage->>'partial' WHEN 'true' THEN true WHEN 'false' THEN false END, NULL, NULL, NULL, NULL\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.latest_snapshot ON true\n  UNION ALL\n  SELECT 3, 'Thread traces', NULL, cutoff_ms, published_at,\n         partial OR ci_partial OR unlinked_codex > 0, window_start_ms, partial, ci_partial, unlinked_codex\n  FROM (VALUES (1)) AS expected(n)\n  LEFT JOIN plow_read.thread_trace_publication ON true\n)\nSELECT output AS \"Output\",\n       CASE WHEN cutoff_ms IS NULL THEN 'No publication'\n            WHEN to_timestamp(cutoff_ms / 1000.0) <\n                 now() - make_interval(mins => coalesce(nullif(current_setting('plow.stale_after_minutes', true), ''), '15')::int)\n              THEN 'Stale'\n            ELSE 'Recent'\n       END AS \"Freshness\",\n       CASE partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\",\n       published_at AS \"Published\",\n       snapshot_id::text AS \"Snapshot\",\n       to_timestamp(window_start_ms / 1000.0) AS \"Trace window start (UTC)\",\n       trace_partial AS \"Trace source partial\",\n       ci_partial AS \"CI source partial\",\n       unlinked_codex AS \"Unlinked Codex records\"\nFROM outputs ORDER BY ordering"
         }
       ],
       "options": {
@@ -522,6 +522,23 @@
           }
         ]
       },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Output",
+                "Freshness",
+                "Coverage",
+                "Source cutoff",
+                "Published",
+                "Snapshot"
+              ]
+            }
+          }
+        }
+      ],
       "links": [
         {
           "title": "Open runtime ranking",
