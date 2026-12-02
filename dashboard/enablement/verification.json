@@ -24,6 +24,11 @@
       "fixture": "dashboard/enablement/overview/ci-investigation-coverage.md"
     },
     {
+      "name": "Spend opportunities usage coverage",
+      "command": "bash dashboard/enablement/verify.sh",
+      "evidence": "Compare the saved panel 45 Viewer and MCP responses at one 24-hour cutoff. With one candidate, complete usage collection and a partial usage publication containing two unresolved receipts, the status row shows 1 of 3 candidates, Usage publication partial, 2 unresolved receipts and Usage collection complete. The saved target retains Partial usage coverage and appends Partial usage publication (true), Partial usage collection (false) and Unresolved usage receipts (2). In the native table at 1440 and 1024 pixels in Plow and Grafana Dark, compare the status row with the saved response and keyboard-open View receipts. Also check partial collection, unknown collection and a missing spend publication. Missing values remain null in the saved result."
+    },
+    {
       "name": "PR cycle time on loopback",
       "command": "bash platform/enablement/verify.sh",
       "evidence": "Run the archived PR cycle time targets through the candidate Grafana datasource and compare daily and hourly merge counts and percentile bands. The fixture tests repeated PR revisions, repository identity, missing and reversed clocks, conflicting clocks, days with no merges, out-of-order publication, replay, and automatic scheduling.",

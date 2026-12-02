@@ -20,11 +20,13 @@ coverage_query() {
 coverage_publish() {
   local cutoff=$1
   local investigation=$2
+  local unresolved=${3:-0}
   local batch
-  batch=$(jq -nc --argjson cutoff "$cutoff" --argjson additions "$investigation" '{
+  batch=$(jq -nc --argjson cutoff "$cutoff" --argjson additions "$investigation" --argjson unresolved "$unresolved" '{
     cutoffMs:$cutoff, windowStartMs:($cutoff-86400000),
     pricingRevision:"price-fixture", attributionRevision:"attribution-fixture",
-    partial:($additions.ciInvestigation.spendSourcePartial // false), unresolvedReceipts:0,
+    partial:(($additions.ciInvestigation.spendSourcePartial // false) or $unresolved > 0),
+    unresolvedReceipts:$unresolved,
     summary:({totals:{},categories:[],days:[]} + $additions), samples:[]
   }')
   sql -v batch="$batch" <<'SQL' > /dev/null
@@ -83,3 +85,29 @@ coverage_query zero | jq -e '
   and .["Target evidence"].retained == "Complete"' > /dev/null
 coverage_mcp zero
 printf 'Grafana Viewer and MCP verified the published CI investigation coverage.\n'
+
+for migration in 018-spend-action-evidence 021-spend-ci-investigation-receipts 023-spend-opportunities; do
+  sql < "load/postgres/migrations/spend/$migration.sql" > /dev/null
+done
+coverage_publish 1796242500003 '{
+  "ciInvestigation":{"ciSourcePartial":false,"spendSourcePartial":false,"targetPartial":false},
+  "spendOpportunities":{"revision":"fixture-ranking","unverifiedRuns":0,"ambiguousRequests":0,
+    "candidates":[{"repository":"example/app","workflowId":"11","recoveredRuns":5,"exampleRunId":"20",
+      "failedAttempt":1,"recoveredAtMs":1796242499000,"matchedRequests":0,"pricedRequests":0,"pricedRuns":0}]}
+}' 2
+api "$origin/api/dashboards/uid/plow-time-tokens" | jq '{
+  from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==45)|.targets[0]]
+}' > "$job/spend-opportunities-request.json"
+api --json @"$job/spend-opportunities-request.json" "$origin/api/ds/query" > "$job/spend-opportunities-response.json"
+jq -e '.results.A.frames[0] | .data.values as $values |
+  [.schema.fields[].name] | to_entries | map({key:.value,value:$values[.key]}) | from_entries |
+  .Workflow == ["app · #11","1 of 3 candidates · Usage publication partial · 2 unresolved receipts · Usage collection complete"]
+  and .Reruns == [5,null] and .["Est. spend"] == ["Unknown",null]
+  and .["Partial usage coverage"] == [true,true]
+  and .["Partial usage publication"] == [true,true]
+  and .["Partial usage collection"] == [false,false]
+  and .["Unresolved usage receipts"] == [2,2]' "$job/spend-opportunities-response.json" > /dev/null
+PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID=plow-time-tokens \
+  node dashboard/enablement/grafana-mcp.ts "$job/spend-opportunities-request.json" \
+  "$job/spend-opportunities-response.json" "$job/spend-opportunities-mcp.json" \
+  --ignore-query-stats -p "$project" -f "$job/compose.yaml"
