@@ -49,16 +49,59 @@ def identify(+record: W.Value, +ref: W.Value, clock: Maybe<&2,Nat>, version: May
       Bool.pick(Slot,valid,Observed{Claim{session,Nat.add(at,1n),event,W.field(record,"kind"),digest,locator,record}},Empty{})
     case _ _: Empty{}
 
-def deduplicate(value: Slot, prior: Slot, +claim: Claim) -> Slot:
-  match value prior:
-    case Observed{Claim{_,_,event,_,digest,_,_}} Observed{Claim{_,_,old_event,_,old_digest,_,_}}:
-      Bool.pick(Slot,Bool.and(String.eq(event,old_event),String.eq(digest,old_digest)),Observed{claim},Conflict{})
-    case _ Empty{}: Observed{claim}
+def locator_key(ref: E.Reference) -> String:
+  match ref:
+    case E.Reference{_,_,hour,timestamp,digest}: W.key(W.key(digest,timestamp),hour)
+
+def choose_reference(+current: Claim, +previous: Claim) -> Slot:
+  match current previous:
+    case Claim{s,t,e,k,d,+ref,r} Claim{p,u,f,l,h,+prior,q}:
+      Bool.pick(Slot,String.is_lt(locator_key(ref),locator_key(prior)),
+        Observed{Claim{s,t,e,k,d,ref,r}},Observed{Claim{p,u,f,l,h,prior,q}})
+
+def action_input(tool: String, record: W.Value) -> String:
+  match tool:
+    case "": ""
+    case _: W.field(record,"toolInput")
+
+def action_preview(same_tool: Bool, same_input: Bool, input: String, prior_input: String,
+    current: Claim, previous: Claim) -> Slot:
+  match same_tool same_input input prior_input:
+    case True{} True{} _ _: choose_reference(current,previous)
+    case True{} False{} "" _: Observed{previous}
+    case True{} False{} _ "": Observed{current}
+    case _ _ _ _: Conflict{}
+
+def action_projection(+tool: String, +input: String, +prior_tool: String, +prior_input: String,
+    current: Claim, previous: Claim) -> Slot:
+  match tool prior_tool:
+    case "" "": choose_reference(current,previous)
+    case "" _: Observed{previous}
+    case _ "": Observed{current}
+    case tool prior_tool:
+      action_preview(String.eq(tool,prior_tool),String.eq(input,prior_input),input,prior_input,current,previous)
+
+def action_revision(same_clock: Bool, +record: W.Value, +prior_record: W.Value, current: Claim, previous: Claim) -> Slot:
+  match same_clock:
+    case False{}: Conflict{}
+    case True{}:
+      +tool = W.field(record,"toolName")
+      +prior_tool = W.field(prior_record,"toolName")
+      action_projection(tool,action_input(tool,record),prior_tool,action_input(prior_tool,prior_record),current,previous)
+
+def deduplicate(prior: Slot, claim: Claim) -> Slot:
+  match prior claim:
+    case Observed{Claim{p,+u,f,l,h,prior,+q}} Claim{s,+t,e,"function_call",d,ref,+r}:
+      action_revision(Nat.is_eq(t,u),r,q,Claim{s,t,e,"function_call",d,ref,r},Claim{p,u,f,l,h,prior,q})
+    case Observed{Claim{p,u,+f,l,+h,prior,q}} Claim{s,t,+e,k,+d,ref,r}:
+      Bool.pick(Slot,Bool.and(String.eq(e,f),String.eq(d,h)),
+        choose_reference(Claim{s,t,e,k,d,ref,r},Claim{p,u,f,l,h,prior,q}),Conflict{})
+    case Empty{} claim: Observed{claim}
     case _ _: Conflict{}
 
 def add(found: Map<&2,Slot> & Slot, key: String, +claim: Claim, unknown: Nat) -> Index:
   match found:
-    case (slots,prior): Index{Map.set(&2,Slot,slots,key,deduplicate(Observed{claim},prior,claim)),unknown}
+    case (slots,prior): Index{Map.set(&2,Slot,slots,key,deduplicate(prior,claim)),unknown}
 
 def identity(kind: String, at: Nat, event: String) -> String:
   match kind:

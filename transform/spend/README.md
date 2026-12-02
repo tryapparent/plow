@@ -17,6 +17,10 @@ Codex tool requests between usage receipts supply activity evidence. The
 classifier groups reviewed file edits, inspection, verification and delivery
 actions. Unrecognized or mixed actions, missing actions and cumulative gaps
 leave activity unassigned. A classified row carries a matching action locator.
+When retained records agree on the action identity and source clock, a
+clock-only copy or an omitted preview can coexist with the richer observed
+record. Attribution keeps that record's exact locator. Conflicting observed
+tool names or previews are unresolved.
 The activity and daily views are summarized from the same priced requests.
 Their rolling window is at most seven days. The last cumulative point is at
 the exact published cutoff, with Implement cost and total estimated cost

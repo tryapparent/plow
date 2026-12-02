@@ -8,7 +8,7 @@ type Activity is Data:
   Mixed{}
 
 def revision() -> String:
-  "codex-observed-actions-v2"
+  "codex-observed-actions-v3"
 
 def command(label: String) -> Activity:
   match label:
