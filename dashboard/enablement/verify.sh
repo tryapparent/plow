@@ -136,6 +136,7 @@ query ranking ranked | jq -e '
   and .Coverage == ["Partial","Partial","Partial"] and .["Unknown runtime"] == [1,1,1]
   and (.Snapshot | unique) == ["41"] and (.["Ranking state"] | unique) == ["Ranked"]
   and (.["Runtime by source"] | map(fromjson) | unique) == [[{source:"codex_history",timed:5,untimed:1}]]
+  and (.["Measured clocks by source"] | map(fromjson) | unique) == [[{source:"codex_history",clock:"unknown",timed:5}]]
   and (.["Next diagnostic"] | unique) == [null]' > /dev/null
 verify_mcp ranking ranked
 query invocations selected | jq -e '.Session == ["fixture-session-A","fixture-session-B","fixture-session-A"]
@@ -146,12 +147,14 @@ sql -c "INSERT INTO plow_read.snapshots VALUES
  (42,1,0,(extract(epoch FROM now()) * 1000)::bigint,now(),'{\"partial\":false}',0)" > /dev/null
 query ranking empty | jq -e '._selection == [null] and .Rank == [null] and .Freshness == ["Current cutoff"]
   and .Snapshot == ["42"] and .["Runtime by source"] == ["[]"] and .["Ranking state"] == ["No invocation rows published"]
+  and .["Measured clocks by source"] == ["[]"]
   and (.["Next diagnostic"][0] | contains("source volume"))' > /dev/null
 verify_mcp ranking empty
 sql -c "INSERT INTO plow_read.invocations (snapshot_id,source,session_id,invocation_id,evidence)
   VALUES (42,'github_history','fixture-untimed-session','fixture-untimed','{}')" > /dev/null
 query ranking untimed | jq -e '.Snapshot == ["42"] and .Rank == [null] and .["Ranking state"] == ["No measured runtime"]
   and (.["Runtime by source"][0] | fromjson) == [{source:"github_history",timed:0,untimed:1}]
+  and .["Measured clocks by source"] == ["[]"]
   and (.["Next diagnostic"][0] | contains("collector reports in Plow health"))' > /dev/null
 verify_mcp ranking untimed
 sql -c "UPDATE plow_read.invocations SET duration_ms = 1000 WHERE snapshot_id = 42" > /dev/null
@@ -161,9 +164,14 @@ query ranking unranked | jq -e '.Rank == [null] and .["Ranking state"] == ["No r
   and (.["Next diagnostic"][0] | contains("classification coverage"))' > /dev/null
 sql -c "UPDATE plow_read.invocations SET evidence = jsonb_build_object('clockKind','ci_step') WHERE snapshot_id = 42;
   INSERT INTO plow_read.invocations (snapshot_id,source,session_id,invocation_id,duration_ms,evidence)
-  VALUES (42,'codex_history','fixture-envelope-session','fixture-envelope',2000,jsonb_build_object('clockKind','tool_envelope'))" > /dev/null
+  VALUES (42,'codex_history','fixture-envelope-session','fixture-envelope',2000,jsonb_build_object('clockKind','tool_envelope')),
+         (42,'github_history','fixture-envelope-session','fixture-envelope',3000,jsonb_build_object('clockKind','tool_envelope'))" > /dev/null
 query ranking other-clocks | jq -e '.Rank == [null] and .["Ranking state"] == ["Only tool-envelope or CI-step clocks measured"]
-  and (.["Measured clocks"][0] | fromjson) == [{clock:"ci_step",timed:1},{clock:"tool_envelope",timed:1}]
+  and (.["Measured clocks"][0] | fromjson) == [{clock:"ci_step",timed:1},{clock:"tool_envelope",timed:2}]
+  and (.["Measured clocks by source"][0] | fromjson) == [
+    {source:"codex_history",clock:"tool_envelope",timed:1},
+    {source:"github_history",clock:"ci_step",timed:1},
+    {source:"github_history",clock:"tool_envelope",timed:1}]
   and (.["Next diagnostic"][0] | contains("Delivery critical path on Plow overview"))' > /dev/null
 verify_mcp ranking other-clocks
 sql -c 'DELETE FROM plow_read.invocations WHERE snapshot_id = 42' > /dev/null
