@@ -78,7 +78,7 @@ Use the [Access gateway](access/README.md) for the protected deployment.
 1. Call `GET /api/search?type=dash-db` and find **Plow overview**. Use its UID from the result.
 2. Read `GET /api/dashboards/uid/<uid>`. The dashboard description points to **Delivery critical path**. Copy its saved target, including the datasource UID. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
 3. Call `POST /api/ds/query` with that target in `queries` and the requested `from` and `to` in epoch milliseconds, encoded as strings. Compare the effective window and the trace cutoff to the request before interpreting the totals.
-4. Follow a returned contributor to the [thread trace](#plow-overview) or open **Plow health** for publication and collector freshness.
+4. Follow a returned contributor to the [thread trace](#plow-overview) or use [Plow health](#plow-health) to check publication and collector freshness.
 
 When the question needs weekly time totals, follow the Overview description to the [Time and Tokens weekly target](#time-and-tokens). It returns the latest prepared week with its own cutoff and coverage. Use the Overview trace window to follow individual contributors.
 
@@ -160,6 +160,17 @@ Open **Plow health** from the overview in protected Grafana. **Extract · Source
 The source table takes the last sample per collector, scope and lane for each display column. Loki groups on the lane identity, so changing clocks and counts do not create new series. Grafana merges the four instant results on those shared keys and their common evaluation time. The health spool uses each report’s observation clock as its Loki timestamp. Status values map to numeric samples for Loki and back to display labels in Grafana. Optional clocks and counts use `-1` as an unknown display value so a newer report with missing fields replaces previously reported values and zero remains visible.
 
 **Extract · Source volume** shows total Loki evidence records as bars and a line per indexed source. Each point counts records in the interval ending at that time. The default 24-hour view uses hourly intervals. Zoom in for finer intervals or out for coarser ones. Counts follow Loki's indexed timestamps, including observation clocks where the source clock is missing. Retained revisions can contribute multiple records for one source event. The chart reads the evidence tenant through Grafana's native Loki datasource, separate from the collector health reports. Missing series indicate no matching records in the returned range.
+
+To diagnose collection through Grafana MCP, find **Plow health** with `GET /api/search?type=dash-db` and read its dashboard description. Copy all saved targets from **Source reports** (panel 3) into a single `POST /api/ds/query` request with the selected `from` and `to` as epoch-millisecond strings. Keep the datasource and `refId` on each target. The raw instant frames arrive separately under results `A` through `D`. Match samples by the `collector`, `scope`, and `lane` labels on the numeric field.
+
+| Result | Sample |
+| --- | --- |
+| `A` | Report time in epoch milliseconds |
+| `B` | Status code. `1` working, `2` idle, `3` retrying, `4` blocked, `5` complete |
+| `C` | Last success in epoch milliseconds |
+| `D` | Cumulative records staged |
+
+Use the numeric sample for the report or success clock. The frame time is when Loki evaluated the query. A value of `-1` means unknown. After all four queries succeed, a lane absent from the returned frames has no report in the selected range. A recent or complete collector report describes that lane and can coexist with a partial trace publication.
 
 Grafana's native Loki query backend serves both Extract panels. The image limits the legacy datasource proxy to Tempo so arbitrary Loki API paths are unavailable through Grafana.
 
