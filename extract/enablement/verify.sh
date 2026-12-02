@@ -14,6 +14,21 @@ export PLOW_CODEX_SESSIONS="$PLOW_LGTM_WORKDIR/rollouts"
 mkdir "$PLOW_CODEX_SESSIONS"
 cp extract/enablement/fixtures/codex.jsonl "$PLOW_CODEX_SESSIONS/rollout-fixture.jsonl"
 cp extract/enablement/fixtures/codex-usage.jsonl "$PLOW_CODEX_SESSIONS/rollout-usage.jsonl"
+node --input-type=module - "$PLOW_CODEX_SESSIONS/rollout-usage.jsonl" <<'JS'
+import { readFileSync, writeFileSync } from "node:fs";
+const file = process.argv[2];
+const rollout = readFileSync(file, "utf8").trimEnd().split("\n");
+const command = "npm test " + "PRIVATE_FIXTURE ".repeat(700);
+const call = {
+  timestamp: "2025-06-03T12:00:12.900Z", type: "response_item",
+  payload: { type: "custom_tool_call", name: "exec", call_id: "fixture-long-command",
+    input: `text(await tools.exec_command(${JSON.stringify({cmd: command})}));` },
+};
+const beforeUsage = rollout.findIndex(line => JSON.parse(line).payload.type === "token_count");
+if (beforeUsage < 0) throw Error("Missing fixture usage");
+rollout.splice(beforeUsage, 0, JSON.stringify(call));
+writeFileSync(file, rollout.join("\n") + "\n");
+JS
 mkdir "$PLOW_T3_PROVIDER_LOGS"
 job=${PLOW_LGTM_WORKDIR##*-}
 compose() { docker compose -f platform/legacy/compose.yaml -p "plow-extract-${job,,}" "$@"; }
@@ -93,6 +108,10 @@ assert.equal(action.record.turnId, record.turnId);
 assert.equal(action.record.sessionId, record.sessionId);
 assert.equal(action.record.toolName, "exec");
 assert.equal(action.record.toolInput, "apply_patch (arguments omitted)");
+const longCommand = actions.evidence.find(row => row.record.callId === "fixture-long-command");
+assert.ok(longCommand);
+assert.equal(longCommand.record.toolInput, "exec_command: npm test [arguments omitted]");
+assert.equal(longCommand.record.turnId, record.turnId);
 for (const callId of ["fixture-dead-branch", "fixture-dynamic-patch"]) {
   const excluded = actions.evidence.find(row => row.record.callId === callId);
   assert.ok(excluded);
