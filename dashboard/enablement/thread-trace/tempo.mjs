@@ -32,11 +32,14 @@ and (call("call-wait") | .name == "Wait for process output" and timing(32000; 32
   and attribute("plow.activity.classification") == "process_wait" and attribute("plow.command.classification") == null
   and attribute("plow.timing.basis") == "Codex request to result. Process runtime is unknown."
   and (attribute("plow.evidence.query") | fromjson | .queries[0].datasource.uid) == "plow-source-evidence")
-and ([$spans[] | select(attribute("plow.evidence.query") != null)] | length == 1)
+and ([$spans[] | select(attribute("plow.evidence.query") != null) | attribute("plow.evidence.id")] | sort == ["call-named","call-wait"])
 and (call("call-named") | .name == "fixture_tool" and attribute("plow.tool.name") == "fixture_tool"
+  and timing(33000; 34000) and attribute("plow.activity.classification") == "tool_call"
+  and attribute("plow.timing.basis") == "Elapsed time from Codex tool request to result."
   and attribute("plow.tool.input") == null)
-and (call("call-legacy") | attribute("plow.command.classification") == null and .name == "Codex tool call" and attribute("plow.tool.name") == null
-  and attribute("plow.tool.input") == null)
+and (call("call-legacy/opaque") | attribute("plow.command.classification") == null and .name == "Codex tool call" and attribute("plow.tool.name") == null
+  and attribute("plow.tool.input") == null and attribute("plow.evidence.query") == null
+  and timing(35000; 36000) and attribute("plow.timing.basis") == "Elapsed time from Codex tool request to result.")
 and one("CI job · Test and build").parentSpanId == $attempt and $step.parentSpanId == $job
 and ($step | .name == "CI step 2 · Rust build" and attribute("plow.command.classification") == "Rust build")
 and (one("Build and test") as $named | $named.parentSpanId == $job

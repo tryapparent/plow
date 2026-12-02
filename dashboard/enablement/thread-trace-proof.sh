@@ -153,7 +153,7 @@ source "$trace_checks/ci-wait.sh"
 curl -fsS --max-time 120 --json @"$job/roll.json" \
   "http://$restate/PlowCriticalPath/roll" > "$job/published-timeline.json"
 source "$trace_checks/time-tokens.sh"
-source "$trace_checks/wait-receipts.sh"
+source "$trace_checks/codex-receipts.sh"
 compose stop loki
 source "$trace_checks/model-clock.sh"
 

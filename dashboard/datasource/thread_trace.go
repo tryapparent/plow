@@ -205,8 +205,12 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		if row.Source == "t3_history" && row.ActivityClassification == "model_call" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.basis", "Enclosing agent run elapsed time. Model call credits intervals to the run and can include harness overhead."))
 		}
-		if row.Source == "codex_history" && row.ActivityClassification == "process_wait" {
-			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.basis", "Codex request to result. Process runtime is unknown."))
+		if row.Source == "codex_history" && (row.ActivityClassification == "tool_call" || row.ActivityClassification == "process_wait") {
+			basis := "Elapsed time from Codex tool request to result."
+			if row.ActivityClassification == "process_wait" {
+				basis = "Codex request to result. Process runtime is unknown."
+			}
+			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.basis", basis))
 			if query := codexReceiptQuery(row); query != "" {
 				span.Attributes = append(span.Attributes, traceAttribute("plow.evidence.query", query))
 			}
