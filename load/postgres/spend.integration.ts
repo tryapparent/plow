@@ -56,6 +56,8 @@ assert.equal(read(`
 assert.equal(read("SELECT activity_reference->>'lineSha256' FROM plow_read.spend_receipts"), "fixture-edit");
 assert.equal(read("SELECT source_action IS NULL FROM plow_read.spend_receipts"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_recovery_receipts"), "0");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_investigation_receipts"), "0");
+assert.equal(read("SELECT available FROM plow_read.spend_ci_investigation_coverage"), "f");
 assert.equal(read("SELECT provider || '|' || request_count || '|' || eligible_requests FROM plow_read.spend_by_provider"), "openai|1|1");
 assert.equal(read(`
   SELECT concat_ws('|', coverage.status, coverage.recent_groups, coverage.eligible_groups, coverage.source_partial,
@@ -79,6 +81,17 @@ const witnessed = { ...batch, windowStartMs: cutoff + 1 - 86400000, cutoffMs: cu
       failed: { attempt: 1, lastJobCompletedMs: cutoff - 20000, receipt: "fixture-failed-attempt" },
       recovered: { attempt: 2, lastJobCompletedMs: cutoff - 10000, receipt: "fixture-recovered-attempt" },
     }],
+    ciInvestigation: { ciSourcePartial:false, spendSourcePartial:true, targetPartial:false },
+    ciInvestigationEvidence: [{
+      repository: "fixture/project", workflowId: "10", runId: "20", headSha: "a".repeat(40),
+      actionTimestampMs: cutoff - 15000, failedAtMs: cutoff - 20000, recoveredAtMs: cutoff - 10000,
+      failedAttempt: 1, failedReceipt: "fixture-failed-attempt", recoveredAttempt: 2, recoveredReceipt: "fixture-recovered-attempt",
+      requestedAttempt: "1", sessionId: "session-fixture", eventId: "usage-fixture",
+    }, {
+      repository: "fixture/project", workflowId: "10", runId: "20", headSha: "a".repeat(40),
+      actionTimestampMs: cutoff - 15000, failedAtMs: cutoff - 20000, recoveredAtMs: cutoff - 10000,
+      requestedAttempt: "1", sessionId: "different-session", eventId: "usage-fixture",
+    }],
   },
   samples: batch.samples.map(sample => ({ ...sample,
     sourceAction: { invocationId: "fixture-call", reference: sample.activityReference } })) };
@@ -95,6 +108,14 @@ assert.equal(read(`SELECT concat_ws('|', r.repository, r.workflow_id, r.run_id, 
   FROM plow_read.spend_ci_recovery_receipts r JOIN plow_read.spend_latest s USING (cutoff_ms)
   WHERE r.last_job_completed_ms >= r.window_start_ms AND r.last_job_completed_ms < r.cutoff_ms
   ORDER BY r.attempt`), "fixture/project|10|20|1|failure|fixture-failed-attempt\nfixture/project|10|20|2|success|fixture-recovered-attempt");
+assert.equal(read(`SELECT concat_ws('|', r.repository, r.run_id, r.requested_attempt, r.session_id, r.event_id,
+    r.estimated_usd_nano, r.reference->>'lineSha256', r.source_action->>'invocationId',
+    r.failed_attempt, r.failed_receipt, r.recovered_attempt, r.recovered_receipt,
+    r.failed_at_ms < r.action_timestamp_ms AND r.action_timestamp_ms < r.recovered_at_ms)
+  FROM plow_read.spend_ci_investigation_receipts r JOIN plow_read.spend_latest s USING (cutoff_ms)`),
+  "fixture/project|20|1|session-fixture|usage-fixture|310000|fixture-usage|fixture-call|1|fixture-failed-attempt|2|fixture-recovered-attempt|t");
+assert.equal(read(`SELECT concat_ws('|', available, ci_source_partial, spend_source_partial, target_partial)
+  FROM plow_read.spend_ci_investigation_coverage`), "t|f|t|f");
 
 const later = receipt({ ...batch, windowStartMs: batch.windowStartMs + 2, cutoffMs: cutoff + 2,
   partial: true, summary: { totals: {}, categories: [], days: [] }, samples: [] });
@@ -103,6 +124,7 @@ assert.deepEqual(receipt(batch), later);
 assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_recovery_receipts"), "0");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_investigation_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_anomalies"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_by_provider"), "0");
 assert.equal(read("SELECT status FROM plow_read.activity_anomaly_coverage WHERE kind='spend'"), "incomplete_collection");

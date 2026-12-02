@@ -45,6 +45,14 @@ published window and coverage remain available when fewer than three
 workflows qualify. Rerun counts describe observed activity. Model spend
 and potential savings need their own evidence.
 
+**Investigation receipts** shows the estimated API cost of observed
+requests linked to exact CI lookups between the failed and recovered
+attempts. **Verify usage** and **Verify lookup** open the Grafana source
+verifier for the corresponding receipts. An unknown price remains unknown.
+The window table reports CI source, usage and lookup-target coverage
+separately. The saved investigation target also returns the exact attempt
+bounds, receipt identities and locator data for Viewer and MCP replay.
+
 The saved **Wait & runtime anomalies** target in panel 16 includes the
 published comparison scope with each ranked row or with the empty-state
 row. The prior period runs from **Prior window start (UTC)** up to

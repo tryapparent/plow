@@ -8,8 +8,11 @@ import ../pricing.bend as P
 import ../reconcile.bend as R
 import ../report.bend as S
 
+type Witness is Data:
+  Witness{actionAt: Nat, failed: CI.Receipt, recovered: CI.Receipt, requestedAttempt: String}
+
 type Link is Data:
-  Link{repository: String, workflow: String, run: String, head: String, amount: Maybe<&2,Nat>}
+  Link{repository: String, workflow: String, run: String, head: String, amount: Maybe<&2,Nat>, witness: Witness}
   Unlinked{reason: String}
 
 type Receipt is Data:
@@ -122,31 +125,32 @@ def consistent(rows: List<&2,CI.Attempt>, +workflow: String, +head: String, +pre
         "ambiguous_ci_clock"),"ambiguous_run")
 
 type Episode is Data:
-  Episode{failed: Nat, recovered: Nat, attempts: Map<&2,Bool>}
+  Episode{failed: CI.Receipt, recovered: CI.Receipt, attempts: Map<&2,Bool>}
 
 type PreparedRun is Data:
   PreparedRun{repository: String, workflow: String, run: String, head: String, episodes: List<&2,Episode>}
   Unavailable{reason: String}
 
-def append_episode(failed: Nat, recovered: Nat, attempts: Map<&2,Bool>, rows: List<&2,Episode>) -> List<&2,Episode>:
+def append_episode(failed: CI.Receipt, recovered: CI.Receipt, attempts: Map<&2,Bool>, rows: List<&2,Episode>) -> List<&2,Episode>:
   match failed:
-    case 0n: rows
-    case 1n+first: Episode{Nat.add(first,1n),recovered,attempts} <> rows
+    case CI.Receipt{0n,_,_}: rows
+    case first: Episode{first,recovered,attempts} <> rows
 
-def episodes(rows: List<&2,CI.Attempt>, +failed: Nat, attempts: Map<&2,Bool>, result: List<&2,Episode>) -> List<&2,Episode>:
+def episodes(rows: List<&2,CI.Attempt>, failed: CI.Receipt, attempts: Map<&2,Bool>, result: List<&2,Episode>) -> List<&2,Episode>:
   match rows:
     case []: List.reverse(&2,Episode,result)
-    case CI.Attempt{_,_,_,_,number,"failure",clock,_} <> rest:
-      +start = Bool.pick(Nat,Nat.is_eq(failed,0n),clock,failed)
+    case CI.Attempt{_,_,_,_,+number,"failure",clock,event} <> rest:
+      start = CI.first_failure(failed,CI.Receipt{number,clock,event})
       episodes(rest,start,Map.set(&2,Bool,attempts,Nat.show(number),True{}),result)
-    case CI.Attempt{_,_,_,_,number,"success",clock,_} <> rest:
+    case CI.Attempt{_,_,_,_,+number,"success",clock,event} <> rest:
       +observed_attempts = Map.set(&2,Bool,attempts,Nat.show(number),True{})
-      episodes(rest,0n,Map.new(&2,Bool),append_episode(failed,clock,observed_attempts,result))
+      episodes(rest,CI.Receipt{0n,0n,""},Map.new(&2,Bool),
+        append_episode(failed,CI.Receipt{number,clock,event},observed_attempts,result))
     case _ <> rest: episodes(rest,failed,attempts,result)
 
 def prepare_run(status: String, jobs: Bool, rows: List<&2,CI.Attempt>, repo: String, workflow: String, run: String, head: String) -> PreparedRun:
   match status jobs:
-    case "" True{}: PreparedRun{repo,workflow,run,head,episodes(rows,0n,Map.new(&2,Bool),[])}
+    case "" True{}: PreparedRun{repo,workflow,run,head,episodes(rows,CI.Receipt{0n,0n,""},Map.new(&2,Bool),[])}
     case "" False{}: Unavailable{"unknown_ci_clock"}
     case _ _: Unavailable{status}
 
@@ -180,24 +184,32 @@ def candidate(found: Map<&2,Bool> & Bool) -> Bool:
   match found:
     case (_,value): value
 
-def choose_episode(within: Bool, attempts: Map<&2,Bool>, explicit: String) -> String:
+type Match is Data:
+  Matched{witness: Witness}
+  Unmatched{reason: String}
+
+def choose_episode(within: Bool, attempts: Map<&2,Bool>, +explicit: String, at: Nat, first: CI.Receipt, end: CI.Receipt) -> Match:
   match within attempts explicit:
-    case True{} _ "": ""
-    case True{} attempts explicit: Bool.pick(String,candidate(Map.get(Bool,False{},attempts,explicit)),"","unverified_attempt")
-    case _ _ _: "outside_recovery"
+    case True{} _ "": Matched{Witness{at,first,end,""}}
+    case True{} attempts +explicit:
+      Bool.pick(Match,candidate(Map.get(Bool,False{},attempts,explicit)),Matched{Witness{at,first,end,explicit}},
+        Unmatched{"unverified_attempt"})
+    case _ _ _: Unmatched{"outside_recovery"}
 
-def search(episodes: List<&2,Episode>, +at: Nat, +explicit: String) -> String:
+def search(episodes: List<&2,Episode>, +at: Nat, +explicit: String) -> Match:
   match episodes:
-    case []: "outside_recovery"
-    case Episode{first,+end,attempts} <> rest:
-      +within = Bool.and(Nat.is_lt(first,at),Nat.is_lt(at,end))
-      Bool.pick(String,Nat.is_lt(end,at),search(rest,at,explicit),choose_episode(within,attempts,explicit))
+    case []: Unmatched{"outside_recovery"}
+    case Episode{CI.Receipt{first_attempt,+first_at,first_event},CI.Receipt{last_attempt,+last_at,last_event},attempts} <> rest:
+      +within = Bool.and(Nat.is_lt(first_at,at),Nat.is_lt(at,last_at))
+      Bool.pick(Match,Nat.is_lt(last_at,at),search(rest,at,explicit),
+        choose_episode(within,attempts,explicit,at,CI.Receipt{first_attempt,first_at,first_event},
+          CI.Receipt{last_attempt,last_at,last_event}))
 
-def found_episode(reason: String, repo: String, workflow: String, run: String, head: String,
+def found_episode(result: Match, repo: String, workflow: String, run: String, head: String,
     estimate: Maybe<&2,Nat>) -> Link:
-  match reason:
-    case "": Link{repo,workflow,run,head,estimate}
-    case _: Unlinked{reason}
+  match result:
+    case Matched{witness}: Link{repo,workflow,run,head,estimate,witness}
+    case Unmatched{reason}: Unlinked{reason}
 
 def evaluate_run(found: Map<&2,PreparedRun> & PreparedRun, at: Nat, attempt: String, estimate: Maybe<&2,Nat>) -> Link:
   match found:

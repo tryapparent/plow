@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { verifyRetryReceipts } from "./retry-receipts-proof.mjs";
 const base = 1796000000000;
 const observation = (name, offset, total, model = "gpt-6.2-sol") => {
   const timestampMs = base + offset;
@@ -223,4 +224,5 @@ assert.deepEqual(ci.summary.ciRetries,{partial:true,conflictingAttempts:1,attemp
   {repository:"example/app",workflowId:"11",recoveredRuns:2,exampleRunId:"20",failedAttempt:1,recoveredAtMs:base+32},
 ]});
 assert.deepEqual(ci.summary.totals,report.summary.totals);
+verifyRetryReceipts({base, transform, prior, action, currentTurnUsage, unknownPrice, ciEvidence});
 console.log("Native spend proof passed for replay, late arrivals, source locators, attribution and matching hourly, daily and category totals.");
