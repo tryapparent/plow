@@ -49,3 +49,17 @@ export function reviewedCommandSyntax(input: string) {
   const script = bashCommand(input);
   return script ? bashSyntax(script, true) : undefined;
 }
+
+function codexCommandPreview(record: Record<string, unknown>) {
+  if (record.kind !== "function_call" || typeof record.toolInput !== "string" ||
+      record.toolInput.length > 1038 || typeof record.toolName !== "string") return undefined;
+  const tool = record.toolName.replace(/^(?:functions|unified_exec)\./, "");
+  if (tool === "exec_command" || tool === "shell_command") return record.toolInput;
+  if (tool === "exec" && record.toolInput.startsWith("exec_command: ")) return record.toolInput.slice(14);
+}
+
+export function reviewedCommandPreview(source: string, record: Record<string, unknown>) {
+  if (source === "codex_history") return codexCommandPreview(record);
+  if ((source === "t3_history" && record.kind === "operation" && record.operation === "command_execution") ||
+      (source === "github_history" && record.kind === "github_actions_step")) return record.toolInput;
+}
