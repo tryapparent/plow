@@ -58,7 +58,6 @@ def metric(+activity: String, source: String, id: String) -> String:
     case "ci_wait" _: "wait_ms"
     case "process_wait" _: "wait_ms"
     case "human_wait" _: "wait_ms"
-    case "scheduled_wait" _: "wait_ms"
     case "agent_handoff_wait" _: "wait_ms"
     case _ _: ""
 

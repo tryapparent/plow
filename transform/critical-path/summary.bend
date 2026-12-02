@@ -62,7 +62,7 @@ def group(rows: List<&2,C.Interval>, +from: Nat, +cutoff: Nat, buckets: Buckets)
     case C.Interval{+label,start,end} <> rest:
       +lo = Nat.max(start,from)
       +hi = Nat.min(end,cutoff)
-      +eligible = Bool.and(Nat.is_lt(lo,hi),Bool.not(String.eq(label,"human_wait")))
+      +eligible = Bool.and(Nat.is_lt(lo,hi),Bool.not(Bool.or(String.eq(label,"human_wait"),String.eq(label,"scheduled_wait"))))
       group(rest,from,cutoff,covered(eligible,label,lo,hi,buckets))
 
 def category_before(first: Category, second: Category) -> Bool:

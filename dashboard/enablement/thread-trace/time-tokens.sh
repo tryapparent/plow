@@ -35,6 +35,11 @@ jq -c --arg from "$((cutoff-604800000))" --arg to "$cutoff" '
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
 weekly_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
+[[ $(db "SELECT EXISTS (SELECT FROM plow_read.thread_critical_path WHERE classification = 'scheduled_wait')
+  AND NOT EXISTS (SELECT FROM plow_read.critical_path_by_activity WHERE classification IN ('scheduled_wait','human_wait'))
+  AND (SELECT sum(duration_ms) FROM plow_read.critical_path_by_activity) =
+      (SELECT sum(end_ms-start_ms) FROM plow_read.thread_critical_path
+       WHERE classification NOT IN ('scheduled_wait','human_wait'))") == t ]]
 spend_coverage=$(db "SELECT json_build_array(window_start_ms,partial,unresolved_receipts,
   (totals->>'pricedRequests')::bigint,pricing_revision,attribution_revision) FROM plow_read.spend_latest")
 jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spend "$spend_coverage" '
