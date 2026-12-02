@@ -1,7 +1,7 @@
 {
   "uid": "plow-thread-details",
   "title": "Plow Thread Details",
-  "description": "Inspect published T3 agent runs and commands, Codex tool calls, and linked GitHub Actions attempts, jobs and steps in Tempo.",
+  "description": "Inspect published T3 agent runs and commands, Codex tool calls, and linked GitHub Actions attempts, jobs and steps in Tempo. For an exact run, Run spend (panel 4) and Request receipts (panel 5) expose the matched subtotal and coverage. Replay the saved PostgreSQL targets with the SQL-quoted thread key and threadKey|runKey selection as a Viewer.",
   "schemaVersion": 41,
   "version": 3,
   "editable": false,
@@ -134,6 +134,196 @@
           },
           "queryType": "traceql",
           "query": "${traceId:raw}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Run spend",
+      "description": "Estimated API cost for requests with an exact action receipt in the selected run. The covered run is the intersection of its bounds and the 24-hour spend and 48-hour trace publications. The subtotal covers that interval regardless of waterfall zoom. Requests without exact ownership are outside the subtotal.",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 11
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Run spend"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 193
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": false,
+        "cellHeight": "sm",
+        "enablePagination": false
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selected AS (\n    SELECT * FROM plow_read.thread_run_spend\n    WHERE thread_key = ${thread:sqlstring} AND thread_key || '|' || run_key = ${run:sqlstring}\n)\nSELECT label AS \"Run spend\", value AS \"Value\"\nFROM (SELECT 1) anchor LEFT JOIN selected ON true\nCROSS JOIN LATERAL (VALUES\n    (1, 'Coverage', CASE\n        WHEN split_part(${run:sqlstring}, '|', 1) <> ${thread:sqlstring}\n          OR split_part(${run:sqlstring}, '|', 2) = '' THEN 'Open an exact run to see its spend.'\n        WHEN run_key IS NULL THEN 'Run unavailable in the trace publication'\n        WHEN spend_cutoff_ms IS NULL THEN 'Spend publication pending'\n        WHEN coverage_start_ms IS NULL THEN 'Run outside the shared publication window'\n        WHEN ambiguous_receipts > 0 THEN 'Partial · ambiguous ownership'\n        WHEN unpriced_requests > 0 THEN 'Partial · unpriced requests'\n        WHEN priced_requests = 0 THEN 'Unknown · no exact request receipts'\n        ELSE 'Partial · exact receipts only' END),\n    (2, 'Estimated subtotal', CASE WHEN estimated_usd_nano IS NOT NULL\n        THEN '$' || round(estimated_usd_nano / 1000000000, 9)::text ELSE 'Unknown' END),\n    (3, 'Request receipts', CASE WHEN coverage_start_ms IS NOT NULL\n        THEN concat(priced_requests, ' priced · ', unpriced_requests, ' unpriced · ', ambiguous_receipts, ' ambiguous') ELSE '—' END),\n    (4, 'Covered run (UTC)', CASE WHEN coverage_start_ms IS NOT NULL THEN\n        to_char(to_timestamp(coverage_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')\n        || ' → ' || to_char(to_timestamp(coverage_end_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') ELSE '—' END),\n    (5, 'Spend cutoff (UTC)', coalesce(to_char(to_timestamp(spend_cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), '—')),\n    (6, 'Trace cutoff (UTC)', coalesce(to_char(to_timestamp(trace_cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), '—')),\n    (7, 'Source coverage', CASE WHEN coverage_start_ms IS NOT NULL THEN concat(\n        'Spend ', CASE WHEN spend_partial THEN 'partial' ELSE 'complete' END,\n        ' · Trace ', CASE WHEN trace_partial THEN 'partial' ELSE 'complete' END,\n        ' · ', unresolved_receipts, ' unresolved across spend publication') ELSE '—' END),\n    (8, 'Estimation revisions', coalesce(pricing_revision || ' · ' || attribution_revision, '—')),\n    (9, 'Shared window (UTC)', CASE WHEN spend_cutoff_ms IS NOT NULL\n       AND greatest(trace_window_start_ms, spend_window_start_ms) < least(trace_cutoff_ms, spend_cutoff_ms) THEN\n        to_char(to_timestamp(greatest(trace_window_start_ms, spend_window_start_ms) / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')\n        || ' → ' || to_char(to_timestamp(least(trace_cutoff_ms, spend_cutoff_ms) / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') ELSE '—' END)\n) AS facts(sort, label, value)\nWHERE run_key IS NOT NULL OR sort = 1\nORDER BY sort"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Request receipts",
+      "description": "Usage receipts for the selected run. Ambiguous ownership carries no estimate. The saved Viewer query includes the session ID, usage locator, and exact action receipt when available.",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Usage time (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estimated cost"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Session ID"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Usage locator"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Action receipt"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Price reason"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Usage gap"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(to_timestamp(timestamp_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS \"Usage time (UTC)\",\n       event_id AS \"Usage receipt\",\n       CASE WHEN estimated_usd_nano IS NOT NULL THEN '$' || round(estimated_usd_nano / 1000000000.0, 9)::text\n            ELSE 'Unknown' END AS \"Estimated cost\",\n       CASE WHEN status = 'ambiguous' THEN 'Ambiguous' WHEN estimated_usd_nano IS NULL THEN 'Unpriced'\n            ELSE 'Estimated' END AS \"Status\",\n       session_id AS \"Session ID\", reference::text AS \"Usage locator\",\n       source_action::text AS \"Action receipt\", status AS \"Price reason\", usage_gap AS \"Usage gap\"\nFROM plow_read.thread_run_spend_receipts\nWHERE thread_key = ${thread:sqlstring} AND thread_key || '|' || run_key = ${run:sqlstring}\nORDER BY timestamp_ms NULLS LAST, session_id, event_id"
         }
       ]
     }

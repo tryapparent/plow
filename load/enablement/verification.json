@@ -58,6 +58,16 @@
       "limits": ["The runner uses synthetic data and an isolated database. It does not exercise the live producer or Grafana panels."]
     },
     {
+      "id": "load-exact-run-spend",
+      "description": "Join the latest prepared spend and trace publications through the Dashboard reader.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Run bash dashboard/enablement/thread-trace-proof.sh from the checkout.",
+      "expectedEvidence": [
+        "Legacy receipts without action evidence leave the selected run subtotal unknown. When exact action evidence is published, a duplicate scoped receipt is counted once and an event from another session remains independent.",
+        "A conflicting receipt is marked ambiguous and has no estimate or locator. A receipt outside the run clocks does not contribute. The prepared subtotal excludes unpriced receipts and preserves both publication cutoffs."
+      ]
+    },
+    {
       "id": "load-thread-tool-metadata",
       "description": "Upgrade and replay a prepared thread trace with tool details and independent activity and command classifications.",
       "platforms": ["linux"],

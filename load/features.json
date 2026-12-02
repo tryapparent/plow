@@ -58,6 +58,13 @@
       "verification": "load/enablement/verification.json"
     },
     {
+      "id": "thread-run-spend",
+      "name": "Prepared exact-run spend views",
+      "entryPoint": "Query plow_read.thread_run_spend and plow_read.thread_run_spend_receipts as a Dashboard reader.",
+      "expectedResult": "Read the covered run interval, trace and spend cutoffs, pricing and attribution revisions and nullable subtotal. Only a scoped usage receipt with a matched Codex action and unique run ownership contributes. Unpriced and ambiguous receipts are visible separately. Identical replays count once.",
+      "verification": "load/enablement/verification.json"
+    },
+    {
       "id": "thread-trace-publication",
       "name": "Prepared thread intervals",
       "entryPoint": "Read the latest thread trace publication through plow_read.",

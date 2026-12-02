@@ -19,7 +19,7 @@
       "id": "exact-run-waterfall",
       "name": "Exact-run waterfall lookup",
       "entryPoint": "Open a thread card or send its thread and run keys to the Thread Details datasource.",
-      "expectedResult": "Tempo shows the selected run and its descendants. The trace retains the run key and the same safe source attributes as the thread lookup. The coverage line and root help explain that the unknown-timing count covers the whole selected thread in the publication, even when the waterfall shows one run.",
+      "expectedResult": "Tempo shows the selected run and its descendants. The trace retains the run key and the same safe source attributes as the thread lookup. The coverage line and root help explain that the unknown-timing count covers the whole selected thread in the publication, even when the waterfall shows one run. Run spend shows the estimated subtotal for exactly matched requests, both publication cutoffs, and the covered UTC interval. Request receipts expose matched usage and optional source action locators. Unknown and ambiguous estimates stay empty.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
