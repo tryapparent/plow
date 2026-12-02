@@ -1,6 +1,6 @@
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:critical-overlap' AND start_ms >= $((start+3000)) ORDER BY start_ms") == \
-  $'model_call|4000|24250\nunlabeled|24250|25000\nmodel_call|25000|32000\nscheduled_wait|32000|49000\nunlabeled|49000|50000\nmodel_call|50000|60000\nagent_handoff_wait|60000|80000\nunlabeled|80000|81000\nmodel_call|81000|90000' ]]
+  $'model_call|4000|23000\ncommand_execution|23000|24000\nmodel_call|24000|24250\nunlabeled|24250|25000\nmodel_call|25000|32000\nscheduled_wait|32000|49000\nunlabeled|49000|50000\nmodel_call|50000|60000\nagent_handoff_wait|60000|80000\nunlabeled|80000|81000\nmodel_call|81000|90000' ]]
 [[ $(db "SELECT activity_classification, name FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:critical-overlap' AND id LIKE 'gap:%' ORDER BY start_ms") == \
   $'scheduled_wait|Observed run end to scheduled request\nagent_handoff_wait|Observed run end to agent handoff' ]]

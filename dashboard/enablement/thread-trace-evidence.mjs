@@ -113,12 +113,14 @@ t3.push(
   overlapTrigger('scheduled-run', 't3_human_input', 49_000),
   overlapTrigger('scheduled-run', 't3_scheduled_trigger', 49_000),
   overlapTrigger('handoff-run', 't3_agent_handoff', 80_000));
+const command = (id, from, to, toolInput, session) => codexCall(id, from, to, { toolName: 'exec_command', toolInput }, session);
 codex.push(
-  ...codexCall('critical-test-a', 8_000, 15_000, { toolName: 'exec_command', toolInput: 'cargo test' }, 'critical-a'),
-  ...codexCall('critical-test-b', 15_000, 22_000, { toolName: 'exec_command', toolInput: 'cargo test' }, 'critical-a'),
-  ...codexCall('critical-overlap', 20_000, 29_000, { toolName: 'exec_command', toolInput: 'cargo fmt' }, 'critical-a'),
-  ...codexCall('critical-build-a', 22_000, 30_000, { toolName: 'exec_command', toolInput: 'cargo build' }, 'critical-a'),
-  ...codexCall('critical-build-b', 12_000, 29_000, { toolName: 'exec_command', toolInput: 'cargo build' }, 'critical-b'));
+  ...command('critical-overlap-command', 23_000, 24_000, 'git status', overlap),
+  ...command('critical-test-a', 8_000, 15_000, 'cargo test', 'critical-a'),
+  ...command('critical-test-b', 15_000, 22_000, 'cargo test', 'critical-a'),
+  ...command('critical-overlap', 20_000, 29_000, 'cargo fmt', 'critical-a'),
+  ...command('critical-build-a', 22_000, 30_000, 'cargo build', 'critical-a'),
+  ...command('critical-build-b', 12_000, 29_000, 'cargo build', 'critical-b'));
 const watch = watchFixture(start, criticalThread, trigger, t3.find(row => row.eventId === 'link'), attempt, job);
 t3.push(...watch.t3);
 github.push(...watch.github);
