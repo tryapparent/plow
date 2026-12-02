@@ -35,11 +35,15 @@ five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.
 
 **Spend opportunities** shows workflows with at least two observed runs
-that failed and passed on a later attempt against the same commit. Open a
-failed attempt to inspect what happened before the rerun. The saved query
-returns the 24-hour window, publication cutoff and CI coverage even when
-fewer than three workflows qualify. Rerun counts describe observed activity.
-Model spend and potential savings need their own evidence.
+that failed and passed on a later attempt against the same commit. Select
+**View receipts** to open the pinned 24-hour window and CI coverage in Grafana.
+**Attempt receipts** lists both outcomes, their last observed job clocks,
+and their source receipt IDs. Inspect a receipt cell to copy the full value.
+Grafana MCP can use the saved evidence path and the repository, workflow,
+and cutoff returned by the saved query to read the same receipts. The
+published window and coverage remain available when fewer than three
+workflows qualify. Rerun counts describe observed activity. Model spend
+and potential savings need their own evidence.
 
 The saved **Wait & runtime anomalies** target in panel 16 includes the
 published comparison scope with each ranked row or with the empty-state

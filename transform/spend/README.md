@@ -60,6 +60,21 @@ completion clocks are excluded and reported in CI coverage. The report orders wo
 observed recoveries by their number of recovered runs and supplies an
 example failure. This analysis has independent coverage from model pricing.
 
+The worker can also report the observed estimated cost of direct GitHub run
+lookups during verified recoveries. A request needs one exact action in an
+explicit turn. A direct shell command must identify GitHub.com and the
+repository and run with literal arguments. The action clock must be strictly
+between a failure and success in one unambiguous recovery. An explicit attempt
+must belong to that recovery. Wrapper previews, missing clocks and conflicting
+attempt evidence cannot provide the link.
+
+The optional investigation summary reports exact-action and known-target
+request counts, matched runs and requests, priced subsets, and separate source
+and parser coverage. It publishes estimated cost by repository and workflow
+when at least one linked request has a price. It reports null cost when prices
+are unavailable. The observed cost measures associated requests. Savings from
+avoiding the investigation require separate evidence.
+
 The pricing revision records Standard text API equivalent estimates for
 [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
 and [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra).

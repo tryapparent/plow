@@ -26,7 +26,7 @@
       "id": "spend-publication",
       "name": "Prepared estimated spend views",
       "entryPoint": "Publish a native spend report with the Load CLI and read the spend views as a Dashboard reader.",
-      "expectedResult": "Spend totals, categories, hourly and daily points, coverage and source drill-down rows use the same cutoff. Each receipt exposes optional same-turn single-action evidence. Earlier publications return null for this field. The reader can inspect prepared CI retry groups, the candidate count, coverage and the spend publication cutoff. Replay preserves the original receipt and older data cannot replace a newer snapshot.",
+      "expectedResult": "Spend totals, categories, hourly and daily points, coverage and source drill-down rows use the same cutoff. Each receipt exposes optional same-turn single-action evidence. Earlier publications return null for this field. The reader can inspect prepared CI retry groups and their paired failed and successful attempt receipts, with the candidate count, coverage and spend publication cutoff. Replay preserves the original receipt and older data cannot replace a newer snapshot.",
       "verification": "load/enablement/verification.json"
     },
     {

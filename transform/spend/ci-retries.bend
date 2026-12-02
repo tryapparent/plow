@@ -4,21 +4,24 @@ import ../activity-spans.bend as Sort
 import ../overview/activity-input.bend as Clocks
 
 type Attempt is Data:
-  Attempt{repo: String, workflow: String, run: String, head: String, number: Nat, outcome: String, at: Nat}
+  Attempt{repo: String, workflow: String, run: String, head: String, number: Nat, outcome: String, at: Nat, event: String}
 
 type AttemptSlot is Data:
   Missing{}
   Observed{attempt: Attempt}
   Conflict{}
 
+type Receipt is Data:
+  Receipt{attempt: Nat, completedAt: Nat, event: String}
+
 type Run is Data:
-  Run{repo: String, workflow: String, id: String, firstFailure: Nat, lastSuccess: Nat, recoveredAt: Nat}
+  Run{repo: String, workflow: String, id: String, head: String, failed: Receipt, recovered: Receipt}
 
 type Group is Data:
   Group{repo: String, workflow: String, count: Nat, exampleRun: String, failedAttempt: Nat, recoveredAt: Nat}
 
 type Report is Data:
-  Report{partial: Bool, conflicts: Nat, missingClocks: Nat, groups: List<&2,Group>}
+  Report{partial: Bool, conflicts: Nat, missingClocks: Nat, groups: List<&2,Group>, recoveries: List<&2,Run>}
 
 type RunEvidence is Data:
   RunEvidence{runs: Map<&2,Run>, conflicts: Nat, missingClocks: Nat}
@@ -28,20 +31,25 @@ def key(repo: String, run: String, attempt: Nat) -> String:
 
 def equivalent(+workflow: String, +head: String, +status: String, other: Attempt) -> Bool:
   match other:
-    case Attempt{_,prior_workflow,_,prior_head,_,prior_status,_}:
+    case Attempt{_,prior_workflow,_,prior_head,_,prior_status,_,_}:
       Bool.and(String.eq(workflow,prior_workflow),Bool.and(String.eq(head,prior_head),String.eq(status,prior_status)))
 
-def completion(attempt: Attempt) -> Nat:
-  match attempt:
-    case Attempt{_,_,_,_,_,_,at}: at
+def prefer_event(+event: String, +previous: String) -> Bool:
+  Bool.and(W.named(event),Bool.or(Bool.not(W.named(previous)),String.is_lt(event,previous)))
+
+def newer(+next: Attempt, +old: Attempt) -> Attempt:
+  match next old:
+    case Attempt{repo,workflow,run,head,number,outcome,+at,+event} Attempt{older_repo,older_workflow,older_run,older_head,older_number,older_outcome,+previous_at,+previous_event}:
+      +use_next = Bool.or(Nat.is_gt(at,previous_at),Bool.and(Nat.is_eq(at,previous_at),prefer_event(event,previous_event)))
+      Bool.pick(Attempt,use_next,Attempt{repo,workflow,run,head,number,outcome,at,event},
+        Attempt{older_repo,older_workflow,older_run,older_head,older_number,older_outcome,previous_at,previous_event})
 
 def merge(prior: AttemptSlot, +next: Attempt) -> AttemptSlot:
   match prior next:
     case Missing{} next: Observed{next}
-    case Observed{+old} Attempt{repo,+workflow,run,+head,number,+status,+at}:
+    case Observed{+old} Attempt{repo,+workflow,run,+head,number,+status,at,event}:
       Bool.pick(AttemptSlot,equivalent(workflow,head,status,old),
-        Observed{Attempt{repo,workflow,run,head,number,status,
-          Nat.max(at,completion(old))}},Conflict{})
+        Observed{newer(Attempt{repo,workflow,run,head,number,status,at,event},old)},Conflict{})
     case _ _: Conflict{}
 
 def keep_attempt(slot: Map<&2,AttemptSlot> & AttemptSlot, +id: String, observation: Attempt) -> Map<&2,AttemptSlot>:
@@ -50,9 +58,9 @@ def keep_attempt(slot: Map<&2,AttemptSlot> & AttemptSlot, +id: String, observati
 
 def add_attempt(valid: Bool, +observation: Attempt, table: Map<&2,AttemptSlot>) -> Map<&2,AttemptSlot>:
   match valid observation:
-    case True{} Attempt{+repo,workflow,+run,head,+number,outcome,at}:
+    case True{} Attempt{+repo,workflow,+run,head,+number,outcome,at,event}:
       +id = key(repo,run,number)
-      keep_attempt(Map.get(AttemptSlot,Missing{},table,id),id,Attempt{repo,workflow,run,head,number,outcome,at})
+      keep_attempt(Map.get(AttemptSlot,Missing{},table,id),id,Attempt{repo,workflow,run,head,number,outcome,at,event})
     case _ _: table
 
 def decode(+row: W.Value, +from: Nat, +cutoff: Nat, table: Map<&2,AttemptSlot>) -> Map<&2,AttemptSlot>:
@@ -67,7 +75,7 @@ def decode(+row: W.Value, +from: Nat, +cutoff: Nat, table: Map<&2,AttemptSlot>) 
   terminal = Bool.and(String.eq(W.field(row,"status"),"completed"),Bool.or(String.eq(outcome,"failure"),String.eq(outcome,"success")))
   within = Bool.or(Nat.is_eq(at,0n),Bool.and(Nat.is_ge(at,from),Nat.is_lt(at,cutoff)))
   add_attempt(Bool.and(identity,Bool.and(Bool.and(terminal,within),Nat.is_gt(number,0n))),
-    Attempt{repo,workflow,run,head,number,outcome,at},table)
+    Attempt{repo,workflow,run,head,number,outcome,at,W.field(row,"eventId")},table)
 
 def read(rows: List<&2,W.Value>, +from: Nat, +cutoff: Nat, table: Map<&2,AttemptSlot>) -> Map<&2,AttemptSlot>:
   match rows:
@@ -78,12 +86,23 @@ def read(rows: List<&2,W.Value>, +from: Nat, +cutoff: Nat, table: Map<&2,Attempt
       +valid = Bool.and(String.eq(source,"github_history"),String.eq(W.field(record,"kind"),"github_actions_attempt"))
       read(rest,from,cutoff,decode(Bool.pick(W.Value,valid,record,W.NullValue{}),from,cutoff,table))
 
+def first_failure(prior: Receipt, next: Receipt) -> Receipt:
+  match prior next:
+    case Receipt{+first,first_at,first_event} Receipt{+number,at,event}:
+      Bool.pick(Receipt,Bool.or(Nat.is_eq(first,0n),Nat.is_lt(number,first)),Receipt{number,at,event},
+        Receipt{first,first_at,first_event})
+
+def latest_success(prior: Receipt, next: Receipt) -> Receipt:
+  match prior next:
+    case Receipt{+latest,latest_at,latest_event} Receipt{+number,at,event}:
+      Bool.pick(Receipt,Nat.is_gt(number,latest),Receipt{number,at,event},Receipt{latest,latest_at,latest_event})
+
 def merge_run(prior: Run, observation: Attempt) -> Run:
   match prior observation:
-    case Run{repo,workflow,id,+failed,+passed,+when} Attempt{_,_,_,_,+number,"failure",_}:
-      Run{repo,workflow,id,Bool.pick(Nat,Nat.is_eq(failed,0n),number,Nat.min(failed,number)),passed,when}
-    case Run{repo,workflow,id,failed,+passed,+when} Attempt{_,_,_,_,+number,"success",at}:
-      Run{repo,workflow,id,failed,Nat.max(number,passed),Bool.pick(Nat,Nat.is_gt(number,passed),at,when)}
+    case Run{repo,workflow,id,head,failed,passed} Attempt{_,_,_,_,number,"failure",at,event}:
+      Run{repo,workflow,id,head,first_failure(failed,Receipt{number,at,event}),passed}
+    case Run{repo,workflow,id,head,failed,passed} Attempt{_,_,_,_,number,"success",at,event}:
+      Run{repo,workflow,id,head,failed,latest_success(passed,Receipt{number,at,event})}
     case prior _: prior
 
 def keep_run(slot: Map<&2,Run> & Run, +id: String, observation: Attempt) -> Map<&2,Run>:
@@ -92,15 +111,15 @@ def keep_run(slot: Map<&2,Run> & Run, +id: String, observation: Attempt) -> Map<
 
 def add_run(+observation: Attempt, table: Map<&2,Run>) -> Map<&2,Run>:
   match observation:
-    case Attempt{+repo,+workflow,+run,+head,number,status,at}:
+    case Attempt{+repo,+workflow,+run,+head,number,status,at,event}:
       +id = W.key(repo,W.key(workflow,W.key(run,head)))
-      keep_run(Map.get(Run,Run{repo,workflow,run,0n,0n,0n},table,id),id,
-        Attempt{repo,workflow,run,head,number,status,at})
+      keep_run(Map.get(Run,Run{repo,workflow,run,head,Receipt{0n,0n,""},Receipt{0n,0n,""}},table,id),id,
+        Attempt{repo,workflow,run,head,number,status,at,event})
 
 def runs(slots: List<&2,AttemptSlot>, state: RunEvidence) -> RunEvidence:
   match slots state:
     case [] state: state
-    case Observed{Attempt{_,_,_,_,_,_,0n}} <> rest RunEvidence{table,conflicts,missing}:
+    case Observed{Attempt{_,_,_,_,_,_,0n,_}} <> rest RunEvidence{table,conflicts,missing}:
       runs(rest,RunEvidence{table,conflicts,Nat.add(missing,1n)})
     case Observed{attempt} <> rest RunEvidence{table,conflicts,missing}:
       runs(rest,RunEvidence{add_run(attempt,table),conflicts,missing})
@@ -118,19 +137,36 @@ def add_group(slot: Map<&2,Group> & Group, id: String, example: Group) -> Map<&2
       Map.set(&2,Group,table,id,Group{repo,workflow,Nat.add(n,1n),Bool.pick(String,newest,run,prior_run),
         Bool.pick(Nat,newest,failed,prior_fail),Nat.max(at,prior_at)})
 
-def recover(valid: Bool, +run: Run, table: Map<&2,Group>) -> Map<&2,Group>:
-  match valid run:
-    case True{} Run{+repo,+workflow,id,failed,_,at}:
+def recover(run: Run, table: Map<&2,Group>) -> Map<&2,Group>:
+  match run:
+    case Run{+repo,+workflow,id,_,Receipt{failed,_,_},Receipt{_,at,_}}:
       +key = group_key(repo,workflow)
       add_group(Map.get(Group,Group{repo,workflow,0n,"",0n,0n},table,key),key,Group{repo,workflow,1n,id,failed,at})
-    case _ _: table
 
 def group(rows: List<&2,Run>, table: Map<&2,Group>) -> Map<&2,Group>:
   match rows:
     case []: table
-    case Run{repo,workflow,id,+failed,+passed,at} <> rest:
-      +recovered = Bool.and(Nat.is_gt(failed,0n),Nat.is_gt(passed,failed))
-      group(rest,recover(recovered,Run{repo,workflow,id,failed,passed,at},table))
+    case run <> rest: group(rest,recover(run,table))
+
+def covered(run: Run) -> Bool:
+  match run:
+    case Run{_,_,_,_,Receipt{+failed,_,_},Receipt{passed,_,_}}:
+      Bool.and(Nat.is_gt(failed,0n),Nat.is_gt(passed,failed))
+
+def keep_recovery(include: Bool, run: Run, rest: List<&2,Run>) -> List<&2,Run>:
+  match include:
+    case True{}: run <> rest
+    case False{}: rest
+
+def recoveries(rows: List<&2,Run>) -> List<&2,Run>:
+  match rows:
+    case []: []
+    case +run <> rest: keep_recovery(covered(run),run,recoveries(rest))
+
+def first_run(a: Run, b: Run) -> Bool:
+  match a b:
+    case Run{repo,workflow,id,head,_,_} Run{other_repo,other_workflow,other_id,other_head,_,_}:
+      String.is_lt(W.key(repo,W.key(workflow,W.key(id,head))),W.key(other_repo,W.key(other_workflow,W.key(other_id,other_head))))
 
 def earlier(a: Group, b: Group) -> Bool:
   match a b:
@@ -150,8 +186,11 @@ def recurring(rows: List<&2,Group>) -> List<&2,Group>:
 
 def report(state: RunEvidence, partial: Bool) -> Report:
   match state:
-    case RunEvidence{table,+conflicts,+missing}: Report{Bool.or(partial,Nat.is_gt(Nat.add(conflicts,missing),0n)),conflicts,missing,
-      Sort.sort(~Group,~earlier,recurring(Map.values(&2,Group,group(Map.values(&2,Run,table),Map.new(&2,Group)))))}
+    case RunEvidence{table,+conflicts,+missing}:
+      +paired = recoveries(Map.values(&2,Run,table))
+      Report{Bool.or(partial,Nat.is_gt(Nat.add(conflicts,missing),0n)),conflicts,missing,
+        Sort.sort(~Group,~earlier,recurring(Map.values(&2,Group,group(paired,Map.new(&2,Group))))),
+        Sort.sort(~Run,~first_run,paired)}
 
 def evaluate(from: Nat, cutoff: Nat, partial: Bool, rows: List<&2,W.Value>) -> Report:
   report(runs(Map.values(&2,AttemptSlot,read(rows,from,cutoff,Map.new(&2,AttemptSlot))),

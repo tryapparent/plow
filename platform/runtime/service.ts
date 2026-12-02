@@ -132,7 +132,7 @@ const spend = restate.service({
         const slices = [];
         for (let from = start - hourMs; from < cutoff; from += spendReadSliceMs) {
           const window = range(ns(from), ns(Math.min(from + spendReadSliceMs, cutoff)));
-          slices.push(...await Promise.all([readCodexUsage(window, endpoint), readCodexActions(window, endpoint)]));
+          slices.push(...await Promise.all([readCodexUsage(window, endpoint), readCodexActions(window, endpoint, { githubRunLookups: true })]));
         }
         const ciRetries = await readCiRetryAttempts(range(ns(start), ns(cutoff)), endpoint)
           .catch(() => ({ evidence: [], partial: true }));

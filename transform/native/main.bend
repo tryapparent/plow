@@ -15,6 +15,8 @@ import ../overview/activity-input.bend as Clocks
 import ../spend/report.bend as Spend
 import ../spend/wire.bend as SpendWire
 import ../spend/ci-retries.bend as Retries
+import ../spend/retries/retry-investigation.bend as Investigation
+import ../spend/retries/retry-summary.bend as RetrySummary
 import ./spend-output.bend as S
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
@@ -35,17 +37,30 @@ def retries(+from: Nat, +cutoff: Nat, partial: Bool, evidence: W.Value) -> Maybe
     case W.ArrayValue{items}: Some{Retries.evaluate(from,cutoff,partial,items)}
     case _: None{}
 
-def spend(valid: Bool, +from: Nat, +cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
-    ci_partial: Bool, evidence: V.Json) -> IO(Unit):
+def investigation(result: Investigation.Analysis, ci: Retries.Report, ci_partial: Bool, target_partial: Bool) -> IO(Unit):
+  match result:
+    case Investigation.Analysis{receipt_report,links}:
+      report(S.report(receipt_report,Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,RetrySummary.summarize(links)}}))
+
+def spend_evidence(lookup: Bool, +from: Nat, +cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
+    +ci_partial: Bool, target_partial: Bool, evidence: W.Value) -> IO(Unit):
+  match lookup evidence:
+    case True{} W.ArrayValue{+rows}:
+      investigation(Investigation.analyze(from,cutoff,partial,items,rows),Retries.evaluate(from,cutoff,ci_partial,rows),ci_partial,target_partial)
+    case _ evidence:
+      report(S.report(Spend.report(from,cutoff,partial,items),retries(from,cutoff,ci_partial,evidence),None{}))
+
+def spend(valid: Bool, lookup: Bool, from: Nat, cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
+    ci_partial: Bool, target_partial: Bool, evidence: V.Json) -> IO(Unit):
   match valid:
     case False{}: IO.die(Unit,1,"Expected a bounded spend evidence window")
-    case True{}: report(S.report(Spend.report(from,cutoff,partial,items),retries(from,cutoff,ci_partial,I.wire(12n,evidence))))
+    case True{}: spend_evidence(lookup,from,cutoff,partial,items,ci_partial,target_partial,I.wire(12n,evidence))
 
 def spend_request(+doc: W.Value, items: List<&2,W.InputRow>, evidence: V.Json) -> IO(Unit):
   +from = Clocks.clock(doc,"windowStartMs")
   +cutoff = Clocks.clock(doc,"cutoffMs")
-  spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),from,cutoff,W.flag(doc,"partial"),
-    items,W.flag(doc,"ciRetriesPartial"),evidence)
+  spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),W.flag(doc,"retryInvestigationEvidence"),
+    from,cutoff,W.flag(doc,"partial"),items,W.flag(doc,"ciRetriesPartial"),W.flag(doc,"retryTargetPartial"),evidence)
 
 def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json) -> IO(Unit):
   match mode:
