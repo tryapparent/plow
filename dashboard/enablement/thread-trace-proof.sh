@@ -155,6 +155,7 @@ curl -fsS --max-time 120 --json @"$job/roll.json" \
 source "$trace_checks/time-tokens.sh"
 source "$trace_checks/wait-receipts.sh"
 compose stop loki
+source "$trace_checks/model-clock.sh"
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
 jq -e '.meta.provisioned and any(.dashboard.panels[]; .type == "traces" and .datasource.uid == "plow-tempo")' "$job/dashboard.json" > /dev/null
@@ -163,7 +164,7 @@ jq -n --arg from "$start" --arg to "$((start+110000))" '{
     datasource:{type:"plow-thread-trace-datasource",uid:"plow-thread-trace"}}]
 }' > "$job/lookup.json"
 for name in first replay; do
-  api -H 'Content-Type: application/json' --data-binary @"$job/lookup.json" "$origin/api/ds/query" > "$job/$name.json"
+  api --json @"$job/lookup.json" "$origin/api/ds/query" > "$job/$name.json"
 done
 id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/first.json")
 [[ $(jq -er '.results.A.frames[0].data.values[0][0]' "$job/replay.json") == "$id" ]]
@@ -172,7 +173,7 @@ node "$trace_checks/tempo.mjs" "$start" "$job/tempo.json" > /dev/null
 
 jq -n --arg id "$id" '{from:"0",to:"0",queries:[{
   refId:"A",queryType:"traceId",query:$id,datasource:{type:"tempo",uid:"plow-tempo"}}]}' > "$job/grafana-query.json"
-api -H 'Content-Type: application/json' --data-binary @"$job/grafana-query.json" "$origin/api/ds/query" > "$job/grafana-tempo.json"
+api --json @"$job/grafana-query.json" "$origin/api/ds/query" > "$job/grafana-tempo.json"
 jq -e '.results.A.status == 200 and (.results.A.frames | length > 0)' "$job/grafana-tempo.json" > /dev/null
 source "$trace_checks/time-tokens-run.sh"
 jq --arg from "$((start+46010))" --arg to "$((start+46020))" '.from=$from | .to=$to' "$job/lookup.json" > "$job/narrow.json"
