@@ -2,6 +2,13 @@
   "stream": "Dashboard",
   "features": [
     {
+      "id": "ci-verifier-history",
+      "name": "CI verifier execution and exact clock evidence",
+      "entryPoint": "Search Grafana for CI verifier execution or open it from Time and Tokens.",
+      "expectedResult": "Read daily medians, sample counts, observed bounds and coverage. Open a CI run to see its attempt, job, verifier step and pinned source receipt. The saved targets return the same evidence through Grafana MCP.",
+      "verification": "dashboard/enablement/verification.json#ci-verifier-history"
+    },
+    {
       "id": "ci-investigation-coverage",
       "name": "CI investigation coverage",
       "entryPoint": "Find CI investigation coverage in the Drill-downs folder. Query its saved panel 1 target A as a Viewer or through Grafana MCP.",
