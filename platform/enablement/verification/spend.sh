@@ -55,8 +55,10 @@ jq '{from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==45)|.targe
   "$job/spend-dashboard.json" > "$job/ci-retry-query.json"
 grafana_api ds/query --json @"$job/ci-retry-query.json" > "$job/ci-retry-grafana.json"
 jq -e --arg path "d/plow-ci-recovery-evidence/ci-recovery-evidence?var-repository=example/app&var-workflow=11&var-cutoff=$spend_cutoff" '
-  .results.A.frames[0] | .data.values as $v | $v[0] == ["app · #11","1 of 3 candidates supported"] and $v[1] == [2,null]
-  and $v[3] == ["https://github.com/example/app/actions/runs/20/attempts/1",null]
+  .results.A.frames[0] | .data.values as $v | $v[0] == ["app · #11","1 of 3 candidates"] and $v[1] == [2,null]
+  and $v[2] == ["$0.00031 (partial)",null]
+  and $v[4] == ["https://github.com/example/app/actions/runs/20/attempts/1",null]
+  and any(.schema.fields | to_entries[]; .value.name == "Associated estimated USD nano" and $v[.key] == [310000,null])
   and any(.schema.fields | to_entries[]; .value.name == "Evidence path" and $v[.key] == [$path,null])' "$job/ci-retry-grafana.json"
 
 jq -nc --argjson at "$((spend_base + 35))" '

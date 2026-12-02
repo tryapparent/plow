@@ -40,7 +40,7 @@
       "id": 10,
       "options": {
         "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1></div>",
-        "afterRender": "const gridLayout = context.element.closest('.react-grid-layout');\nif (!gridLayout) return;\nconst openReceipt = event => {\n  if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || !event.target.matches('[role=gridcell]')) return;\n  const link = event.target.querySelector('a[href^=\"d/plow-wait-receipt/\"]');\n  if (!link) return;\n  event.preventDefault();\n  link.click();\n};\ngridLayout.addEventListener('keydown', openReceipt);\nreturn () => gridLayout.removeEventListener('keydown', openReceipt);",
+        "afterRender": "const gridLayout = context.element.closest('.react-grid-layout');\nif (!gridLayout) return;\nconst openReceipt = event => {\n  if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || !event.target.matches('[role=gridcell]')) return;\n  const link = event.target.querySelector('a[href^=\"d/plow-wait-receipt/\"], a[href^=\"d/plow-ci-recovery-evidence/\"]');\n  if (!link) return;\n  event.preventDefault();\n  link.click();\n};\ngridLayout.addEventListener('keydown', openReceipt);\nreturn () => gridLayout.removeEventListener('keydown', openReceipt);",
         "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #FFF4DF; background: #392820 url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }"
       },
       "targets": [
@@ -800,7 +800,16 @@
       "id": 45,
       "type": "table",
       "title": "Spend opportunities · 24h",
-      "description": "Inspect workflows with repeated failures that passed on retry against the same commit. Open the Grafana receipts to see the observed window, coverage, and both attempts. Reruns count observed runs.",
+      "links": [
+        {
+          "title": "CI investigation coverage",
+          "url": "d/plow-ci-investigation-coverage/ci-investigation-coverage",
+          "keepTime": false,
+          "includeVars": false,
+          "targetBlank": false
+        }
+      ],
+      "description": "Repeated same-commit CI recoveries, ordered by estimated spend on linked Codex requests, then by recovered runs. Estimates describe observed API usage. Savings are unknown. Partial estimates omit unpriced requests or runs without priced matches. Open receipts for the attempts and linked requests.",
       "gridPos": {
         "h": 10,
         "w": 12,
@@ -820,7 +829,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_ci_retries WHERE cutoff_ms - window_start_ms = 86400000\n),\nstate AS (\n SELECT window_start_ms, cutoff_ms, published_at, available, partial, conflicting_attempts, attempts_without_completion_clock, recurring_workflows\n FROM published LIMIT 1\n), display AS (\n SELECT position, repository, workflow_id, cutoff_ms, split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        'View receipts'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\"\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, NULL, NULL, NULL, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI evidence'\n    WHEN state.partial AND state.recurring_workflows < 3 THEN format('%s of 3 candidates · partial CI coverage', state.recurring_workflows)\n    WHEN state.partial THEN 'Partial CI coverage'\n    ELSE format('%s of 3 candidates supported', state.recurring_workflows) END, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available OR state.partial OR state.recurring_workflows < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Evidence\", display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial AS \"Partial CI coverage\", state.conflicting_attempts AS \"Conflicting attempts\",\n       state.attempts_without_completion_clock AS \"Attempts without completion clock\",\n       state.recurring_workflows AS \"Recurring workflows\",\n       display.repository AS \"Repository\", display.workflow_id AS \"Workflow ID\", display.cutoff_ms AS \"Cutoff ms\",\n       CASE WHEN display.repository ~ '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' AND display.workflow_id ~ '^[0-9]+$'\n            THEN format('d/plow-ci-recovery-evidence/ci-recovery-evidence?var-repository=%s&var-workflow=%s&var-cutoff=%s',\n                        display.repository, display.workflow_id, display.cutoff_ms) END AS \"Evidence path\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
+          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_opportunities WHERE cutoff_ms - window_start_ms = 86400000\n), state AS (\n SELECT *,\n        partial_usage OR partial_ci OR partial_targets OR unverified_runs > 0 OR ambiguous_requests > 0 AS partial\n FROM published LIMIT 1\n), display AS (\n SELECT position, repository, workflow_id, cutoff_ms,\n        split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        CASE WHEN associated_usd_nano IS NULL THEN 'Unknown'\n             ELSE '$' || trim_scale(associated_usd_nano / 1000000000.0)::text ||\n                  CASE WHEN priced_runs < recovered_runs OR priced_requests < matched_requests THEN ' (partial)' ELSE '' END\n        END AS \"Est. spend\",\n        'View receipts'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\",\n        associated_usd_nano, matched_requests, priced_requests, priced_runs\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, NULL, NULL, NULL, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI ranking'\n    ELSE concat_ws(' · ', CASE WHEN state.candidate_count < 3 THEN format('%s of 3 candidates', state.candidate_count) END,\n                          CASE WHEN state.partial THEN 'Partial evidence' END)\n    END, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available OR state.partial OR state.candidate_count < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Est. spend\", display.\"Evidence\",\n       display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial_ci AS \"Partial CI coverage\", state.partial_usage AS \"Partial usage coverage\",\n       state.partial_targets AS \"Partial lookup coverage\", state.unverified_runs AS \"Unverified CI runs\",\n       state.ambiguous_requests AS \"Ambiguous request IDs\", state.candidate_count AS \"Recurring workflows\",\n       display.associated_usd_nano AS \"Associated estimated USD nano\", display.matched_requests AS \"Matched requests\",\n       display.priced_requests AS \"Priced requests\", display.priced_runs AS \"Recovered runs with priced requests\",\n       state.attribution_revision AS \"Attribution revision\", state.pricing_revision AS \"Pricing revision\",\n       state.ranking_revision AS \"Ranking revision\",\n       display.repository AS \"Repository\", display.workflow_id AS \"Workflow ID\", display.cutoff_ms AS \"Cutoff ms\",\n       CASE WHEN display.repository ~ '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' AND display.workflow_id ~ '^[0-9]+$'\n            THEN format('d/plow-ci-recovery-evidence/ci-recovery-evidence?var-repository=%s&var-workflow=%s&var-cutoff=%s',\n                        display.repository, display.workflow_id, display.cutoff_ms) END AS \"Evidence path\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
           "refId": "A"
         }
       ],
@@ -840,7 +849,7 @@
             "properties": [
               {
                 "id": "custom.minWidth",
-                "value": 176
+                "value": 136
               }
             ]
           },
@@ -852,7 +861,19 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 72
+                "value": 64
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Est. spend"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 112
               }
             ]
           },
@@ -864,7 +885,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 132
+                "value": 104
               },
               {
                 "id": "links",
@@ -880,152 +901,8 @@
           },
           {
             "matcher": {
-              "id": "byName",
-              "options": "CI URL"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Latest recovery (UTC)"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Window start (UTC)"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Source cutoff (UTC)"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Published (UTC)"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Partial CI coverage"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Conflicting attempts"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Recurring workflows"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Attempts without completion clock"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Repository"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Workflow ID"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Cutoff ms"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Evidence path"
+              "id": "byRegexp",
+              "options": "/^(?!(Workflow|Reruns|Est\\. spend|Evidence)$).+$/"
             },
             "properties": [
               {

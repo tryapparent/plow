@@ -17,6 +17,7 @@ import ../spend/wire.bend as SpendWire
 import ../spend/ci-retries.bend as Retries
 import ../spend/retries/retry-investigation.bend as Investigation
 import ../spend/retries/retry-summary.bend as RetrySummary
+import ../spend/retries/opportunities.bend as Opportunities
 import ./spend-output.bend as S
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
@@ -39,8 +40,10 @@ def retries(+from: Nat, +cutoff: Nat, partial: Bool, evidence: W.Value) -> Maybe
 
 def investigation(result: Investigation.Analysis, ci: Retries.Report, ci_partial: Bool, target_partial: Bool) -> IO(Unit):
   match result:
-    case Investigation.Analysis{receipt_report,+links}:
-      report(S.report(receipt_report,Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,RetrySummary.summarize(links),links}}))
+    case Investigation.Analysis{receipt_report,+links,runs,ambiguous}:
+      +summary = RetrySummary.summarize(links)
+      report(S.report(receipt_report,Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,summary,links,
+        Opportunities.evaluate(runs,summary,links,ambiguous)}}))
 
 def spend_evidence(lookup: Bool, +from: Nat, +cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
     +ci_partial: Bool, target_partial: Bool, evidence: W.Value) -> IO(Unit):

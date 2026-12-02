@@ -14,10 +14,11 @@ import ../spend/retries/retry-investigation.bend as Investigation
 import ../spend/retries/retry-summary.bend as RetrySummary
 import ../overview/anomalies.bend as Anomaly
 import ./spend/investigation-receipts.bend as InvestigationReceipts
+import ../spend/retries/opportunities.bend as Opportunities
 
 type InvestigationReport is Data:
   InvestigationReport{ciSourcePartial: Bool, targetPartial: Bool, summary: RetrySummary.Summary,
-    matches: List<&2,Investigation.Receipt>}
+    matches: List<&2,Investigation.Receipt>, opportunities: Opportunities.Ranking}
 
 def estimate(value: P.Estimate) -> List<&1,String & V.Json>:
   match value:
@@ -143,10 +144,24 @@ def investigation_workflow(value: RetrySummary.Workflow) -> V.Json:
     case RetrySummary.Workflow{repo,workflow,totals}: J.obj(("repository",J.str(repo)) <> ("workflowId",J.str(workflow)) <>
       investigation_totals(totals))
 
+def opportunity(value: Opportunities.Candidate) -> V.Json:
+  match value:
+    case Opportunities.Candidate{CI.Group{repo,workflow,runs,example,failed,at},matched,priced,priced_runs,amount}:
+      J.obj([("repository",J.str(repo)),("workflowId",J.str(workflow)),("recoveredRuns",O.number(runs)),
+        ("exampleRunId",J.str(example)),("failedAttempt",O.number(failed)),("recoveredAtMs",O.number(at)),
+        ("matchedRequests",O.number(matched)),("pricedRequests",O.number(priced)),("pricedRuns",O.number(priced_runs)),
+        ("associatedUsdNano",O.optional(Nat,O.number,amount))])
+
+def opportunities(value: Opportunities.Ranking) -> V.Json:
+  match value:
+    case Opportunities.Ranking{unknown,ambiguous,rows}:
+      J.obj([("revision",J.str("ci-recovery-opportunities-v1")),("unverifiedRuns",O.number(unknown)),
+        ("ambiguousRequests",O.number(ambiguous)),("candidates",O.array(~Opportunities.Candidate,~opportunity,rows))])
+
 def investigation_field(value: Maybe<&2,InvestigationReport>, spend_partial: Bool) -> List<&1,String & V.Json>:
   match value:
-    case Some{InvestigationReport{ci_partial,target_partial,RetrySummary.Summary{exact,targets,totals,workflows},matches}}:
-      [("ciInvestigationEvidence",InvestigationReceipts.evidence(matches)),
+    case Some{InvestigationReport{ci_partial,target_partial,RetrySummary.Summary{exact,targets,totals,workflows},matches,ranking}}:
+      [("ciInvestigationEvidence",InvestigationReceipts.evidence(matches)),("spendOpportunities",opportunities(ranking)),
         ("ciInvestigation",J.obj(("ciSourcePartial",J.bool(ci_partial)) <> ("spendSourcePartial",J.bool(spend_partial)) <>
         ("targetPartial",J.bool(target_partial)) <> ("exactActionRequests",O.number(exact)) <> ("knownRunTargetRequests",O.number(targets)) <>
         ("workflows",O.array(~RetrySummary.Workflow,~investigation_workflow,workflows)) <> investigation_totals(totals)))]
