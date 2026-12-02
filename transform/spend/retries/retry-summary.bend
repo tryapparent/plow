@@ -37,7 +37,7 @@ def update(link: Investigation.Link, current: Accumulator) -> Accumulator:
       Accumulator{Nat.add(exact,1n),targets,totals,workflows}
     case Investigation.Unlinked{_} Accumulator{exact,targets,totals,workflows}:
       Accumulator{Nat.add(exact,1n),Nat.add(targets,1n),totals,workflows}
-    case Investigation.Link{+repo,+workflow,+run,_,+amount} Accumulator{exact,targets,totals,workflows}:
+    case Investigation.Link{+repo,+workflow,+run,_,+amount,_} Accumulator{exact,targets,totals,workflows}:
       +key = W.key(repo,workflow)
       Accumulator{Nat.add(exact,1n),Nat.add(targets,1n),add(totals,amount,W.key(repo,run)),
         add_workflow(Map.get(Workflow,Workflow{repo,workflow,zero()},workflows,key),key,run,amount)}

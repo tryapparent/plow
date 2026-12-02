@@ -10,11 +10,14 @@ import ../spend/report.bend as S
 import ../spend/attribution.bend as A
 import ../spend/summary.bend as B
 import ../spend/ci-retries.bend as CI
+import ../spend/retries/retry-investigation.bend as Investigation
 import ../spend/retries/retry-summary.bend as RetrySummary
 import ../overview/anomalies.bend as Anomaly
+import ./spend/investigation-receipts.bend as InvestigationReceipts
 
 type InvestigationReport is Data:
-  InvestigationReport{ciSourcePartial: Bool, targetPartial: Bool, summary: RetrySummary.Summary}
+  InvestigationReport{ciSourcePartial: Bool, targetPartial: Bool, summary: RetrySummary.Summary,
+    matches: List<&2,Investigation.Receipt>}
 
 def estimate(value: P.Estimate) -> List<&1,String & V.Json>:
   match value:
@@ -142,8 +145,9 @@ def investigation_workflow(value: RetrySummary.Workflow) -> V.Json:
 
 def investigation_field(value: Maybe<&2,InvestigationReport>, spend_partial: Bool) -> List<&1,String & V.Json>:
   match value:
-    case Some{InvestigationReport{ci_partial,target_partial,RetrySummary.Summary{exact,targets,totals,workflows}}}:
-      [("ciInvestigation",J.obj(("ciSourcePartial",J.bool(ci_partial)) <> ("spendSourcePartial",J.bool(spend_partial)) <>
+    case Some{InvestigationReport{ci_partial,target_partial,RetrySummary.Summary{exact,targets,totals,workflows},matches}}:
+      [("ciInvestigationEvidence",InvestigationReceipts.evidence(matches)),
+        ("ciInvestigation",J.obj(("ciSourcePartial",J.bool(ci_partial)) <> ("spendSourcePartial",J.bool(spend_partial)) <>
         ("targetPartial",J.bool(target_partial)) <> ("exactActionRequests",O.number(exact)) <> ("knownRunTargetRequests",O.number(targets)) <>
         ("workflows",O.array(~RetrySummary.Workflow,~investigation_workflow,workflows)) <> investigation_totals(totals)))]
     case None{}: []
