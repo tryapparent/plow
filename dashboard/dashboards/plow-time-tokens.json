@@ -324,7 +324,7 @@
         "type": "datasource",
         "uid": "-- Dashboard --"
       },
-      "description": "Seven-day delivery critical path. Human-input waits are excluded from the share.",
+      "description": "Seven-day delivery critical path. Totals and shares exclude scheduled gaps and waits for human input.",
       "fieldConfig": {
         "defaults": {
           "color": {

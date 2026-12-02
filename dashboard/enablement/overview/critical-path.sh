@@ -93,6 +93,10 @@ sql -c "INSERT INTO plow_read.thread_critical_path
   SELECT 'fixture-e', 'scheduled_wait', cutoff_ms - 360000, cutoff_ms
   FROM plow_read.thread_trace_publication" > /dev/null
 overview_query plow-overview 12 overview-critical-path-schedule 63 "" "$critical_start" "$critical_cutoff" |
-  jq -e '.Activity[0] == "Between scheduled runs" and .["Activity class"][0] == "scheduled_wait"
-    and (.["Timing basis"][0] | contains("Check the schedule"))' > /dev/null
+  jq -e '.Activity == ["Model call","unlabeled","Command execution"]
+    and .["Elapsed time"] == [180000,180000,60000]
+    and (.["Share of elapsed time"] | map(. * 1000 | round)) == [429,429,143]' > /dev/null
+overview_query plow-overview 11 overview-share-schedule 63 "" "$critical_start" "$critical_cutoff" |
+  jq -e --slurpfile baseline "$job/overview-share.json" '
+    [.Time,.["Model call share"]] == $baseline[0].results.A.frames[0].data.values' > /dev/null
 sql -c "DELETE FROM plow_read.thread_critical_path WHERE classification = 'scheduled_wait'" > /dev/null

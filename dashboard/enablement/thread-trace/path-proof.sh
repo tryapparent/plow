@@ -15,5 +15,5 @@ jq -e --arg from "$start" --arg to "$cutoff" '
 ' "$job/overview-dashboard.json" > "$job/overview-query.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/overview-query.json" "$origin/api/ds/query" > "$job/overview-panel.json"
 jq -e '.results.A.frames[0].data.values[0] |
-  index("Between scheduled runs") != null and index("Waiting for agent handoff") != null and index("Admission wait") == null
+  index("Between scheduled runs") == null and index("Waiting for agent handoff") != null and index("Admission wait") == null
 ' "$job/overview-panel.json" > /dev/null
