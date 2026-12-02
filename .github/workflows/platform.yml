@@ -12,8 +12,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-          cache: npm
-      - run: npm ci --ignore-scripts
       - name: Run bash platform/enablement/verify.sh
         run: bash platform/enablement/verify.sh --etl
   telemetry:
@@ -24,6 +22,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: bash platform/enablement/verification/telemetry.sh
   grafana-integration:
     runs-on: ubuntu-latest
