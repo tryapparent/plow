@@ -6,7 +6,7 @@ import ../runtime/json.bend as W
 
 type Receipt is Data:
   Missing{}
-  Watch{id: String, repository: String, pr: String, head: String, registered: Nat}
+  Watch{id: String, repository: String, pr: String, head: String, registered: Nat, outcome: String}
   Conflict{}
 
 def key(thread: String, run: String, at: Nat) -> String:
@@ -17,12 +17,18 @@ def add(found: Map<&2,Receipt> & Receipt, lookup: String, watch: Receipt) -> Map
     case (table,Missing{}): Map.set(&2,Receipt,table,lookup,watch)
     case (table,_): Map.set(&2,Receipt,table,lookup,Conflict{})
 
+def check_outcome(outcome: String) -> String:
+  match outcome:
+    case "success": "success"
+    case "failure": "failure"
+    case _: ""
+
 def index(rows: List<&2,S.Evidence>, +table: Map<&2,Receipt>) -> Map<&2,Receipt>:
   match rows:
     case []: table
-    case S.Evidence{_,_,id,thread,run,_,pr,_,at,_,_,registered,_,_,repo,_,head,_,_,_} <> rest:
+    case S.Evidence{_,_,id,thread,run,_,pr,status,at,_,_,registered,_,_,repo,_,head,_,_,_} <> rest:
       +lookup = key(thread,run,at)
-      index(rest,add(Map.get(Receipt,Missing{},table,lookup),lookup,Watch{id,repo,pr,head,registered}))
+      index(rest,add(Map.get(Receipt,Missing{},table,lookup),lookup,Watch{id,repo,pr,head,registered,check_outcome(status)}))
 
 def receipt(found: Map<&2,Receipt> & Receipt) -> Receipt:
   match found:
@@ -31,13 +37,13 @@ def receipt(found: Map<&2,Receipt> & Receipt) -> Receipt:
 def replace(+gap: S.Evidence, watch: Receipt, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match gap watch:
     case S.Evidence{+source,kind,id,+thread,+run,"notification_wait",group,status,+at,+seen,+rev,first,+lo,+hi,_,_,_,_,_,_}
-         Watch{watch_id,+repo,+pr,+head,+registered}:
+         Watch{watch_id,+repo,+pr,+head,+registered,outcome}:
       +start = Nat.max(lo,registered)
       +valid = Bool.and(Bool.and(Nat.is_gt(registered,0n),Nat.is_lt(start,hi)),
         Bool.and(W.named(repo),Bool.and(W.named(pr),W.named(head))))
       +prefix : S.Evidence = S.Evidence{source,kind,id,thread,run,"notification_wait",group,status,at,seen,rev,first,lo,start,
         "","","","", "",S.no_tool_evidence()}
-      +wait : S.Evidence = S.Evidence{source,"t3_ci_wait",watch_id,thread,run,"",pr,"",at,seen,rev,registered,start,hi,
+      +wait : S.Evidence = S.Evidence{source,"t3_ci_wait",watch_id,thread,run,"",pr,outcome,at,seen,rev,registered,start,hi,
         repo,"",head,"","",S.no_tool_evidence()}
       Bool.pick(List<&2,S.Evidence>,valid,
         wait <> Bool.pick(List<&2,S.Evidence>,Nat.is_lt(lo,start),prefix <> out,out),gap <> out)
