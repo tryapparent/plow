@@ -4,7 +4,8 @@ import ../runtime/json.bend as W
 import ../overview/anomalies.bend as A
 import ../thread-command-links.bend as L
 import ../thread-trace.bend as T
-import ../activity-spans.bend as S
+import ../runtime/pair.bend as P
+import ../runtime/classify.bend as C
 
 type Origin is Data:
   NoOrigin{}
@@ -22,16 +23,6 @@ def insert(found: Map<&2,Origin> & Origin, key: String, reference: E.Reference, 
   match found:
     case (table,prior): Map.set(&2,Origin,table,key,keep(prior,reference,activity))
 
-def operation_receipt(start: Maybe<&2,Nat>, end: Maybe<&2,Nat>, id: String) -> String:
-  match start end:
-    case Some{began} Some{completed}: Bool.pick(String,S.valid(began,completed),id,"")
-    case _ _: ""
-
-def t3_receipt(kind: String, +record: W.Value) -> String:
-  match kind:
-    case "operation": operation_receipt(W.clock(record,"startedMs"),W.clock(record,"completedMs"),W.field(record,"eventId"))
-    case _: W.prefer(W.field(record,"eventId"),W.field(W.at(record,"run"),"id"))
-
 def receipt_id(source: String, +record: W.Value) -> String:
   match source:
     case "codex_history":
@@ -39,7 +30,8 @@ def receipt_id(source: String, +record: W.Value) -> String:
       +call = W.field(record,"callId")
       +valid = Bool.and(String.eq(W.field(record,"kind"),"function_call"),Bool.and(W.named(session),W.named(call)))
       Bool.pick(String,valid,String.append("codex:",W.key(session,call)),"")
-    case "t3_history": t3_receipt(W.field(record,"kind"),record)
+    case "t3_history":
+      Bool.pick(String,String.eq(W.field(record,"kind"),"operation"),"",W.prefer(W.field(record,"eventId"),W.field(W.at(record,"run"),"id")))
     case _: W.prefer(W.field(record,"eventId"),W.field(W.at(record,"run"),"id"))
 
 def admit(+id: String, +source: String, +ref: W.Value, activity: String, +table: Map<&2,Origin>) -> Map<&2,Origin>:
@@ -61,10 +53,8 @@ def index(rows: List<&2,W.InputRow>, table: Map<&2,Origin>) -> Map<&2,Origin>:
       +activity = W.prefer(W.field(record,"jobName"),W.field(record,"stepName"))
       index(rest,admit(receipt_id(source,record),source,ref,activity,table))
 
-def metric(+activity: String, source: String, id: String) -> String:
+def metric(activity: String, source: String) -> String:
   match activity source:
-    case "command_execution" "t3_history":
-      Bool.pick(String,String.starts_with(id,"operation:"),"runtime_ms","")
     case "ci_execution" "github_history": "runtime_ms"
     case "ci_queue" _: "wait_ms"
     case "ci_wait" _: "wait_ms"
@@ -87,10 +77,20 @@ def spans(rows: List<&2,L.Span>, state: Map<&2,Origin> & List<&2,A.Observation>)
     case [] state: state
     case L.Span{+id,_,name,+source,evidence,_,start,+end,_,_,_,_,classification,+activity} <> rest Tuple{table,out}:
       +key = W.key(source,Bool.pick(String,String.eq(source,"codex_history"),id,evidence))
-      spans(rest,append(Map.get(Origin,NoOrigin{},table,key),metric(activity,source,id),activity,
+      spans(rest,append(Map.get(Origin,NoOrigin{},table,key),metric(activity,source),activity,
         W.prefer(classification,name),end,Nat.sub(end,start),out))
 
 def threads(rows: List<&2,T.PublishedThread>, state: Map<&2,Origin> & List<&2,A.Observation>) -> List<&2,A.Observation>:
   match rows state:
     case [] Tuple{_,out}: out
     case T.PublishedThread{_,items,_,_} <> rest state: threads(rest,spans(items,state))
+
+def codex_commands(rows: List<&2,P.Call>, state: Map<&2,Origin> & List<&2,A.Observation>) -> Map<&2,Origin> & List<&2,A.Observation>:
+  match rows state:
+    case [] state: state
+    case P.Call{P.Identity{"codex_history",session,invocation},_,_,_,P.Plan{C.Syntax{"single",[C.Command{label,_}]},_},
+        P.Known{start},P.Known{+end},_,False{},_,_,_,_,_} <> rest Tuple{table,out}:
+      +key = W.key("codex_history",String.append("codex:",W.key(session,invocation)))
+      codex_commands(rest,append(Map.get(Origin,NoOrigin{},table,key),"tool_call_elapsed_ms","command_execution",label,
+        end,Nat.sub(end,start),out))
+    case _ <> rest state: codex_commands(rest,state)
