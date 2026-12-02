@@ -9,8 +9,8 @@ jq -nc --argjson base "$spend_base" --argjson cutoff "$spend_cutoff" '
   {streams:[{stream:{plow_source:"codex_history",fixture:"spend"},values:[
     usage("spend-expired";"spend-old";$cutoff-604799998;150;"gpt-6.2-sol"),
     usage("spend-first";"spend-session";$cutoff-3600001;150;"gpt-6.2-sol"),
-    {kind:"function_call",eventId:"spend-edit",sessionId:"spend-session",timestampMs:($base+5),toolName:"functions.apply_patch"},
-    usage("spend-implement";"spend-session";$base+10;300;"gpt-6.2-sol"),
+    {kind:"function_call",eventId:"spend-edit",sessionId:"spend-session",timestampMs:($base+5),toolName:"functions.apply_patch",callId:"spend-edit-call",turnId:"spend-turn"},
+    (usage("spend-implement";"spend-session";$base+10;300;"gpt-6.2-sol") + {turnId:"spend-turn"}),
     usage("spend-repeat";"spend-session";$base+20;300;"gpt-6.2-sol"),
     usage("spend-unpriced";"spend-session";$base+30;450;"fixture-unknown")
   ]|map(entry)}]}' > "$job/spend-evidence.json"
@@ -21,6 +21,8 @@ invoke PlowSpend/roll "$spend_request" spend-replay > "$job/spend-replay.json"
 diff -u "$job/spend-first.json" "$job/spend-replay.json"
 [[ $(postgres "SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest") == 930000 ]]
 [[ $(postgres "SELECT activity_reference->>'lineSha256' IS NOT NULL FROM plow_read.spend_receipts WHERE event_id='spend-implement'") == t ]]
+[[ $(postgres "SELECT source_action->>'invocationId' = 'spend-edit-call' AND source_action->'reference' = activity_reference FROM plow_read.spend_receipts WHERE event_id='spend-implement'") == t ]]
+[[ $(postgres "SELECT source_action IS NULL FROM plow_read.spend_receipts WHERE event_id='spend-repeat'") == t ]]
 
 jq -nc --argjson at "$((spend_base + 35))" '
   {kind:"token_count",eventId:"spend-late",sessionId:"spend-session",timestampMs:$at,provider:"openai",model:"gpt-6.2-astra",
