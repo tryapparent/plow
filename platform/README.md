@@ -35,6 +35,8 @@ Run `bash platform/enablement/verify.sh` from a checkout containing the stage en
 
 The worker image builds the native Transform executable and the thread-trace JavaScript module in independent BuildKit stages. Both stages consume the same compiler and source inputs. On a cold build, the build log should show both compile commands starting before either finishes. The later worker build in the same verification run should reuse both compile results.
 
+The Node subprocess that builds `thread-trace.mjs` has 90 seconds to compile. A cold hosted build reached the previous 60-second limit, and the same commit passed on retry. Node applies the limit to the compiler subprocess after the pinned inputs are prepared. On timeout it kills the child and reports the deadline, artifact name and Bend2 entry point. The module is staged in compiler scratch space and moved into place only after a successful compile produces a non-empty artifact. Bend2 emits the policy, while the Node host owns the subprocess deadline and artifact publication.
+
 The candidate uses `platform/compose.yaml` explicitly. The legacy assembly uses `platform/legacy/compose.yaml`.
 
 ## Restate dashboard on Clanker

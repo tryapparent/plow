@@ -88,6 +88,11 @@
       "checks": ["real commits enforce directory width, comment and source token rules", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit and blocks a failed owner check"]
     },
     {
+      "name": "Bounded worker thread-trace compilation",
+      "command": "out=$(mktemp -d /tmp/apparent-dev-plow-thread-trace-XXXXXX) && NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace \"$out\" && test -s \"$out/thread-trace.mjs\" && node --check \"$out/thread-trace.mjs\" && node transform/enablement/time-anomaly-proof.mjs \"$out/thread-trace.mjs\"",
+      "checks": ["the generated module parses and runs through the compiled stream entry point", "under controlled delay a real compiler child can finish after 60 seconds and before 90 seconds with the same artifact", "a child stalled at 90 seconds is killed, names the policy and deadline, exits nonzero and leaves no scratch or partial artifact", "a cold worker image starts both compiler stages before either finishes"]
+    },
+    {
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
       "checks": ["ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs"]
