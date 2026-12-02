@@ -79,6 +79,8 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
       and [.["Recent groups"], .["Eligible groups"]] == $timeAnomalyCounts
       and .["Eligible groups"] == 0
       and [.["Source partial"], .["CI source partial"]] == $published
+      and .["Added time"] == null and .["Latest hour"] == null and .["Prior hourly avg"] == null
+      and .["Anomaly revision"] == "latest-hour-prior-hourly-total-5-samples-50-percent-v1"
       and .["Evidence digest"] == null and .["Evidence query"] == null and has("Receipt") and .Receipt == null)),
     implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == (1/3))),
     implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
