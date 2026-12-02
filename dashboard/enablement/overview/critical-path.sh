@@ -10,6 +10,11 @@ overview_query plow-overview 12 overview-critical-path 63 "" "$critical_start" "
   and .Coverage == ["Complete","Complete","Complete"]
   and (.["Effective from (UTC)"] | unique) == [$start]
   and (.["Effective to (UTC)"] | unique) == [$end]
+  and .["Affected threads"] == [2,2,1]
+  and .["Top contributor thread"] == ["fixture-a","fixture-b","fixture-b"]
+  and .["Top contributor elapsed time"] == [120000,120000,60000]
+  and .["Trace lookup from (UTC)"] == [$start,$end-120000,$end-180000]
+  and .["Trace lookup to (UTC)"] == [$end-240000,$end,$end-120000]
 ' > /dev/null
 requested_end=$((critical_cutoff+60000))
 requested_start=$((requested_end-604800000))
@@ -30,10 +35,16 @@ overview_query plow-overview 12 overview-critical-path-source-gap 63 "" "$critic
 sql -c 'UPDATE plow_read.thread_trace_publication SET ci_partial = false, unlinked_codex = 0' > /dev/null
 critical_clipped_start=$((critical_cutoff-210000))
 critical_clipped_end=$((critical_cutoff-30000))
-overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$critical_clipped_start" "$critical_clipped_end" | jq -e '
+overview_query plow-overview 12 overview-critical-path-clipped 63 "" "$critical_clipped_start" "$critical_clipped_end" |
+  jq -e --argjson start "$critical_clipped_start" --argjson end "$critical_clipped_end" '
   .Activity == ["unlabeled","Command execution","Model call"]
   and .["Elapsed time"] == [150000,60000,30000]
   and (.["Share of elapsed time"] | map(. * 1000 | round)) == [625,250,125]
+  and .["Affected threads"] == [2,1,1]
+  and .["Top contributor thread"] == ["fixture-b","fixture-b","fixture-b"]
+  and .["Top contributor elapsed time"] == [90000,60000,30000]
+  and .["Trace lookup from (UTC)"][2] == $start
+  and .["Trace lookup to (UTC)"][0] == $end
 ' > /dev/null
 overview_query plow-overview 11 overview-share 63 "" "$critical_start" "$critical_cutoff" |
   jq -e --argjson end "$critical_cutoff" --slurpfile tiles "$job/overview-critical-path.json" '
@@ -58,4 +69,19 @@ overview_query plow-overview 12 overview-critical-path-empty 63 "" "$critical_cu
   jq -e '.Activity == [null] and .["Elapsed time"] == [null] and .Coverage == ["Outside trace window"]
     and .["Effective from (UTC)"] == [null] and .["Effective to (UTC)"] == [null]' > /dev/null
 overview_query plow-overview 12 overview-critical-path-quiet 63 "" "$trace_start" "$((trace_start+60000))" |
-  jq -e '.Activity == [null] and .Coverage == ["Complete"]' > /dev/null
+  jq -e '.Activity == [null] and .Coverage == ["Complete"] and .["Affected threads"] == [null]
+    and .["Top contributor thread"] == [null] and .["Trace lookup to (UTC)"] == [null]' > /dev/null
+sql -c "INSERT INTO plow_read.thread_critical_path
+  SELECT thread_key, 'process_wait', cutoff_ms + started, cutoff_ms + ended
+  FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
+    ('fixture-c', -360000, -315000), ('fixture-c', -270000, -225000),
+    ('fixture-d', -350000, -275000)
+  ) AS fixture(thread_key, started, ended)" > /dev/null
+overview_query plow-overview 12 overview-critical-path-repeat 63 "" "$critical_start" "$critical_cutoff" |
+  jq -e --argjson start "$critical_start" '
+    . as $frame | (.Activity | index("Waiting for process output")) as $i |
+    $frame["Affected threads"][$i] == 2 and $frame["Elapsed time"][$i] == 165000
+    and $frame["Top contributor thread"][$i] == "fixture-c"
+    and $frame["Top contributor elapsed time"][$i] == 90000
+    and $frame["Trace lookup from (UTC)"][$i] == $start' > /dev/null
+sql -c "DELETE FROM plow_read.thread_critical_path WHERE classification = 'process_wait'" > /dev/null
