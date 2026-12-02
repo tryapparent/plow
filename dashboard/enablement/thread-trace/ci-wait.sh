@@ -1,6 +1,6 @@
-[[ $(db "SELECT name, activity_classification, start_ms - $start, end_ms - $start
+[[ $(db "SELECT name, activity_classification, status, start_ms - $start, end_ms - $start
         FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:watched-ci'
-        AND activity_classification IN ('ci_wait', 'notification_wait')") == 'Waiting for CI · PR #84|ci_wait|30000|80000' ]]
+        AND activity_classification IN ('ci_wait', 'notification_wait')") == 'Waiting for CI · PR #84|ci_wait|failure|30000|80000' ]]
 [[ $(db "SELECT evidence_id FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:watched-ci'
         AND parent = 'ci-wait:watch-result' AND activity_classification = 'ci_execution'") == 'watched-job' ]]
 [[ $(db "SELECT bool_and(parent = '') FROM plow_read.thread_trace_spans WHERE evidence_id = 'new-head-attempt'") == t ]]
