@@ -47,7 +47,7 @@
       "id": "runtime-ranking-mcp",
       "name": "Runtime ranking through Grafana MCP",
       "entryPoint": "Connect the managed Grafana MCP client to the ETL candidate and read the Runtime Ranking dashboard.",
-      "expectedResult": "The Viewer can query the same ranking and coverage, follow snapshot-pinned evidence, and read the empty ranking reason, timing counts by source, and next diagnostic in the same response. After an interrupted connection, the Viewer status command can open a fresh session with the existing registration and confirm the provisioned Overview is reachable.",
+      "expectedResult": "The Viewer can query the same ranking and coverage, follow snapshot-pinned evidence, and read the empty ranking reason, timing counts by source, and next diagnostic in the same response. After an interrupted connection, the Viewer status command can open a fresh session with the existing registration and confirm the provisioned Overview is reachable. The ranking response reports measured clock kinds and explains when only tool-envelope or CI-step clocks were measured.",
       "verification": "dashboard/README.md#grafana-mcp"
     },
     {
