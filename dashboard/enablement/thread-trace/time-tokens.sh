@@ -35,7 +35,9 @@ jq -c --arg from "$((cutoff-604800000))" --arg to "$cutoff" '
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
 weekly_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
-jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" '
+spend_coverage=$(db "SELECT json_build_array(window_start_ms,partial,unresolved_receipts,
+  (totals->>'pricedRequests')::bigint,pricing_revision,attribution_revision) FROM plow_read.spend_latest")
+jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spend "$spend_coverage" '
   .results as $r |
   def rows($query): $r[$query].frames[0].data.values | transpose;
   def matchShare($query; $label): rows($query) as $rows |
@@ -51,6 +53,10 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" '
       and .[9:11] == $weekly),
     implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == 0.5)),
     implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
+    spendPublicationCoverage: all(rows("A32")[];
+      .[7] == $spend[0] and .[8] == $cutoff and (.[9] | type) == "number"
+      and .[10] == (if $spend[1] then "Partial" else "Complete" end)
+      and .[11:15] == $spend[2:6]),
     spendAnomalyStatus: any(rows("A44")[]; .[0] == "Incomplete collection" and .[1] == "3 unresolved receipts" and .[8] == null),
     threadTimeline: any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"]),
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),

@@ -29,6 +29,12 @@ source and CI partial flags explain missing evidence within that published
 window. These rows come from the latest prepared week. The request's dates
 do not change that publication.
 
+The saved cost target in panel 32 reports its own publication window,
+coverage, priced request count, unresolved receipts, and pricing and
+attribution revisions alongside the estimated cost trend and ranking.
+Compare its cutoff with the time target's cutoff before relating cost to
+elapsed time.
+
 The latest implementation share shows the priced amount with no activity
 attribution and how many receipts lack a price. The anomaly tables explain
 empty results with the published coverage status. Recent activity without
