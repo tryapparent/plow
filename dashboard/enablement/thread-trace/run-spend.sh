@@ -37,10 +37,23 @@ jq -e '
                 and .estimatedUsdNano == null)
 ' "$job/run-spend-native.json" > /dev/null
 
-jq '
+source "$trace_checks/run-spend-scale.sh"
+
+jq --argjson start "$start" '
   first(.samples[] | select(.eventId=="fixture-usage-priced")) as $priced |
   first(.samples[] | select(.eventId=="fixture-usage-disputed")) as $disputed |
-  .samples += [$priced, ($priced | .sessionId="different-session"), ($disputed | .estimatedUsdNano = 1)]
+  .samples += [$priced, ($priced | .sessionId="different-session"), ($disputed | .sourceAction=null),
+    ($priced | .eventId="fixture-usage-wrong-clock" |
+       .sourceAction.reference.timestampNs = (($start+12001 | tostring)+"000000")),
+    ($priced | .eventId="fixture-usage-multiple-owners" | .timestampMs=$start+50102 |
+       .sourceAction.invocationId = "call-global" |
+       .sourceAction.reference.timestampNs = (($start+50000 | tostring)+"000000"))] |
+  .samples += [range(1;121) as $thread | range(1;181) as $n |
+    ($start+((($n-1)/20 | floor)+1)*3000+($n%20)*10+10) as $clock |
+    ($priced | .sessionId="scale-session-\($thread)" | .eventId="scale-usage-\($n)" |
+      .timestampMs=$clock+2 | .reference.timestampNs=(($clock+2 | tostring)+"000000") |
+      .sourceAction.invocationId="scale-call-\($n)" |
+      .sourceAction.reference.timestampNs=(($clock | tostring)+"000000"))]
 ' "$job/run-spend-native.json" > "$job/run-spend-publication.json"
 for state in published replay; do
   compose exec -T plow-etl sh -ec '
@@ -50,9 +63,10 @@ for state in published replay; do
 done
 diff -u "$job/run-spend-published.json" "$job/run-spend-replay.json"
 
-for selection in run:fixture-run run:missing '' ; do
+for selection in run:fixture-run run:empty run:missing '' ; do
   case $selection in
     run:fixture-run) state=selected ;;
+    run:empty) state=empty ;;
     run:missing) state=missing ;;
     '') state=thread ;;
   esac
@@ -64,21 +78,25 @@ for selection in run:fixture-run run:missing '' ; do
        .rawSql |= (gsub("\\$\\{thread:sqlstring\\}"; "\u0027fixture:thread-selected\u0027") |
                    gsub("\\$\\{run:sqlstring\\}"; $run))]}
   ' "$job/dashboard.json" > "$job/run-spend-$state-query.json"
-  api --json @"$job/run-spend-$state-query.json" "$origin/api/ds/query" > "$job/run-spend-$state-result.json"
+  elapsed=$(api --max-time 5 --write-out '%{time_total}' --output "$job/run-spend-$state-result.json" \
+    --json @"$job/run-spend-$state-query.json" "$origin/api/ds/query")
+  printf 'Saved Viewer spend queries (%s) completed in %s seconds.\n' "$state" "$elapsed"
+  jq -e '.results.A4.status == 200 and .results.A5.status == 200' "$job/run-spend-$state-result.json" > /dev/null
 done
-jq -e --arg jsonSelected 'fixture-usage-priced,fixture-usage-unpriced,fixture-usage-disputed' '
+jq -e --arg jsonSelected 'fixture-usage-priced,fixture-usage-unpriced,fixture-usage-disputed,fixture-usage-multiple-owners' '
   .results.A4.frames[0].data.values as $spend |
   $spend[1] as $summary |
   .results.A5.frames[0].data.values as $receipts |
   $summary[0] == "Partial · ambiguous ownership" and $summary[1] == "$0.000310000"
-  and $summary[2] == "1 priced · 1 unpriced · 1 ambiguous" and $summary[4] != $summary[5]
+  and $summary[2] == "1 priced · 1 unpriced · 2 ambiguous" and $summary[4] != $summary[5]
   and $spend[0][8] == "Shared window (UTC)" and ($summary[8] | endswith($summary[5]))
-  and ($receipts[1] | join(",")) == $jsonSelected and $receipts[2] == ["$0.000310000","Unknown","Unknown"]
-  and $receipts[3] == ["Estimated","Unpriced","Ambiguous"] and ($receipts[6][0] | fromjson).invocationId == "call-local"
-  and $receipts[6][2] == null
+  and ($receipts[1] | join(",")) == $jsonSelected and $receipts[2] == ["$0.000310000","Unknown","Unknown","Unknown"]
+  and $receipts[3] == ["Estimated","Unpriced","Ambiguous","Ambiguous"] and ($receipts[6][0] | fromjson).invocationId == "call-local"
+  and ($receipts[5][2:] | all(. == null)) and ($receipts[6][2:] | all(. == null))
 ' "$job/run-spend-selected-result.json" > /dev/null
 jq -es '
-  map(.results | [.A4.frames[0].data.values[1][0], (.A5.frames[0].data.values[0] | length)]) ==
-  [["Run unavailable in the trace publication",0],["Open an exact run to see its spend.",0]]
-' "$job/run-spend-missing-result.json" "$job/run-spend-thread-result.json" > /dev/null
+  map(.results | [.A4.frames[0].data.values[1][0], .A4.frames[0].data.values[1][1], (.A5.frames[0].data.values[0] | length)]) ==
+  [["Unknown · no exact request receipts","Unknown",0],["Run unavailable in the trace publication",null,0],
+   ["Open an exact run to see its spend.",null,0]]
+' "$job/run-spend-empty-result.json" "$job/run-spend-missing-result.json" "$job/run-spend-thread-result.json" > /dev/null
 printf 'Verified exact-run estimates, scoped deduplication, ambiguous and unpriced receipts, and both publication cutoffs as a Viewer.\n'
