@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
 import { bashSyntax, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
 export { readCiRetryAttempts } from "./readers/github/spend/read.ts";
@@ -188,32 +189,21 @@ export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
     overviewPageLimit);
 }
 
-const codexSpendFields = ["kind", "sessionId", "eventId", "timestampMs", "callId", "turnId", "toolName", "toolInput",
-  "provider", "model", "lastIncludesReasoning", "forkedFromSessionId", "last"];
-
-function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call") {
-  return readTraceSource(input, endpoint,
-    `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind="${kind}" or __error__!=""`).then(({ evidence, partial }) => ({
-      partial,
-      evidence: evidence.map(({ reference, record }) => {
-        const cumulative = record.cumulative;
-        return {
-          reference,
-          record: {
-            ...Object.fromEntries(codexSpendFields.map(field => [field, record[field]])),
-            cumulative: object(cumulative) ? { total_tokens: cumulative.total_tokens } : undefined,
-          },
-        };
-      }),
-    }));
+async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
+  const { evidence, partial } = await readTraceSource(input, endpoint,
+    `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind="${kind}" or __error__!=""`);
+  const records = includeRunTargets
+    ? await Promise.all(evidence.map(({ record, reference }) => codexSpendRecordWithRunTarget(record).then(record => ({ reference, record }))))
+    : evidence.map(({ record, reference }) => ({ reference, record: codexSpendRecord(record) }));
+  return { evidence: records, partial };
 }
 
 export function readCodexUsage(input: Window, endpoint: LokiEndpoint) {
   return readCodexSpend(input, endpoint, "token_count");
 }
 
-export function readCodexActions(input: Window, endpoint: LokiEndpoint) {
-  return readCodexSpend(input, endpoint, "function_call");
+export function readCodexActions(input: Window, endpoint: LokiEndpoint, options: { githubRunLookups?: boolean } = {}) {
+  return readCodexSpend(input, endpoint, "function_call", options.githubRunLookups);
 }
 
 export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoint) {
