@@ -5,8 +5,11 @@ jq -e '.meta.provisioned
   and any(.dashboard.panels[]; .id == 20 and .title == "Estimated cost per hour")
   and any(.dashboard.panels[]; .id == 19 and .title == "PRs merged per hour")
   and (.dashboard.panels[] | select(.id == 13) |
-  .transformations[0].options.include.names == ["time","timeend","Thread key","Thread","Classification"]
-  and .transformations[1].options.fields == ["Thread key","Thread"]
+  [.transformations[].id] == ["filterByValue","filterFieldsByName","partitionByValues"]
+  and .transformations[0].options.type == "include"
+  and (.transformations[0].options.filters | map([.fieldName,.config.id])) == [["time","isNotNull"]]
+  and .transformations[1].options.include.names == ["time","timeend","Thread key","Thread","Classification"]
+  and .transformations[2].options.fields == ["Thread key","Thread"]
   and .options.mergeValues == false
   and .fieldConfig.defaults.links[0].title == "Open thread waterfall")' "$job/time-tokens.json" > /dev/null
 for uid in plow-overview plow-pr-cycle-time plow-runtime-ranking; do
