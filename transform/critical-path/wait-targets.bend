@@ -191,9 +191,11 @@ def emit_group(+id: String, +parent: String, title: String, target: String, +lo:
 def facts(calls: List<&2,P.Call>, +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
   match calls:
     case []: out
-    case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,_,_,_,request,result,phase} <> rest:
-      +req = P.text_value(request)
+    case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,tool,input,_,request,result,phase} <> rest:
+      +declared = P.text_value(request)
       +res = P.text_value(result)
+      +producer = Bool.and(String.starts_with(res,"process|"),Link.shell(P.text_value(tool),P.preview_value(input)))
+      +req = W.prefer(declared,Bool.pick(String,producer,"command",""))
       +event = P.text_value(phase)
       +id = W.key(session,invocation)
       +keep = Bool.and(S.valid(a,b),Bool.or(W.named(req),Bool.or(W.named(res),W.named(event))))
