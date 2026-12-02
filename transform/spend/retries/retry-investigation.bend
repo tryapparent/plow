@@ -245,10 +245,9 @@ def unique_receipt(row: S.Sample, found: Map<&2,Request.RequestSlot> & Request.R
 def links(rows: List<&2,S.Sample>, +lookups: Map<&2,Lookup>, +runs: Map<&2,PreparedRun>, +slots: Map<&2,Request.RequestSlot>, result: List<&2,Receipt>) -> List<&2,Receipt>:
   match rows:
     case []: List.reverse(&2,Receipt,result)
-    case S.Sample{+session,at,+event,ref,decision,activity,action_ref,action_status,single} <> rest:
-      +row = S.Sample{session,at,event,ref,decision,activity,action_ref,action_status,single}
-      links(rest,lookups,runs,slots,unique_receipt(row,Map.get(Request.RequestSlot,Request.MissingRequest{},slots,W.key(session,event)),
-        lookups,runs,result))
+    case S.Sample{+session,at,+event,ref,decision,activity,action_ref,usage,single} <> rest:
+      links(rest,lookups,runs,slots,unique_receipt(S.Sample{session,at,event,ref,decision,activity,action_ref,usage,single},
+        Map.get(Request.RequestSlot,Request.MissingRequest{},slots,W.key(session,event)),lookups,runs,result))
 
 def linked_report(report: S.Report, lookups: Map<&2,Lookup>, +runs: Map<&2,PreparedRun>, index: Request.RequestIndex) -> Analysis:
   match report index:

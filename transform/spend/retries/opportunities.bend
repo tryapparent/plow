@@ -16,7 +16,7 @@ def latest(episodes: List<&2,Investigation.Episode>, prior: Maybe<&2,Investigati
     case []: prior
     case episode <> rest: latest(rest,Some{episode})
 
-def add_recovery(episode: Maybe<&2,Investigation.Episode>, repo: String, workflow: String, run: String,
+def add_recovery(episode: Maybe<&2,Investigation.Episode>, +repo: String, +workflow: String, run: String,
     table: Map<&2,CI.Group>) -> Map<&2,CI.Group>:
   match episode:
     case None{}: table
@@ -69,11 +69,14 @@ def optional_estimate(priced: Nat, amount: Nat) -> Maybe<&2,Nat>:
     case 0n: None{}
     case _: Some{amount}
 
-def candidate(group: CI.Group, found: Map<&2,Summary.Totals> & Summary.Totals,
-    priced: Map<&2,Nat> & Nat) -> Candidate:
-  match found priced:
-    case (_,Summary.Totals{matched,+n,amount,_}) (_,priced_count):
-      Candidate{group,matched,n,priced_count,optional_estimate(n,amount)}
+def priced_candidate(group: CI.Group, found: Map<&2,Summary.Totals> & Summary.Totals, priced_runs: Nat) -> Candidate:
+  match found:
+    case (_,Summary.Totals{matched,+n,amount,_}):
+      Candidate{group,matched,n,priced_runs,optional_estimate(n,amount)}
+
+def candidate(group: CI.Group, found: Map<&2,Summary.Totals> & Summary.Totals, priced: Map<&2,Nat> & Nat) -> Candidate:
+  match priced:
+    case (_,count): priced_candidate(group,found,count)
 
 def candidates(rows: List<&2,CI.Group>, +table: Map<&2,Summary.Totals>, +priced: Map<&2,Nat>) -> List<&2,Candidate>:
   match rows:
