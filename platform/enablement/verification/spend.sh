@@ -8,7 +8,7 @@ jq -nc --argjson base "$spend_base" --argjson cutoff "$spend_cutoff" '
        output_tokens:25,reasoning_output_tokens:18,total_tokens:150},cumulative:{total_tokens:$total}};
   {streams:[{stream:{plow_source:"codex_history",fixture:"spend"},values:[
     usage("spend-expired";"spend-old";$cutoff-604799998;150;"gpt-6.2-sol"),
-    usage("spend-first";"spend-session";$base;150;"gpt-6.2-sol"),
+    usage("spend-first";"spend-session";$cutoff-3600001;150;"gpt-6.2-sol"),
     {kind:"function_call",eventId:"spend-edit",sessionId:"spend-session",timestampMs:($base+5),toolName:"functions.apply_patch"},
     usage("spend-implement";"spend-session";$base+10;300;"gpt-6.2-sol"),
     usage("spend-repeat";"spend-session";$base+20;300;"gpt-6.2-sol"),
