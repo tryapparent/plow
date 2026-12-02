@@ -45,6 +45,14 @@ published window and coverage remain available when fewer than three
 workflows qualify. Rerun counts describe observed activity. Model spend
 and potential savings need their own evidence.
 
+Replay the native PostgreSQL target in panel 45 through Grafana MCP to
+read the same cutoff and status row. **Partial usage publication**
+describes the reconciled publication, including unresolved usage receipts.
+**Partial usage collection** describes source collection and can be
+unknown. The existing **Partial usage coverage** field still describes
+the usage publication. The saved target reads both prepared coverage
+flags at the ranking cutoff and formats them for the Grafana table.
+
 **Investigation receipts** shows the estimated API cost of observed
 requests linked to exact CI lookups between the failed and recovered
 attempts. **Verify usage** and **Verify lookup** open the Grafana source
