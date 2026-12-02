@@ -10,7 +10,7 @@ type Activity is Data:
   Mixed{}
 
 def revision() -> String:
-  "codex-observed-actions-v5"
+  "codex-observed-actions-v6"
 
 def command(label: String) -> Activity:
   match label:
@@ -27,6 +27,7 @@ def command(label: String) -> Activity:
     case "Shell check": Observed{"Verify","Shell check"}
     case "Git push": Observed{"Delivery","Git push"}
     case "Git commit": Observed{"Delivery","Git commit"}
+    case "Wait for process output": Observed{"Wait","Wait for process output"}
     case _: Unclassified{}
 
 def classified(label: C.CodexLabel) -> Activity:
@@ -34,8 +35,11 @@ def classified(label: C.CodexLabel) -> Activity:
     case C.CodexLabel{_,classification}: command(classification)
 
 def observed(+tool: String, +preview: String) -> Activity:
-  +wrapped_patch = Bool.and(String.eq(C.tool_leaf(tool),"exec"),String.eq(preview,"apply_patch (arguments omitted)"))
-  Bool.pick(Activity,wrapped_patch,command("File editing"),classified(C.codex_call(tool,preview)))
+  +leaf = C.tool_leaf(tool)
+  +wrapped_patch = Bool.and(String.eq(leaf,"exec"),String.eq(preview,"apply_patch (arguments omitted)"))
+  +wait = String.eq(leaf,"wait")
+  Bool.pick(Activity,wrapped_patch,command("File editing"),
+    Bool.pick(Activity,wait,Observed{"Wait","Wait for tool result"},classified(C.codex_call(tool,preview))))
 
 def merge(previous: Activity, current: Activity) -> Activity:
   match previous current:

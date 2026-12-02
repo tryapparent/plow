@@ -84,6 +84,18 @@ const wrapped = run([...rows,wrappedEdit]);
 assert.equal(wrapped.samples[0].activity,"Implement");
 assert.equal(wrapped.samples[0].activityReference.lineSha256,wrappedEdit.reference.lineSha256);
 assert.equal(wrapped.samples[0].activityReference.plowHour,wrappedEdit.reference.labels.plow_hour);
+const toolWait = action("a8", 4, "functions.wait");
+const poll = action("a9", 5, "exec", "write_stdin (empty input)");
+const write = action("aa", 5, "exec", "write_stdin (input redacted)");
+for (const observedWait of [toolWait, poll]) {
+  const waited = run([...rows, observedWait]);
+  assert.equal(waited.samples[0].activity, "Wait");
+  assert.equal(waited.samples[0].activityReference.lineSha256, observedWait.reference.lineSha256);
+  assert.equal(waited.summary.totals.implementationUsdNano, 0);
+  assert.equal(waited.summary.totals.estimatedUsdNano, report.summary.totals.estimatedUsdNano);
+}
+assert.equal(run([...rows, write]).samples[0].activityStatus, "unclassified_action");
+assert.equal(run([...rows, edit, poll]).samples[0].activityStatus, "mixed_actions");
 const previousTurnEdit = { ...wrappedEdit, record:{ ...wrappedEdit.record, turnId:"earlier-turn" } };
 const currentTurnUsage = { ...live, record:{ ...live.record, turnId:"current-turn" } };
 const nextTurnInspect = { ...inspect, record:{ ...inspect.record, turnId:"current-turn" } };
