@@ -4,7 +4,7 @@ jq -nc --argjson start "$start" '
   def attempt($id; $attempt; $outcome; $at):
     timed($at; {kind:"github_actions_attempt",eventId:("tt-ci-"+$id+"-"+$attempt),
       repository:"fixture/plow",workflowId:"11",headSha:("a"*40),runId:$id,attempt:$attempt,
-      status:"completed",conclusion:$outcome,lastJobCompletedMs:($start+$at)});
+      status:"completed",conclusion:$outcome,jobsComplete:true,lastJobCompletedMs:($start+$at)});
   def usage($id; $total):
     {kind:"token_count",eventId:$id,sessionId:"time-tokens-usage",model:"gpt-6.2-sol",provider:"openai",
      lastIncludesReasoning:true,cumulative:{total_tokens:$total},
@@ -105,7 +105,8 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
     hourlyPrs: (rows("A19") | length == 24 and all(.[]; .[0] % 3600000 == 0)),
     hourlyCost: any(rows("A20")[]; .[0] % 3600000 == 0 and .[1] == 0.00093),
     ciOpportunities: (records("A45") | .[0] |
-      .Workflow == "plow · #11" and .Reruns == 2
+      .Workflow == "plow · #11" and .Reruns == 2 and .["Est. spend"] == "Unknown"
+      and .["Associated estimated USD nano"] == null
       and .["CI URL"] == "https://github.com/fixture/plow/actions/runs/20/attempts/1"
       and .["Window start (UTC)"] == $cutoff-86400000 and .["Source cutoff (UTC)"] == $cutoff),
     providerRequests: (rows("A24") == [["openai", 3], ["Unknown", 1]])
