@@ -65,9 +65,8 @@ async function main() {
   const signal = new AbortController();
   for (const event of ["SIGINT", "SIGTERM"] as const) process.once(event, () => signal.abort());
   try {
-    const [evidenceModule, verifierModule, progressModule] = await buildPolicies(scratch, [
+    const [evidenceModule, progressModule] = await buildPolicies(scratch, [
       [new URL("./evidence.bend", import.meta.url), "evidence.mjs"],
-      [new URL("./verifier/evidence.bend", import.meta.url), "verifier.mjs"],
       [new URL("./progress.bend", import.meta.url), "progress.mjs"],
     ]);
     const evidence = await loadPolicy<Evidence>(evidenceModule);
@@ -75,11 +74,14 @@ async function main() {
     const stepsEnabled = value("PLOW_GITHUB_WORKFLOW_LOGS", "1");
     if (stepsEnabled !== "0" && stepsEnabled !== "1") throw Error("Set PLOW_GITHUB_WORKFLOW_LOGS to 0 or 1");
     let stepPolicy: Promise<StepPolicy> | undefined;
-    const verifier = await loadPolicy<Verifier>(verifierModule);
     const collectSteps = stepsEnabled === "1" ? () => stepPolicy ??= buildPolicies(scratch, [
       [new URL("./logs/step.bend", import.meta.url), "steps.mjs"],
     ]).then(([module]) => loadPolicy<StepPolicy>(module)) : undefined;
     const configured = targets(evidence);
+    const verifier = configured.some(({ repository }) => repository === "tryapparent/plow")
+      ? await buildPolicies(scratch, [[new URL("./verifier/evidence.bend", import.meta.url), "verifier.mjs"]])
+        .then(([module]) => loadPolicy<Verifier>(module))
+      : undefined;
     const floors = actionFloors(configured);
     const layout = value("PLOW_GITHUB_CREDENTIAL_LAYOUT", "legacy");
     const tokenFile = value("PLOW_GITHUB_READ_TOKEN_FILE", "");

@@ -27,7 +27,7 @@ export function emptyRepo(): Repository {
   return { cursors: { pulls_live: cursor(), actions_live: cursor(), pulls_backfill: cursor(), actions_backfill: cursor() }, pending: {} };
 }
 
-export type Context = { read: Read; evidence: Evidence; progress: Progress; verifier: Verifier; repo: string; state: Repository;
+export type Context = { read: Read; evidence: Evidence; progress: Progress; verifier: Verifier | undefined; repo: string; state: Repository;
   now: number; floor: number; jobNames: List<string>; steps?: () => Promise<StepPolicy>; receipts: string;
   records: { record: Projected; stagingLane: "live" | "backfill" | "coverage" }[]; confirmed: string[] };
 
