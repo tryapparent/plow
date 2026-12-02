@@ -7,7 +7,7 @@ jq -nc --argjson base "$spend_base" --argjson cutoff "$spend_cutoff" '
      lastIncludesReasoning:true,last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
        output_tokens:25,reasoning_output_tokens:18,total_tokens:150},cumulative:{total_tokens:$total}};
   {streams:[{stream:{plow_source:"codex_history",fixture:"spend"},values:[
-    usage("spend-expired";"spend-old";$cutoff-604799998;150;"gpt-6.2-sol"),
+    usage("spend-expired";"spend-old";$cutoff-86399998;150;"gpt-6.2-sol"),
     usage("spend-first";"spend-session";$cutoff-3600001;150;"gpt-6.2-sol"),
     {kind:"function_call",eventId:"spend-edit",sessionId:"spend-session",timestampMs:($base+5),toolName:"functions.apply_patch",callId:"spend-edit-call",turnId:"spend-turn"},
     (usage("spend-implement";"spend-session";$base+10;300;"gpt-6.2-sol") + {turnId:"spend-turn"}),
@@ -36,12 +36,14 @@ invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$spend_next" '{cutoffMs:$cutof
 [[ $(postgres "SELECT estimated_usd_nano FROM plow_read.spend_receipts WHERE event_id='spend-late'") == 1240000 ]]
 [[ $(postgres "SELECT status FROM plow_read.spend_receipts WHERE event_id='spend-unpriced'") == unknown_price ]]
 
+[[ $(postgres "SELECT cutoff_ms - window_start_ms FROM plow_read.spend_latest") == 86400000 ]]
+[[ $(postgres "SELECT count(*) FROM plow_read.spend_by_hour") == 25 ]]
 spend_query="SELECT (s.totals->>'estimatedUsdNano')::bigint AS estimated, (s.totals->>'implementationUsdNano')::bigint AS implementation,
     s.totals = d.cumulative AS trend_matches
-  FROM plow_read.spend_latest s JOIN plow_read.spend_by_day d USING (cutoff_ms)
+  FROM plow_read.spend_latest s JOIN plow_read.spend_by_hour d USING (cutoff_ms)
   WHERE d.point_ms = s.cutoff_ms"
 jq -nc --arg sql "$spend_query" '{
-  from:"now-7d",to:"now",queries:[{refId:"A",datasource:{uid:"plow-runtime-postgres",type:"grafana-postgresql-datasource"},
+  from:"now-24h",to:"now",queries:[{refId:"A",datasource:{uid:"plow-runtime-postgres",type:"grafana-postgresql-datasource"},
     format:"table",rawQuery:true,rawSql:$sql}]
 }' > "$job/spend-query.json"
 grafana_api ds/query --json @"$job/spend-query.json" > "$job/spend-grafana.json"
