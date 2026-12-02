@@ -68,7 +68,7 @@
       "id": "pipeline-health",
       "name": "Plow health",
       "entryPoint": "Open Plow health from the overview.",
-      "expectedResult": "See the latest collector reports per lane with cumulative records staged, total indexed evidence counts as bars and per-source counts as lines over the selected time range, and the freshness, coverage and publication clocks of the prepared overview and runtime ranking.",
+      "expectedResult": "See the latest collector reports per lane with cumulative records staged, total indexed evidence counts as bars and per-source counts as lines over the selected time range, and the freshness, coverage and publication clocks of the prepared overview, runtime ranking, and thread traces. The saved query returns the trace window and evidence gaps alongside the trace cutoff.",
       "verification": "dashboard/README.md#plow-health"
     },
     {
