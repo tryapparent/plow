@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
 import { bashSyntax, reviewedCommandPreview, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
+export { readCiVerifier } from "./readers/github/verifier/read.ts";
 export { readCiRetryAttempts } from "./readers/github/spend/read.ts";
 
 export type LokiEndpoint = { origin: string; tenant: string };

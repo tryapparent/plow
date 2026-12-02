@@ -12,6 +12,9 @@ RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=8192 node transform/cli/ma
 FROM build AS thread-trace
 RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace policy
 
+FROM build AS ci-verifier
+RUN mkdir policy && node transform/cli/main.ts --compile-ci-verifier policy
+
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 WORKDIR /opt/plow
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
@@ -19,14 +22,17 @@ COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
 COPY --from=native-transform /opt/plow/policy/transform ./policy/transform
 COPY --from=thread-trace /opt/plow/policy/thread-trace.mjs ./policy/thread-trace.mjs
+COPY --from=ci-verifier /opt/plow/policy/ci-verifier.mjs ./policy/ci-verifier.mjs
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
 COPY extract/readers/github/spend/read.ts ./extract/readers/github/spend/read.ts
+COPY extract/readers/github/verifier/read.ts ./extract/readers/github/verifier/read.ts
 COPY load/postgres/publish.ts ./load/postgres/publish.ts
 COPY platform/runtime/ ./platform/runtime/
 ENV PLOW_TRANSFORM_BINARY=/opt/plow/policy/transform \
     PLOW_THREAD_TRACE_MODULE=/opt/plow/policy/thread-trace.mjs \
+    PLOW_CI_VERIFIER_MODULE=/opt/plow/policy/ci-verifier.mjs \
     BENDRTS="--threads 2"
 USER postgres
 ENTRYPOINT ["node"]

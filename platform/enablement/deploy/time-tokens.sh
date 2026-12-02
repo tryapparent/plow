@@ -87,10 +87,39 @@ else
   [[ $? == 1 ]]
   PLOW_ETL_IMAGE=$(jq -er .Config.Image <<< "$worker")
 fi
+github_compose=()
+if github=$(container plow-grafana github-collector 2>/dev/null); then
+  export PLOW_GITHUB_SOURCE="$PWD"
+  export PLOW_GITHUB_COLLECTOR_USER=$(jq -er '.Config.User | select(test("^[0-9]+:[0-9]+$"))' <<< "$github")
+  export PLOW_GITHUB_CREDENTIAL_DIR=$(mount_source "$github" /run/secrets bind)
+  [[ $(mount_source "$github" /spool bind) == "$PLOW_LGTM_WORKDIR/spool" &&
+     $(mount_source "$github" /state/github bind) == "$PLOW_LGTM_WORKDIR/github-state" ]]
+  github_settings=(
+    PLOW_GITHUB_REPOSITORIES PLOW_GITHUB_ACTIONS_SINCE PLOW_GITHUB_ACTIONS_SINCE_BY_ALIAS
+    PLOW_GITHUB_CREDENTIAL_LAYOUT PLOW_GITHUB_MAX_REQUESTS PLOW_GITHUB_MAX_STEPS
+    PLOW_GITHUB_WORKFLOW_LOGS PLOW_GITHUB_JOB_NAMES
+  )
+  for input in "${github_settings[@]}"; do
+    value=$(setting "$github" "$input")
+    export "$input=$value"
+  done
+  github_image_inputs=(
+    extract/readers/github extract/shell.ts extract/syntax.ts extract/readers/project.bend
+    extract/harness/codex/tool.bend transform/native/input.bend transform/runtime
+    platform/enablement/bend package.json package-lock.json .dockerignore
+  )
+  github_revision=$(git -C "$PLOW_GRAFANA_SOURCE" log -1 --format=%H "$revision" -- "${github_image_inputs[@]}")
+  export PLOW_GITHUB_IMAGE="plow-github-collector:$github_revision"
+  export PLOW_LGTM_RESTART=unless-stopped
+  if [[ $(jq -er '.Config.Image' <<< "$github") != "$PLOW_GITHUB_IMAGE" ]]; then
+    github_compose=("${legacy[@]}" -f extract/readers/github/enablement/legacy.compose.yaml)
+  fi
+fi
 if [[ ${1:-} == --check ]]; then
   "${legacy[@]}" config --quiet
   "${etl[@]}" config --quiet
   docker compose "${load[@]}" config --quiet
+  if (( ${#github_compose[@]} )); then "${github_compose[@]}" config --quiet; fi
   exit
 fi
 [[ $# == 0 ]]
@@ -104,12 +133,16 @@ run=$(jq -er --arg sha "$landed" '[.[] | select(.headSha == $sha and .headBranch
 "${legacy[@]}" -f dashboard/access/enablement/compose.yaml build grafana-mcp
 if (( ${#codex[@]} )); then "${legacy[@]}" build "${codex[0]}"; fi
 if [[ $update_worker == true ]]; then "${etl[@]}" build plow-etl; fi
+if (( ${#github_compose[@]} )); then "${github_compose[@]}" build github-collector; fi
 bash load/enablement/deploy/migrate.sh --schema-only "${load[@]}"
 if (( ${#codex[@]} )); then
   "${legacy[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 "${codex[@]}"
 fi
 if [[ $update_worker == true ]]; then
   "${etl[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 plow-etl
+fi
+if (( ${#github_compose[@]} )); then
+  "${github_compose[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 github-collector
 fi
 "${etl[@]}" run --rm --no-deps plow-etl-register
 printf 'Prepared Time and Tokens producers and schema for %s (%s).\n' "$landed" "$run"

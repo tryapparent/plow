@@ -1,3 +1,4 @@
+import type { Verifier } from "./verifier/input.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { collectAttempt, list } from "./attempts.ts";
@@ -12,7 +13,7 @@ type Lane = typeof lanes[number];
 type Inventory = Exclude<Lane, "attempts">;
 type Action = "actions_live" | "actions_backfill";
 type Pending = { run: Run; lanes: Action[]; due: number; failures: number; gap: string };
-type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number; stepDetailSince?: number };
+type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number; stepDetailSince?: number; verifierSince?: number; verifierRefresh?: boolean };
 export type State = { version: number; floor: number; turn: number; throttle: number; repositories: Record<string, Repository> };
 export type Target = { repository: string; scope: string };
 const history = (lane: Inventory) => lane.endsWith("_backfill");
@@ -26,7 +27,7 @@ export function emptyRepo(): Repository {
   return { cursors: { pulls_live: cursor(), actions_live: cursor(), pulls_backfill: cursor(), actions_backfill: cursor() }, pending: {} };
 }
 
-export type Context = { read: Read; evidence: Evidence; progress: Progress; repo: string; state: Repository;
+export type Context = { read: Read; evidence: Evidence; progress: Progress; verifier: Verifier; repo: string; state: Repository;
   now: number; floor: number; jobNames: List<string>; steps?: () => Promise<StepPolicy>; receipts: string;
   records: { record: Projected; stagingLane: "live" | "backfill" | "coverage" }[]; confirmed: string[] };
 
@@ -93,7 +94,7 @@ async function actionPage(context: Context, lane: Action, current: Cursor) {
     coverage(context, lane, current);
     return;
   }
-  const result = await runPage(read, repo, current, evidence, progress);
+  const result = await runPage(read, repo, current, evidence, progress, context.verifier);
   success(context, lane, current);
   const next = context.state.cursors[lane];
   if (result.decision === "Split") {
@@ -123,7 +124,10 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
   const key = evidence.attempt_key(run.run, run.attempt);
   const detailed = Boolean(context.steps && state.stepDetailSince && run.created >= state.stepDetailSince);
   const logRevision = detailed ? ":logs-v3" : context.steps ? ":logs-v1" : "";
-  const receipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
+  const legacyReceipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
+  const refresh = run.platformVerifier && state.verifierSince && run.created >= state.verifierSince;
+  const receipt = refresh ? legacyReceipt + "-platform-verifier-v1" : legacyReceipt;
+  const logs = refresh && existsSync(legacyReceipt) ? undefined : context.steps;
   if (existsSync(receipt)) {
     if (state.pending[key]) {
       const associated = state.pending[key].lanes;
@@ -139,13 +143,13 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
     return;
   }
   try {
-    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.steps, detailed);
+    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.verifier, logs, detailed);
     const stagingLane = history(sources[0]) ? "backfill" : "live";
     for (const record of result.records) context.records.push({ record, stagingLane });
     for (const origin of sources) state.cursors[origin].success = now;
     if (!result.logsPending && !progress.retain(result.terminal, result.complete, true)) {
       delete state.pending[key];
-      context.confirmed.push(receipt);
+      context.confirmed.push(receipt, ...(receipt === legacyReceipt ? [] : [legacyReceipt]));
     } else {
       const gap = result.logsPending ? "logs_pending" : result.inconsistent ? "inventory_changed" : result.complete ? "" : "capped";
       const failures = result.logsPending ? (previous?.failures ?? 0) + 1 : 0;
@@ -186,7 +190,10 @@ export async function step(context: Context, lane: Lane) {
   const current = state.cursors[lane];
   if (!progress.ready(now, current.due) || (lane === "pulls_backfill" && current.done)) return false;
   if (!current.hi) {
-    state.cursors[lane] = begin(current, progress, actions(lane) ? context.floor : 1, now, history(lane), actions(lane) ? 86400 : 120);
+    const verifierRefresh = lane === "actions_live" && state.verifierRefresh;
+    const lookback = verifierRefresh ? 7 * 86400 : actions(lane) ? 86400 : 120;
+    state.cursors[lane] = begin(current, progress, actions(lane) ? context.floor : 1, now, history(lane), lookback);
+    if (verifierRefresh) state.verifierRefresh = false;
   }
   const next = state.cursors[lane];
   if (!actions(lane)) {

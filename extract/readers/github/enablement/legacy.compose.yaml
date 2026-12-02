@@ -1,5 +1,6 @@
 services:
   github-collector:
+    image: ${PLOW_GITHUB_IMAGE:-}
     build:
       context: ${PLOW_GITHUB_SOURCE:-../..}
       dockerfile: extract/readers/github/enablement/Dockerfile

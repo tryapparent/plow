@@ -2,6 +2,13 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "ci-verifier-schedule",
+      "name": "Hourly Platform verifier history",
+      "entryPoint": "Use the existing hourly PlowCycleTime schedule and protected Dashboard release.",
+      "expectedResult": "The worker publishes seven UTC days of retained GitHub verifier receipts through Load. The protected release updates the existing GitHub collector with its current identity, credentials and checkpoint.",
+      "verification": "dashboard/enablement/verification.json#ci-verifier-history"
+    },
+    {
       "id": "time-tokens-delivery",
       "name": "Protected Time and Tokens data delivery",
       "entryPoint": "Merge an eligible Time and Tokens Dashboard release through the existing protected delivery timer.",

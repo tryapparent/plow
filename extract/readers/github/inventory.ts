@@ -1,3 +1,4 @@
+import type { Verifier } from "./verifier/input.ts";
 import { checked, decodeRun, list, mismatch } from "./attempts.ts";
 import type { Evidence, Projected, Progress, Read, Run } from "./attempts.ts";
 import { clock, count, id, iso, object, rows, seconds, text } from "./http.ts";
@@ -68,12 +69,12 @@ export async function pullPage(read: Read, repo: string, current: Cursor, histor
   return { page, decision, signature: signature(reply.data), projected, oldest, newest };
 }
 
-export async function runPage(read: Read, repo: string, current: Cursor, evidence: Evidence, progress: Progress) {
+export async function runPage(read: Read, repo: string, current: Cursor, evidence: Evidence, progress: Progress, verifier: Verifier) {
   const get = async (page: number) => {
     const query = new URLSearchParams({ created: iso(current.lo) + ".." + iso(current.hi), per_page: "100", page: String(page) });
     const reply = await read(repo, "actions/runs?" + query);
     const data = object(reply.data);
-    return { ...reply, runs: rows(data.workflow_runs).map(decodeRun), total: count(data.total_count) };
+    return { ...reply, runs: rows(data.workflow_runs).map(row => decodeRun(row, repo, verifier)), total: count(data.total_count) };
   };
   const { page } = current;
   if (current.signature) {
