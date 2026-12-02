@@ -9,6 +9,13 @@
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
+      "id": "ci-recovery-child-receipts",
+      "name": "Failed attempt jobs and steps",
+      "entryPoint": "From Spend opportunities, open the pinned CI recovery evidence dashboard. Use panel 4 target A as a Viewer or in Grafana MCP.",
+      "expectedResult": "See retained jobs and numbered steps, missing or partial evidence, and unknown GitHub clocks. Verify a receipt and copy its bounded Viewer query. The receipt page labels the Loki clock and shows the exact digest and event ID.",
+      "verification": "dashboard/enablement/verification.json"
+    },
+    {
       "id": "ci-investigation-coverage",
       "name": "CI investigation coverage",
       "entryPoint": "Find CI investigation coverage in the Drill-downs folder. Query its saved panel 1 target A as a Viewer or through Grafana MCP.",

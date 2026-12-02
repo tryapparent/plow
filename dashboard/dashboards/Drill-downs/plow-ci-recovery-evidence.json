@@ -302,6 +302,129 @@
       "transformations": []
     },
     {
+      "id": 4,
+      "type": "table",
+      "title": "Failed attempt jobs and steps",
+      "description": "Open a retained receipt to verify it and copy its Viewer query. Partial coverage can include a bounded scan or conflicting terminal receipts. GitHub step inventory completeness is unknown.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "",
+          "custom": {
+            "minWidth": 72,
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": true
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Run / attempt"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 114
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Job or step"
+            },
+            "properties": [
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "GitHub completion (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 178
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Receipt"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Verify receipt",
+                    "url": "${__value.raw:raw}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "data-links"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Receipt evidence"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selected AS (\n  SELECT * FROM plow_read.spend_ci_child_receipts\n  WHERE repository = ${repository:sqlstring} AND workflow_id = ${workflow:sqlstring}\n  AND cutoff_ms = (CASE WHEN pg_input_is_valid(${cutoff:sqlstring}, 'bigint') THEN ${cutoff:sqlstring} END)::bigint\n), linked AS (\n  SELECT s.*,\n    CASE WHEN reference#>>'{labels,plow_source}' = 'github_history'\n           AND reference->>'timestampNs' ~ '^[0-9]{16,19}$'\n           AND reference->>'lineSha256' ~ '^[a-f0-9]{64}$'\n           AND length(event_id) BETWEEN 1 AND 512\n           AND octet_length(locator) <= 6144\n         THEN 'd/plow-wait-receipt/source-receipt?source=github_history&clock=' || (reference->>'timestampNs')\n           || '&digest=' || (reference->>'lineSha256')\n           || '&locator=' || translate(replace(encode(convert_to(locator,'UTF8'),'base64'), chr(10), ''), '+/', '-_')\n    END AS receipt_path\n  FROM selected s\n  CROSS JOIN LATERAL (VALUES (jsonb_build_object('labels', reference->'labels', 'eventId', event_id)::text)) AS target(locator)\n)\nSELECT concat_ws(' / ', run_id, attempt) AS \"Run / attempt\",\n       CASE WHEN job_id IS NULL THEN ''\n            WHEN step_number IS NULL THEN coalesce(nullif(hosted_label,''),'Job') || ' · #' || job_id\n            ELSE 'Step ' || step_number || ' · ' || coalesce(nullif(hosted_label,''),'Label unavailable') || ' · job #' || job_id\n       END AS \"Job or step\",\n       CASE WHEN run_id IS NULL THEN 'No failed attempt in this selection'\n            WHEN NOT child_read_available THEN 'Evidence unavailable at this cutoff'\n            WHEN scan_partial IS NULL THEN 'Evidence read unavailable or outside read limit'\n            WHEN job_id IS NULL THEN 'Missing child receipts' || CASE WHEN scan_partial THEN ' · partial scan'\n                 WHEN conflicting_children > 0 THEN ' · conflicting revisions' ELSE '' END\n            ELSE initcap(conclusion) || CASE WHEN job_inventory_complete THEN ''\n                 WHEN conflicting_children > 0 THEN ' · partial (conflicting revisions)' ELSE ' · partial coverage' END\n       END AS \"Result\",\n       CASE WHEN completed_ms IS NOT NULL THEN to_char(to_timestamp(completed_ms/1000.0) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.MS')\n            WHEN job_id IS NOT NULL THEN 'Unknown · see receipt clock'\n       END AS \"GitHub completion (UTC)\",\n       receipt_path AS \"Receipt\",\n       (to_jsonb(linked) - 'receipt_path')::text AS \"Receipt evidence\"\nFROM (VALUES (1)) seed(row) LEFT JOIN linked ON true\nORDER BY run_id, attempt, job_id, step_number NULLS FIRST"
+        }
+      ],
+      "transformations": []
+    },
+    {
       "id": 3,
       "type": "table",
       "title": "Investigation receipts",
@@ -327,7 +450,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 29
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {},
@@ -426,5 +549,5 @@
       }
     }
   ],
-  "description": "Open a workflow from Spend opportunities to find the publication window, coverage, CI attempts and the source receipts for matched investigation requests."
+  "description": "Open a workflow from Spend opportunities to find the publication window, coverage, CI attempts and the source receipts for matched investigation requests. Panel 4 target A returns retained jobs and steps for failed attempts and their exact receipt locators."
 }
