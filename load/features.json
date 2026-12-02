@@ -2,6 +2,13 @@
   "stream": "Load",
   "features": [
     {
+      "id": "ci-verifier-publication",
+      "name": "Platform verifier history and clock evidence",
+      "entryPoint": "Query plow_read.ci_verifier_days and plow_read.ci_verifier_receipts as a Dashboard reader.",
+      "expectedResult": "Daily medians, coverage and exact receipt keys share one cutoff. Replays preserve the published clock and older publications leave newer history intact.",
+      "verification": "dashboard/enablement/verification.json#ci-verifier-history"
+    },
+    {
       "id": "spend-investigation-coverage",
       "name": "Prepared CI investigation coverage",
       "entryPoint": "Query plow_read.spend_investigation_coverage as a Dashboard reader.",
@@ -61,7 +68,7 @@
       "id": "thread-run-spend",
       "name": "Prepared exact-run spend views",
       "entryPoint": "Query plow_read.thread_run_spend and plow_read.thread_run_spend_receipts as a Dashboard reader.",
-      "expectedResult": "Read the covered run interval, trace and spend cutoffs, pricing and attribution revisions and nullable subtotal. Only a scoped usage receipt with a matched Codex action and unique run ownership contributes. Unpriced and ambiguous receipts are visible separately. Identical replays count once.",
+      "expectedResult": "Read the covered run interval, trace and spend cutoffs, pricing and attribution revisions and nullable subtotal. Only a scoped usage receipt with a matched Codex action and unique run ownership contributes. Unpriced and ambiguous receipts are visible separately. Identical replays count once. Exact-run reads join matching trace calls before resolving globally unique ownership.",
       "verification": "load/enablement/verification.json"
     },
     {

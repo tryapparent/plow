@@ -64,7 +64,8 @@
       "userEntryPoint": "Run bash dashboard/enablement/thread-trace-proof.sh from the checkout.",
       "expectedEvidence": [
         "Legacy receipts without action evidence leave the selected run subtotal unknown. When exact action evidence is published, a duplicate scoped receipt is counted once and an event from another session remains independent.",
-        "A conflicting receipt is marked ambiguous and has no estimate or locator. A receipt outside the run clocks does not contribute. The prepared subtotal excludes unpriced receipts and preserves both publication cutoffs."
+        "A conflicting variant without action evidence and multiple eligible owners in separate threads each make a receipt ambiguous and hide its estimate and locators. A mismatched action start and usage outside the run do not contribute. The subtotal excludes unpriced receipts and preserves both publication cutoffs.",
+        "The saved Viewer spend targets return within five seconds for selected, empty and missing runs with at least 50,400 trace spans and 21,600 spend receipts in the synthetic publications."
       ]
     },
     {

@@ -73,6 +73,12 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
     evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) });
 }
 
+export function transformCiVerifier(windowStartMs: number, cutoffMs: number, slice: { evidence: unknown[]; partial: boolean }) {
+  return stage(process.execPath, ["transform/cli/main.ts"], JSON.stringify({
+    mode: "transform-ci-verifier-v1", windowStartMs, cutoffMs, ...slice,
+  }));
+}
+
 type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
 
 export function spendInput(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries?: SpendSlice) {
@@ -121,7 +127,7 @@ export function publishSpend(compressed: string) {
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 
-export function publish(operation: "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
+export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }

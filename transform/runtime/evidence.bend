@@ -84,7 +84,7 @@ def github_step(+row: W.Value, ref: E.Reference) -> E.Row:
 
 def native_kind(source: String, kind: String, method: String, +row: W.Value, +syntax: W.Value, +ref: E.Reference) -> E.Row:
   match source kind method:
-    case "codex_history" +native _: Codex.decode(native, row, ref)
+    case "codex_history" +native _: Codex.decode(native, row, ref, syntax)
     case "claude_code_history" +native _: Claude.decode(native, row, ref)
     case "pi_history" +native _: Pi.decode(native, row, ref)
     case "antigravity_history" +native _: Antigravity.decode(native, row, ref)

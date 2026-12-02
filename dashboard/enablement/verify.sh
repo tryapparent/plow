@@ -33,6 +33,15 @@ cat > "$job/compose.yaml" <<YAML
 include:
   - "$root/dashboard/enablement/deploy/etl.compose.yaml"
 services:
+  loki:
+    image: grafana/loki:3.6.2
+    command: [-config.file=/etc/plow/loki.yaml]
+    volumes:
+      - "$root/platform/legacy/loki.yaml:/etc/plow/loki.yaml:ro"
+    ports:
+      - target: 3100
+        published: "0"
+        host_ip: 127.0.0.1
   postgres:
     image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     environment:
@@ -94,7 +103,13 @@ printf '%s\n' "$token" > "$PLOW_MCP_TOKEN_FILE"
 chmod 444 "$PLOW_MCP_TOKEN_FILE"
 compose build grafana-etl-mcp
 
+if [[ ${1:-} == --ci-verifier ]]; then
+  (source dashboard/enablement/ci-verifier/verify.sh)
+  exit
+fi
+
 source dashboard/enablement/overview/ci-investigation-coverage.sh
+(source dashboard/enablement/ci-verifier/verify.sh)
 source dashboard/enablement/overview/retirement.sh
 api "$origin/api/datasources/uid/plow-runtime-postgres" |
   jq -e '.readOnly and .secureJsonFields.password' > /dev/null

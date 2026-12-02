@@ -2,6 +2,13 @@
   "stream": "Extract",
   "features": [
     {
+      "id": "ci-verifier-evidence",
+      "name": "Platform verifier attempt receipts",
+      "entryPoint": "Read retained GitHub Actions evidence for Plow repository-policy main pushes.",
+      "expectedResult": "A terminal exact attempt with a complete job inventory has one allowlisted receipt with verified job and step IDs, available clocks, and an independent collection clock.",
+      "verification": "dashboard/enablement/verification.json#ci-verifier-history"
+    },
+    {
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack, or use the standalone Compose github profile for GitHub.",
@@ -54,7 +61,7 @@
       "id": "thread-trace-evidence",
       "name": "Bounded thread trace evidence",
       "entryPoint": "Run the scheduled Thread Details publication.",
-      "expectedResult": "T3 activity, reviewed command inputs, human, notification, scheduled-task and agent-handoff triggers, CI links, GitHub Actions intervals and Codex receipts reach Transform in UTC-hour batches with separate scan budgets and coverage. Dense or timed-out scans retry over smaller slices before reporting incomplete evidence. Retained T3 PR-watch check results preserve the exact repository, PR, head, resumed run and check outcome without importing message prose.",
+      "expectedResult": "T3 activity, reviewed command inputs, human, notification, scheduled-task and agent-handoff triggers, CI links, GitHub Actions intervals and Codex receipts reach Transform in UTC-hour batches with separate scan budgets and coverage. Dense or timed-out scans retry over smaller slices before reporting incomplete evidence. The critical-path publication also requests bounded syntax facts for retained Codex command previews. Retained T3 PR-watch check results preserve the exact repository, PR, head, resumed run and check outcome without importing message prose.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

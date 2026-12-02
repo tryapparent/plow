@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readCiRetryAttempts, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadTraces } from "./stages.ts";
+import { read, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
 const intervalMs = 5 * 60 * 1000;
@@ -99,7 +99,13 @@ const cycleTime = restate.service({
         const slices = await Promise.all(windows.map(window => readPullRequestMerges(window, endpoint)));
         return transformPullRequestCycleTime(start, cutoff, slices);
       }, retry);
-      return ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
+      const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
+      const verifierStart = Math.floor(cutoff / dayMs) * dayMs - 6 * dayMs;
+      const verifier = await ctx.run("prepare-ci-verifier", async () =>
+        transformCiVerifier(verifierStart, cutoff, await readCiVerifier(range(ns(verifierStart), ns(cutoff)), endpoint)
+          .catch(() => ({ evidence: [], partial: true }))), retry);
+      await ctx.run("publish-ci-verifier", () => publish("publish-ci-verifier", verifier), retry);
+      return publication;
     },
   },
 });
@@ -156,7 +162,7 @@ const time = restate.service({
         const recent = range(ns(cutoff - threadLookbackMs), ns(cutoff));
         const [usage, actions] = await Promise.all([readCodexUsage(recent, endpoint), readCodexActions(recent, endpoint)]);
         return transformThreadTraces(cutoff, start, observed,
-          readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint), {
+          readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint, { codexCommandSyntax: true }), {
             evidence: [...usage.evidence, ...actions.evidence], partial: usage.partial || actions.partial,
           });
       }, { ...retry, maxRetryAttempts: 2, maxRetryDuration: 30_000 });
