@@ -74,6 +74,8 @@ Use the [Access gateway](access/README.md) for the protected deployment.
 3. Call `POST /api/ds/query` with that target in `queries` and the requested `from` and `to` in epoch milliseconds, encoded as strings. Compare the effective window and the trace cutoff to the request before interpreting the totals.
 4. Follow a returned contributor to the [thread trace](#plow-overview) or open **Plow health** for publication and collector freshness.
 
+When the question needs weekly time totals, follow the Overview description to the [Time and Tokens weekly target](#time-and-tokens). It returns the latest prepared week with its own cutoff and coverage. Use the Overview trace window to follow individual contributors.
+
 If a rollout closes the MCP transport, reconnect the client with its existing Viewer registration. To check whether a fresh connection is available, pass the same Compose project and files to:
 
 ```sh
