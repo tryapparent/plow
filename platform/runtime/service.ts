@@ -217,7 +217,7 @@ const spendSchedule = rollingSchedule("PlowSpendSchedule", (ctx, cutoffMs) => {
 
 const timeSchedule = rollingSchedule("PlowCriticalPathSchedule", (ctx, cutoffMs) => {
   ctx.serviceSendClient(time).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `time-v1-${cutoffMs}` }));
-}, 3 * intervalMs);
+}, 2 * 60_000);
 
 await Promise.all([
   restate.serve({ port: 9080, services: [etl, schedule] }),

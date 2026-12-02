@@ -93,7 +93,7 @@ and read the publication cutoff and pricing revision in
 ## Scheduled critical-path summary
 
 The existing ETL worker exposes `POST /PlowCriticalPath/roll` on internal
-port 9085. Its fifteen-minute schedule streams the 24-hour evidence
+port 9085. Its two-minute schedule streams the 24-hour evidence
 window and the same three-hour lookback used to recover overlapping thread
 activity. Bend2 publishes the activity totals and hourly cumulative points,
 ranked anomalies and a two-hour timeline. A critical-path scan has a twelve-minute
@@ -101,6 +101,8 @@ stage limit. Registration reconciles the thirteen-minute Restate inactivity
 timeout on the existing service and retains its deployment identity. The separate waterfall
 publication continues to cover 48 hours. Apply the Load migration before
 registering the worker and verify both publications through their read views.
+After a schedule update, an already queued tick can take up to the previous
+interval to arrive. It uses the new interval when it queues its successor.
 
 ## Time and Tokens delivery on Clanker
 

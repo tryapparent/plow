@@ -75,7 +75,7 @@
     {
       "name": "24-hour time summary on loopback",
       "command": "bash platform/enablement/verify.sh",
-      "evidence": "Publish a dated thread from 20 hours before cutoff, replay the publication, and query Grafana for matching category totals and a final model-call point at the same 24-hour cutoff with hourly trend points. Reapply registration to an existing service with a four-minute inactivity timeout and verify the thirteen-minute limit with the same deployment ID."
+      "evidence": "Verify that a scheduled cutoff reaches the timeline reader and Restate queues the next critical-path tick 120 seconds after that cutoff. Publish a dated thread from 20 hours before cutoff, replay the publication, and query Grafana for matching category totals and a final model-call point at the same 24-hour cutoff with hourly trend points. Reapply registration to an existing service with a four-minute inactivity timeout and verify the thirteen-minute limit with the same deployment ID. After rollout, confirm consecutive two-minute cutoffs through the protected Viewer and check Restate completion times for overlapping runs."
     },
     {
       "name": "Estimated spend on loopback",
