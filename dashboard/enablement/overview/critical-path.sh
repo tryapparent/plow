@@ -15,6 +15,9 @@ overview_query plow-overview 12 overview-critical-path 63 "" "$critical_start" "
   and .["Top contributor elapsed time"] == [120000,120000,60000]
   and .["Trace lookup from (UTC)"] == [$start,$end-120000,$end-180000]
   and .["Trace lookup to (UTC)"] == [$end-240000,$end,$end-120000]
+  and .["Activity class"] == ["model_call","unlabeled","command_execution"]
+  and (.["Timing basis"][0] | contains("harness overhead"))
+  and (.["Timing basis"][1] | contains("no activity classification"))
 ' > /dev/null
 requested_end=$((critical_cutoff+60000))
 requested_start=$((requested_end-604800000))
@@ -70,7 +73,8 @@ overview_query plow-overview 12 overview-critical-path-empty 63 "" "$critical_cu
     and .["Effective from (UTC)"] == [null] and .["Effective to (UTC)"] == [null]' > /dev/null
 overview_query plow-overview 12 overview-critical-path-quiet 63 "" "$trace_start" "$((trace_start+60000))" |
   jq -e '.Activity == [null] and .Coverage == ["Complete"] and .["Affected threads"] == [null]
-    and .["Top contributor thread"] == [null] and .["Trace lookup to (UTC)"] == [null]' > /dev/null
+    and .["Top contributor thread"] == [null] and .["Trace lookup to (UTC)"] == [null]
+    and .["Activity class"] == [null] and .["Timing basis"] == [null]' > /dev/null
 sql -c "INSERT INTO plow_read.thread_critical_path
   SELECT thread_key, 'process_wait', cutoff_ms + started, cutoff_ms + ended
   FROM plow_read.thread_trace_publication CROSS JOIN (VALUES
@@ -85,3 +89,10 @@ overview_query plow-overview 12 overview-critical-path-repeat 63 "" "$critical_s
     and $frame["Top contributor elapsed time"][$i] == 90000
     and $frame["Trace lookup from (UTC)"][$i] == $start' > /dev/null
 sql -c "DELETE FROM plow_read.thread_critical_path WHERE classification = 'process_wait'" > /dev/null
+sql -c "INSERT INTO plow_read.thread_critical_path
+  SELECT 'fixture-e', 'scheduled_wait', cutoff_ms - 360000, cutoff_ms
+  FROM plow_read.thread_trace_publication" > /dev/null
+overview_query plow-overview 12 overview-critical-path-schedule 63 "" "$critical_start" "$critical_cutoff" |
+  jq -e '.Activity[0] == "Between scheduled runs" and .["Activity class"][0] == "scheduled_wait"
+    and (.["Timing basis"][0] | contains("Check the schedule"))' > /dev/null
+sql -c "DELETE FROM plow_read.thread_critical_path WHERE classification = 'scheduled_wait'" > /dev/null
