@@ -64,6 +64,14 @@ Use the [Access gateway](access/README.md) for the protected deployment.
 3. Call `POST /api/ds/query` with that target in `queries` and the requested `from` and `to` in epoch milliseconds, encoded as strings. Compare the effective window and the trace cutoff to the request before interpreting the totals.
 4. Follow a returned contributor to the [thread trace](#plow-overview) or open **Plow health** for publication and collector freshness.
 
+If a rollout closes the MCP transport, reconnect the client with its existing Viewer registration. To check whether a fresh connection is available, pass the same Compose project and files to:
+
+```sh
+bash dashboard/enablement/verify.sh --mcp-status -p "$project" -f "$assembly"
+```
+
+Keep the registration's runtime inputs and include every Compose file it uses. Set `PLOW_MCP_COMPOSE_SERVICE` if the registration uses a service other than `grafana-mcp`. The command starts a temporary read-only MCP session and returns JSON when it can discover and read the provisioned Overview. A failed check exits nonzero and writes the diagnostic to stderr. After reconnecting, repeat the interrupted read using the original range.
+
 ### Configure an isolated Viewer connection
 
 Use the optional `grafana-etl-mcp` Compose service in the same project as the ETL candidate. It uses the managed Grafana MCP bridge over stdio. The bridge can find dashboards, read provisioned dashboard definitions, and query the same frames as a Grafana Viewer.

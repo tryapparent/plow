@@ -3,7 +3,14 @@ import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
-const [queryFile, directFile, resultFile, comparison, ...composeArgs] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const statusMode = args[0] === "--status";
+if (statusMode && ["--help", "-h"].includes(args[1])) {
+  console.log("Usage: bash dashboard/enablement/verify.sh --mcp-status [COMPOSE_ARGS...]\n\nOpen a fresh read-only Grafana Viewer session and check that Overview is provisioned. Use the same Compose files, project, and runtime inputs as the existing registration. Set PLOW_MCP_COMPOSE_SERVICE if it uses a service other than grafana-mcp.");
+  process.exit(0);
+}
+const [queryFile, directFile, resultFile, comparison] = args;
+const composeArgs = args.slice(statusMode ? 1 : 4);
 const service = process.env.PLOW_MCP_COMPOSE_SERVICE ?? "grafana-mcp";
 const dashboardUid = process.env.PLOW_MCP_VERIFY_DASHBOARD_UID ?? "plow-overview";
 const child = spawn("docker", ["compose", ...composeArgs,
@@ -48,33 +55,41 @@ try {
   assert.ok(search.data.some((entry: { uid: string }) => entry.uid === dashboardUid));
   const dashboard = decode(await api({
     endpoint: "/api/dashboards/uid/" + dashboardUid,
-    headers: { Authorization: "Bearer invalid" },
+    ...(!statusMode && { headers: { Authorization: "Bearer invalid" } }),
   }));
   assert.equal(dashboard.status, 200);
   assert.equal(dashboard.data.meta.provisioned, true);
-  const write = await api({ endpoint: "/api/dashboards/db", method: "POST", body: "{}" });
-  assert.ok(write.isError);
-  const admin = decode(await api({ endpoint: "/api/admin/settings" }));
-  assert.equal(admin.status, 403);
-  assert.equal(admin.data, "");
-  const result = await api({ endpoint: "/api/ds/query", method: "POST", body: readFileSync(queryFile, "utf8") });
-  assert.ok(!result.isError, JSON.stringify(result));
-  const response = decode(result);
-  assert.equal(response.status, 200);
-  const expected = JSON.parse(readFileSync(directFile, "utf8"));
-  function stableFrames(result: typeof expected) {
-    if (comparison !== "--ignore-query-stats") return result;
-    const stable = structuredClone(result);
-    for (const query of Object.values(stable.results) as { frames?: { schema: { meta?: { stats?: unknown } } }[] }[]) {
-      for (const frame of query.frames ?? []) {
-        if (frame.schema.meta) delete frame.schema.meta.stats;
+  if (statusMode) {
+    console.log(JSON.stringify({ status: "connected", dashboardUid, provisioned: true }));
+  } else {
+    const write = await api({ endpoint: "/api/dashboards/db", method: "POST", body: "{}" });
+    assert.ok(write.isError);
+    const admin = decode(await api({ endpoint: "/api/admin/settings" }));
+    assert.equal(admin.status, 403);
+    assert.equal(admin.data, "");
+    const result = await api({ endpoint: "/api/ds/query", method: "POST", body: readFileSync(queryFile, "utf8") });
+    assert.ok(!result.isError, JSON.stringify(result));
+    const response = decode(result);
+    assert.equal(response.status, 200);
+    const expected = JSON.parse(readFileSync(directFile, "utf8"));
+    function stableFrames(result: typeof expected) {
+      if (comparison !== "--ignore-query-stats") return result;
+      const stable = structuredClone(result);
+      for (const query of Object.values(stable.results) as { frames?: { schema: { meta?: { stats?: unknown } } }[] }[]) {
+        for (const frame of query.frames ?? []) {
+          if (frame.schema.meta) delete frame.schema.meta.stats;
+        }
       }
+      return stable;
     }
-    return stable;
+    assert.deepEqual(stableFrames(response.data), stableFrames(expected));
+    writeFileSync(resultFile, JSON.stringify(response.data) + "\n", { mode: 0o600 });
+    console.log("Grafana MCP returned the same data frames as the direct dashboard query.");
   }
-  assert.deepEqual(stableFrames(response.data), stableFrames(expected));
-  writeFileSync(resultFile, JSON.stringify(response.data) + "\n", { mode: 0o600 });
-  console.log("Grafana MCP returned the same data frames as the direct dashboard query.");
+} catch (error) {
+  if (!statusMode) throw error;
+  console.error(`Grafana MCP status check failed. Confirm the existing Viewer registration and Compose project. ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
 } finally {
   clearTimeout(timeout);
   child.stdin.end();
