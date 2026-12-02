@@ -22,6 +22,13 @@ done
 
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens-dashboard.json"
 jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
+api "$origin/api/dashboards/uid/plow-overview" |
+  jq -e --slurpfile weekly "$job/time-tokens-dashboard.json" '
+    $weekly[0].dashboard as $target |
+    (.dashboard.description | contains($target.uid) and contains("weekly time target (panel 11)"))
+    and ($target.description | contains("weekly time target (panel 11)"))
+    and any($target.panels[]; .id == 11 and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
+  ' > /dev/null
 jq -c --arg from "$((cutoff-604800000))" --arg to "$cutoff" '
   {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]
     | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))]}
