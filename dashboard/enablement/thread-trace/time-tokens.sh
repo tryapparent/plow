@@ -34,7 +34,8 @@ jq -e '.dashboard |
     .time == {from:"now-24h",to:"now"}
     and (.description | contains("24-hour time target (panel 11)") and contains("anomaly target (panel 16)"))
     and any(.panels[]; .id == 11 and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
-    and any(.panels[]; .id == 13 and .transformations[1].options.fields == ["Thread key","Thread"])
+    and any(.panels[]; .id == 13 and any(.transformations[];
+      .id == "partitionByValues" and .options.fields == ["Thread key","Thread"]))
   ' "$job/time-tokens-dashboard.json" > /dev/null
 jq -c --arg from "$((cutoff-86400000))" --arg to "$cutoff" '
   {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]
@@ -92,7 +93,7 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
     threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
       and ([$blocks[] | select(.[0] == "fixture:critical-overlap") | .[1]] | unique
         | index("run:scheduled-run") != null and index("run:handoff-run") != null)),
-    runningThread: ((rows("A13") | map(select(.[3] == "run:observed-running"))) ==
+    runningThread: ((rows("A13") | map(select(.[3] == "run:observed-running") | .[:6])) ==
       [[$cutoff-15000,$cutoff-7000,"fixture:observed-running","run:observed-running","Review a running thread","running"]]),
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
     prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),

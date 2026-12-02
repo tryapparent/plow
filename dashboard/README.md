@@ -77,16 +77,20 @@ to inspect the latest exact run and its retained source clocks.
 
 1. Use `GET /api/search?type=dash-db` and open the dashboard description
    for **plow** (`plow-time-tokens`) with `GET /api/dashboards/uid/<uid>`.
-   Read the **Source cutoff (UTC)** from its saved 24-hour time target
-   (panel 11). The latest two-hour timeline shares that cutoff with the
-   24-hour summary and covers a different window.
 2. Send the saved **Thread activity · Last 2 hours** target (panel 13)
    unchanged in `queries` to `POST /api/ds/query`. Keep its datasource
-   and `refId`. Set `from` and `to` to epoch-millisecond strings for
-   the two hours ending at the cutoff. The request reads prepared bands
-   from that publication. Raw band rows carry `time`, `timeend`,
-   **Thread key**, and **Run key** without coverage flags. If the result
-   has no bands, check publication and source availability in Plow health.
+   and `refId` and send `from` and `to` as epoch-millisecond strings.
+   The query always reads the latest two-hour publication. Use the
+   returned **Window start (UTC)** and **Source cutoff (UTC)** for the
+   timeline window, and **Published (UTC)** for the publication clock.
+   Every band carries the same publication clocks, **Coverage**, and
+   **Timeline partial**. The query reads the metadata and its bands at
+   the same cutoff in a single statement. The 24-hour critical-path target
+   and 48-hour trace publication each report their own coverage.
+   A response with one row and null band clocks and keys has zero bands.
+   **Partial** or **Complete** describe that published window.
+   **Unavailable** means there is no timeline publication, and its
+   clocks and partial flag are null. A query error is reported by Grafana.
 3. Use a band's `time` and `timeend` as epoch-millisecond lookup bounds.
    Intersect the interval with the separate 48-hour **Thread traces**
    window and cutoff from [Plow health](#plow-health). If the intervals
