@@ -182,6 +182,7 @@ def multi_input(details: List<&2,ShellDetails>) -> String:
 
 def exec_input(nested: String, details: List<&2,ShellDetails>, stdin: String) -> String:
   match nested:
+    case "apply_patch": "apply_patch (arguments omitted)"
     case "write_stdin": stdin_input(stdin)
     case "exec_command":
       +input = first_shell(details)

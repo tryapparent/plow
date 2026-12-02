@@ -31,6 +31,10 @@ Codex spend reads retain the rollout turn ID on usage and tool requests when
 the source supplies it. Requests also retain the native call ID so callers
 can resolve the corresponding tool result. Capture keeps existing event IDs
 on replay and omits the turn field from requests without turn context.
+For a top-level wrapped call to `tools.apply_patch` with a literal argument,
+the request keeps the wrapper name and records the patch tool without its
+arguments. Conditional bodies and computed patch arguments do not supply
+this evidence.
 
 ## T3 thread observations
 

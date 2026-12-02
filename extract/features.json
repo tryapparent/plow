@@ -19,7 +19,7 @@
       "id": "harness-evidence",
       "name": "Codex, Claude Code, Pi and Antigravity harness evidence",
       "entryPoint": "Run the Codex capture worker or pipe supported JSONL from Claude Code, Pi or Antigravity to extract/harness/import.ts with a private Alloy spool.",
-      "expectedResult": "Source-native tool events, available clocks, and reported usage reach Loki with scoped identities, privacy projection, and replay-stable references. Codex usage preserves separate last-request and cumulative counters, optional turn and model context, and the reported reasoning inclusion flag through live capture and retained replay. Codex action and usage reads carry the observed turn ID, and action reads retain the call ID. Independent bounded scans preserve exact Loki references.",
+      "expectedResult": "Source-native tool events, available clocks, and reported usage reach Loki with scoped identities, privacy projection, and replay-stable references. Codex usage preserves separate last-request and cumulative counters, optional turn and model context, and the reported reasoning inclusion flag through live capture and retained replay. Codex action and usage reads carry the observed turn ID, and action reads retain the call ID. A top-level literal patch request retains the nested tool name with its arguments omitted. Independent bounded scans preserve exact Loki references.",
       "verification": "extract/enablement/verification.json"
     },
     {

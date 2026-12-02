@@ -74,6 +74,26 @@ function argumentsOf(node: Node): Fields | undefined {
   return values;
 }
 
+function onlyChild(node: Node | null): Node | undefined {
+  const children = node?.namedChildren.filter(child => child.type !== "comment");
+  return children?.length === 1 ? children[0] : undefined;
+}
+
+function wrappedPatch(root: Node): boolean {
+  const statement = onlyChild(root);
+  if (statement?.type !== "expression_statement") return false;
+  const expression = onlyChild(statement);
+  const awaited = expression?.type === "call_expression" &&
+    expression.childForFieldName("function")?.text === "text"
+    ? onlyChild(expression.childForFieldName("arguments")) : expression;
+  const call = awaited?.type === "await_expression" ? onlyChild(awaited) : undefined;
+  if (call?.type !== "call_expression") return false;
+  const callee = call.childForFieldName("function");
+  if (callee?.type !== "member_expression" || callee.text.replace(/\s/g, "") !== "tools.apply_patch") return false;
+  const argument = onlyChild(call.childForFieldName("arguments")) ?? null;
+  return literal(argument) !== undefined;
+}
+
 export async function loadNestedCalls() {
   javascript ??= load();
   const parser = await javascript;
@@ -83,6 +103,7 @@ export async function loadNestedCalls() {
     if (!tree) return undefined;
     try {
       if (tree.rootNode.hasError) return undefined;
+      if (wrappedPatch(tree.rootNode)) return { name: "apply_patch", values: {} };
       let found: { name: string; values: Fields } | undefined;
       const commands: string[] = [];
       let count = 0;
