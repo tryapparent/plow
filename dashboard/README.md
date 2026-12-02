@@ -35,8 +35,10 @@ attribution revisions alongside the estimated cost trend and ranking.
 Compare its cutoff with the time target's cutoff before relating cost to
 elapsed time.
 
-The latest implementation share shows the priced amount with no activity
-attribution and how many receipts lack a price. The anomaly tables explain
+The latest implementation share shows what fraction of estimated API cost
+has any activity label, the estimated cost without a label, and how many
+receipts lack a price. The attributed cost share is only available when
+the window has priced usage. The anomaly tables explain
 empty results with the published coverage status. Recent activity without
 five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.

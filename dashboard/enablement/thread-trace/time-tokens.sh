@@ -10,7 +10,9 @@ jq -nc --argjson start "$start" '
     timed(4000; usage("tt-first";150)),
     timed(4500; {kind:"function_call",eventId:"tt-edit",sessionId:"time-tokens-usage",toolName:"functions.apply_patch"}),
     timed(5000; usage("tt-second";300)),
-    timed(5500; usage("tt-unknown";450)+{model:"unsupported",provider:null})
+    timed(5250; {kind:"function_call",eventId:"tt-inspect",sessionId:"time-tokens-usage",toolName:"exec_command",toolInput:"git status"}),
+    timed(5500; usage("tt-third";450)),
+    timed(5750; usage("tt-unknown";600)+{model:"unsupported",provider:null})
   ]},{stream:{plow_source:"github_history",fixture:"time-tokens"},values:[
     timed(6000; {kind:"github_pr",eventId:"tt-merge",repository:"fixture/plow",prNumber:"15",status:"merged",
       openedMs:($start-114000),mergedMs:($start+6000)})
@@ -56,8 +58,11 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spen
       .[5] == $cutoff-604800000 and .[6] == $cutoff and (.[7] | type) == "number"
       and .[8] == (if $weekly[0] or $weekly[1] then "Partial" else "Complete" end)
       and .[9:11] == $weekly),
-    implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == 0.5)),
+    implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == (1/3))),
     implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
+    attributedCostShare: (rows("A32") as $cost |
+      (([$cost[] | select(.[0] != null)] | last | .[15]) - (2/3) | fabs) < 0.000001
+      and all($cost[]; if .[0] == $cutoff then .[15] != null else .[15] == null end)),
     spendPublicationCoverage: all(rows("A32")[];
       .[7] == $spend[0] and .[8] == $cutoff and (.[9] | type) == "number"
       and .[10] == (if $spend[1] then "Partial" else "Complete" end)
@@ -67,8 +72,8 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spen
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
     prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),
     mergedPrCount: any(rows("A19")[]; .[1] == 1),
-    dailyCost: any(rows("A20")[]; .[1] == 0.00062),
-    providerRequests: (rows("A24") == [["openai", 2], ["Unknown", 1]])
+    dailyCost: any(rows("A20")[]; .[1] == 0.00093),
+    providerRequests: (rows("A24") == [["openai", 3], ["Unknown", 1]])
   } else error("Time and Tokens query errors: " + ($r|map_values(select(.status != 200 or .error != null)|.error)|tostring)) end |
   with_entries(select(.value == false)) | keys |
   if length == 0 then true else error("Time and Tokens assertions failed: " + join(", ")) end
