@@ -33,7 +33,7 @@
       "id": "runtime-ranking",
       "name": "Runtime Ranking",
       "entryPoint": "Open Runtime Ranking in the ETL candidate and select a category, then an invocation.",
-      "expectedResult": "See the top three categories by observed tool runtime and coverage. Open a category or invocation in Drill-downs to inspect its pinned snapshot and source receipts.",
+      "expectedResult": "See the top three categories by observed tool runtime and coverage. Open a category or invocation in Drill-downs to inspect its pinned snapshot and source receipts. When the ranking is empty, the dashboard heading explains why and gives the next diagnostic.",
       "verification": "dashboard/README.md#verification"
     },
     {
