@@ -23,6 +23,11 @@ record. Attribution keeps that record's exact locator. Conflicting observed
 tool names or previews are unresolved.
 The redacted preview for a directly wrapped patch request supplies file
 editing evidence and retains the wrapper request's source locator.
+When usage supplies a turn and the latest pending actions name another
+turn, the estimate stays priced and records a turn mismatch. A matching
+turn uses that turn's latest action group. If several turns are present
+and usage supplies no turn, its activity is ambiguous. Session cumulative
+counters still reconcile independently of turn boundaries.
 The activity and daily views are summarized from the same priced requests.
 Their rolling window is at most seven days. The last cumulative point is at
 the exact published cutoff, with Implement cost and total estimated cost

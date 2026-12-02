@@ -54,8 +54,11 @@ export function projectRollout(policy: Projection, raw: string) {
   return output;
 }
 
+const projectionRevision = 1;
+const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
+
 type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean;
-  usage?: UsageContext };
+  usage?: UsageContext; projectionRevision?: number; replayedThrough?: number };
 type CodexState = { started: number; last: number; oldest: number; newest?: number; count: number; paths: Record<string, Mark>; retries?: Record<string, number> };
 
 function codexInventory(roots: string[]) {
@@ -124,7 +127,7 @@ async function extendArchive(path: string, prior: ReturnType<typeof fstatSync>, 
   return archiveBytes(file, offset, (64 << 20) + 1, zstd);
 }
 
-async function codexFile(path: string, previous: Mark | undefined, project: Projection, policy: CodexPolicy,
+async function codexFile(path: string, previous: Mark | undefined, reproject: boolean, project: Projection, policy: CodexPolicy,
     details: (payload: Record<string, unknown>) => ToolDetails) {
   const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   let closeFile = true;
@@ -135,11 +138,13 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
     const zstd = path.endsWith(".zst");
     const compressed = zstd || path.endsWith(".gz");
     const updated = Math.floor(st.mtimeMs);
-    const prior = previous?.usage && previous.inode === inode && (compressed
+    const saved = previous?.usage && previous.inode === inode && (compressed
       ? previous.size === st.size && previous.updated === updated
       : previous.offset <= st.size && (previous.offset !== st.size || previous.updated === updated) &&
         previous.anchor === anchor(file, previous.offset)) ? previous : undefined;
+    const prior = reproject ? undefined : saved;
     const offset = prior?.offset ?? 0;
+    const replayedThrough = reproject ? saved?.offset ?? 0 : prior?.replayedThrough ?? 0;
     closeFile = !compressed;
     const read = (limit: number) => compressed ? archiveBytes(file, offset, limit, zstd) : {
       data: readBytes(file, offset, limit), eof: st.size - offset <= limit,
@@ -161,8 +166,12 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
     let newest = 0;
     let session = prior?.session ?? "";
     let usage = prior?.usage ?? { provider: "", model: "", turn: "", forkedFrom: "" };
-    for (const line of data.subarray(0, end + 1).toString("utf8").split("\n")) {
-      const envelope = decode(line);
+    for (let cursor = 0; cursor <= end;) {
+      const newline = data.indexOf(10, cursor);
+      const lineEnd = newline < 0 ? end + 1 : newline;
+      const envelope = decode(data.toString("utf8", cursor, lineEnd));
+      cursor = lineEnd + 1;
+      const previouslyRead = offset + Math.min(cursor, end + 1) <= replayedThrough;
       const payload = object(envelope.payload);
       const t = millis(envelope.timestamp);
       const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1, noToolDetails);
@@ -174,10 +183,13 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
         newest = Math.max(newest, Number(t));
       }
       if (envelope.type === "response_item") {
-        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, usage.turn, details(payload));
-        if (event) lines.push(event);
+        const tool = details(payload);
+        if (!previouslyRead || tool.nested === "apply_patch") {
+          const event = policy.codex(string(payload.type), session, string(payload.call_id), t, usage.turn, tool);
+          if (event) lines.push(event);
+        }
       }
-      if (envelope.type === "event_msg" && payload.type === "token_count") {
+      if (!previouslyRead && envelope.type === "event_msg" && payload.type === "token_count") {
         const { last, cumulative, includesReasoning } = usageFacts(payload);
         const event = policy.codex_usage(session, t, usage.provider, usage.model, usage.turn, usage.forkedFrom,
           last, cumulative, includesReasoning);
@@ -187,7 +199,8 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
     const next = offset + end + 1;
     const done = compressed ? eof && end === data.length - 1 : next === st.size;
     return { lines, oldest, newest, done,
-      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage } };
+      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage,
+        replayedThrough: next < replayedThrough ? replayedThrough : undefined } };
   } finally {
     if (closeFile) closeSync(file);
   }
@@ -214,19 +227,26 @@ export async function captureCodex(lane: string, once: boolean) {
     let status = "retrying";
     try {
       const { items, compressed } = codexInventory(roots.split(":").filter(Boolean));
+      const replayAfter = Date.now() - projectionReplayAgeMs;
       const current = items.filter(item => lane === "backfill" || item.updated >= state.started || state.paths[item.id]);
+      const replay = new Set(current.filter(({ id, updated }) => {
+        const mark = state.paths[id];
+        return calls && lane === "backfill" && updated >= replayAfter &&
+          mark !== undefined && (mark.projectionRevision ?? 0) < projectionRevision;
+      }).map(({ id }) => id));
       eligible = compressed ? null : current.length;
       const pending = current.filter(item => {
         const mark = state.paths[item.id];
-        return !mark?.done || !mark.usage || item.size !== mark.size || item.updated !== mark.updated;
+        return !mark?.done || !mark.usage || item.size !== mark.size || item.updated !== mark.updated ||
+          replay.has(item.id);
       });
       scanned = current.length - pending.length;
       const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })));
       for (const file of queue.slice(0, 8)) {
         try {
-          const result = await codexFile(file, state.paths[file], project, events, details);
+          const result = await codexFile(file, state.paths[file], replay.has(file), project, events, details);
           publish(join(spool, "codex"), scope + "-" + lane, result.lines, 1024);
-          state.paths[file] = result.mark;
+          state.paths[file] = { ...result.mark, projectionRevision: calls ? projectionRevision : undefined };
           delete retries[file];
           if (result.oldest) state.oldest = state.oldest ? Math.min(state.oldest, result.oldest) : result.oldest;
           state.newest = Math.max(state.newest ?? 0, result.newest);

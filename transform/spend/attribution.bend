@@ -3,12 +3,14 @@ import ../runtime/classify.bend as C
 
 type Activity is Data:
   NoAction{}
+  TurnMismatch{}
+  AmbiguousTurn{}
   Unclassified{}
   Observed{category: String, activity: String}
   Mixed{}
 
 def revision() -> String:
-  "codex-observed-actions-v4"
+  "codex-observed-actions-v5"
 
 def command(label: String) -> Activity:
   match label:
