@@ -26,7 +26,7 @@
       "id": "codex-spend-preparation",
       "name": "Estimated spend from observed Codex usage",
       "entryPoint": "Submit retained Codex usage receipts to the native transform-spend-v1 mode.",
-      "expectedResult": "Read exact source locators, replay and coverage outcomes, and short- or long-context Standard-equivalent estimates with one charge per supported token subset. Compatible observations of the same action preserve the richest recorded tool evidence and its locator. An observed wrapped patch request can credit an estimate to Implement. Contradictions remain unresolved. The cost by activity and cumulative daily series reconcile to the same window and cutoff.",
+      "expectedResult": "Read exact source locators, replay and coverage outcomes, and short- or long-context Standard-equivalent estimates with one charge per supported token subset. Compatible observations preserve the richest action evidence. A wrapped patch can credit an estimate to Implement. A conflicting or ambiguous turn leaves the estimate unattributed and reports the reason. The cost by activity and cumulative daily series reconcile to the same window and cutoff.",
       "verification": "transform/enablement/verification.json"
     },
     {

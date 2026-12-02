@@ -38,6 +38,8 @@ def activity_status(activity: A.Activity) -> V.Json:
     case A.Mixed{}: J.str("mixed_actions")
     case A.Unclassified{}: J.str("unclassified_action")
     case A.NoAction{}: J.str("no_attributable_action")
+    case A.TurnMismatch{}: J.str("turn_mismatch")
+    case A.AmbiguousTurn{}: J.str("ambiguous_turn")
 
 def sample(value: S.Sample) -> V.Json:
   match value:
