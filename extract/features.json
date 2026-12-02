@@ -47,7 +47,7 @@
       "id": "github-workflow-steps",
       "name": "GitHub workflow step evidence",
       "entryPoint": "Run the configured GitHub collector and inspect a completed attempt with a job inventory.",
-      "expectedResult": "One bounded archive download supplies a safe step name and Bash command preview alongside GitHub step clocks. The first upgrade revisits runs created within the preceding 24 hours. Raw runner text, arbitrary argument values and environment values stay out of Loki.",
+      "expectedResult": "The spend publication reads completed failed attempts and successful reruns from a bounded source interval. One bounded archive download supplies a safe step name and Bash command preview alongside GitHub step clocks. The first upgrade revisits runs created within the preceding 24 hours. Raw runner text, arbitrary argument values and environment values stay out of Loki.",
       "verification": "extract/enablement/verification.json"
     },
     {

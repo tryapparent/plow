@@ -227,7 +227,7 @@ export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoin
   }
 }
 
-async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 6):
+export async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 6):
     Promise<{ evidence: Evidence[]; partial: boolean }> {
   const [start, end] = interval(input);
   const canSplit = splits > 0 && end - start > 1n;
