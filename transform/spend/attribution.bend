@@ -27,19 +27,23 @@ def command(label: String) -> Activity:
     case "Shell check": Observed{"Verify","Shell check"}
     case "Git push": Observed{"Delivery","Git push"}
     case "Git commit": Observed{"Delivery","Git commit"}
-    case "Wait for process output": Observed{"Wait","Wait for process output"}
     case _: Unclassified{}
+
+def wait_kind(name: String, result_wait: Bool, process_wait: Bool) -> Activity:
+  match result_wait process_wait:
+    case True{} _: Observed{"Wait","Wait for tool result"}
+    case _ True{}: Observed{"Wait","Wait for process output"}
+    case _ _: command(name)
 
 def classified(label: C.CodexLabel) -> Activity:
   match label:
-    case C.CodexLabel{_,classification}: command(classification)
+    case C.CodexLabel{+name,+classification}:
+      wait_kind(classification,Bool.or(String.eq(name,"wait"),String.eq(name,"functions.wait")),
+        String.eq(classification,"Wait for process output"))
 
 def observed(+tool: String, +preview: String) -> Activity:
-  +leaf = C.tool_leaf(tool)
-  +wrapped_patch = Bool.and(String.eq(leaf,"exec"),String.eq(preview,"apply_patch (arguments omitted)"))
-  +wait = String.eq(leaf,"wait")
-  Bool.pick(Activity,wrapped_patch,command("File editing"),
-    Bool.pick(Activity,wait,Observed{"Wait","Wait for tool result"},classified(C.codex_call(tool,preview))))
+  +wrapped_patch = Bool.and(String.eq(C.tool_leaf(tool),"exec"),String.eq(preview,"apply_patch (arguments omitted)"))
+  Bool.pick(Activity,wrapped_patch,command("File editing"),classified(C.codex_call(tool,preview)))
 
 def merge(previous: Activity, current: Activity) -> Activity:
   match previous current:
