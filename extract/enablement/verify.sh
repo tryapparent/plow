@@ -39,6 +39,29 @@ PLOW_LOKI_ORIGIN="http://$loki" node --test extract/loki.test.ts extract/harness
 compose build codex-backfill
 compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
 [[ -n $(find "$PLOW_LGTM_WORKDIR/spool/codex" -name 'fixture-packaged-backfill-v2-*.jsonl' -print -quit) ]]
+compose run --rm -T --no-deps codex-backfill node --input-type=module -e '
+  import { readFileSync, writeFileSync } from "node:fs";
+  const file = "/state/codex-fixture-packaged-backfill.json";
+  const state = JSON.parse(readFileSync(file, "utf8"));
+  const mark = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"))[1];
+  if (!mark.done || !mark.projectionRevision) throw Error("The initial capture did not complete");
+  delete mark.projectionRevision;
+  state.count = 0;
+  writeFileSync(file, JSON.stringify(state));
+' < /dev/null
+compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
+projection_receipt() {
+  compose run --rm -T --no-deps codex-backfill node --input-type=module -e '
+    import { readFileSync } from "node:fs";
+    const state = JSON.parse(readFileSync("/state/codex-fixture-packaged-backfill.json", "utf8"));
+    const mark = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"))[1];
+    if (!mark.done || !mark.projectionRevision || state.count !== 1) throw Error("Expected one enriched retained action");
+    console.log(JSON.stringify({ revision: mark.projectionRevision, records: state.count }));
+  ' < /dev/null
+}
+replayed=$(projection_receipt)
+compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
+[[ $(projection_receipt) == "$replayed" ]]
 PLOW_LOKI_ORIGIN="http://$loki" node --input-type=module <<'JS'
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";

@@ -36,6 +36,15 @@ the request keeps the wrapper name and records the patch tool without its
 arguments. Conditional bodies and computed patch arguments do not supply
 this evidence.
 
+When the Codex capture projection changes, the backfill worker revisits
+checkpointed files modified within seven days plus the usage lookback hour.
+The existing per-poll file and record limits still apply. The offset and
+projection revision are committed together after publishing each chunk so
+an interrupted reread resumes from the saved checkpoint. Source IDs remain
+stable across the reread. Within a verified previously read prefix, this
+revision republishes only newly recognized wrapped edits. Newly appended
+records go through ordinary capture.
+
 ## T3 thread observations
 
 The existing live T3 shell inventory poll writes version 2 `t3_thread_observation` and `t3_thread_observation_coverage` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads, discovery, and default reference validation keep their existing source selection.
