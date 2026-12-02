@@ -20,7 +20,7 @@ jq -e '.results.A.frames[0].data.values[0] |
 
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_wait', 'process_wait')
-        ORDER BY start_ms") == $'ci_wait|11000|12000\nci_wait|13000|18000\nci_wait|20000|24000\nprocess_wait|26000|30000' ]]
+        ORDER BY start_ms") == $'process_wait|4000|5000\nci_wait|11000|12000\nci_wait|13000|18000\nci_wait|20000|24000\nprocess_wait|26000|30000' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:process-observer' AND name = 'Wait · target unknown'
           AND parent = 'run:process-observer'") == 2 ]]
