@@ -32,8 +32,8 @@
     {
       "id": "repository-verification",
       "name": "Repository checks and affected stream verification",
-      "entryPoint": "Run npm run hooks:install, then use git commit or git push. GitHub Actions runs the shared checks and selected owner workflows.",
-      "expectedResult": "The repository checks enforce the same standards across owners. Push and CI use each stream's committed verification inputs to select its checks.",
+      "entryPoint": "Run npm run hooks:install, then use git commit or the guarded push command documented in platform/enablement/git/README.md. GitHub Actions runs the shared checks and selected owner workflows.",
+      "expectedResult": "The repository checks enforce the same standards across owners. Push and CI use each stream's committed verification inputs to select its checks. The guarded push configures default SSH keepalives before the connection opens and keeps explicit Git SSH overrides, refspecs, leases, and hooks.",
       "verification": "platform/enablement/verification.json"
     },
     {

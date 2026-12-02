@@ -26,6 +26,8 @@ Run the focused tests with `npm run test:hooks`. The hook adapts Apparent's stag
 
 ## Push hook
 
+Run `t3-build -- bash platform/enablement/git/transport/push.sh` on Clanker for a guarded push. Pass the same remote, refspec and lease options as `git push`. The command supplies SSH keepalives before Git opens its connection and preserves explicit Git SSH overrides. Git runs the tracked pre-push hook normally. The standard Git push command also remains available.
+
 Git calls the tracked entry points in `.githooks/`. Platform owns the shared repository checks and the outgoing snapshot verifier here. Fetch the target remote's `main` branch before feature pushes. The hook compares each outgoing ref tip with its integration base and repeats the comment check on that committed tree. It runs tests from a private snapshot of the outgoing commit, so local edits cannot affect the result.
 
 Documentation-only changes run the directory-width, comment, and Bend2 path checks. For other changes, the planner selects each changed path's owner and any stream whose `enablement/verification.json` declares that path under `inputs`. Changes to a stream's reusable workflow select that stream. Each input is repository-relative. Use an exact path, a directory prefix ending in `/`, or one `*` within a path segment. For example, `transform/*.bend` covers top-level Bend files in Transform. Renames and deletions include the old path. Deleting a ref sends no source to verify.
