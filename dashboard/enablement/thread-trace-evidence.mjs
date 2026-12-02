@@ -1,4 +1,4 @@
-import { processWaitFixture } from './thread-trace/process-wait-fixture.mjs';
+import { processWaitFixture } from './thread-trace/fixtures/process-wait.mjs';
 import { watchFixture } from './thread-trace/watch-fixture.mjs';
 
 const start = Number(process.argv[2]);
