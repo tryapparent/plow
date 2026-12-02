@@ -18,6 +18,12 @@
   ],
   "recipes": [
     {
+      "name": "CI investigation coverage",
+      "command": "bash dashboard/enablement/verify.sh",
+      "evidence": "Open CI investigation coverage from Drill-downs as a Viewer. Check matching native and MCP frames for partial, complete-zero, legacy and missing publications. Verify exact Plow counts, unknown denominators, nullable cost and shared UTC metadata. In Plow and Dark at 1440 and 1024 pixels, read the table and open Spend opportunities with Enter.",
+      "fixture": "dashboard/enablement/overview/ci-investigation-coverage.md"
+    },
+    {
       "name": "PR cycle time on loopback",
       "command": "bash platform/enablement/verify.sh",
       "evidence": "Run the archived PR cycle time targets through the candidate Grafana datasource and compare daily and hourly merge counts and percentile bands. The fixture tests repeated PR revisions, repository identity, missing and reversed clocks, conflicting clocks, days with no merges, out-of-order publication, replay, and automatic scheduling.",

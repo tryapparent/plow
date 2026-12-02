@@ -1,0 +1,85 @@
+sql -c 'CREATE SCHEMA plow_load; CREATE ROLE plow_writer; GRANT USAGE ON SCHEMA plow_load TO plow_writer' > /dev/null
+sql < load/postgres/migrations/spend/010-spend.sql > /dev/null
+sql < load/postgres/migrations/spend/022-spend-investigation-coverage.sql > /dev/null
+
+coverage_uid=plow-ci-investigation-coverage
+api "$origin/api/dashboards/uid/$coverage_uid" > "$job/ci-investigation-coverage-dashboard.json"
+jq -e '.meta.provisioned' "$job/ci-investigation-coverage-dashboard.json" > /dev/null
+jq '{from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==1)|.targets[0]]}' \
+  "$job/ci-investigation-coverage-dashboard.json" > "$job/ci-investigation-coverage-request.json"
+
+coverage_query() {
+  local state=$1
+  api --json @"$job/ci-investigation-coverage-request.json" "$origin/api/ds/query" \
+    > "$job/ci-investigation-coverage-$state.json"
+  jq -e '.results.A.frames[0].data.values | transpose |
+    map({key:.[0],value:{retained:.[1],plow:.[2]}}) | from_entries' \
+    "$job/ci-investigation-coverage-$state.json"
+}
+
+coverage_publish() {
+  local cutoff=$1
+  local investigation=$2
+  local batch
+  batch=$(jq -nc --argjson cutoff "$cutoff" --argjson additions "$investigation" '{
+    cutoffMs:$cutoff, windowStartMs:($cutoff-86400000),
+    pricingRevision:"price-fixture", attributionRevision:"attribution-fixture",
+    partial:($additions.ciInvestigation.spendSourcePartial // false), unresolvedReceipts:0,
+    summary:({totals:{},categories:[],days:[]} + $additions), samples:[]
+  }')
+  sql -v batch="$batch" <<'SQL' > /dev/null
+SET ROLE plow_writer;
+SELECT plow_load.publish_spend(:'batch'::jsonb);
+SQL
+}
+
+coverage_query missing | jq -e '.["Match status"] == {retained:"No 24-hour publication",plow:"Unknown"}
+  and .["Source cutoff (UTC)"].retained == null' > /dev/null
+coverage_publish 1796242500000 '{}'
+coverage_query legacy | jq -e '.["Match status"] == {retained:"Coverage unavailable",plow:"Unknown"}
+  and .["CI collection"].retained == "Unknown" and .["Matched requests"].plow == "Unknown"' > /dev/null
+
+coverage_publish 1796242500001 '{"ciInvestigation":{
+  "exactActionRequests":7,"knownRunTargetRequests":5,"matchedRequests":3,"pricedRequests":1,
+  "estimatedUsdNano":310000,"ciSourcePartial":false,"spendSourcePartial":true,"targetPartial":true,
+  "workflows":[
+    {"repository":"tryapparent/plow","workflowId":"11","matchedRequests":1,"pricedRequests":0,"estimatedUsdNano":null},
+    {"repository":"tryapparent/plow","workflowId":"12","matchedRequests":1,"pricedRequests":1,"estimatedUsdNano":310000},
+    {"repository":"example/plow","workflowId":"11","matchedRequests":1,"pricedRequests":0,"estimatedUsdNano":null}
+  ]
+}}'
+coverage_query partial | jq -e '
+  .["Exact-action requests"] == {retained:"7",plow:"Unknown"}
+  and .["Requests with known CI target"] == {retained:"5",plow:"Unknown"}
+  and .["Matched requests"] == {retained:"3",plow:"2"}
+  and .["Priced matches"] == {retained:"1",plow:"1"}
+  and .["Estimated API cost (USD)"] == {retained:"0.00031",plow:"0.00031"}
+  and .["Window start (UTC)"].retained == "2026-12-01 20:15:00.001"
+  and .["Source cutoff (UTC)"].retained == "2026-12-02 20:15:00.001"
+  and .["Published (UTC)"].retained != null
+  and .["Attribution revision"].retained == "attribution-fixture"
+  and .["Pricing revision"].retained == "price-fixture"
+  and .["CI collection"].retained == "Complete"
+  and .["Usage collection"].retained == "Partial"
+  and .["Target evidence"].retained == "Partial"' > /dev/null
+coverage_mcp() {
+  local state=$1
+  PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="$coverage_uid" \
+    node dashboard/enablement/grafana-mcp.ts "$job/ci-investigation-coverage-request.json" \
+    "$job/ci-investigation-coverage-$state.json" "$job/ci-investigation-coverage-$state-mcp.json" \
+    --ignore-query-stats -p "$project" -f "$job/compose.yaml"
+}
+coverage_mcp partial
+
+coverage_publish 1796242500002 '{"ciInvestigation":{
+  "exactActionRequests":4,"knownRunTargetRequests":0,"matchedRequests":0,"pricedRequests":0,
+  "estimatedUsdNano":null,"ciSourcePartial":false,"spendSourcePartial":false,"targetPartial":false,"workflows":[]
+}}'
+coverage_query zero | jq -e '
+  .["Match status"] == {retained:"No matches observed",plow:"No matches observed"}
+  and .["Matched requests"] == {retained:"0",plow:"0"}
+  and .["Priced matches"] == {retained:"0",plow:"0"}
+  and .["Estimated API cost (USD)"] == {retained:"Unknown",plow:"Unknown"}
+  and .["Target evidence"].retained == "Complete"' > /dev/null
+coverage_mcp zero
+printf 'Grafana Viewer and MCP verified the published CI investigation coverage.\n'

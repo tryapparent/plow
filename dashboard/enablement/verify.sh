@@ -94,6 +94,7 @@ printf '%s\n' "$token" > "$PLOW_MCP_TOKEN_FILE"
 chmod 444 "$PLOW_MCP_TOKEN_FILE"
 compose build grafana-etl-mcp
 
+source dashboard/enablement/overview/ci-investigation-coverage.sh
 source dashboard/enablement/overview/retirement.sh
 api "$origin/api/datasources/uid/plow-runtime-postgres" |
   jq -e '.readOnly and .secureJsonFields.password' > /dev/null
