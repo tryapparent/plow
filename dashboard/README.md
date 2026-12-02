@@ -21,6 +21,14 @@ including those with unknown pricing or provider. PR merge counts use
 confirmed merge clocks, and percentile sample counts report usable
 open-to-merge clocks.
 
+Through Grafana MCP, send the saved target from panel 11 to
+`POST /api/ds/query` to read the weekly model-share trend and delivery
+critical-path ranking together. Use **Window start (UTC)**, **Source cutoff
+(UTC)**, **Published (UTC)**, and **Coverage** to qualify the result. The
+source and CI partial flags explain missing evidence within that published
+window. These rows come from the latest prepared week. The request's dates
+do not change that publication.
+
 The latest implementation share shows the priced amount with no activity
 attribution and how many receipts lack a price. The anomaly tables explain
 empty results with the published coverage status. Recent activity without
