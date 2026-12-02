@@ -13,7 +13,8 @@ const observationSelection = '{plow_source="' + threadObservations + '"}';
 const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
 const activitySelection = '{plow_source="t3_history"} | json overview_kind="kind" | overview_kind=~"t3_activity_run|operation" or __error__!=""';
 const ciJobSelection = '{plow_source="github_history"} | json overview_kind="kind" | overview_kind="github_actions_job" or __error__!=""';
-const traceActivitySelection = '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff|t3_pr_watch_result" or __error__!=""';
+const t3Trace = '{plow_source="t3_history"} | json trace_kind="kind" | ';
+const traceActivitySelection = `${t3Trace}trace_kind=~"t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff|t3_pr_watch_result" or __error__!=""`;
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const overviewPageLimit = 512;
@@ -155,7 +156,8 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
     }
     from = next;
   }
-  return { entries, partial: partial || from < end };
+  const unread = from < end;
+  return { entries, partial: partial || unread, unread };
 }
 
 export async function discover(input: Window, endpoint: LokiEndpoint) {
@@ -225,27 +227,28 @@ export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoin
   }
 }
 
-async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 2):
+async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 4):
     Promise<{ evidence: Evidence[]; partial: boolean }> {
+  const [start, end] = interval(input);
+  const canSplit = splits > 0 && end - start > 1n;
   try {
-    return await readEvidence(input, endpoint, selector, overviewPageLimit, undefined, commandSyntax);
+    const result = await readEvidence(input, endpoint, selector, overviewPageLimit, undefined, commandSyntax);
+    if (!result.unread || !canSplit) return result;
   } catch (error) {
-    if (splits === 0 || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
-    const [start, end] = interval(input);
-    if (end - start < 2n) throw error;
-    const middle = String(start + (end - start) / 2n);
-    const first = await readTraceSource({ startNs: input.startNs, endNs: middle }, endpoint, selector, commandSyntax, splits - 1);
-    const second = await readTraceSource({ startNs: middle, endNs: input.endNs }, endpoint, selector, commandSyntax, splits - 1);
-    return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial };
+    if (!canSplit || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
   }
+  const middle = String(start + (end - start) / 2n);
+  const first = await readTraceSource({ startNs: input.startNs, endNs: middle }, endpoint, selector, commandSyntax, splits - 1);
+  const second = await readTraceSource({ startNs: middle, endNs: input.endNs }, endpoint, selector, commandSyntax, splits - 1);
+  return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial };
 }
 
 async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
   const activity = await readTraceSource(input, endpoint, traceActivitySelection);
   const commands = await readTraceSource(input, endpoint,
-    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind="operation" or __error__!=""', true);
+    `${t3Trace}trace_kind="operation" or __error__!=""`, true);
   const links = await readTraceSource(input, endpoint,
-    '{plow_source="t3_history"} | json trace_kind="kind" | trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""');
+    `${t3Trace}trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""`);
   const github = await readTraceSource(input, endpoint,
     '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""', true);
   const codex = await readTraceSource(input, endpoint,
@@ -338,5 +341,5 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
     }
     evidence.push(row);
   }
-  return { evidence, partial: result.partial, referenceFound };
+  return { evidence, partial: result.partial, referenceFound, unread: result.unread };
 }
