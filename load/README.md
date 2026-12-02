@@ -76,6 +76,14 @@ activity. Receipt status and counts distinguish missing prices, unresolved
 source evidence and windows with no priced usage. Same-cutoff replay returns
 the original receipt and a newer cutoff atomically replaces the whole window.
 
+`spend_receipts.source_action` contains an invocation ID and source locator
+when the usage interval retained a single tool action with an explicit
+matching turn. Use it with the receipt session ID to find the corresponding
+tool span. This association describes the available evidence. Other activity
+can contribute to the cost, and incomplete collection can omit actions.
+Earlier publications and rows without this evidence return SQL NULL. The
+activity reference remains the representative locator used by activity reporting.
+
 ## Candidate and migrations
 
 The Compose fragment is [enablement/deploy/compose.yaml](enablement/deploy/compose.yaml). Include it by path when assembling another Compose project so its relative migration mount resolves beside the fragment. It provisions a project-local volume and `postgres` on the Compose network. PostgreSQL has no published host port. Supply three distinct private password files through `PLOW_PG_ADMIN_FILE`, `PLOW_PG_WRITER_FILE` and `PLOW_PG_READER_FILE`.

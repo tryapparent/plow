@@ -76,7 +76,7 @@ def accumulate(buckets: Buckets, at: Nat, activity: A.Activity, outcome: R.Decis
 def group(samples: List<&2,S.Sample>, buckets: Buckets) -> Buckets:
   match samples:
     case []: buckets
-    case S.Sample{_,at,_,_,result,activity,_,usage} <> rest: group(rest,accumulate(buckets,at,activity,result,usage))
+    case S.Sample{_,at,_,_,result,activity,_,usage,_} <> rest: group(rest,accumulate(buckets,at,activity,result,usage))
 
 def category_before(first: Category, second: Category) -> Bool:
   match first second:
@@ -107,6 +107,6 @@ def summary(samples: List<&2,S.Sample>, from: Nat, cutoff: Nat) -> Summary:
 def observations(samples: List<&2,S.Sample>) -> List<&2,Anomaly.Observation>:
   match samples:
     case []: []
-    case S.Sample{_,at,_,ref,R.Count{P.Estimated{amount},False{}},A.Observed{category,activity},Some{_},_} <> rest:
+    case S.Sample{_,at,_,ref,R.Count{P.Estimated{amount},False{}},A.Observed{category,activity},Some{_},_,_} <> rest:
       Anomaly.Observation{"estimated_usd_nano",category,activity,at,amount,ref} <> observations(rest)
     case _ <> rest: observations(rest)
