@@ -31,6 +31,25 @@ assert.equal(report.unresolvedReceipts,1);
 assert.deepEqual(report.samples.map(row=>[row.eventId,row.status,row.estimatedUsdNano]),[
   ["b","estimated",310000],["c","repeated",null],["d","unknown_price",null]]);
 assert.equal(report.samples[0].reference.lineSha256,live.reference.lineSha256);
+const contextReceipt = (name, offset, input, model) => {
+  const receipt = observation(name, offset, input + 25, model);
+  receipt.record.sessionId = "context-" + name;
+  receipt.record.last.input_tokens = input;
+  receipt.record.last.total_tokens = input + 25;
+  return receipt;
+};
+const contexts = run([
+  contextReceipt("31", 1, 272000, "gpt-6.2-sol"),
+  contextReceipt("32", 2, 272001, "gpt-6.2-sol"),
+  contextReceipt("33", 3, 272001, "gpt-6.2-astra"),
+  contextReceipt("34", 4, 922001, "gpt-6.2-astra"),
+]);
+assert.deepEqual(contexts.samples.map(row=>[row.eventId,row.status,row.estimatedUsdNano]),[
+  ["31","estimated",544060000],
+  ["32","estimated",1087999000],
+  ["33","estimated",4351996000],
+  ["34","unsupported_context",null],
+]);
 const late = observation("f",5,300);
 assert.deepEqual(run([...rows,late]).samples.map(row=>[row.eventId,row.status]),[
   ["f","estimated"],["b","repeated"],["c","repeated"],["d","unknown_price"],
