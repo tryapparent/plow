@@ -72,6 +72,39 @@ and does not contribute model time. A later publication draws the completed
 run using its recorded activity and end time. Open any band to see
 the thread waterfall in the timeline’s time range. In **Threads**, open a card
 to inspect the latest exact run and its retained source clocks.
+
+### Find timeline evidence through Grafana MCP
+
+1. Use `GET /api/search?type=dash-db` and open the dashboard description
+   for **plow** (`plow-time-tokens`) with `GET /api/dashboards/uid/<uid>`.
+   Read the **Source cutoff (UTC)** from its saved 24-hour time target
+   (panel 11). The latest two-hour timeline shares that cutoff with the
+   24-hour summary and covers a different window.
+2. Send the saved **Thread activity · Last 2 hours** target (panel 13)
+   unchanged in `queries` to `POST /api/ds/query`. Keep its datasource
+   and `refId`. Set `from` and `to` to epoch-millisecond strings for
+   the two hours ending at the cutoff. The request reads prepared bands
+   from that publication. Raw band rows carry `time`, `timeend`,
+   **Thread key**, and **Run key** without coverage flags. If the result
+   has no bands, check publication and source availability in Plow health.
+3. Use a band's `time` and `timeend` as epoch-millisecond lookup bounds.
+   Intersect the interval with the separate 48-hour **Thread traces**
+   window and cutoff from [Plow health](#plow-health). If the intervals
+   do not overlap, choose another band. In **Plow Thread Details**
+   (`plow-thread-details`), use the saved `traceId` variable's datasource
+   in a query with `refId`, `view: "threadTrace"`, and `threadId` set to
+   **Thread key**. Add `runKey` from **Run key** to scope the lookup to
+   that exact run, including retained running observations.
+4. Read **Coverage** alongside the resulting **Trace ID**. Send
+   `queryType: "traceId"` and `query` set to that ID, with a `refId`
+   and the datasource from the native Tempo panel in **Plow Thread
+   Details**. Keep the bounded `from` and `to` in the request. If the
+   lookup reports no measured spans, check the thread or run key and
+   the trace window and source coverage in **Plow health**. Even within
+   the published window, some source records or clocks may be missing.
+
+### Inspect an anomaly receipt
+
 In **Wait & runtime anomalies**, choose **View receipt** on a ranked row
 with a source locator. Grafana checks the saved Loki query with Viewer
 access and compares the SHA-256 digest of receipts at the retained source

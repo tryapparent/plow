@@ -1,14 +1,77 @@
-jq -n --arg from "$start" --arg to "$((start+110000))" '{
-  from:$from,to:$to,queries:[{refId:"A",format:"table",rawQuery:true,
-    rawSql:"SELECT r.thread_key, r.run_key, count(*)::integer FROM plow_read.timeline_runs r JOIN plow_read.timeline_blocks b USING (cutoff_ms, thread_key, run_key) WHERE r.thread_key = $$fixture:thread-selected$$ AND r.run_key = $$run:fixture-run$$ GROUP BY r.thread_key,r.run_key",
-    datasource:{type:"grafana-postgresql-datasource",uid:"plow-runtime-postgres"}}]
-}' > "$job/timeline-query.json"
-api -H 'Content-Type: application/json' --data-binary @"$job/timeline-query.json" "$origin/api/ds/query" > "$job/timeline-frame.json"
-timeline_thread=$(jq -er '.results.A.frames[0].data.values[0][0]' "$job/timeline-frame.json")
-timeline_run=$(jq -er '.results.A.frames[0].data.values[1][0]' "$job/timeline-frame.json")
-jq -e '.results.A.frames[0].data.values[2][0] > 0' "$job/timeline-frame.json" >/dev/null
-jq --arg thread "$timeline_thread" --arg run "$timeline_run" \
-  '.queries[0] |= (.threadId=$thread | .runKey=$run)' "$job/lookup.json" > "$job/exact-run.json"
+api "$origin/api/search?type=dash-db" > "$job/timeline-search.json"
+time_dashboard=$(jq -er '.[] | select(.uid == "plow-time-tokens" and .title == "plow").uid' "$job/timeline-search.json")
+details_dashboard=$(jq -er '.[] | select(.title == "Plow Thread Details").uid' "$job/timeline-search.json")
+health_dashboard=$(jq -er '.[] | select(.title == "Plow health").uid' "$job/timeline-search.json")
+api "$origin/api/dashboards/uid/$time_dashboard" > "$job/timeline-discovery.json"
+api "$origin/api/dashboards/uid/$details_dashboard" > "$job/timeline-details.json"
+api "$origin/api/dashboards/uid/$health_dashboard" > "$job/timeline-health.json"
+
+critical_path_cutoff=$(jq -er '.results.A11.frames[0] |
+  (.schema.fields | map(.name) | index("Source cutoff (UTC)")) as $i | .data.values[$i][0]
+' "$job/time-tokens-frames.json")
+jq -e --argjson cutoff "$critical_path_cutoff" '
+  .dashboard | .description as $description |
+  ($description | capture("saved (?<title>Thread activity · Last 2 hours) target \\(panel (?<id>[0-9]+)\\)")) as $saved |
+  select($description | contains("view=threadTrace and threadId from Thread key") and contains("runKey from Run key")) |
+  {from:($cutoff-7200000|tostring),to:($cutoff|tostring),queries:[
+    .panels[] | select(.id == ($saved.id|tonumber) and .title == $saved.title) | .targets[0]
+  ]} | select(.queries | length == 1)
+' "$job/timeline-discovery.json" > "$job/timeline-query.json"
+api --json @"$job/timeline-query.json" "$origin/api/ds/query" > "$job/timeline-frame.json"
+jq -e --argjson clock "$((start+12000))" '
+  .results[] | .frames[0] |
+  (.schema.fields | map(.name)) as $names |
+  first(.data.values | transpose[] | [ $names, . ] | transpose | map({key:.[0],value:.[1]}) | from_entries |
+    select(.["Thread key"] == "fixture:thread-selected" and .time <= $clock and .timeend > $clock))
+' "$job/timeline-frame.json" > "$job/timeline-band.json"
+jq -e --argjson cutoff "$critical_path_cutoff" '
+  {from:($cutoff-7200000|tostring),to:($cutoff|tostring),queries:[
+    .dashboard.panels[] | select(.id == 16 and (.title | contains("Published outputs"))) | .targets[0]
+  ]} | select(.queries | length == 1)
+' "$job/timeline-health.json" > "$job/timeline-health-query.json"
+api --json @"$job/timeline-health-query.json" "$origin/api/ds/query" > "$job/timeline-health-frame.json"
+jq -e --slurpfile band "$job/timeline-band.json" --slurpfile health "$job/timeline-health-frame.json" '
+  ($health[0].results.A.frames[0] |
+    (.schema.fields | map(.name)) as $names |
+    .data.values | transpose[] | select(.[0] == "Thread traces") |
+    [ $names, . ] | transpose | map({key:.[0],value:.[1]}) | from_entries
+  ) as $trace |
+  $band[0] as $band |
+  ([$band.time, $trace["Trace window start (UTC)"]] | max) as $from |
+  ([$band.timeend, $trace["Source cutoff"]] | min) as $to |
+  select($from < $to) |
+  {from:($from|tostring),to:($to|tostring),queries:[{
+    refId:"A",view:"threadTrace",threadId:$band["Thread key"],runKey:$band["Run key"],
+    datasource:(.dashboard.templating.list[] | select(.name == "traceId").datasource)
+  }]}
+' "$job/timeline-details.json" > "$job/timeline-exact.json"
+api --json @"$job/timeline-exact.json" "$origin/api/ds/query" > "$job/timeline-exact-result.json"
+band_trace=$(jq -er '.results.A.frames[0] |
+  select([.schema.fields[].name] == ["Trace ID", "Coverage"]) |
+  select(.data.values[1][0] | startswith("Published through ")) |
+  .data.values[0][0] | select(test("^[a-f0-9]{32}$"))
+' "$job/timeline-exact-result.json")
+jq -e --slurpfile lookup "$job/timeline-exact.json" --arg trace "$band_trace" '
+  $lookup[0] | .queries = [{refId:"A",queryType:"traceId",query:$trace,
+    datasource:(input | .dashboard.panels[] | select(.type == "traces").datasource)}]
+' "$job/timeline-exact.json" "$job/timeline-details.json" > "$job/timeline-tempo-query.json"
+api --json @"$job/timeline-tempo-query.json" "$origin/api/ds/query" > "$job/timeline-tempo-frame.json"
+jq -e '
+  .results.A.frames[0] | (.schema.fields | map(.name) | index("tags")) as $tags |
+  .data.values[$tags] | map(map({key,value}) | from_entries) |
+  any(.["plow.source"] == "codex_history" and .["plow.evidence.id"] == "call-local") and
+  any(.["plow.run.key"] == "run:fixture-run") and all(.["plow.evidence.id"] != "fixture:run-2")
+' "$job/timeline-tempo-frame.json" >/dev/null
+
+jq '.queries[0].runKey = "run:missing"' "$job/timeline-exact.json" > "$job/timeline-unavailable.json"
+status=$(curl -sS --max-time 20 -H "Authorization: Bearer $token" --json @"$job/timeline-unavailable.json" \
+  -o "$job/timeline-unavailable-result.json" -w '%{http_code}' "$origin/api/ds/query")
+[[ $status == 400 || $status == 404 ]]
+jq -e '.results.A.error | contains("No measured spans")' "$job/timeline-unavailable-result.json" >/dev/null
+printf 'Verified Viewer search, saved timeline target, bounded exact run, native Tempo source evidence, and unavailable run.\n'
+
+jq --arg from "$start" --arg to "$((start+110000))" '.from=$from | .to=$to' \
+  "$job/timeline-exact.json" > "$job/exact-run.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/exact-run.json" "$origin/api/ds/query" > "$job/exact-run-result.json"
 run_trace=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/exact-run-result.json")
 curl -fsS --max-time 10 "http://$tempo/api/traces/$run_trace" > "$job/exact-run-tempo.json"
