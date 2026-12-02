@@ -144,8 +144,8 @@
       "id": 14,
       "links": [
         {
-          "title": "All categories",
-          "url": "d/plow-overview/plow-overview",
+          "title": "Time and Tokens",
+          "url": "d/plow-time-tokens/plow",
           "targetBlank": false
         }
       ],

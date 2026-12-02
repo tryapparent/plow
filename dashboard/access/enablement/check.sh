@@ -73,7 +73,9 @@ mkdir "$PLOW_LGTM_WORKDIR/retiring-dashboards"
 for uid in "${retired[@]}"; do
   jq -nc --arg uid "$uid" '{uid:$uid,title:$uid,panels:[]}' > "$PLOW_LGTM_WORKDIR/retiring-dashboards/$uid.json"
 done
+retired_runtime=(plow-overview plow-pr-cycle-time plow-runtime-ranking)
 cp -R dashboard/dashboards "$PLOW_LGTM_WORKDIR/previous-dashboards"
+cp dashboard/fixtures/archived-dashboards/*.json "$PLOW_LGTM_WORKDIR/previous-dashboards/"
 jq '
   (.templating.list[] | select(.name == "traceId").datasource) =
     {uid:"plow-agent-observability",type:"plow-agent-observability-datasource"}
@@ -116,7 +118,7 @@ sql < dashboard/fixtures/overview.sql >> "$PLOW_LGTM_WORKDIR/seed.log"
 sql -c "ALTER ROLE plow_dashboard PASSWORD '$(cat "$PLOW_PG_READER_FILE")'" > /dev/null
 compose build grafana-mcp
 compose -f "$PLOW_LGTM_WORKDIR/retiring.yaml" up -d --build --wait --wait-timeout 120 loki grafana
-for uid in "${retired[@]}" plow-thread-details; do
+for uid in "${retired[@]}" "${retired_runtime[@]}" plow-thread-details; do
   grafana_admin "$api/dashboards/uid/$uid" | jq -e '.meta.provisioned' > /dev/null
 done
 for uid in plow-agent-observability plow-mimir; do
@@ -154,7 +156,7 @@ jq -nc --argjson now "$now" '
 compose up -d --no-build --wait --wait-timeout 120 alloy grafana
 assert_retired() {
   local uid
-  for uid in "${retired[@]}"; do
+  for uid in "${retired[@]}" "${retired_runtime[@]}"; do
     [[ $(grafana_admin "$api/dashboards/uid/$uid" --no-fail -o /dev/null -w '%{http_code}') == 404 ]]
   done
   for uid in plow-agent-observability plow-mimir; do
@@ -182,8 +184,8 @@ umask 077
 grafana_admin "$api/serviceaccounts/$account/tokens" -H 'Content-Type: application/json' \
   --data '{"name":"verification","secondsToLive":300}' | jq -er .key > "$PLOW_MCP_TOKEN_FILE"
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
-grafana_admin "$api/dashboards/uid/plow-overview" | jq -ce '
-  {from:"now-24h",to:"now",queries:[(.dashboard.panels[] | select(.id == 14) | .targets[0] | .rawSql |= sub("\\$\\{overview:sqlstring\\}"; "63"))]}
+grafana_admin "$api/dashboards/uid/plow-time-tokens" | jq -ce '
+  {from:"now-7d",to:"now",queries:[.dashboard.panels[] | select(.id == 19) | .targets[0]]}
 ' > "$PLOW_LGTM_WORKDIR/query.json"
 grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"

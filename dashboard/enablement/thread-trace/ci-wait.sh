@@ -7,9 +7,8 @@
 [[ $(db "SELECT sum(end_ms - start_ms) FROM plow_read.thread_critical_path WHERE thread_key = 'fixture:watched-ci'
         AND classification IN ('ci_wait', 'ci_queue', 'ci_execution')") == 50000 ]]
 
-api "$origin/api/dashboards/uid/plow-overview" |
-  jq --arg from "$start" --arg to "$cutoff" '
-    {from:$from, to:$to, queries:[.dashboard.panels[] | select(.id == 12) | .targets[]]}
-  ' > "$job/ci-wait-overview-query.json"
+jq --arg from "$start" --arg to "$cutoff" '
+  {from:$from, to:$to, queries:[.dashboard.panels[] | select(.id == 12) | .targets[]]}
+' "$job/overview-dashboard.json" > "$job/ci-wait-overview-query.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/ci-wait-overview-query.json" "$origin/api/ds/query" |
   jq -e '.results.A.frames[0].data.values[0] | index("Waiting for CI") != null' > /dev/null

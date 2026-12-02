@@ -33,7 +33,7 @@ invoke PlowCycleTime/cycleTime "$older_cycle" cycle-older > "$job/pr-cycle-older
 [[ $(postgres "SELECT merged_count, sample_count, p99_ms FROM plow_read.pr_cycle_time
   WHERE day_utc = to_timestamp($cycle_fixture_day / 1000.0)") == '23|20|6000000' ]]
 
-grafana_api dashboards/uid/plow-pr-cycle-time > "$job/pr-cycle-dashboard.json"
+jq '{dashboard:.}' dashboard/fixtures/archived-dashboards/plow-pr-cycle-time.json > "$job/pr-cycle-dashboard.json"
 jq -c --arg from "$cycle_fixture_day" --arg to "$((cycle_fixture_day + 345600000 - 1))" '
   {from:$from,to:$to,queries:.dashboard.panels[0].targets}
 ' "$job/pr-cycle-dashboard.json" > "$job/pr-cycle-query.json"

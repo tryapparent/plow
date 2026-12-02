@@ -6,7 +6,7 @@
   $'scheduled_wait|Observed run end to scheduled request\nagent_handoff_wait|Observed run end to agent handoff' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE name = 'T3 admission wait' OR activity_classification = 'admission_wait'") == 0 ]]
-api "$origin/api/dashboards/uid/plow-overview" > "$job/overview-dashboard.json"
+jq '{dashboard:.}' dashboard/fixtures/archived-dashboards/plow-overview.json > "$job/overview-dashboard.json"
 jq -e --arg from "$start" --arg to "$cutoff" '
   (.dashboard.panels[] | select(.id == 13) | .fieldConfig.defaults.mappings[0].options) as $labels |
   select($labels.scheduled_wait.text == "Between scheduled runs"

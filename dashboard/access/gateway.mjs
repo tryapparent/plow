@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 
 export const publicHost = 'plow.tryapparent.com'
 const app = '/app'
-const overview = '/app/d/plow-overview/plow-overview'
+const home = '/app/d/plow-time-tokens/plow'
 const live = '/app/api/live/ws'
 const upstreamHeaders = [
   'accept', 'accept-encoding', 'accept-language', 'content-length', 'content-type',
@@ -72,7 +72,7 @@ export function gateway({ origin, viewer, socketPath, authenticate, privateRoute
     if (openSocket && (path !== live || method !== 'GET' || headers.upgrade?.toLowerCase() !== 'websocket')) return respond(400)
     if (path === app) return respond(308, { location: origin + app + '/' + suffix })
     if (path === app + '/' && ['GET', 'HEAD'].includes(method)) {
-      return respond(302, { location: origin + overview + suffix })
+      return respond(302, { location: origin + home + suffix })
     }
 
     const outgoing = Object.fromEntries(upstreamHeaders.filter(name => headers[name] !== undefined)

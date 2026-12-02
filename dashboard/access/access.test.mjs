@@ -181,15 +181,15 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
     const tail = { ...local, headers: tailHeaders }
     assert.equal((await call({ ...local, headers: { ...tailHeaders, 'tailscale-user-login': 'stranger@example.invalid',
       'cf-access-jwt-assertion': token } }, '/app/api/user')).code, 401)
-    assert.equal((await call(tail, '/d/plow-overview/plow-overview?orgId=1')).headers.location,
-      tailnet + '/app/d/plow-overview/plow-overview?orgId=1')
+    assert.equal((await call(tail, '/d/plow-time-tokens/plow?orgId=1')).headers.location,
+      tailnet + '/app/d/plow-time-tokens/plow?orgId=1')
     for (const [origin, entry] of [[publicOrigin, options(token)], [tailnet, tail]]) {
       const canonical = await call(entry, '/app?from=now-1h')
       assert.equal(canonical.code, 308)
       assert.equal(canonical.headers.location, origin + '/app/?from=now-1h')
       const home = await call(entry, '/app/')
       assert.equal(home.code, 302)
-      assert.equal(home.headers.location, origin + '/app/d/plow-overview/plow-overview')
+      assert.equal(home.headers.location, origin + '/app/d/plow-time-tokens/plow')
       const rangedHome = await call(entry, '/app/?from=now-1h')
       assert.equal(rangedHome.headers.location, home.headers.location + '?from=now-1h')
       const dashboard = await call(entry, new URL(home.headers.location).pathname)
@@ -211,15 +211,15 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
       assert.equal(asset.headers['content-type'], 'image/png')
       assert.equal(await websocket(entry), 101)
 
-      const provisioned = await call(entry, '/app/api/dashboards/uid/plow-overview')
-      const query = JSON.parse(provisioned.body).dashboard.panels.find(panel => panel.id === 14).targets[0]
-      const payload = JSON.stringify({ from: 'now-24h', to: 'now', queries: [{ ...query, rawSql: query.rawSql.replace('${overview:sqlstring}', '63') }] })
+      const provisioned = await call(entry, '/app/api/dashboards/uid/plow-time-tokens')
+      const query = JSON.parse(provisioned.body).dashboard.panels.find(panel => panel.id === 19).targets[0]
+      const payload = JSON.stringify({ from: 'now-7d', to: 'now', queries: [query] })
       const post = { ...entry, headers: { ...entry.headers, 'content-type': 'application/json',
         'content-length': Buffer.byteLength(payload) } }
       const response = await call(post, '/app/api/ds/query', payload)
       assert.equal(response.code, 200, response.body.toString())
       const [frame] = JSON.parse(response.body).results.A.frames
-      assert.ok(frame.data.values.some(column => column.includes('Compound shell invocation')))
+      assert.ok(frame.data.values.some(column => column.includes(20)))
 
       const health = await call(entry, '/app/api/dashboards/uid/plow-health')
       await verifySourceReports(JSON.parse(health.body).dashboard, call, post)

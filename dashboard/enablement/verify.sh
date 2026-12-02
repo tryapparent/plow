@@ -94,14 +94,7 @@ printf '%s\n' "$token" > "$PLOW_MCP_TOKEN_FILE"
 chmod 444 "$PLOW_MCP_TOKEN_FILE"
 compose build grafana-etl-mcp
 
-for view in ranking invocations source; do
-  api "$origin/api/dashboards/uid/plow-runtime-$view" > "$job/$view.json"
-  jq -e '.meta.provisioned' "$job/$view.json" > /dev/null
-done
-for view in invocations source; do
-  jq -e '.meta.folderTitle == "Drill-downs"' "$job/$view.json" > /dev/null
-done
-[[ $(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$origin/api/dashboards/uid/plow-runtime-ranking") == 401 ]]
+source dashboard/enablement/overview/retirement.sh
 api "$origin/api/datasources/uid/plow-runtime-postgres" |
   jq -e '.readOnly and .secureJsonFields.password' > /dev/null
 invocation=$(sql -c "SELECT encode(convert_to(json_build_array('codex_history', 'fixture-session-B', 'fixture-exec/1')::text, 'UTF8'), 'hex')")
@@ -178,7 +171,7 @@ sql -c 'DELETE FROM plow_read.invocations WHERE snapshot_id = 42' > /dev/null
 query source pinned | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
 verify_mcp source pinned
-query source unselected "''" "" | jq -e '.Field == ["Selection"] and .Value == ["Choose an invocation from Runtime ranking."]' > /dev/null
+query source unselected "''" "" | jq -e '.Field == ["Selection"] and .Value == ["Open an invocation to view its source evidence."]' > /dev/null
 
 compose up -d --no-build --wait --wait-timeout 90
 [[ $(compose port grafana-etl 3000) == "$endpoint" ]]
@@ -187,7 +180,7 @@ query source reapplied | jq -e '[.Field,.Value] | transpose | any(.[0] == "Sourc
 
 source dashboard/enablement/overview-proof.sh
 PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp bash dashboard/enablement/verify.sh --mcp-status -p "$project" -f "$job/compose.yaml" |
-  jq -e '. == {status:"connected",dashboardUid:"plow-overview",provisioned:true}' > /dev/null
+  jq -e '. == {status:"connected",dashboardUid:"plow-time-tokens",provisioned:true}' > /dev/null
 PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID=plow-overview \
   node dashboard/enablement/grafana-mcp.ts "$job/overview-critical-path-wide-request.json" \
   "$job/overview-critical-path-wide.json" "$job/overview-critical-path-wide-mcp.json" \
