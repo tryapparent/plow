@@ -1,4 +1,18 @@
-time_cutoff=$(( ($(date +%s%3N) / 900000 + 1) * 900000 + 1 ))
+time_schedule_query=$(jq -nc --arg sql "SELECT idempotency_key FROM sys_invocation
+  WHERE target_service_name = 'PlowCriticalPathSchedule' AND target_handler_name = 'tick'
+    AND status = 'scheduled'" '{query:$sql}')
+for ((attempt=0; attempt<30; attempt++)); do
+  scheduled_time_cutoff=$(postgres "SELECT cutoff_ms FROM plow_read.timeline_publication")
+  curl -fsS --max-time 10 "http://$admin/query" -H 'Accept: application/json' --json "$time_schedule_query" > "$job/time-schedule.json"
+  if [[ -n $scheduled_time_cutoff ]] && (( scheduled_time_cutoff % 120000 == 0 )) &&
+    jq -e --arg next "tick-v1-$((scheduled_time_cutoff + 120000))" '.rows | map(.idempotency_key) == [$next]' "$job/time-schedule.json" > /dev/null; then
+    break
+  fi
+  sleep 1
+done
+(( attempt < 30 ))
+
+time_cutoff=$(( $(date +%s%3N) + 900000 ))
 time_fixture_start=$((time_cutoff - 20 * 3600000))
 node dashboard/enablement/thread-trace-evidence.mjs "$time_fixture_start" |
   jq '.streams[].stream.fixture = "daily-critical-path"' > "$job/time-evidence.json"
