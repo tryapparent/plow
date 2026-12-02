@@ -112,7 +112,7 @@ grafana_api() {
   shift
   curl -fsS --max-time 15 --user "admin:$(cat "$PLOW_ETL_GRAFANA_PASSWORD_FILE")" "http://$grafana/api/$endpoint" "$@"
 }
-grafana_api dashboards/uid/plow-runtime-ranking > "$job/dashboard.json"
+jq '{dashboard:.}' dashboard/fixtures/archived-dashboards/plow-runtime-ranking.json > "$job/dashboard.json"
 jq -c --arg from "$start" --arg to "$rolling_cutoff" '
   {from:$from,to:$to,queries:[.dashboard.panels[].targets[]|select(.datasource.uid=="plow-runtime-postgres")][0:1]}
 ' "$job/dashboard.json" > "$job/query.json"

@@ -36,7 +36,7 @@ grafana_password() { compose exec -T grafana cat /credentials/grafana-admin/pass
 grafana_api() { curl -fsS --max-time 15 --user "admin:$password" "http://$grafana/api/$1" "${@:2}"; }
 password=$(grafana_password)
 [[ $password =~ ^[0-9a-f]{64}$ ]]
-grafana_api dashboards/uid/plow-runtime-ranking > "$job/dashboard.json"
+jq '{dashboard:.}' dashboard/fixtures/archived-dashboards/plow-runtime-ranking.json > "$job/dashboard.json"
 
 sql() {
   compose exec -T postgres sh -ec 'export PGPASSWORD=$(cat /credentials/postgres-admin/password)

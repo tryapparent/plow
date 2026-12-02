@@ -203,20 +203,20 @@ viewer_uid=$(admin "$backend/api/users/$viewer_id" | jq -er '
 admin "$backend/api/users/$viewer_id/orgs" | jq -e 'length == 1 and .[0].role == "Viewer"' > /dev/null
 (
   flock -x 9
-  star_defaults="$PLOW_LGTM_WORKDIR/grafana-star-defaults-overview-$viewer_uid"
+  star_defaults="$PLOW_LGTM_WORKDIR/grafana-star-defaults-time-tokens-$viewer_uid"
   if [[ ! -f $star_defaults ]]; then
     viewer() {
       curl -fsS --max-time 15 "${admin_socket[@]}" -H "$viewer_header: $PLOW_TAILNET_VIEWER" "$@"
     }
     viewer "$backend/api/user" | jq -e --arg uid "$viewer_uid" '.uid == $uid' > /dev/null
-    for dashboard in plow-overview plow-runtime-ranking plow-health; do
+    for dashboard in plow-time-tokens plow-health; do
       viewer -X POST "$backend/api/user/stars/dashboard/uid/$dashboard" | jq -e '.message' > /dev/null
     done
     touch "$star_defaults"
   fi
 ) 9>"$PLOW_LGTM_WORKDIR/grafana-star-defaults.lock"
-admin "$backend/api/dashboards/uid/plow-overview" |
-  jq -e '.dashboard.uid == "plow-overview" and .meta.provisioned' > /dev/null
+admin "$backend/api/dashboards/uid/plow-time-tokens" |
+  jq -e '.dashboard.uid == "plow-time-tokens" and .meta.provisioned' > /dev/null
 if [[ $mode == --access && -n ${PLOW_GRAFANA_SOURCE:-} && ${PLOW_ACCESS_IMAGE:-} =~ ^plow-grafana-greenfield:[a-f0-9]{12}$ ]]; then
   curl -fsS --max-time 15 "${admin_socket[@]}" -H "$viewer_header: $PLOW_TAILNET_VIEWER" \
     "$backend/api/dashboards/uid/plow-time-tokens" |
