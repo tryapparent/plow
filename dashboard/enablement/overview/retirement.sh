@@ -1,5 +1,10 @@
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens.json"
-jq -e '.meta.provisioned and (.dashboard.panels[] | select(.id == 13) |
+jq -e '.meta.provisioned
+  and .dashboard.time == {from:"now-24h",to:"now"}
+  and ([.dashboard.panels[] | select(.timeFrom != null and .id != 13) | .timeFrom] | length > 0 and all(. == "24h"))
+  and any(.dashboard.panels[]; .id == 20 and .title == "Estimated cost per hour")
+  and any(.dashboard.panels[]; .id == 19 and .title == "PRs merged per hour")
+  and (.dashboard.panels[] | select(.id == 13) |
   .transformations[0].options.include.names == ["time","timeend","Thread key","Thread","Classification"]
   and .transformations[1].options.fields == ["Thread key","Thread"]
   and .options.mergeValues == false
