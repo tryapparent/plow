@@ -239,7 +239,8 @@ def pr_watch(+scope: String,+thread: String,+id: String,owner: String,+run: Stri
     Bool.and(GitHub.valid_repo(String.to_lower(repo)),Bool.and(GitHub.identifier(number),GitHub.sha(head))))
   row : J.Val = J.Obj{[str("kind","t3_pr_watch_result"),str("eventId",fresh_identity(scope,id)),
     str("threadKey",fresh_identity(scope,thread)),str("t3RunId",run),str("repository",String.to_lower(repo)),
-    str("prNumber",number),str("headSha",head),ms(at),num("startedMs",at),num("createdMs",registered),
+    str("prNumber",number),str("headSha",head),str("status",Bool.pick(String,String.eq(outcome,"failed"),"failure","success")),
+    ms(at),num("startedMs",at),num("createdMs",registered),
     num("revisionMs",at),num("observedMs",value(observed))]}
   Bool.pick(String,Bool.and(Bool.and(identity,bound),Bool.and(clocks,Bool.and(target,checks))),P.render(row),"")
 

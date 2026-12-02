@@ -125,7 +125,7 @@
     {
       "name": "Timeline to exact-run waterfall",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "Query the prepared timeline and original segments through the Grafana PostgreSQL datasource as a Viewer. Submit the returned thread and run keys to the Thread Details datasource. Resolve the Tempo trace and confirm the exact run key and the expected command, with the other run absent. Check the thread-wide lookup and clipping from the same fixture."
+      "evidence": "Query the prepared timeline and original segments through the Grafana PostgreSQL datasource as a Viewer. Submit the returned thread and run keys to the Thread Details datasource. Resolve the Tempo trace and confirm the exact run key and the expected command, with the other run absent. The published watch span preserves a verified failed check when the same receipt is also present in its earlier form without an outcome. Check the thread-wide lookup and clipping from the same fixture."
     },
     {
       "name": "Published T3, Codex and GitHub Actions spans in Tempo",
