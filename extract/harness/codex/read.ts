@@ -9,9 +9,12 @@ import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, 
 import { decode, noToolDetails, toolDetails, usageContext, usageFacts, type ToolDetails, type UsageContext } from "./input.ts";
 import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
+import { decodeResult } from "./results/input.ts";
 
 type CodexPolicy = {
   codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails): string;
+  codex_push_result(session: string, call: string, clock: string, offset: string, exit: string,
+    lines: NonNullable<ReturnType<typeof decodeResult>>["lines"]): string;
   codex_usage(session: string, clock: string, provider: string, model: string, turn: string, forkedFrom: string,
     last: ReturnType<typeof usageFacts>["last"], cumulative: ReturnType<typeof usageFacts>["cumulative"],
     includesReasoning: string): string;
@@ -169,6 +172,7 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
     let session = prior?.session ?? "";
     let usage = prior?.usage ?? { provider: "", model: "", turn: "", forkedFrom: "" };
     for (let cursor = 0; cursor <= end;) {
+      const recordOffset = offset + cursor;
       const newline = data.indexOf(10, cursor);
       const lineEnd = newline < 0 ? end + 1 : newline;
       const envelope = decode(data.toString("utf8", cursor, lineEnd));
@@ -185,6 +189,13 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
         newest = Math.max(newest, Number(t));
       }
       if (envelope.type === "response_item") {
+        if (!previouslyRead) {
+          const result = decodeResult(payload.type, payload.output);
+          if (result) {
+            const receipt = policy.codex_push_result(session, string(payload.call_id), t, String(recordOffset), result.exit, result.lines);
+            if (receipt) lines.push(receipt);
+          }
+        }
         const tool = details(payload);
         const observedActionTurn = usage.turn !== "" && Number(t) >= turnReplayAfter &&
           (payload.type === "function_call" || payload.type === "custom_tool_call");

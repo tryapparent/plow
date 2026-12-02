@@ -136,6 +136,36 @@ cycle. Set `PLOW_CAPTURE_STATE`, `PLOW_CAPTURE_SPOOL` and `PLOW_CAPTURE_SCOPE`
 for direct invocation, as well as `PLOW_CODEX_ROOTS` (colon-delimited) or the
 T3 origin and token file inputs.
 
+The Codex capture reader emits a separate `codex_push_result` receipt when
+a supported result contains a guarded-push marker. It retains the rollout
+session and call ID, zero-based decompressed `rolloutByteOffset`, and an
+`observations` array. Each observation has a zero-based output `block` and
+one-based `line` within that block. Direct text occupies block zero. Array
+positions include the wrapper header. Combine the session and event ID
+to deduplicate receipts and add block and line to identify an observation.
+A bounded Loki read can select this kind and keep the returned exact line
+reference alongside the rollout locator. Loki indexes clockless receipts by
+ingestion time while the receipt clock remains absent.
+
+`verification_scope_start` gives the allowlisted scope and full Git head.
+`ssh_closed_by_remote_host` records the literal GitHub host diagnostic.
+The optional `timestampMs` comes from the rollout response envelope. It
+measures when the response was recorded. Each observed marker has an unknown
+clock and ownership. Retrieving the same log twice can yield observations
+from two distinct tool responses. `outcome` reports the process exit code
+for a recognized direct result envelope and is null for wrapped results.
+A process exit belongs to the reported result and can describe a log reader.
+Repository, destination ref, push mode and lease require separately bound
+invocation evidence. An absent lease is unknown. A scope start establishes
+only that a start marker appeared in the output.
+
+The TypeScript reader decodes the JSONL, output block structure and wire
+framing with bounded text and marker counts. Bend2 projects the allowlisted
+facts and constructs replay-stable identities. The spool omits the output
+text, command, local path and unsupported fields. Existing result receipts
+keep their original shape. New records and isolated replay from fresh state
+use the projection. Existing checkpoints do not trigger a replay on upgrade.
+
 T3 live and backfill share a per-scope SQLite receipt database on the capture
 state volume. It compares projected history bodies without the collector's
 `observedMs` clock. A new source revision or a conflicting body at the same

@@ -32,6 +32,12 @@ const recent = (type, payload) => JSON.stringify({ timestamp: recentAt, type, pa
 const recentCall = (call_id) => recent("response_item", {
   type: "function_call", name: "functions.exec_command", call_id, arguments: JSON.stringify({ cmd: "git status" }),
 });
+const pushResult = JSON.stringify({ type: "response_item", payload: {
+    type: "custom_tool_call_output", call_id: "fixture-push-log-read", output: [
+      { type: "input_text", text: "Script completed\nWall time 0.1 seconds\nOutput:\n" },
+      { type: "input_text", text: "pre-push: verifying extract at " + "b".repeat(40) + "\nPRIVATE_FIXTURE" },
+    ],
+  } });
 rollout.push(
   recent("session_meta", { id: "fixture-replay-turn" }),
   recent("turn_context", { turn_id: "fixture-retained-turn" }),
@@ -39,6 +45,7 @@ rollout.push(
   recent("response_item", { type: "function_call_output", call_id: "fixture-replayed-call", output: "synthetic" }),
   recent("session_meta", { id: "fixture-replay-no-turn" }),
   recentCall("fixture-no-turn-call"),
+  pushResult,
 );
 writeFileSync(file, rollout.join("\n") + "\n");
 JS
@@ -110,7 +117,7 @@ compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts 
 PLOW_LOKI_ORIGIN="http://$loki" node --input-type=module <<'JS'
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-import { readCodexActions, readCodexUsage } from "./extract/loki.ts";
+import { readCodexActions, readCodexUsage, readTraceSource } from "./extract/loki.ts";
 
 const endpoint = { origin: process.env.PLOW_LOKI_ORIGIN, tenant: "plow-fixture" };
 const timestamp = BigInt(Date.parse("2025-06-03T12:00:13.000Z")) * 1_000_000n;
@@ -148,6 +155,18 @@ for (const callId of ["fixture-dead-branch", "fixture-dynamic-patch"]) {
   assert.equal(excluded.record.toolInput, undefined);
 }
 assert.doesNotMatch(JSON.stringify(action.record), /PRIVATE_FIXTURE/);
+const pushResult = await readTraceSource({
+  startNs: String(BigInt(Date.now() - 3_600_000) * 1_000_000n), endNs: String(BigInt(Date.now()) * 1_000_000n),
+}, endpoint, '{plow_source="codex_history"} | json receipt_kind="kind" | receipt_kind="codex_push_result"');
+assert.equal(pushResult.partial, false);
+assert.equal(pushResult.evidence.length, 1);
+const [receipt] = pushResult.evidence;
+assert.equal(receipt.record.callId, "fixture-push-log-read");
+assert.equal(receipt.record.timestampMs, undefined);
+assert.equal(receipt.record.outcome, null);
+assert.deepEqual(receipt.record.observations, [{ kind: "verification_scope_start", block: 1, line: 1, scope: "extract", head: "b".repeat(40) }]);
+assert.match(receipt.reference.lineSha256, /^[0-9a-f]{64}$/);
+assert.doesNotMatch(JSON.stringify(receipt.record), /PRIVATE_FIXTURE/);
 console.log("Packaged Codex usage and its action reached Loki with source clocks, turn IDs and counters");
 JS
 node --input-type=module - "$PLOW_CODEX_SESSIONS" <<'JS'
