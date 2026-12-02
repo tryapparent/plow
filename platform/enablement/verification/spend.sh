@@ -96,13 +96,18 @@ jq -e --arg stamp "$((spend_base+46))000007" --arg observed "$((spend_base+45))"
   and ($v[5][1] | fromjson |
     .completed_ms == null and .started_ms == null and .observed_ms == ($observed|tonumber)
     and .job_id == "77" and .step_number == 4 and .event_id == "step:77:4"
-    and .reference.labels == {plow_source:"github_history",fixture:"ci-retry"} and .reference.timestampNs == $stamp
+    and .reference.labels.plow_source == "github_history" and .reference.labels.fixture == "ci-retry"
+    and (.reference.labels | has("ci_kind") or has("ci_run") or has("ci_status") | not)
+    and .reference.timestampNs == $stamp
     and (.reference.lineSha256 | test("^[a-f0-9]{64}$")))
 ' "$job/ci-child-grafana.json"
-jq -n --arg stamp "$((spend_base+46))000007" --arg from "$((spend_base+45))" --arg to "$((spend_base+47))" '
+jq --arg from "$((spend_base+45))" --arg to "$((spend_base+47))" '
+  (.results.A.frames[0].data.values[5][1] | fromjson) as $receipt |
+  ($receipt.reference.labels | to_entries | map(.key+"="+(.value|tojson)) | join(",")) as $stream |
   {from:$from,to:$to,queries:[{refId:"A",datasource:{uid:"plow-source-evidence",type:"loki"},
-    expr:("{fixture=\"ci-retry\",plow_source=\"github_history\"} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=\""+$stamp+"\" | json plow_receipt_event=\"eventId\" | plow_receipt_event=\"step:77:4\"")}]}
-' > "$job/ci-child-replay-query.json"
+    expr:("{"+$stream+"} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock="
+      + ($receipt.reference.timestampNs|tojson) + " | json plow_receipt_event=\"eventId\" | plow_receipt_event=" + ($receipt.event_id|tojson))}]}
+' "$job/ci-child-grafana.json" > "$job/ci-child-replay-query.json"
 viewer_api ds/query --json @"$job/ci-child-replay-query.json" > "$job/ci-child-replay.json"
 replayed_digest=$(jq -jer '.results.A.frames[0] | .data.values[.schema.fields | map(.name) | index("Line")][0]' \
   "$job/ci-child-replay.json" | sha256sum | cut -d' ' -f1)
