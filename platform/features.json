@@ -44,6 +44,13 @@
       "verification": "platform/enablement/verification.json"
     },
     {
+      "id": "standalone-self-host-verification",
+      "name": "Isolated standalone verification",
+      "entryPoint": "Run bash platform/enablement/self-host/verify.sh from the repository root.",
+      "expectedResult": "The verifier allocates its project's network before building the ETL and Grafana images. An allocation refusal stops both builds. The verifier cleans up its own network on success, failure, SIGINT, and SIGTERM.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "standalone-github",
       "name": "GitHub collection in standalone Plow",
       "entryPoint": "Configure repository aliases and credential files, then run docker compose --profile github up -d --wait.",

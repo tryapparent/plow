@@ -3,12 +3,23 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 job=$(mktemp -d /tmp/apparent-dev-plow-self-host-XXXXXX)
 suffix=${job##*-}
 project=plow-self-host-${suffix,,}
+network=${project}_default
+network_label=org.plow.self-host-fixture=$suffix
 mkdir "$job/sessions"
-compose() {
+cat > "$job/network.yaml" <<YAML
+networks:
+  default:
+    name: $network
+    external: true
+YAML
+docker_cli() {
   env -i HOME="$HOME" PATH="$PATH" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" \
     XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" DOCKER_HOST="${DOCKER_HOST:-}" DOCKER_CONTEXT="${DOCKER_CONTEXT:-}" \
     PLOW_GRAFANA_PORT=0 PLOW_CODEX_SESSIONS="$job/sessions" \
-    docker compose --env-file /dev/null -p "$project" "$@"
+    docker "$@"
+}
+compose() {
+  docker_cli compose --env-file /dev/null -f compose.yaml -f "$job/network.yaml" -p "$project" "$@"
 }
 compose config --format json | jq -e '
   [.services | to_entries[] | select(.value.ports != null) | .key] == ["grafana"] and
@@ -17,16 +28,40 @@ compose config --format json | jq -e '
 compose --profile codex config --quiet
 if [[ ${1:-} == --push ]]; then exit 0; fi
 
+allocated=false
+remove_network() {
+  local network_id
+  network_id=$(docker_cli network ls --quiet --no-trunc --filter "label=$network_label" \
+    --filter "name=^$network$") || return
+  if [[ -n $network_id ]]; then
+    docker_cli network rm "$network_id"
+  fi
+}
 cleanup() {
-  status=$?
-  if (( status != 0 )); then
-    compose --profile codex logs > "$job/compose.log" 2>&1 || true
+  local status=$? cleanup_status=0
+  trap '' INT TERM
+  if $allocated; then
+    if (( status != 0 )); then
+      compose --profile codex logs > "$job/compose.log" 2>&1 || true
+    fi
+    compose --profile codex down --volumes > "$job/cleanup.log" 2>&1 || cleanup_status=$?
+  fi
+  remove_network >> "$job/cleanup.log" 2>&1 || cleanup_status=$?
+  if (( status != 0 || cleanup_status != 0 )); then
     printf 'Self-host verification failed. Evidence: %s\n' "$job" >&2
   fi
-  compose --profile codex down --volumes > "$job/cleanup.log" 2>&1
+  if (( status != 0 )); then exit "$status"; fi
+  exit "$cleanup_status"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
+(
+  trap '' INT TERM
+  docker_cli network create --driver bridge --label "$network_label" "$network"
+) >/dev/null
+allocated=true
 compose build plow-etl
 compose build grafana
 compose up -d --no-build --wait --wait-timeout 180
