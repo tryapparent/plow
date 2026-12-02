@@ -154,11 +154,15 @@ def private_shell(input: String) -> Bool:
     "password=","passwd=","token=","secret=","api_key=","apikey=","authorization:","private key-----",
     "ghp_","gho_","github_pat_","sk-ant-","sk-proj-","xoxb-","xoxp-"])
 
+def bounded_shell_detail(short: Bool, words: List<&2,String>, exact: String, +input: String) -> String:
+  match short:
+    case True{}: Bool.pick(String,Bool.not(private_shell(input)),input,shell_input(words,exact))
+    case False{}: shell_input(words,exact)
+
 def shell_detail(detail: ShellDetails) -> String:
   match detail:
     case ShellDetails{words,exact,+input}:
-      +retain = Bool.and(Nat.is_le(String.length(input),1024n),Bool.not(private_shell(input)))
-      Bool.pick(String,retain,input,shell_input(words,exact))
+      bounded_shell_detail(Nat.is_le(String.length(input),1024n),words,exact,input)
 
 def first_shell(details: List<&2,ShellDetails>) -> String:
   match details:
