@@ -184,7 +184,7 @@ export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
     overviewPageLimit);
 }
 
-const codexSpendFields = ["kind", "sessionId", "eventId", "timestampMs", "toolName", "toolInput",
+const codexSpendFields = ["kind", "sessionId", "eventId", "timestampMs", "callId", "turnId", "toolName", "toolInput",
   "provider", "model", "lastIncludesReasoning", "forkedFromSessionId", "last"];
 
 function selectFields(record: unknown, fields: readonly string[]) {

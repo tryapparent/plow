@@ -23,15 +23,6 @@ def codex_kind(kind: String) -> String:
     case "custom_tool_call_output": "function_call_output"
     case _: ""
 
-def codex(wire_kind: String,+session: String,+call: String,clock: String, details: T.ToolDetails) -> String:
-  +kind = codex_kind(wire_kind)
-  +at = clock_value(P.clock(clock))
-  +key = String.concat([session,":",call,":",kind,":",Nat.show(at)])
-  +valid = Bool.and(P.token(session),Bool.and(P.token(call),Nat.is_gt(at,0n)))
-  +type_valid = Bool.or(String.eq(kind,"function_call"),String.eq(kind,"function_call_output"))
-  row : J.Val = J.Obj{T.tool_fields(kind,details,[P.text_field("kind",kind),P.text_field("eventId",String.append("codex:",Sha.hex_of_text(key))),P.text_field("sessionId",session),P.text_field("callId",call),P.clock_field("timestampMs",at)])}
-  Bool.pick(String,Bool.and(valid,type_valid),P.render(row),"")
-
 type UsageCounter is Data:
   UsageCounter{key: String, value: String}
 
@@ -54,6 +45,23 @@ def dotted_parts(parts: List<&2,String>) -> Bool:
 def usage_identifier(+value: String) -> J.Val:
   +valid = Bool.and(Nat.is_le(String.length(value),128n),dotted_parts(String.split(value,'.')))
   Bool.pick(J.Val,Bool.and(Bool.not(String.is_empty(value)),valid),J.Str{J.utf8(value)},J.Null{})
+
+def turn_field(kind: String, value: J.Val, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match kind value:
+    case "function_call" J.Str{turn}: (J.utf8("turnId"),J.Str{turn}) <> fields
+    case _ _: fields
+
+def codex(wire_kind: String,+session: String,+call: String,clock: String, turn: String, details: T.ToolDetails) -> String:
+  +kind = codex_kind(wire_kind)
+  +at = clock_value(P.clock(clock))
+  +key = String.concat([session,":",call,":",kind,":",Nat.show(at)])
+  +valid = Bool.and(P.token(session),Bool.and(P.token(call),Nat.is_gt(at,0n)))
+  +type_valid = Bool.or(String.eq(kind,"function_call"),String.eq(kind,"function_call_output"))
+  fields : List<&1,Bytes.Bytes & J.Val> = [
+    P.text_field("kind",kind),P.text_field("eventId",String.append("codex:",Sha.hex_of_text(key))),
+    P.text_field("sessionId",session),P.text_field("callId",call),P.clock_field("timestampMs",at)]
+  row : J.Val = J.Obj{T.tool_fields(kind,details,turn_field(kind,usage_identifier(turn),fields))}
+  Bool.pick(String,Bool.and(valid,type_valid),P.render(row),"")
 
 def usage_reasoning(value: String) -> J.Val:
   match value:

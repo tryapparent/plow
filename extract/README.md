@@ -27,6 +27,11 @@ For the Grafana overview, `readOverview({ ...window, threadObservationStartNs },
 
 For Thread Details, `readThreadTraceHours(window, endpoint)` yields one batch per UTC hour, clipped to the supplied half-open window. Each batch reads T3 runs, operations and lifecycle triggers, T3 CI and PR links, GitHub Actions records, and Codex tool receipts in separate scans. The scans run one at a time to bound Loki load. A timed-out scan retries in smaller slices. Each batch carries overall, lifecycle, and CI coverage flags. T3 history capture records web and mobile user input and T3 notifications using scoped IDs, run IDs and source clocks. The event records omit message bodies and attachments. Backfill revisits recent threads once to collect their trigger metadata.
 
+Codex spend reads retain the rollout turn ID on usage and tool requests when
+the source supplies it. Requests also retain the native call ID so callers
+can resolve the corresponding tool result. Capture keeps existing event IDs
+on replay and omits the turn field from requests without turn context.
+
 ## T3 thread observations
 
 The existing live T3 shell inventory poll writes version 2 `t3_thread_observation` and `t3_thread_observation_coverage` receipts to a separate private spool. The Alloy stream is `{plow_source="t3_thread_observation"}`. Call `read({ ...window, includeThreadObservations: true }, endpoint)` to include those receipts, including when reading an exact observation reference. Ordinary reads, discovery, and default reference validation keep their existing source selection.

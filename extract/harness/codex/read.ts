@@ -11,7 +11,7 @@ import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
 
 type CodexPolicy = {
-  codex(kind: string, session: string, call: string, clock: string, details: ToolDetails): string;
+  codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails): string;
   codex_usage(session: string, clock: string, provider: string, model: string, turn: string, forkedFrom: string,
     last: ReturnType<typeof usageFacts>["last"], cumulative: ReturnType<typeof usageFacts>["cumulative"],
     includesReasoning: string): string;
@@ -174,7 +174,7 @@ async function codexFile(path: string, previous: Mark | undefined, project: Proj
         newest = Math.max(newest, Number(t));
       }
       if (envelope.type === "response_item") {
-        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, details(payload));
+        const event = policy.codex(string(payload.type), session, string(payload.call_id), t, usage.turn, details(payload));
         if (event) lines.push(event);
       }
       if (envelope.type === "event_msg" && payload.type === "token_count") {
