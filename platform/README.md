@@ -33,6 +33,8 @@ Recurring ticks use five-minute cutoffs. The Grafana candidate treats a cutoff o
 
 Run `bash platform/enablement/verify.sh` from a checkout containing the stage entry points. Docker Compose, Node, curl, jq, and OpenSSL are required. The script creates an isolated project, provisions ephemeral local credentials, and exercises source acknowledgement, reconciliation, publication retry and replay, and the provisioned Grafana query. It removes the candidate containers and volumes on exit and reports the private evidence directory.
 
+The worker image builds the native Transform executable and the thread-trace JavaScript module in independent BuildKit stages. Both stages consume the same compiler and source inputs. On a cold build, the build log should show both compile commands starting before either finishes. The later worker build in the same verification run should reuse both compile results.
+
 The candidate uses `platform/compose.yaml` explicitly. The legacy assembly uses `platform/legacy/compose.yaml`.
 
 ## Restate dashboard on Clanker

@@ -5,17 +5,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends clang libc6-dev
 RUN npm ci --ignore-scripts
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/ transform/
-RUN mkdir policy \
-    && export NODE_OPTIONS=--max-old-space-size=6144 \
-    && node transform/cli/main.ts --compile-native policy \
-    && node transform/cli/main.ts --compile-thread-trace policy
+
+FROM build AS native-transform
+RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-native policy
+
+FROM build AS thread-trace
+RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace policy
 
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 WORKDIR /opt/plow
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
-COPY --from=build /opt/plow/policy ./policy
+COPY --from=native-transform /opt/plow/policy/transform ./policy/transform
+COPY --from=thread-trace /opt/plow/policy/thread-trace.mjs ./policy/thread-trace.mjs
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY load/postgres/publish.ts ./load/postgres/publish.ts
