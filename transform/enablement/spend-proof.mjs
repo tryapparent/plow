@@ -112,6 +112,19 @@ const singleSource = run([prior,nextTurnInspect,currentTurnUsage]).samples[0].so
 assert.equal(singleSource.invocationId,"inspect-call");
 assert.equal(singleSource.reference.lineSha256,inspect.reference.lineSha256);
 assert.equal(run([prior,nextTurnInspect,live]).samples[0].sourceAction,undefined);
+const noTurnRevision = {
+  reference: { ...inspect.reference, lineSha256: "0".repeat(64) },
+  record: { ...nextTurnInspect.record, turnId: undefined },
+};
+const enriched = run([prior,nextTurnInspect,currentTurnUsage]);
+for (const pair of [[noTurnRevision,nextTurnInspect],[nextTurnInspect,noTurnRevision]]) {
+  assert.deepEqual(run([prior,...pair,currentTurnUsage]),enriched);
+}
+const competingTurn = { ...noTurnRevision, record: { ...noTurnRevision.record, turnId: "other-turn" } };
+const unresolvedTurn = run([prior,competingTurn,nextTurnInspect,currentTurnUsage]);
+assert.equal(unresolvedTurn.samples[0].sourceAction,undefined);
+assert.equal(unresolvedTurn.samples[0].estimatedUsdNano,enriched.samples[0].estimatedUsdNano);
+assert.equal(unresolvedTurn.unresolvedReceipts,1);
 const anotherInspect = { ...action("b5", 8, "functions.exec", "exec_command: git log"),
   record: { ...nextTurnInspect.record, eventId:"b5", callId:"second-inspection", timestampMs:base+8 } };
 const multipleSameCategory = run([prior,nextTurnInspect,anotherInspect,currentTurnUsage]).samples[0];
