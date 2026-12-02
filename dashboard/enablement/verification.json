@@ -90,7 +90,7 @@
     {
       "name": "Thread activity grouped by thread",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "Open Time and Tokens in the Grafana candidate at 1440 and 1024 pixels wide in Plow and Grafana Dark. With two published runs for one thread, expect one labeled row with both sets of activity bands and a visible gap. Confirm the Inspector still returns both run keys. Open a band to see the thread waterfall, then open its thread card using the keyboard to see only the latest run. Clear the publication to verify the empty timeline.",
+      "evidence": "Open Time and Tokens in the Grafana candidate at 1440 and 1024 pixels wide in Plow and Grafana Dark. With two published runs for one thread, expect one labeled row with both sets of activity bands and a visible gap. Confirm the Inspector still returns both run keys. With a running T3 receipt, verify the Last seen running band ends at the latest observed clock. Open it to see the running run in the waterfall. Open a band to see the thread waterfall, then open its thread card using the keyboard to see only the latest run. Clear the publication to verify the empty timeline.",
       "fixture": "dashboard/README.md#time-and-tokens"
     },
     {

@@ -45,7 +45,11 @@ does not change these periods. Use Plow health for the separate thread
 trace publication’s unlinked Codex count.
 
 **Thread activity · Last 2 hours** uses one row per scoped thread. Separate
-activity bands retain their original bounds and gaps. Open any band to see
+activity bands retain their original bounds and gaps. A **Last seen running**
+band shows a run from its start to the latest observation included in the
+publication, clipped to the two-hour window. The band records run status
+and does not contribute model time. A later publication draws the completed
+run using its recorded activity and end time. Open any band to see
 the thread waterfall in the timeline’s time range. In **Threads**, open a card
 to inspect the latest exact run and its retained source clocks.
 In **Wait & runtime anomalies**, choose **View receipt** on a ranked row
