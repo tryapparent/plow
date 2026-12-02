@@ -1,0 +1,56 @@
+{
+  "uid": "plow-wait-receipt",
+  "title": "Wait anomaly receipt",
+  "tags": [
+    "plow",
+    "runtime"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 42,
+  "editable": false,
+  "timepicker": {
+    "hidden": true
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Time and Tokens",
+      "url": "d/plow-time-tokens/plow",
+      "keepTime": false,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "marcusolsson-dynamictext-panel",
+      "title": "Source receipt",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana",
+        "uid": "grafana"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "snapshot",
+          "snapshot": []
+        }
+      ],
+      "options": {
+        "defaultContent": "<div class=\"plow-receipt\">\n  <p role=\"status\" tabindex=\"-1\">Choose a receipt from Wait &amp; runtime anomalies.</p>\n  <div class=\"receipt-controls\" hidden>\n    <dl>\n      <dt>Source</dt><dd class=\"receipt-source\"></dd>\n      <dt>Source clock (UTC)</dt><dd class=\"receipt-clock\"></dd>\n      <dt>SHA-256 digest</dt><dd class=\"receipt-digest\"></dd>\n    </dl>\n    <div class=\"receipt-actions\">\n      <button type=\"button\" class=\"receipt-retry\" hidden>Try again</button>\n      <button type=\"button\" class=\"receipt-copy\">Copy Viewer query</button>\n      <span class=\"receipt-copy-status\" role=\"status\"></span>\n    </div>\n    <textarea readonly hidden rows=\"4\" aria-label=\"Viewer query\"></textarea>\n  </div>\n</div>",
+        "styles": ".plow-receipt { padding: 8px; max-width: 46rem; }\n.plow-receipt p { margin: 0 0 16px; font-weight: 600; }\n.plow-receipt dl { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 8px 16px; margin: 0 0 16px; }\n.plow-receipt dt { font-weight: 600; }\n.plow-receipt dd { margin: 0; overflow-wrap: anywhere; }\n.plow-receipt .receipt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }\n.plow-receipt button { font: inherit; color: inherit; background: transparent; padding: 5px 12px; border: 1px solid currentColor; border-radius: 3px; cursor: pointer; }\n.plow-receipt button[aria-disabled=true] { cursor: wait; }\n.plow-receipt button:focus-visible, .plow-receipt textarea:focus-visible, .plow-receipt p:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }\n.plow-receipt textarea { color: inherit; background: transparent; width: 100%; margin-top: 8px; }",
+        "afterRender": "const root = context.element.querySelector('.plow-receipt');\nif (!root) return;\nconst status = root.querySelector('[role=status]');\nconst controls = root.querySelector('.receipt-controls');\nconst retry = root.querySelector('.receipt-retry');\nconst copy = root.querySelector('.receipt-copy');\nconst queryText = root.querySelector('textarea');\nconst params = new URLSearchParams(location.search);\nconst digest = params.get('digest');\nconst encoded = params.get('receipt');\nlet pane;\nif (/^[a-f0-9]{64}$/.test(digest) && /^[A-Za-z0-9_-]{1,2048}$/.test(encoded)) {\n  try {\n    const bytes = Uint8Array.from(atob(encoded.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));\n    pane = JSON.parse(new TextDecoder().decode(bytes)).evidence;\n  } catch {\n    pane = null;\n  }\n}\nconst expr = pane?.queries?.[0]?.expr;\nconst coordinates = typeof expr === 'string' && expr.match(/^\\{plow_source=\"([a-z0-9_]+)\"(?:,plow_hour=\"(?:[^\"\\\\\\x00-\\x1f]|\\\\[\"\\\\])*\")?\\} \\| label_format plow_clock=`\\{\\{ unixEpochNanos __timestamp__ \\}\\}` \\| plow_clock=\"([0-9]{16,19})\"$/);\nif (!coordinates) {\n  status.textContent = 'Choose a receipt from Wait & runtime anomalies.';\n  return;\n}\nconst [, source, clock] = coordinates;\nconst millis = BigInt(clock) / 1000000n;\nconst { from, to } = pane.range ?? {};\nif (from !== String(millis - 1n) || to !== String(millis + 1n)) {\n  status.textContent = 'Choose a receipt from Wait & runtime anomalies.';\n  return;\n}\nconst request = { from, to, queries: [{ refId: 'A', datasource: { uid: 'plow-source-evidence', type: 'loki' }, expr }] };\nconst body = JSON.stringify(request, null, 2);\nroot.querySelector('.receipt-source').textContent = source;\nroot.querySelector('.receipt-clock').textContent = new Date(Number(millis)).toISOString().slice(0, 19) + '.' + clock.slice(-9) + 'Z';\nroot.querySelector('.receipt-digest').textContent = digest;\ncontrols.hidden = false;\nqueryText.value = body;\n\nconst encode = new TextEncoder();\nconst matchesReceipt = async frame => {\n  const values = name => frame.data.values[frame.schema.fields.findIndex(field => field.name === name)] ?? [];\n  const clocks = values('tsNs');\n  for (const [index, line] of values('Line').entries()) {\n    if (clocks[index] !== clock || typeof line !== 'string') continue;\n    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', encode.encode(line)));\n    if (Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('') === digest) return true;\n  }\n  return false;\n};\n\nconst lifetime = new AbortController();\nconst check = async () => {\n  if (retry.getAttribute('aria-disabled') === 'true') return;\n  retry.setAttribute('aria-disabled', 'true');\n  status.textContent = 'Checking source receipt…';\n  let matched = false;\n  try {\n    const response = await fetch(new URL('api/ds/query', document.baseURI), {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json' },\n      body,\n      signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(20000)])\n    });\n    if (!response.ok) throw new Error();\n    const result = (await response.json()).results?.A;\n    if (result?.status !== 200 || result.error) throw new Error();\n    for (const frame of result.frames ?? []) {\n      if (await matchesReceipt(frame)) {\n        matched = true;\n        break;\n      }\n    }\n    status.textContent = matched ? 'Source receipt verified.' : 'No receipt matched this clock and digest.';\n  } catch {\n    if (lifetime.signal.aborted) return;\n    status.textContent = 'Could not check the source receipt. Try again.';\n  }\n  if (document.activeElement === retry && matched) status.focus();\n  retry.hidden = matched;\n  retry.removeAttribute('aria-disabled');\n};\n\nretry.onclick = check;\ncopy.onclick = async () => {\n  try {\n    await navigator.clipboard.writeText(body);\n    root.querySelector('.receipt-copy-status').textContent = 'Viewer query copied.';\n  } catch {\n    queryText.hidden = false;\n    queryText.focus();\n    queryText.select();\n    root.querySelector('.receipt-copy-status').textContent = 'Copy the selected query.';\n  }\n};\ncheck();\nreturn () => lifetime.abort();"
+      }
+    }
+  ]
+}
