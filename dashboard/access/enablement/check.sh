@@ -191,12 +191,17 @@ umask 077
 grafana_admin "$api/serviceaccounts/$account/tokens" -H 'Content-Type: application/json' \
   --data '{"name":"verification","secondsToLive":300}' | jq -er .key > "$PLOW_MCP_TOKEN_FILE"
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
-grafana_admin "$api/dashboards/uid/plow-time-tokens" | jq -ce '
-  {from:"now-24h",to:"now",queries:[.dashboard.panels[] | select(.id == 19) | .targets[0]]}
+framing_sql="SELECT repeat('fixture' || chr(10) || '\"quoted\"' || chr(92) || '雪', 8192) || 'end' AS payload"
+grafana_admin "$api/dashboards/uid/plow-time-tokens" | jq -ce --arg sql "$framing_sql" '
+  (.dashboard.panels[] | select(.id == 19) | .targets[0]) as $saved |
+  {from:"now-24h",to:"now",queries:[$saved,
+    {datasource:$saved.datasource,refId:"B",format:"table",rawQuery:true,rawSql:$sql}]}
 ' > "$PLOW_LGTM_WORKDIR/query.json"
 grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"
+jq -e '(.results.B.frames[0].data.values[0][0] | utf8bytelength > 131072)' \
+  "$PLOW_LGTM_WORKDIR/direct.json" > /dev/null
 bash dashboard/enablement/verify.sh --mcp-probe "$PLOW_LGTM_WORKDIR/query.json" \
-  "$PLOW_LGTM_WORKDIR/direct.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact \
+  "$PLOW_LGTM_WORKDIR/direct.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact-repeat \
   "${assembly[@]}"
 rm -- "$PLOW_MCP_TOKEN_FILE"

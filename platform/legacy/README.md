@@ -21,6 +21,8 @@ Run the opt-in Compose service as a local stdio MCP server under an authorized c
 
 The local bridge allows only dashboard search, dashboard reads, and the query endpoint. It supplies the service account token to Grafana and discards tool-supplied HTTP headers. Keep the deployed data sources read-only. The socket variant runs with an isolated network namespace and a read-only bind of Grafana's socket directory. Run `bash dashboard/access/enablement/check.sh` to check the protected socket with a synthetic Viewer.
 
+The [protected Dashboard timer](../../dashboard/README.md#protected-deployment) builds the bridge image under the existing `plow-grafana` project after exact main CI passes. A build failure stops delivery before the producer and Grafana updates. Fresh sessions use the refreshed image at `plow-grafana-grafana-mcp:latest`. Running sessions keep the image they started with.
+
 ## Private Clanker deployment
 
 Deploy a pinned source revision from a durable release directory. Preserve Git file modes with `git archive REV | tar -xp -C RELEASE_DIRECTORY` so nonroot containers can read the mounted configuration. Set a private, persistent runtime directory as `PLOW_LGTM_WORKDIR`. Seed its `spool/codex.jsonl` and `spool/t3.jsonl` with bounded, allowlisted records. Keep the directory mode at 0700. Leave the old stack and unrelated Serve routes in their own projects.

@@ -67,7 +67,7 @@ export PLOW_CAPTURE_IMAGE="plow-capture:$revision" PLOW_ETL_IMAGE="plow-etl-prod
    $(mount_source "$history" /state volume) == "$(mount_source "$live" /state volume)" &&
    $(setting "$history" PLOW_CAPTURE_SCOPE) == "$PLOW_CODEX_SCOPE" ]]
 
-capture=(docker compose -p plow-grafana -f platform/legacy/compose.yaml)
+legacy=(docker compose -p plow-grafana -f platform/legacy/compose.yaml)
 etl=(docker compose -p plow-etl-production -f platform/production.compose.yaml)
 load=(-p plow-load -f load/enablement/deploy/compose.yaml)
 codex=()
@@ -88,7 +88,7 @@ else
   PLOW_ETL_IMAGE=$(jq -er .Config.Image <<< "$worker")
 fi
 if [[ ${1:-} == --check ]]; then
-  "${capture[@]}" config --quiet
+  "${legacy[@]}" config --quiet
   "${etl[@]}" config --quiet
   docker compose "${load[@]}" config --quiet
   exit
@@ -101,11 +101,12 @@ runs=$(gh run list --repo tryapparent/plow --workflow repository-policy.yml --li
 run=$(jq -er --arg sha "$landed" '[.[] | select(.headSha == $sha and .headBranch == "main"
   and .event == "push" and .status == "completed" and .conclusion == "success")][0].url' <<< "$runs")
 [[ $run =~ ^https://github\.com/tryapparent/plow/actions/runs/[0-9]+$ ]]
-if (( ${#codex[@]} )); then "${capture[@]}" build "${codex[0]}"; fi
+"${legacy[@]}" -f dashboard/access/enablement/compose.yaml build grafana-mcp
+if (( ${#codex[@]} )); then "${legacy[@]}" build "${codex[0]}"; fi
 if [[ $update_worker == true ]]; then "${etl[@]}" build plow-etl; fi
 bash load/enablement/deploy/migrate.sh --schema-only "${load[@]}"
 if (( ${#codex[@]} )); then
-  "${capture[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 "${codex[@]}"
+  "${legacy[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 "${codex[@]}"
 fi
 if [[ $update_worker == true ]]; then
   "${etl[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 plow-etl
