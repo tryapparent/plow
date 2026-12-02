@@ -10,7 +10,7 @@ type Activity is Data:
   Mixed{}
 
 def revision() -> String:
-  "codex-observed-actions-v5"
+  "codex-observed-actions-v6"
 
 def command(label: String) -> Activity:
   match label:
@@ -29,9 +29,17 @@ def command(label: String) -> Activity:
     case "Git commit": Observed{"Delivery","Git commit"}
     case _: Unclassified{}
 
+def wait_kind(name: String, result_wait: Bool, process_wait: Bool) -> Activity:
+  match result_wait process_wait:
+    case True{} _: Observed{"Wait","Wait for tool result"}
+    case _ True{}: Observed{"Wait","Wait for process output"}
+    case _ _: command(name)
+
 def classified(label: C.CodexLabel) -> Activity:
   match label:
-    case C.CodexLabel{_,classification}: command(classification)
+    case C.CodexLabel{+name,+classification}:
+      wait_kind(classification,Bool.or(String.eq(name,"wait"),String.eq(name,"functions.wait")),
+        String.eq(classification,"Wait for process output"))
 
 def observed(+tool: String, +preview: String) -> Activity:
   +wrapped_patch = Bool.and(String.eq(C.tool_leaf(tool),"exec"),String.eq(preview,"apply_patch (arguments omitted)"))
