@@ -36,7 +36,7 @@ function episode(index, start, duration) {
   ];
 }
 
-const baseline = Array.from({length:5}, (_, i) => episode(i, cutoff-2*3600000+i*10000, 1000)).flat();
+const baseline = Array.from({length:5}, (_, i) => episode(i, cutoff-3*3600000+i*10000, 1000)).flat();
 const spike = episode(5,cutoff-10000,2000);
 const run = (evidence, partial = false, spending) => {
   const input = [{windowStartMs:cutoff-day,cutoffMs:cutoff,observedMs:cutoff}, {evidence,partial},
