@@ -1,6 +1,10 @@
 jq -nc --argjson start "$start" '
   def timed($offset; $fields):
     ($start+$offset) as $at | [($at|tostring)+"000000",($fields+{timestampMs:$at}|tojson)];
+  def attempt($id; $attempt; $outcome; $at):
+    timed($at; {kind:"github_actions_attempt",eventId:("tt-ci-"+$id+"-"+$attempt),
+      repository:"fixture/plow",workflowId:"11",headSha:("a"*40),runId:$id,attempt:$attempt,
+      status:"completed",conclusion:$outcome,lastJobCompletedMs:($start+$at)});
   def usage($id; $total):
     {kind:"token_count",eventId:$id,sessionId:"time-tokens-usage",model:"gpt-6.2-sol",provider:"openai",
      lastIncludesReasoning:true,cumulative:{total_tokens:$total},
@@ -15,7 +19,9 @@ jq -nc --argjson start "$start" '
     timed(5750; usage("tt-unknown";600)+{model:"unsupported",provider:null})
   ]},{stream:{plow_source:"github_history",fixture:"time-tokens"},values:[
     timed(6000; {kind:"github_pr",eventId:"tt-merge",repository:"fixture/plow",prNumber:"15",status:"merged",
-      openedMs:($start-114000),mergedMs:($start+6000)})
+      openedMs:($start-114000),mergedMs:($start+6000)}),
+    attempt("10";"1";"failure";7000), attempt("10";"2";"success";8000),
+    attempt("20";"1";"failure";9000), attempt("20";"2";"success";10000)
   ]}]}' > "$job/time-tokens-evidence.json"
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' --json @"$job/time-tokens-evidence.json" "http://$loki/loki/api/v1/push"
 for publication in PlowSpend/roll PlowCycleTime/cycleTime; do
@@ -95,6 +101,10 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
     hourlySpend: ([rows("A32")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
     hourlyPrs: (rows("A19") | length == 24 and all(.[]; .[0] % 3600000 == 0)),
     hourlyCost: any(rows("A20")[]; .[0] % 3600000 == 0 and .[1] == 0.00093),
+    ciOpportunities: (records("A45") | .[0] |
+      .Workflow == "plow · #11" and .Reruns == 2
+      and .["CI URL"] == "https://github.com/fixture/plow/actions/runs/20/attempts/1"
+      and .["Window start (UTC)"] == $cutoff-86400000 and .["Source cutoff (UTC)"] == $cutoff),
     providerRequests: (rows("A24") == [["openai", 3], ["Unknown", 1]])
   } else error("Time and Tokens query errors: " + ($r|map_values(select(.status != 200 or .error != null)|.error)|tostring)) end |
   with_entries(select(.value == false)) | keys |

@@ -761,12 +761,212 @@
       ]
     },
     {
-      "id": 44,
+      "id": 45,
+      "type": "table",
+      "title": "Spend opportunities · 24h",
+      "description": "Inspect workflows with repeated failures that passed on retry against the same commit. Reruns count observed runs. Model spend and savings need separate evidence.",
       "gridPos": {
         "h": 10,
         "w": 12,
         "x": 12,
         "y": 18
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_ci_retries WHERE cutoff_ms - window_start_ms = 86400000\n),\nstate AS (\n SELECT window_start_ms, cutoff_ms, published_at, available, partial, conflicting_attempts, attempts_without_completion_clock, recurring_workflows\n FROM published LIMIT 1\n), display AS (\n SELECT position, split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        'Open failure'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\"\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI evidence'\n    WHEN state.partial AND state.recurring_workflows < 3 THEN format('%s of 3 candidates · partial CI coverage', state.recurring_workflows)\n    WHEN state.partial THEN 'Partial CI coverage'\n    ELSE format('%s of 3 candidates supported', state.recurring_workflows) END, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available OR state.partial OR state.recurring_workflows < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Evidence\", display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial AS \"Partial CI coverage\", state.conflicting_attempts AS \"Conflicting attempts\",\n       state.attempts_without_completion_clock AS \"Attempts without completion clock\",\n       state.recurring_workflows AS \"Recurring workflows\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "",
+          "custom": {
+            "wrapText": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Workflow"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 176
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reruns"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 72
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 132
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open failed attempt",
+                    "url": "${__data.fields[\"CI URL\"]}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CI URL"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Latest recovery (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Window start (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source cutoff (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Published (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Partial CI coverage"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Conflicting attempts"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Recurring workflows"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Attempts without completion clock"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 44,
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 67
       },
       "title": "Spend anomalies · 24h",
       "type": "table",

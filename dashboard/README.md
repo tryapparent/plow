@@ -34,6 +34,13 @@ empty results with the published coverage status. The tables compare the last ho
 five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.
 
+**Spend opportunities** shows workflows with at least two observed runs
+that failed and passed on a later attempt against the same commit. Open a
+failed attempt to inspect what happened before the rerun. The saved query
+returns the 24-hour window, publication cutoff and CI coverage even when
+fewer than three workflows qualify. Rerun counts describe observed activity.
+Model spend and potential savings need their own evidence.
+
 The saved **Wait & runtime anomalies** target in panel 16 includes the
 published comparison scope with each ranked row or with the empty-state
 row. The prior period runs from **Prior window start (UTC)** up to
