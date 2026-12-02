@@ -124,7 +124,7 @@ def signature(event: E.InvocationEvent) -> String:
 
 def event_key(event: E.InvocationEvent) -> String:
   match event:
-    case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _, _}: W.key(source, id)
+    case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _, _}: W.key(String.reverse(id), source)
 
 def receipt_key(receipt: E.Receipt) -> String:
   match receipt:
@@ -134,7 +134,8 @@ def receipt_key(receipt: E.Receipt) -> String:
 
 def update_index(found: Map<&2, TextClaim> & TextClaim, key: String, value: String) -> Map<&2, TextClaim>:
   match found:
-    case (index, previous): Map.set(&2, TextClaim, index, key, text_claim(previous, value))
+    case (index, Absent{}): Map.set(&2, TextClaim, index, key, text_claim(Absent{}, value))
+    case (index, previous): Map.put(&2, TextClaim, index, key, text_claim(previous, value))
 
 def index_event(+event: E.InvocationEvent, table: Map<&2, TextClaim>) -> Map<&2, TextClaim>:
   +key = event_key(event)
@@ -173,8 +174,10 @@ type Invocation is Data:
 
 def add_evidence(found: Map<&2, Invocation> & Invocation, key: String, event: PairEvent) -> Map<&2, Invocation>:
   match found:
+    case (table, Invocation{id, []}):
+      Map.set(&2, Invocation, table, key, Invocation{id, [event]})
     case (table, Invocation{id, prior}):
-      Map.set(&2, Invocation, table, key, Invocation{id, event <> prior})
+      Map.put(&2, Invocation, table, key, Invocation{id, event <> prior})
 
 def group_event(table: Map<&2, Invocation>, +event: E.InvocationEvent, index: Map<&2, TextClaim>) -> Map<&2, Invocation>:
   match event:

@@ -1,4 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
+import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
 const admin = "http://restate:9070";
 const ingress = "http://restate:8080";
@@ -41,12 +42,30 @@ async function startSchedule(schedule: string, key: string) {
   if (!response.ok) throw Error(`Restate schedule start returned HTTP ${response.status}`);
 }
 
+async function reconcileCriticalPathTimeout() {
+  const url = `${admin}/services/${criticalPathService}`;
+  const current = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+  if (!current.ok) {
+    await current.body?.cancel();
+    throw Error(`Restate critical-path configuration read returned HTTP ${current.status}`);
+  }
+  const expected = `${criticalPathInactivityMinutes}m`;
+  if ((await current.json()).inactivity_timeout === expected) return;
+  const updated = await fetch(url, {
+    method: "PATCH", headers, body: JSON.stringify({ inactivity_timeout: expected }),
+    signal: AbortSignal.timeout(5_000),
+  });
+  await updated.body?.cancel();
+  if (!updated.ok) throw Error(`Restate critical-path configuration update returned HTTP ${updated.status}`);
+}
+
 await register("http://plow-etl:9080", ["PlowEtl", "PlowEtlSchedule"]);
 await register("http://plow-etl:9081", ["PlowOverview", "PlowOverviewSchedule"]);
 await register("http://plow-etl:9082", ["PlowThreadTraces", "PlowThreadTraceSchedule"]);
 await register("http://plow-etl:9083", ["PlowCycleTime", "PlowCycleTimeSchedule"]);
 await register("http://plow-etl:9084", ["PlowSpend", "PlowSpendSchedule"]);
-await register("http://plow-etl:9085", ["PlowCriticalPath", "PlowCriticalPathSchedule"]);
+await register("http://plow-etl:9085", [criticalPathService, "PlowCriticalPathSchedule"]);
+await reconcileCriticalPathTimeout();
 if (process.argv.includes("--schedule")) {
   await startSchedule("PlowEtlSchedule", "ranking");
   await startSchedule("PlowOverviewSchedule", "overview");

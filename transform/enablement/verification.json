@@ -10,12 +10,12 @@
     {
       "name": "Comparable observed activity anomalies",
       "command": "PLOW_THREAD_TRACE_MODULE=/absolute/thread-trace.mjs PLOW_TRANSFORM_BINARY=/absolute/transform bash transform/enablement/verify.sh",
-      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples. Each result includes the exact source digest. Sparse and partial histories emit empty rankings. The timeline returns a scoped run with a spend-labeled block and its original classified segments."
+      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples. Each result includes the exact source digest. Sparse and partial histories emit empty rankings. The timeline returns a scoped run with a spend-labeled block and its original classified segments. A large retained history contributes to weekly totals without producing lanes outside the two-hour window."
     },
     {
       "name": "Critical-path activity and model-call trend",
       "command": "bash platform/enablement/verify.sh",
-      "expectedResult": "Bend2 builds a seven-day summary from retained thread streams. Its final cumulative duration and model-call duration reconcile with the categorized output at the publication cutoff."
+      "expectedResult": "Bend2 builds a seven-day summary from retained thread streams. Its final cumulative duration and model-call duration reconcile with the categorized output at the publication cutoff. The existing receipt replay and conflict fixtures verify the same outcomes when the indexes replace known entries."
     },
     {
       "name": "Native spend receipt preparation",

@@ -3,6 +3,7 @@ import ../runtime/json.bend as W
 import ../runtime/event.bend as E
 import ./reconcile.bend as R
 import ./attribution.bend as A
+import ../activity-spans.bend as S
 
 type Claim is Data:
   Claim{session: String, at: Nat, event: String, kind: String, digest: String, ref: E.Reference, record: W.Value}
@@ -160,7 +161,7 @@ def summarize(found: List<&2,Claim> & Nat, +from: Nat, +cutoff: Nat, partial: Bo
   match found:
     case (claims,+unknown):
       Report{from,cutoff,Bool.or(partial,Nat.is_gt(unknown,0n)),unknown,
-        prepare(List.sort(~Claim,~claim_before,claims),from,cutoff,Prepared{Session{"",R.NoPrior{},A.NoAction{},None{}},[]})}
+        prepare(S.sort(~Claim,~claim_before,claims),from,cutoff,Prepared{Session{"",R.NoPrior{},A.NoAction{},None{}},[]})}
 
 def report_index(indexed: Index, from: Nat, cutoff: Nat, partial: Bool) -> Report:
   match indexed:

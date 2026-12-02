@@ -4,23 +4,27 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
 import type { readThreadTraceHours } from "../../extract/loki.ts";
+import { criticalPathStageTimeoutMs } from "./critical-path-limits.ts";
 
 const threadTraceOutputLimit = 32 * 1024 * 1024;
+const spendOutputLimit = 64 * 1024 * 1024;
 
 function stage(program: string, args: string[], input: string | AsyncIterable<string>, env = process.env,
-    maxBuffer = 16 * 1024 * 1024): Promise<unknown> {
+    maxBuffer = 16 * 1024 * 1024, timeout = typeof input === "string" ? 120_000 : 225_000): Promise<unknown> {
   return new Promise((resolve, reject) => {
     let inputError: Error | undefined;
     let sourceError: unknown;
     const child = execFile(program, args, {
-      env, encoding: "utf8", maxBuffer, timeout: typeof input === "string" ? 120_000 : 225_000,
+      env, encoding: "utf8", maxBuffer, timeout,
     }, (error, output) => {
       if (sourceError !== undefined) {
         reject(sourceError);
         return;
       }
       if (error) {
-        reject(Error(`Stage process failed (${error.signal ?? error.code ?? "unknown"})`));
+        const status = error.killed && error.signal === "SIGTERM"
+          ? `time limit ${timeout} ms` : error.signal ?? error.code ?? "unknown";
+        reject(Error(`Stage process failed (${status})`));
         return;
       }
       if (inputError) {
@@ -40,18 +44,17 @@ function stage(program: string, args: string[], input: string | AsyncIterable<st
       }
       void pipeline(Readable.from(frames(input)), child.stdin!).catch(error => {
         inputError = error;
-        child.kill();
       });
     }
   });
 }
 
-function runTransform(payload: unknown) {
+function runTransform(payload: unknown, maxBuffer?: number) {
   const binary = process.env.PLOW_TRANSFORM_BINARY;
   const input = JSON.stringify(payload);
   return binary
-    ? stage(binary, [], input)
-    : stage(process.execPath, ["transform/cli/main.ts"], input);
+    ? stage(binary, [], input, process.env, maxBuffer)
+    : stage(process.execPath, ["transform/cli/main.ts"], input, process.env, maxBuffer);
 }
 
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
@@ -73,7 +76,7 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
 export async function transformSpend(windowStartMs: number, cutoffMs: number,
     slices: { evidence: unknown[]; partial: boolean }[]) {
   const prepared = await runTransform({ mode: "transform-spend-v1", windowStartMs, cutoffMs,
-    evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) });
+    evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) }, spendOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
@@ -85,9 +88,11 @@ export async function transformThreadTraces(cutoffMs: number, windowStartMs: num
     if (spending) yield JSON.stringify({ spendEvidence: spending.evidence, partial: spending.partial }) + "\n";
     yield '{"complete":true}\n';
   }
-  const mode = spending ? "--critical-path-summary-stream" : "--thread-trace-stream";
-  const prepared = await stage(process.execPath, ["transform/cli/main.ts", mode],
-    frames(), process.env, threadTraceOutputLimit);
+  const args = spending
+    ? ["--max-old-space-size=7168", "transform/cli/main.ts", "--critical-path-summary-stream"]
+    : ["transform/cli/main.ts", "--thread-trace-stream"];
+  const prepared = await stage(process.execPath, args, frames(), process.env,
+    threadTraceOutputLimit, spending ? criticalPathStageTimeoutMs : undefined);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
@@ -97,7 +102,7 @@ export function publishThreadTraces(compressed: string, summary = false) {
 }
 
 export function publishSpend(compressed: string) {
-  const prepared = gunzipSync(Buffer.from(compressed, "base64"), { maxOutputLength: 16 * 1024 * 1024 });
+  const prepared = gunzipSync(Buffer.from(compressed, "base64"), { maxOutputLength: spendOutputLimit });
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 

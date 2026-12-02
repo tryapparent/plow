@@ -1,6 +1,7 @@
 import * as restate from "@restatedev/restate-sdk";
 import { read, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
 import { publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadTraces } from "./stages.ts";
+import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const hourMs = 60 * 60 * 1000;
@@ -142,8 +143,8 @@ const spend = restate.service({
 });
 
 const time = restate.service({
-  name: "PlowCriticalPath",
-  options: { inactivityTimeout: 4 * 60 * 1000 },
+  name: criticalPathService,
+  options: { inactivityTimeout: criticalPathInactivityMinutes * 60_000 },
   handlers: {
     async roll(ctx: restate.Context, input: { cutoffMs: number }) {
       const cutoff = milliseconds(input?.cutoffMs);
@@ -157,7 +158,7 @@ const time = restate.service({
           readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint), {
             evidence: [...usage.evidence, ...actions.evidence], partial: usage.partial || actions.partial,
           });
-      }, retry);
+      }, { ...retry, maxRetryAttempts: 2, maxRetryDuration: 30_000 });
       return ctx.run("publish-critical-path-summary", () => publishThreadTraces(prepared, true), retry);
     },
   },

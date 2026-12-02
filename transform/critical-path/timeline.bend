@@ -188,6 +188,9 @@ def lane(eligible: Bool, +thread: String, +run: String, status: String, +lo: Nat
     case False{}: out
     case True{}: Lane{thread,run,status,lo,hi,blocks(clipped(run_path(membership,run),lo,hi,thread,run,credits,[]))} <> out
 
+def run_in_window(id: String, lo: Nat, hi: Nat) -> Bool:
+  Bool.and(String.starts_with(id,"run:"),Nat.is_lt(lo,hi))
+
 def runs(rows: List<&2,Link.Span>, +thread: String, +from: Nat, +cutoff: Nat, +membership: Members,
     +credits: List<&2,Credit>, out: List<&2,Lane>) -> List<&2,Lane>:
   match rows:
@@ -195,17 +198,32 @@ def runs(rows: List<&2,Link.Span>, +thread: String, +from: Nat, +cutoff: Nat, +m
     case Link.Span{+id,"",_,"t3_history",_,status,start,end,_,_,_,_,_,"model_call"} <> rest:
       +lo = Nat.max(start,from)
       +hi = Nat.min(end,cutoff)
-      +allowed = Bool.and(String.starts_with(id,"run:"),Nat.is_lt(lo,hi))
+      +allowed = run_in_window(id,lo,hi)
       runs(rest,thread,from,cutoff,membership,credits,lane(allowed,thread,id,status,lo,hi,membership,credits,out))
     case _ <> rest: runs(rest,thread,from,cutoff,membership,credits,out)
+
+def recent_run(rows: List<&2,Link.Span>, +from: Nat, +cutoff: Nat, found: Bool) -> Bool:
+  match rows found:
+    case _ True{}: True{}
+    case [] False{}: False{}
+    case Link.Span{id,"",_,"t3_history",_,_,start,end,_,_,_,_,_,"model_call"} <> rest False{}:
+      recent_run(rest,from,cutoff,run_in_window(id,Nat.max(start,from),Nat.min(end,cutoff)))
+    case _ <> rest False{}: recent_run(rest,from,cutoff,False{})
+
+def thread_lanes(recent: Bool, +spans: List<&2,Link.Span>, thread: String, from: Nat, cutoff: Nat,
+    credits: List<&2,Credit>, out: List<&2,Lane>) -> List<&2,Lane>:
+  match recent:
+    case True{}:
+      membership : Members = Members{spans,parent_index(spans,Map.new(&2,String)),Evidence.count(~Link.Span,spans,0n)}
+      runs(spans,thread,from,cutoff,membership,credits,out)
+    case False{}: out
 
 def lanes(rows: List<&2,Trace.PublishedThread>, +from: Nat, +cutoff: Nat, +credits: List<&2,Credit>,
     out: List<&2,Lane>) -> List<&2,Lane>:
   match rows:
     case []: List.reverse(&2,Lane,out)
     case Trace.PublishedThread{thread,+spans,_,_} <> rest:
-      membership : Members = Members{spans,parent_index(spans,Map.new(&2,String)),List.length(&2,Link.Span,spans)}
-      lanes(rest,from,cutoff,credits,runs(spans,thread,from,cutoff,membership,credits,out))
+      lanes(rest,from,cutoff,credits,thread_lanes(recent_run(spans,from,cutoff,False{}),spans,thread,from,cutoff,credits,out))
 
 type Binding is Data:
   Binding{thread: String, run: String, from: Nat, to: Nat}

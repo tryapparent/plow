@@ -19,7 +19,7 @@
       "id": "critical-path-summary",
       "name": "Seven-day critical-path totals and model-call trend",
       "entryPoint": "Send thread evidence batches to the compiled critical-path summary stream.",
-      "expectedResult": "The final trend point and activity categories share the same clipped window and observed duration. Human waits are excluded and incomplete source coverage is retained.",
+      "expectedResult": "The final trend point and activity categories share the same clipped window and observed duration. Indexing repeated source receipts retains revision and conflict handling. Human waits are excluded and incomplete source coverage is retained.",
       "verification": "transform/enablement/verification.json"
     },
     {

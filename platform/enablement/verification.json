@@ -69,12 +69,12 @@
     {
       "name": "Seven-day time summary on loopback",
       "command": "bash platform/enablement/verify.sh",
-      "evidence": "Publish a dated thread from outside the 48-hour drill-down window, replay the publication, and query Grafana for matching category totals and a final model-call point at the same seven-day cutoff."
+      "evidence": "Publish a dated thread from outside the 48-hour drill-down window, replay the publication, and query Grafana for matching category totals and a final model-call point at the same seven-day cutoff. Reapply registration to an existing service with a four-minute inactivity timeout and verify the thirteen-minute limit with the same deployment ID."
     },
     {
       "name": "Estimated spend on loopback",
       "command": "bash platform/enablement/verify.sh",
-      "evidence": "Read estimates and observed activity through Loki, the registered Restate worker, native Transform, Load, and Grafana. Verify the last cumulative amount at the published cutoff, replay receipt, late source evidence, an expired receipt and an unpriced model."
+      "evidence": "Read estimates and observed activity through Loki, the registered Restate worker, native Transform, Load, and Grafana. Verify the last cumulative amount and source references at the published cutoff, replay receipt, late source evidence, an expired receipt and an unpriced model."
     },
     {
       "name": "PR cycle time on loopback",
