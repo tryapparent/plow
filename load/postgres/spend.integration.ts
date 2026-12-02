@@ -29,6 +29,7 @@ const batch = {
   attributionRevision: "activity-fixture", partial: false, unresolvedReceipts: 0,
   summary: {
     totals, categories: [{ activity: "Implement", totals }],
+    anomalyCoverage: { status:"outliers", recentGroups:2, eligibleGroups:1, sourcePartial:false },
     providers: [{ provider: "openai", requestCount: 1 }],
     days: [{ dayMs: cutoff - 20000, pointMs: cutoff, daily: totals, cumulative: totals }],
     anomalies: [{ metric: "estimated_usd_nano", category: "Implement", activity: "File editing",
@@ -54,6 +55,12 @@ assert.equal(read(`
 assert.equal(read("SELECT activity_reference->>'lineSha256' FROM plow_read.spend_receipts"), "fixture-edit");
 assert.equal(read("SELECT provider || '|' || request_count || '|' || eligible_requests FROM plow_read.spend_by_provider"), "openai|1|1");
 assert.equal(read(`
+  SELECT concat_ws('|', coverage.status, coverage.recent_groups, coverage.eligible_groups, coverage.source_partial,
+                        spend.priced_requests, spend.unpriced_receipts, spend.unattributed_requests, spend.unattributed_usd_nano)
+  FROM plow_read.activity_anomaly_coverage coverage JOIN plow_read.spend_attribution_coverage spend USING (cutoff_ms)
+  WHERE coverage.kind='spend'
+`), "outliers|2|1|f|1|0|0|0");
+assert.equal(read(`
   SELECT concat_ws('|', a.activity, a.observed, a.baseline, a.sample_size, a.deviation_basis_points)
   FROM plow_read.spend_anomalies a JOIN plow_read.spend_receipts r USING (cutoff_ms, reference)
 `), "File editing|310000|200000|5|5500");
@@ -68,6 +75,7 @@ assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_anomalies"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_by_provider"), "0");
+assert.equal(read("SELECT status FROM plow_read.activity_anomaly_coverage WHERE kind='spend'"), "incomplete_collection");
 console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");
 
 const command = "publish-critical-path-summary";
@@ -75,6 +83,7 @@ const time = {
   version: 1, cutoffMs: cutoff, windowStartMs: cutoff - 604800000, partial: true, ciPartial: false,
   summary: {
     total: {durationMs: 326000, modelMs: 103250},
+    anomalyCoverage: {status:"incomplete_collection",recentGroups:2,eligibleGroups:0},
     categories: [
       {classification: "model_call", durationMs: 103250},
       {classification: "command_execution", durationMs: 222750},
@@ -91,6 +100,8 @@ const time = {
 };
 const timeReceipt = receipt(time, command);
 assert.deepEqual(receipt(time, command), timeReceipt);
+assert.equal(read("SELECT status || '|' || eligible_groups FROM plow_read.activity_anomaly_coverage WHERE kind='time'"),
+  "incomplete_collection|0");
 assert.equal(read(`
   SELECT d.duration_ms = (s.total->>'durationMs')::bigint
     AND d.model_ms = (s.total->>'modelMs')::bigint
