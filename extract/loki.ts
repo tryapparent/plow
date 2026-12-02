@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { bashSyntax, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
+export { readCiRetryAttempts } from "./readers/github/spend/read.ts";
+
 export type LokiEndpoint = { origin: string; tenant: string };
 export type Window = { startNs: string; endNs: string };
 export type Reference = { version: 1; labels: Record<string, string>; timestampNs: string; lineSha256: string };
