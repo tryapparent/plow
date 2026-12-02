@@ -51,6 +51,15 @@ Use the [Access gateway](access/README.md) for the protected deployment.
 
 ## Grafana MCP
 
+### Start with an existing Viewer connection
+
+1. Call `GET /api/search?type=dash-db` and find **Plow overview**. Use its UID from the result.
+2. Read `GET /api/dashboards/uid/<uid>`. The dashboard description points to **Delivery critical path**. Copy its saved target, including the datasource UID. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
+3. Call `POST /api/ds/query` with that target in `queries` and the requested `from` and `to` in epoch milliseconds, encoded as strings. Compare the effective window and the trace cutoff to the request before interpreting the totals.
+4. Follow a returned contributor to the [thread trace](#plow-overview) or open **Plow health** for publication and collector freshness.
+
+### Configure an isolated Viewer connection
+
 Use the optional `grafana-etl-mcp` Compose service in the same project as the ETL candidate. It uses the managed Grafana MCP bridge over stdio. The bridge can find dashboards, read provisioned dashboard definitions, and query the same frames as a Grafana Viewer.
 
 Create a dedicated Viewer service account in the candidate Grafana organization. Set `PLOW_MCP_TOKEN_FILE` to the absolute path of a short-lived token file. Keep the parent directory private and give the file mode 0444 so the bridge can read the bind mount under rootless Docker.
