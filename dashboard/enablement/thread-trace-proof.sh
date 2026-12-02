@@ -204,4 +204,6 @@ status=$(curl -sS --max-time 20 -H "Authorization: Bearer $token" -H 'Content-Ty
 [[ $status == 400 || $status == 404 ]]
 jq -e '.results.A.error | contains("No measured spans")' "$job/empty-result.json" > /dev/null
 
-printf 'Verified Codex clocks, T3 lifecycle, and linked CI in native Tempo. Classified command timings remain available to Runtime breakdown.\n'
+source "$trace_checks/run-spend.sh"
+
+printf 'Verified Codex, T3, and CI evidence in native Tempo.\n'

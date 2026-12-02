@@ -1,0 +1,84 @@
+[[ $(db "SELECT estimate.estimated_usd_nano IS NULL AND estimate.priced_requests = 0
+           FROM plow_read.thread_run_spend estimate
+          WHERE thread_key = 'fixture:thread-selected' AND run_key = 'run:fixture-run'") == t ]]
+
+jq -n --argjson start "$start" --argjson cutoff "$((cutoff+5000))" '
+  def record($event; $offset; $fields):
+    ($start+$offset) as $at |
+    {record:($fields+{eventId:$event, sessionId:"fixture-session", timestampMs:$at}),
+     reference:{version:1, labels:{plow_source:"codex_history"},
+                timestampNs:(($at|tostring)+"000000"), lineSha256:("a"*64)}};
+  def usage($event; $offset; $turn; $total; $model):
+    record($event; $offset; {kind:"token_count", turnId:$turn, provider:"openai", model:$model,
+      lastIncludesReasoning:true, cumulative:{total_tokens:$total},
+      last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
+            output_tokens:25,reasoning_output_tokens:18,total_tokens:150}});
+  def action($call; $offset; $turn):
+    record($call+"-start"; $offset; {kind:"function_call", callId:$call, turnId:$turn, toolName:"fixture_tool"});
+  {mode:"transform-spend-v1", windowStartMs:($cutoff-86400000), cutoffMs:$cutoff, partial:false,
+   evidence:[
+    usage("fixture-prior";11000;"prior";150;"gpt-6.2-sol"),
+    action("call-local";12000;"first"),
+    usage("fixture-usage-priced";31000;"first";300;"gpt-6.2-sol"),
+    usage("fixture-usage-priced";31000;"first";300;"gpt-6.2-sol"),
+    action("call-named";33000;"second"),
+    usage("fixture-usage-unpriced";34500;"second";450;"unsupported"),
+    action("call-ambiguous-a";37000;"third"),
+    usage("fixture-usage-disputed";45500;"third";600;"gpt-6.2-sol"),
+    action("call-digest";46000;"outside"),
+    usage("fixture-usage-excluded";75000;"outside";750;"gpt-6.2-sol")
+  ]}' > "$job/run-spend-input.json"
+compose exec -T plow-etl sh -ec 'exec "$PLOW_TRANSFORM_BINARY"' < "$job/run-spend-input.json" > "$job/run-spend-native.json"
+jq -e '
+  [.samples[] | select(.eventId == "fixture-usage-priced")] as $priced |
+  ($priced | length == 1) and $priced[0].estimatedUsdNano == 310000 and
+  $priced[0].sourceAction.invocationId == "call-local" and
+  any(.samples[]; .eventId == "fixture-usage-unpriced" and .sourceAction.invocationId == "call-named"
+                and .estimatedUsdNano == null)
+' "$job/run-spend-native.json" > /dev/null
+
+jq '
+  first(.samples[] | select(.eventId=="fixture-usage-priced")) as $priced |
+  first(.samples[] | select(.eventId=="fixture-usage-disputed")) as $disputed |
+  .samples += [$priced, ($priced | .sessionId="different-session"), ($disputed | .estimatedUsdNano = 1)]
+' "$job/run-spend-native.json" > "$job/run-spend-publication.json"
+for state in published replay; do
+  compose exec -T plow-etl sh -ec '
+    export PGPASSWORD=$(cat "$PLOW_ETL_WRITER_PASSWORD_FILE")
+    exec node load/postgres/publish.ts publish-spend
+  ' < "$job/run-spend-publication.json" > "$job/run-spend-$state.json"
+done
+diff -u "$job/run-spend-published.json" "$job/run-spend-replay.json"
+
+for selection in run:fixture-run run:missing '' ; do
+  case $selection in
+    run:fixture-run) state=selected ;;
+    run:missing) state=missing ;;
+    '') state=thread ;;
+  esac
+  scope=
+  if [[ -n $selection ]]; then scope="fixture:thread-selected|$selection"; fi
+  jq -e --arg from "$start" --arg to "$cutoff" --arg run "'$scope'" '
+    {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==4 or .id==5) | .id as $panel |
+       .targets[0] | .refId = ("A"+($panel|tostring)) |
+       .rawSql |= (gsub("\\$\\{thread:sqlstring\\}"; "\u0027fixture:thread-selected\u0027") |
+                   gsub("\\$\\{run:sqlstring\\}"; $run))]}
+  ' "$job/dashboard.json" > "$job/run-spend-$state-query.json"
+  api --json @"$job/run-spend-$state-query.json" "$origin/api/ds/query" > "$job/run-spend-$state-result.json"
+done
+jq -e --arg jsonSelected 'fixture-usage-priced,fixture-usage-unpriced,fixture-usage-disputed' '
+  .results.A4.frames[0].data.values as $spend |
+  $spend[1] as $summary |
+  .results.A5.frames[0].data.values as $receipts |
+  $summary[0] == "Partial · ambiguous ownership" and $summary[1] == "$0.000310000"
+  and $summary[2] == "1 priced · 1 unpriced · 1 ambiguous" and $summary[4] != $summary[5]
+  and $spend[0][8] == "Shared window (UTC)" and ($summary[8] | endswith($summary[5]))
+  and ($receipts[1] | join(",")) == $jsonSelected and $receipts[2] == ["$0.000310000","Unknown","Unknown"]
+  and $receipts[3] == ["Estimated","Unpriced","Ambiguous"] and ($receipts[6][0] | fromjson).invocationId == "call-local"
+  and $receipts[6][2] == null
+' "$job/run-spend-selected-result.json" > /dev/null
+jq -es '
+  map(.results | [.A4.frames[0].data.values[1][0], (.A5.frames[0].data.values[0] | length)]) ==
+  [["Run unavailable in the trace publication",0],["Open an exact run to see its spend.",0]]
+' "$job/run-spend-missing-result.json" "$job/run-spend-thread-result.json" > /dev/null
+printf 'Verified exact-run estimates, scoped deduplication, ambiguous and unpriced receipts, and both publication cutoffs as a Viewer.\n'
