@@ -53,6 +53,7 @@ assert.equal(read(`
   JOIN plow_read.spend_by_day d USING (cutoff_ms)
 `), "t");
 assert.equal(read("SELECT activity_reference->>'lineSha256' FROM plow_read.spend_receipts"), "fixture-edit");
+assert.equal(read("SELECT source_action IS NULL FROM plow_read.spend_receipts"), "t");
 assert.equal(read("SELECT provider || '|' || request_count || '|' || eligible_requests FROM plow_read.spend_by_provider"), "openai|1|1");
 assert.equal(read(`
   SELECT concat_ws('|', coverage.status, coverage.recent_groups, coverage.eligible_groups, coverage.source_partial,
@@ -67,9 +68,17 @@ assert.equal(read(`
 assert.match(publish({ ...batch, partial: true }).stderr, /23505/);
 assert.match(publish(batch, reader).stderr, /42501/);
 
-const later = receipt({ ...batch, windowStartMs: batch.windowStartMs + 1, cutoffMs: cutoff + 1,
+const witnessed = { ...batch, windowStartMs: batch.windowStartMs + 1, cutoffMs: cutoff + 1,
+  samples: batch.samples.map(sample => ({ ...sample,
+    sourceAction: { invocationId: "fixture-call", reference: sample.activityReference } })) };
+const witnessedReceipt = receipt(witnessed);
+assert.deepEqual(receipt(witnessed), witnessedReceipt);
+assert.equal(read(`SELECT source_action->>'invocationId' FROM plow_read.spend_receipts
+  WHERE source_action->'reference' = activity_reference`), "fixture-call");
+
+const later = receipt({ ...batch, windowStartMs: batch.windowStartMs + 2, cutoffMs: cutoff + 2,
   partial: true, summary: { totals: {}, categories: [], days: [] }, samples: [] });
-assert.equal(later.cutoffMs, cutoff + 1);
+assert.equal(later.cutoffMs, cutoff + 2);
 assert.deepEqual(receipt(batch), later);
 assert.equal(read("SELECT partial FROM plow_read.spend_latest"), "t");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");

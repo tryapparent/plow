@@ -10,6 +10,7 @@
       "userEntryPoint": "Run bash load/enablement/verify.sh from the checkout.",
       "expectedEvidence": [
         "The reader joins the latest spend totals, a daily cumulative point and an activity total at a shared cutoff.",
+        "Earlier spend receipts expose a null source action. A newer receipt with same-turn evidence exposes the invocation and matching locator, and replay preserves its publication receipt.",
         "The provider request count and denominator come from that same publication. An empty newer report has no provider slices.",
         "Replay preserves the original receipt, while a conflicting publication or a read-only writer attempt fails.",
         "An empty newer publication replaces the prior rows, and its partial flag is visible through the read interface.",
