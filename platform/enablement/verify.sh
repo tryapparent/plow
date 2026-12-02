@@ -11,10 +11,10 @@ export PLOW_ETL_LOKI_TENANT=plow-fixture
 compose() { docker compose -f platform/compose.yaml -p "$project" "$@"; }
 compose config -q
 bash platform/enablement/self-host/verify.sh "$@"
-bash platform/enablement/self-host/verify-github.sh "$@"
-bash platform/enablement/self-host/verify-t3.sh "$@"
+if [[ ${1:-} != --etl ]]; then
+  bash platform/enablement/verification/telemetry.sh "$@"
+fi
 if [[ ${1:-} == --push ]]; then exit 0; fi
-bash platform/enablement/legacy.sh
 
 for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" \
   "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/grafana-password"; do

@@ -125,6 +125,11 @@
       "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo and Mimir readback"]
     },
     {
+      "name": "Independent Platform jobs in hosted CI",
+      "command": "bash platform/enablement/verify.sh --etl, bash platform/enablement/verification/telemetry.sh, and bash platform/enablement/grafana.sh",
+      "checks": ["A Platform change admits all three jobs after the shared repository gate", "the Platform job runs the standalone and loopback ETL proofs", "the telemetry job runs both standalone collector profiles and the legacy telemetry stack proof", "Grafana integration exercises Viewer access and trace readback", "the run succeeds only if all three jobs pass"]
+    },
+    {
       "name": "Loopback ETL candidate",
       "command": "bash platform/enablement/verify.sh",
       "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate ranking and overview publication", "Grafana datasource query", "read-only provider share, CI minutes by collected job name, and active thread with complete coverage despite a saturated batch of unrelated T3 records", "independent scheduled ranking, overview and thread trace cutoffs", "Restate container replacement preserves all three registered deployments"]
