@@ -61,6 +61,7 @@ assert.equal(read("SELECT available FROM plow_read.spend_ci_investigation_covera
 assert.equal(read(`SELECT NOT available AND exact_action_requests IS NULL AND plow_matched_requests IS NULL
   AND NOT has_table_privilege('plow_dashboard', 'plow_read.spend_investigation_coverage', 'UPDATE')
   FROM plow_read.spend_investigation_coverage`), "t");
+assert.equal(read("SELECT available FROM plow_read.spend_opportunities"), "f");
 assert.equal(read("SELECT provider || '|' || request_count || '|' || eligible_requests FROM plow_read.spend_by_provider"), "openai|1|1");
 assert.equal(read(`
   SELECT concat_ws('|', coverage.status, coverage.recent_groups, coverage.eligible_groups, coverage.source_partial,
@@ -88,6 +89,10 @@ const witnessed = { ...batch, windowStartMs: cutoff + 1 - 86400000, cutoffMs: cu
       exactActionRequests:4, knownRunTargetRequests:3, matchedRequests:1, pricedRequests:1, estimatedUsdNano:310000,
       workflows: [{ repository:"tryapparent/plow", workflowId:"10", matchedRequests:1, pricedRequests:1, estimatedUsdNano:310000 }],
     },
+    spendOpportunities: { revision:"ci-recovery-opportunities-v1", unverifiedRuns:1, ambiguousRequests:0, candidates:[
+      { repository:"tryapparent/plow", workflowId:"10", recoveredRuns:2, associatedUsdNano:310000 },
+      { repository:"fixture/unpriced", workflowId:"30", recoveredRuns:3, associatedUsdNano:null },
+    ] },
     ciInvestigationEvidence: [{
       repository: "tryapparent/plow", workflowId: "10", runId: "20", headSha: "a".repeat(40),
       actionTimestampMs: cutoff - 15000, failedAtMs: cutoff - 20000, recoveredAtMs: cutoff - 10000,
@@ -129,6 +134,13 @@ assert.equal(read(`SELECT concat_ws('|', coverage.available, coverage.window_sta
   FROM plow_read.spend_investigation_coverage coverage JOIN plow_read.spend_latest spend USING (cutoff_ms)`),
   "t|t|activity-fixture|4|3|1|1|1|1|310000");
 
+assert.equal(read(`SELECT concat_ws('|', position, workflow_id, associated_usd_nano IS NULL, unverified_runs)
+  FROM plow_read.spend_opportunities ORDER BY position`), "1|10|f|1\n2|30|t|1");
+assert.equal(read(`SELECT concat_ws('|', session_id, event_id, failed_attempt, recovered_attempt,
+    attribution_revision, pricing_revision, ranking_revision, estimate_unknown, unverified_runs)
+  FROM plow_read.spend_opportunity_receipts`),
+  "session-fixture|usage-fixture|1|2|activity-fixture|price-fixture|ci-recovery-opportunities-v1|f|1");
+
 const later = receipt({ ...batch, windowStartMs: batch.windowStartMs + 2, cutoffMs: cutoff + 2,
   partial: true, summary: { totals: {}, categories: [], days: [] }, samples: [] });
 assert.equal(later.cutoffMs, cutoff + 2);
@@ -138,6 +150,7 @@ assert.equal(read("SELECT count(*) FROM plow_read.spend_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_recovery_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_investigation_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_anomalies"), "0");
+assert.equal(read("SELECT count(*) FROM plow_read.spend_opportunity_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_by_provider"), "0");
 assert.equal(read("SELECT status FROM plow_read.activity_anomaly_coverage WHERE kind='spend'"), "incomplete_collection");
 console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");
