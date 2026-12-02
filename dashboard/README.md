@@ -56,9 +56,18 @@ trace publication’s unlinked Codex count.
 
 Thread cards and bands carry the exact thread and run keys. The waterfall
 reads the original intervals for that run, including retained source clocks.
-For ranked anomalies, the evidence link opens the observed Loki stream at
-the retained source clock. The evidence digest identifies the record when
-more than one receipt shares that clock.
+In **Wait & runtime anomalies**, choose **View receipt** on a ranked row
+with a source locator. Grafana checks the saved Loki query with Viewer
+access and compares the SHA-256 digest of receipts at the retained source
+clock. The drill-down shows the source, nanosecond UTC clock, digest and
+match result. **Copy Viewer query** copies the exact request body for
+`POST /api/ds/query` through the authenticated Grafana API or Grafana MCP.
+If the check fails, use **Try again**. Rows without a source locator have
+no receipt action.
+
+The receipt route carries the saved query and digest so a newer
+publication cannot change the selected receipt. Grafana's Business Text
+panel uses the browser's Viewer session, Web Crypto and clipboard APIs.
 
 Run the [Time and Tokens verification recipe](enablement/verification.json)
 to compare the prepared shares, delivery and provider data, and the keyed

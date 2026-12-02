@@ -74,7 +74,7 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spen
       and [.["Recent groups"], .["Eligible groups"]] == $timeAnomalyCounts
       and .["Eligible groups"] == 0
       and [.["Source partial"], .["CI source partial"]] == $weekly
-      and .["Evidence digest"] == null and .["Evidence query"] == null)),
+      and .["Evidence digest"] == null and .["Evidence query"] == null and has("Receipt") and .Receipt == null)),
     implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == (1/3))),
     implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
     attributedCostShare: (rows("A32") as $cost |
