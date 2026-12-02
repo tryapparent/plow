@@ -33,35 +33,10 @@
         },
         "query": "",
         "options": []
-      },
-      {
-        "type": "query",
-        "name": "invocation",
-        "label": "Invocation",
-        "hide": 0,
-        "datasource": {
-          "type": "postgres",
-          "uid": "plow-runtime-postgres"
-        },
-        "query": "SELECT i.invocation_id || ' · ' || i.session_id || ' · ' || i.source AS \"__text\",\n       encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') AS \"__value\"\nFROM plow_read.invocations i\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\nORDER BY i.duration_ms DESC NULLS LAST, i.source, i.session_id, i.invocation_id\nLIMIT 1000",
-        "definition": "SELECT i.invocation_id || ' · ' || i.session_id || ' · ' || i.source AS \"__text\",\n       encode(convert_to(json_build_array(i.source, i.session_id, i.invocation_id)::text, 'UTF8'), 'hex') AS \"__value\"\nFROM plow_read.invocations i\nWHERE i.snapshot_id = (CASE WHEN pg_input_is_valid(split_part(${selection:sqlstring}, ':', 1), 'bigint') THEN split_part(${selection:sqlstring}, ':', 1) END)::bigint\n  AND i.category = substring(${selection:sqlstring}, '^[0-9]+:(.*)$')\nORDER BY i.duration_ms DESC NULLS LAST, i.source, i.session_id, i.invocation_id\nLIMIT 1000",
-        "refresh": 2,
-        "current": {
-          "text": "",
-          "value": ""
-        },
-        "options": []
       }
     ]
   },
   "links": [
-    {
-      "type": "link",
-      "title": "Open source",
-      "url": "d/plow-runtime-source/runtime-source?var-selection=${selection:percentencode}&var-invocation=${invocation:percentencode}",
-      "keepTime": false,
-      "includeVars": false
-    },
     {
       "type": "link",
       "title": "Runtime ranking",
@@ -75,14 +50,14 @@
       "id": 10,
       "type": "marcusolsson-dynamictext-panel",
       "datasource": {
-        "type": "grafana",
-        "uid": "grafana"
+        "type": "datasource",
+        "uid": "-- Dashboard --"
       },
       "targets": [
         {
           "refId": "A",
-          "queryType": "snapshot",
-          "snapshot": []
+          "panelId": 1,
+          "withTransforms": false
         }
       ],
       "gridPos": {
@@ -92,8 +67,11 @@
         "h": 3
       },
       "options": {
-        "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Runtime invocations</h1></div>",
-        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }"
+        "defaultContent": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Runtime invocations</h1><div class=\"plow-invocation-recovery\" role=\"status\" hidden><strong>No invocations for this selection</strong><p>Open Runtime ranking and choose a ranked category.</p></div></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-invocation-recovery { flex: 1 1 24rem; max-width: 32rem; min-width: 0; margin-inline-start: auto; line-height: 1.3; }\n.plow-invocation-recovery strong { display: block; font-size: 15px; }\n.plow-invocation-recovery p { margin: 4px 0 0; font-size: 13px; }",
+        "afterRender": "const status = context.element.querySelector('.plow-invocation-recovery');\nif (status) {\n  const { state, series, error, errors } = context.panelData;\n  status.hidden = !['Done', 'NoData'].includes(state) || Boolean(error || errors?.length) ||\n    series.some(frame => frame.length > 0);\n}\nconst gridLayout = context.element.closest('.react-grid-layout');\nif (!gridLayout) return;\nconst openCellLink = event => {\n  if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || !event.target.matches('[role=gridcell]')) return;\n  const link = event.target.querySelector('a[href^=\"d/plow-runtime-source/\"]');\n  if (!link) return;\n  event.preventDefault();\n  link.click();\n};\ngridLayout.addEventListener('keydown', openCellLink);\nreturn () => gridLayout.removeEventListener('keydown', openCellLink);",
+        "content": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Runtime invocations</h1></div>",
+        "renderMode": "allRows"
       },
       "transparent": true
     },
@@ -101,7 +79,7 @@
       "id": 1,
       "type": "table",
       "title": "Invocations by measured runtime",
-      "description": "Up to 1,000 invocations from the selected snapshot, longest measured runtime first. Select an invocation or use Open source.",
+      "description": "Up to 1,000 invocations from the selected snapshot, longest measured runtime first. Select an invocation to view its source evidence.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -127,7 +105,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "noValue": "Unknown",
+          "noValue": "No data",
           "custom": {
             "minWidth": 90
           }
@@ -195,6 +173,18 @@
               {
                 "id": "custom.hidden",
                 "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*/"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "Unknown"
               }
             ]
           }

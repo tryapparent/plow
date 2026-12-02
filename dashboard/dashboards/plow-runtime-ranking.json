@@ -21,37 +21,6 @@
     "from": "now-24h",
     "to": "now"
   },
-  "templating": {
-    "list": [
-      {
-        "type": "query",
-        "name": "selection",
-        "label": "Category",
-        "hide": 0,
-        "datasource": {
-          "type": "postgres",
-          "uid": "plow-runtime-postgres"
-        },
-        "query": "SELECT r.category AS \"__text\", s.snapshot_id::text || ':' || r.category AS \"__value\"\nFROM plow_read.latest_snapshot s JOIN plow_read.rankings r USING (snapshot_id)\nWHERE r.rank <= 3 ORDER BY r.rank",
-        "definition": "SELECT r.category AS \"__text\", s.snapshot_id::text || ':' || r.category AS \"__value\"\nFROM plow_read.latest_snapshot s JOIN plow_read.rankings r USING (snapshot_id)\nWHERE r.rank <= 3 ORDER BY r.rank",
-        "refresh": 2,
-        "current": {
-          "text": "",
-          "value": ""
-        },
-        "options": []
-      }
-    ]
-  },
-  "links": [
-    {
-      "type": "link",
-      "title": "Open invocations",
-      "url": "d/plow-runtime-invocations/runtime-invocations?var-selection=${selection:percentencode}",
-      "keepTime": false,
-      "includeVars": false
-    }
-  ],
   "panels": [
     {
       "id": 10,
@@ -78,7 +47,7 @@
         "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading { display: flex; align-items: center; flex: 1; gap: 20px; padding: 12px 28px; min-width: 0; color: #FFF4DF; background-color: #1A130D; border: 1px solid #6A934F; border-radius: 3px; }\n.plow-wordmark { width: clamp(92px, 9vw, 128px); height: auto; flex: 0 0 auto; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(24px, 2.5vw, 40px) / 1.15 'Plow Young Serif', Georgia, serif; }\n.plow-ranking-diagnostic { flex: 1 1 24rem; max-width: 32rem; min-width: 0; margin-inline-start: auto; line-height: 1.3; }\n.plow-ranking-diagnostic strong { display: block; font-size: 15px; }\n.plow-ranking-diagnostic p { margin: 4px 0 0; font-size: 13px; }",
         "renderMode": "data",
         "content": "<div class=\"plow-heading\"><img class=\"plow-wordmark\" src=\"public/build/plow-cream.png\" alt=\"Plow\"><h1>Runtime ranking</h1><div class=\"plow-ranking-diagnostic\" role=\"status\" hidden><strong></strong><p></p></div></div>",
-        "afterRender": "const status = context.element.querySelector('.plow-ranking-diagnostic');\nif (!status) return;\nconst frame = context.panelData.series.find(series => series.fields.some(field => field.name === 'Ranking state'));\nconst value = name => frame?.fields.find(field => field.name === name)?.values[0];\nconst reason = value('Ranking state');\nconst diagnostic = value('Next diagnostic');\nstatus.hidden = !reason || !diagnostic;\nstatus.querySelector('strong').textContent = reason ?? '';\nstatus.querySelector('p').textContent = diagnostic ?? '';"
+        "afterRender": "const status = context.element.querySelector('.plow-ranking-diagnostic');\nif (!status) return;\nconst frame = context.panelData.series.find(series => series.fields.some(field => field.name === 'Ranking state'));\nconst value = name => frame?.fields.find(field => field.name === name)?.values[0];\nconst reason = value('Ranking state');\nconst diagnostic = value('Next diagnostic');\nstatus.hidden = !reason || !diagnostic;\nstatus.querySelector('strong').textContent = reason ?? '';\nstatus.querySelector('p').textContent = diagnostic ?? '';\nconst gridLayout = context.element.closest('.react-grid-layout');\nif (!gridLayout) return;\nconst openCellLink = event => {\n  if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || !event.target.matches('[role=gridcell]')) return;\n  const link = event.target.querySelector('a[href^=\"d/plow-runtime-invocations/\"]');\n  if (!link) return;\n  event.preventDefault();\n  link.click();\n};\ngridLayout.addEventListener('keydown', openCellLink);\nreturn () => gridLayout.removeEventListener('keydown', openCellLink);"
       },
       "transparent": true
     },
@@ -86,7 +55,7 @@
       "id": 1,
       "type": "table",
       "title": "Top 3 by measured runtime",
-      "description": "Select a category or use Open invocations. Affected threads are distinct threads with measured executions in the category. The denominator is all active threads in the published window.",
+      "description": "Select a ranked category to view its invocations. Affected threads are distinct threads with measured executions in the category. The denominator is all active threads in the published window.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
