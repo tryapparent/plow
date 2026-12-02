@@ -41,12 +41,19 @@ def activity_status(activity: A.Activity) -> V.Json:
     case A.TurnMismatch{}: J.str("turn_mismatch")
     case A.AmbiguousTurn{}: J.str("ambiguous_turn")
 
+def action_evidence(invocation: Maybe<&2,String>, locator: Maybe<&2,E.Reference>,
+    tail: List<&1,String & V.Json>) -> List<&1,String & V.Json>:
+  match invocation locator:
+    case Some{id} Some{ref}: ("sourceAction",J.obj([("invocationId",J.str(id)),("reference",Evidence.reference(ref))])) <> tail
+    case _ _: tail
+
 def sample(value: S.Sample) -> V.Json:
   match value:
-    case S.Sample{session,at,event,ref,result,+activity,action_ref,_}:
+    case S.Sample{session,at,event,ref,result,+activity,+action_ref,_,single}:
       J.obj(("sessionId",J.str(session)) <> ("timestampMs",O.number(at)) <> ("eventId",J.str(event)) <>
         ("reference",Evidence.reference(ref)) <> ("activity",category(activity)) <>
-        ("activityStatus",activity_status(activity)) <> ("activityReference",activity_reference(activity,action_ref)) <> decision(result))
+        ("activityStatus",activity_status(activity)) <> ("activityReference",activity_reference(activity,action_ref)) <>
+        action_evidence(single,action_ref,decision(result)))
 
 def totals(value: B.Totals) -> V.Json:
   match value:

@@ -98,7 +98,7 @@ assert.equal(run([...rows, write]).samples[0].activityStatus, "unclassified_acti
 assert.equal(run([...rows, edit, poll]).samples[0].activityStatus, "mixed_actions");
 const previousTurnEdit = { ...wrappedEdit, record:{ ...wrappedEdit.record, turnId:"earlier-turn" } };
 const currentTurnUsage = { ...live, record:{ ...live.record, turnId:"current-turn" } };
-const nextTurnInspect = { ...inspect, record:{ ...inspect.record, turnId:"current-turn" } };
+const nextTurnInspect = { ...inspect, record:{ ...inspect.record, turnId:"current-turn", callId:"inspect-call" } };
 const wrongTurn = run([prior,previousTurnEdit,currentTurnUsage]).samples[0];
 assert.equal(wrongTurn.activityStatus,"turn_mismatch");
 assert.equal(wrongTurn.activityReference,null);
@@ -107,6 +107,17 @@ assert.equal(run([prior,previousTurnEdit,nextTurnInspect,live]).samples[0].activ
 const sameTurn = run([prior,previousTurnEdit,nextTurnInspect,currentTurnUsage]).samples[0];
 assert.equal(sameTurn.activity,"Investigate");
 assert.equal(sameTurn.activityReference.lineSha256,inspect.reference.lineSha256);
+assert.equal(sameTurn.sourceAction,undefined);
+const singleSource = run([prior,nextTurnInspect,currentTurnUsage]).samples[0].sourceAction;
+assert.equal(singleSource.invocationId,"inspect-call");
+assert.equal(singleSource.reference.lineSha256,inspect.reference.lineSha256);
+assert.equal(run([prior,nextTurnInspect,live]).samples[0].sourceAction,undefined);
+const anotherInspect = { ...action("b5", 8, "functions.exec", "exec_command: git log"),
+  record: { ...nextTurnInspect.record, eventId:"b5", callId:"second-inspection", timestampMs:base+8 } };
+const multipleSameCategory = run([prior,nextTurnInspect,anotherInspect,currentTurnUsage]).samples[0];
+assert.equal(multipleSameCategory.activityReference.lineSha256,inspect.reference.lineSha256);
+assert.equal(multipleSameCategory.sourceAction,undefined);
+assert.equal(multipleSameCategory.estimatedUsdNano,310000);
 const clockOnlyEdit = action("a3", 4, "");
 clockOnlyEdit.record.eventId = edit.record.eventId;
 assert.deepEqual(run([...rows,clockOnlyEdit,edit]),attributed);

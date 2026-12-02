@@ -18,7 +18,7 @@ type Index is Data:
 
 type Sample is Data:
   Sample{session: String, at: Nat, event: String, ref: E.Reference, decision: R.Decision,
-    activity: A.Activity, actionRef: Maybe<&2,E.Reference>, usage: Usage}
+    activity: A.Activity, actionRef: Maybe<&2,E.Reference>, usage: Usage, singleAction: Maybe<&2,String>}
 
 type Usage is Data:
   Usage{provider: String, tokens: Nat}
@@ -32,7 +32,8 @@ def usage(+record: W.Value) -> Usage:
   reported(W.prefer(W.field(record,"provider"),"Unknown"),W.clock(W.at(record,"last"),"total_tokens"))
 
 type Actions is Data:
-  Actions{turn: String, multipleTurns: Bool, activity: A.Activity, reference: Maybe<&2,E.Reference>}
+  Actions{turn: String, multipleTurns: Bool, activity: A.Activity, reference: Maybe<&2,E.Reference>,
+    singleAction: Maybe<&2,String>}
 
 type Session is Data:
   Session{owner: String, previous: R.Prior, actions: Actions}
@@ -166,26 +167,35 @@ def next_sample(+sample: Sample, +inside: Bool, +samples: List<&2,Sample>) -> Li
   Bool.pick(List<&2,Sample>,inside,sample <> samples,samples)
 
 def no_actions() -> Actions:
-  Actions{"",False{},A.NoAction{},None{}}
+  Actions{"",False{},A.NoAction{},None{},None{}}
 
 def different_turn(+prior: String, +next: String) -> Bool:
   Bool.and(Bool.and(W.named(prior),W.named(next)),Bool.not(String.eq(prior,next)))
 
+def first_action(first: Maybe<&2,E.Reference>, current: Maybe<&2,String>) -> Maybe<&2,String>:
+  match first:
+    case None{}: current
+    case Some{_}: None{}
+
 def add_action(present: Actions, +record: W.Value, +ref: E.Reference) -> Actions:
   match present:
-    case Actions{+prior,multiple,activity,first}:
+    case Actions{+prior,multiple,activity,+first,_}:
       +turn = W.field(record,"turnId")
+      +call = W.field(record,"callId")
       +change = different_turn(prior,turn)
       +observed = observed_action(record)
-      Bool.pick(Actions,change,Actions{turn,True{},observed,Some{ref}},
-        Actions{W.prefer(turn,prior),multiple,A.merge(activity,observed),keep_reference(first,ref)})
+      +single = Bool.pick(Maybe<&2,String>,Bool.and(W.named(turn),W.named(call)),Some{call},None{})
+      Bool.pick(Actions,change,Actions{turn,True{},observed,Some{ref},single},
+        Actions{W.prefer(turn,prior),multiple,A.merge(activity,observed),keep_reference(first,ref),
+          first_action(first,single)})
 
 def scoped_actions(+turn: String, existing: Actions) -> Actions:
   match existing:
-    case Actions{+scope,+multiple,activity,ref}:
-      Bool.pick(Actions,different_turn(scope,turn),Actions{"",False{},A.TurnMismatch{},None{}},
-        Bool.pick(Actions,Bool.and(multiple,Bool.not(W.named(turn))),Actions{"",False{},A.AmbiguousTurn{},None{}},
-          Actions{scope,multiple,activity,ref}))
+    case Actions{+scope,+multiple,activity,ref,single}:
+      Bool.pick(Actions,different_turn(scope,turn),Actions{"",False{},A.TurnMismatch{},None{},None{}},
+        Bool.pick(Actions,Bool.and(multiple,Bool.not(W.named(turn))),Actions{"",False{},A.AmbiguousTurn{},None{},None{}},
+          Actions{scope,multiple,activity,ref,
+            Bool.pick(Maybe<&2,String>,Bool.and(W.named(turn),Bool.not(multiple)),single,None{})}))
 
 def session_for(+owner: String, state: Session) -> Session:
   match state:
@@ -199,7 +209,7 @@ type Prepared is Data:
 def priced_sample(owner: String, at: Nat, event: String, ref: E.Reference, decision: R.Decision,
     usage: Usage, actions: Actions) -> Sample:
   match actions:
-    case Actions{_,_,activity,action_ref}: Sample{owner,at,event,ref,decision,activity,action_ref,usage}
+    case Actions{_,_,activity,action_ref,single}: Sample{owner,at,event,ref,decision,activity,action_ref,usage,single}
 
 def reconcile_usage(+decision: R.Decision, +owner: String, at: Nat, event: String, ref: E.Reference,
     +record: W.Value, +prior: R.Prior, actions: Actions, inside: Bool,
@@ -207,14 +217,14 @@ def reconcile_usage(+decision: R.Decision, +owner: String, at: Nat, event: Strin
   match decision:
     case R.Repeated{}:
       Prepared{Session{owner,prior,actions},
-        next_sample(Sample{owner,at,event,ref,R.Repeated{},A.NoAction{},None{},usage(record)},inside,samples)}
+        next_sample(Sample{owner,at,event,ref,R.Repeated{},A.NoAction{},None{},usage(record),None{}},inside,samples)}
     case R.Count{estimated,False{}}:
       Prepared{Session{owner,next_prior(record,prior),no_actions()},
         next_sample(priced_sample(owner,at,event,ref,R.Count{estimated,False{}},usage(record),
           scoped_actions(W.field(record,"turnId"),actions)),inside,samples)}
     case decision:
       Prepared{Session{owner,next_prior(record,prior),no_actions()},
-        next_sample(Sample{owner,at,event,ref,decision,A.NoAction{},None{},usage(record)},inside,samples)}
+        next_sample(Sample{owner,at,event,ref,decision,A.NoAction{},None{},usage(record),None{}},inside,samples)}
 
 def accumulate(kind: String, state: Session, at: Nat, event: String, +ref: E.Reference, +record: W.Value,
     inside: Bool, samples: List<&2,Sample>) -> Prepared:

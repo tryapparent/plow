@@ -280,6 +280,6 @@ def match_credit(found: Map<&2,List<&2,Binding>> & List<&2,Binding>, +at: Nat, a
 def credits(samples: List<&2,Spend.Sample>, state: Map<&2,List<&2,Binding>> & List<&2,Credit>) -> List<&2,Credit>:
   match samples state:
     case [] Tuple{_,out}: out
-    case Spend.Sample{session,at,_,_,Usage.Count{_,False{}},Attribute.Observed{activity,_},Some{_},_} <> rest Tuple{table,out}:
+    case Spend.Sample{session,at,_,_,Usage.Count{_,False{}},Attribute.Observed{activity,_},Some{_},_,_} <> rest Tuple{table,out}:
       credits(rest,match_credit(Map.get(List<&2,Binding>,[],table,session),at,activity,out))
     case _ <> rest state: credits(rest,state)
