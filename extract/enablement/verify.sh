@@ -43,6 +43,10 @@ rollout.push(
   recent("turn_context", { turn_id: "fixture-retained-turn" }),
   recentCall("fixture-replayed-call"),
   recent("response_item", { type: "function_call_output", call_id: "fixture-replayed-call", output: "synthetic" }),
+  recent("response_item", { type: "function_call", name: "wait", call_id: "fixture-replayed-wait",
+    arguments: JSON.stringify({ cell_id: "g1:7", yield_time_ms: 1000 }) }),
+  recent("response_item", { type: "function_call_output", call_id: "fixture-replayed-wait",
+    output: "Script running with cell ID g1:7\nWall time 1.0 seconds\nOutput:\nPRIVATE_FIXTURE" }),
   recent("session_meta", { id: "fixture-replay-no-turn" }),
   recentCall("fixture-no-turn-call"),
   pushResult,
@@ -104,8 +108,8 @@ projection_receipt() {
     import { readFileSync } from "node:fs";
     const state = JSON.parse(readFileSync("/state/codex-fixture-packaged-backfill.json", "utf8"));
     const mark = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"))[1];
-    if (!mark.done || !mark.projectionRevision || state.count !== 2)
-      throw Error("Expected the retained patch and the recent action with an observed turn");
+    if (!mark.done || !mark.projectionRevision || state.count !== 4)
+      throw Error("Expected the retained patch, recent action and replayed wait pair");
     const olderScanned = Object.keys(state.paths).filter(path => path.includes("/rollout-pending-")).length;
     if (olderScanned < 7) throw Error("Expected ordinary archive work to continue alongside the replay");
     console.log(JSON.stringify({ revision: mark.projectionRevision, records: state.count }));
@@ -136,6 +140,20 @@ assert.equal(record.model, "gpt-5.2");
 assert.equal(record.last.cached_input_tokens, 100);
 assert.equal(record.cumulative.total_tokens, 425);
 assert.doesNotMatch(JSON.stringify(record), /PRIVATE_FIXTURE/);
+const { readThreadTraceHours } = await import("./extract/loki.ts");
+const now = BigInt(Date.now()) * 1_000_000n;
+const recent = {startNs:String(now-7_200_000_000_000n),endNs:String(now)};
+const waits = [];
+for await (const hour of readThreadTraceHours(recent,endpoint)) {
+  waits.push(...hour.evidence.map(({record})=>record).filter(row=>row.callId==="fixture-replayed-wait"));
+}
+for (const [kind, field] of [["function_call","waitRequest"],["function_call_output","waitResult"]]) {
+  const values = waits.filter(row=>row.kind===kind);
+  assert.ok(values.length);
+  assert.equal(new Set(values.map(row=>row.eventId)).size,1);
+  assert.ok(values.every(row=>row[field]==="cell|g1:7"));
+}
+assert.doesNotMatch(JSON.stringify(waits), /PRIVATE_FIXTURE/);
 const actions = await readCodexActions({startNs:String(timestamp-1_000_000_000n),endNs:String(timestamp)}, endpoint);
 assert.equal(actions.partial, false);
 const action = actions.evidence.find(row => row.record.callId === "fixture-usage-call");

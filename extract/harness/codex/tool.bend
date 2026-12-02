@@ -8,7 +8,7 @@ type ShellDetails is Data:
   ShellDetails{words: List<&2,String>, exact: String, input: String}
 
 type ToolDetails is Data:
-  ToolDetails{name: String, nested: String, shell: List<&2,ShellDetails>, stdin: String, commandMatch: String}
+  ToolDetails{name: String, nested: String, shell: List<&2,ShellDetails>, stdin: String, commandMatch: String, waitRequest: String, waitResult: String, waitPhase: String}
 
 def namespace(parts: List<&2,String>) -> Bool:
   match parts:
@@ -216,8 +216,10 @@ def optional_tool_field(key: String, +value: String, tail: List<&1,Bytes.Bytes &
 
 def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match kind details:
-    case "function_call" ToolDetails{raw,nested,details,stdin,commandMatch}:
+    case "function_call" ToolDetails{raw,nested,details,stdin,commandMatch,request,_,_}:
       +name = tool_name(raw)
       optional_tool_field("toolName",name,optional_tool_field("toolInput",tool_input(name,nested,details,stdin),
-        optional_tool_field("commandMatch",commandMatch,tail)))
+        optional_tool_field("commandMatch",commandMatch,optional_tool_field("waitRequest",request,tail))))
+    case "function_call_output" ToolDetails{_,_,_,_,_,_,result,phase}:
+      optional_tool_field("waitResult",result,optional_tool_field("waitPhase",phase,tail))
     case _ _: tail

@@ -69,7 +69,9 @@ function argumentsOf(node: Node): Fields | undefined {
     const key = item.childForFieldName("key");
     const name = key?.type === "property_identifier" ? key.text : literal(key);
     if (!name || Object.hasOwn(values, name)) return undefined;
-    values[name] = literal(item.childForFieldName("value"));
+    const value = item.childForFieldName("value");
+    values[name] = name === "session_id" && value?.type === "number" && /^\d{1,15}$/.test(value.text)
+      ? Number(value.text) : literal(value);
   }
   return values;
 }
