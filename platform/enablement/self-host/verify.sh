@@ -7,7 +7,6 @@ mkdir "$job/sessions"
 compose() {
   env -i HOME="$HOME" PATH="$PATH" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" \
     XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" DOCKER_HOST="${DOCKER_HOST:-}" DOCKER_CONTEXT="${DOCKER_CONTEXT:-}" \
-    COMPOSE_BAKE=true \
     PLOW_GRAFANA_PORT=0 PLOW_CODEX_SESSIONS="$job/sessions" \
     docker compose --env-file /dev/null -p "$project" "$@"
 }
@@ -28,7 +27,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-compose build plow-etl grafana
+compose build plow-etl
+compose build grafana
 compose up -d --no-build --wait --wait-timeout 180
 grafana=$(compose port grafana 3000)
 [[ $grafana == 127.0.0.1:* ]]

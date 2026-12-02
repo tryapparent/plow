@@ -33,7 +33,7 @@ Recurring ticks use five-minute cutoffs. The Grafana candidate treats a cutoff o
 
 Run `bash platform/enablement/verify.sh` from a checkout containing the stage entry points. Docker Compose, Node, curl, jq, and OpenSSL are required. The script creates an isolated project, provisions ephemeral local credentials, and exercises source acknowledgement, reconciliation, publication retry and replay, and the provisioned Grafana query. It removes the candidate containers and volumes on exit and reports the private evidence directory.
 
-On GitHub Actions, the Platform job runs `verify.sh --etl` so standalone startup and the loopback ETL proof can reuse the same local image layers. The telemetry job runs the standalone GitHub and T3 collector proofs and the legacy loopback proof while the ETL and Grafana jobs run. The standalone and Grafana integration proofs build their worker and Grafana images together through Compose and Buildx.
+On GitHub Actions, the Platform job runs `verify.sh --etl` so standalone startup and the loopback ETL proof can reuse the same local image layers. The telemetry job runs the standalone GitHub and T3 collector proofs and the legacy loopback proof while the ETL and Grafana jobs run.
 
 The worker image builds the native Transform executable and the thread-trace JavaScript module in independent BuildKit stages. Both stages consume the same compiler and source inputs. On a cold build, the build log should show both compile commands starting before either finishes. The later worker build in the same verification run should reuse both compile results.
 

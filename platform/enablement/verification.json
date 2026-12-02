@@ -121,7 +121,7 @@
     {
       "name": "Independent Platform jobs in hosted CI",
       "command": "bash platform/enablement/verify.sh --etl, bash platform/enablement/verification/telemetry.sh, and bash platform/enablement/grafana.sh",
-      "checks": ["A Platform change admits all three jobs after the shared repository gate", "the Platform job runs the standalone and loopback ETL proofs", "the telemetry job runs both standalone collector profiles and the legacy telemetry stack proof", "Grafana integration builds the worker and Grafana image together before exercising Viewer access and trace readback", "the run succeeds only if all three jobs pass"]
+      "checks": ["A Platform change admits all three jobs after the shared repository gate", "the Platform job runs the standalone and loopback ETL proofs", "the telemetry job runs both standalone collector profiles and the legacy telemetry stack proof", "Grafana integration exercises Viewer access and trace readback", "the run succeeds only if all three jobs pass"]
     },
     {
       "name": "Loopback ETL candidate",
