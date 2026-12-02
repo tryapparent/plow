@@ -65,3 +65,11 @@ Run `bash platform/enablement/self-host/verify.sh` to check a fresh isolated Com
 Run `bash platform/enablement/self-host/verify-github.sh` to check GitHub profile startup and evidence delivery to Loki using a synthetic API.
 
 Run `bash platform/enablement/self-host/verify-t3.sh` to check both T3 collectors and live observation delivery to Loki using a synthetic T3 endpoint.
+
+### Standalone fixture network
+
+The standalone verifier uses shell to allocate a unique, labelled Docker bridge before either image build. A temporary Compose override attaches the fixture to that bridge as its default network. On exit, the verifier tears down its Compose project and volumes before removing the bridge by Docker ID. The lookup requires both the exact project network name and the fixture label, including when allocation returns an error. The `--push` check validates the Compose configuration without allocating a network.
+
+To replay an allocation refusal, prepend a disposable `docker` shim to `PATH` and run the standalone verifier. Have the shim forward Compose `config` and Docker `network ls` to the real CLI and return a distinct nonzero status from `network create`. Record the CLI calls. Expect the same exit status, an allocation error, no build or startup calls, and no removal call. This exercises the verifier without consuming a Docker subnet.
+
+On a Docker daemon with room for an isolated project, forward `network create` and intercept the first build. Return a failure, or send SIGINT or SIGTERM to the verifier shell before exiting the shim. Expect the build failure status, 130, or 143 respectively. Check the logged project name and label and verify Docker no longer lists that network. In a successful run, use the same lookup after the verifier reports a pass.

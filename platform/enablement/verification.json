@@ -101,7 +101,13 @@
     {
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
-      "checks": ["ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs"]
+      "checks": ["the fixture allocates its project network before either image build", "ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
+    },
+    {
+      "name": "Standalone fixture network allocation and cleanup",
+      "command": "bash platform/enablement/self-host/verify.sh",
+      "fixture": "platform/self-host/README.md#standalone-fixture-network",
+      "checks": ["a synthetic network allocation refusal preserves the failure exit status and invokes neither build", "a later failure or SIGINT or SIGTERM cleans up the fixture's exact labelled network"]
     },
     {
       "name": "Standalone GitHub collection",
