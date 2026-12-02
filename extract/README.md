@@ -36,14 +36,15 @@ the request keeps the wrapper name and records the patch tool without its
 arguments. Conditional bodies and computed patch arguments do not supply
 this evidence.
 
-When the Codex capture projection changes, the backfill worker revisits
-checkpointed files modified within seven days plus the usage lookback hour.
+Backfill revisits checkpointed rollouts for projection upgrades. The wrapped
+edit upgrade covers files modified within seven days plus the usage lookback
+hour. The action turn upgrade covers files and observed tool requests within
+the 48-hour thread trace window. It republishes requests with an explicit
+rollout turn so recent priced receipts can recover an exact action link.
 The existing per-poll file and record limits still apply. The offset and
 projection revision are committed together after publishing each chunk so
 an interrupted reread resumes from the saved checkpoint. Source IDs remain
-stable across the reread. Within a verified previously read prefix, this
-revision republishes only newly recognized wrapped edits. Newly appended
-records go through ordinary capture.
+stable across the reread. Newly appended records go through ordinary capture.
 
 ## T3 thread observations
 

@@ -28,8 +28,9 @@ missing actions and cumulative gaps leave activity unassigned. A classified
 row carries a matching action locator.
 When retained records agree on the action identity and source clock, a
 clock-only copy or an omitted preview can coexist with the richer observed
-record. Attribution keeps that record's exact locator. Conflicting observed
-tool names or previews are unresolved.
+record. When the tool and preview agree, the copy carrying the observed turn
+supplies the exact locator. Conflicting observed tool names, previews or
+explicit turns are unresolved.
 The redacted preview for a directly wrapped patch request supplies file
 editing evidence and retains the wrapper request's source locator.
 When usage supplies a turn and the latest pending actions name another
