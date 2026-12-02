@@ -68,6 +68,13 @@ assert.ok(action);
 assert.equal(record.turnId, "fixture-turn");
 assert.equal(action.record.turnId, record.turnId);
 assert.equal(action.record.sessionId, record.sessionId);
+assert.equal(action.record.toolName, "exec");
+assert.equal(action.record.toolInput, "apply_patch (arguments omitted)");
+for (const callId of ["fixture-dead-branch", "fixture-dynamic-patch"]) {
+  const excluded = actions.evidence.find(row => row.record.callId === callId);
+  assert.ok(excluded);
+  assert.equal(excluded.record.toolInput, undefined);
+}
 assert.doesNotMatch(JSON.stringify(action.record), /PRIVATE_FIXTURE/);
 console.log("Packaged Codex usage and its action reached Loki with source clocks, turn IDs and counters");
 JS

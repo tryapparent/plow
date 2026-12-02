@@ -10,6 +10,7 @@ const threadWindowMs = 2 * dayMs;
 const threadLookbackMs = 3 * 60 * 60 * 1000;
 const overviewLookbackMs = 60 * 60 * 1000;
 const spendWindowMs = 7 * dayMs;
+const spendReadSliceMs = 6 * hourMs;
 const timeWindowMs = 7 * dayMs;
 const nanosPerMilli = 1_000_000n;
 const retry = { initialRetryInterval: 1_000, maxRetryInterval: 30_000, maxRetryDuration: 5 * 60 * 1000 };
@@ -131,8 +132,8 @@ const spend = restate.service({
       const start = cutoff - spendWindowMs;
       const prepared = await ctx.run("prepare-spend", async () => {
         const slices = [];
-        for (let from = start - hourMs; from < cutoff; from += dayMs) {
-          const window = range(ns(from), ns(Math.min(from + dayMs, cutoff)));
+        for (let from = start - hourMs; from < cutoff; from += spendReadSliceMs) {
+          const window = range(ns(from), ns(Math.min(from + spendReadSliceMs, cutoff)));
           slices.push(...await Promise.all([readCodexUsage(window, endpoint), readCodexActions(window, endpoint)]));
         }
         return transformSpend(start, cutoff, slices);
