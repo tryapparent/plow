@@ -9,6 +9,13 @@
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
+      "id": "github-recovery-child-read",
+      "name": "Bounded recovery receipt read",
+      "entryPoint": "Run the scheduled spend publication against retained GitHub history in Loki.",
+      "expectedResult": "Extract reads terminal child candidates for the selected run IDs within the bounded lookback. The handoff preserves source labels, exact Loki timestamp and digest, plus the retained event ID and GitHub clocks.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack, or use the standalone Compose github profile for GitHub.",

@@ -3,7 +3,7 @@ import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex
 import { bashSyntax, reviewedCommandPreview, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
 export { readCiVerifier } from "./readers/github/verifier/read.ts";
-export { readCiRetryAttempts } from "./readers/github/spend/read.ts";
+export { readCiRecoveryChildren, readCiRetryAttempts } from "./readers/github/spend/read.ts";
 
 export type LokiEndpoint = { origin: string; tenant: string };
 export type Window = { startNs: string; endNs: string };
