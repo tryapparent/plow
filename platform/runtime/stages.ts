@@ -75,8 +75,9 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
 
 type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
 
-export function spendInput(windowStartMs: number, cutoffMs: number, slices: SpendSlice[]) {
+export function spendInput(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries?: SpendSlice) {
   return { mode: "transform-spend-v2", windowStartMs, cutoffMs, partial: slices.some(slice => slice.partial),
+    ...(ciRetries && { ciEvidence: ciRetries.evidence, ciRetriesPartial: ciRetries.partial }),
     evidence: slices.flatMap(slice => slice.evidence.map(({ reference, record }) => [
       reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
       [record.kind, record.sessionId, record.eventId, record.timestampMs, record.callId, record.turnId,
@@ -86,8 +87,8 @@ export function spendInput(windowStartMs: number, cutoffMs: number, slices: Spen
   };
 }
 
-export async function transformSpend(windowStartMs: number, cutoffMs: number, slices: SpendSlice[]) {
-  const prepared = await runTransform(spendInput(windowStartMs, cutoffMs, slices), spendOutputLimit);
+export async function transformSpend(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries?: SpendSlice) {
+  const prepared = await runTransform(spendInput(windowStartMs, cutoffMs, slices, ciRetries), spendOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 

@@ -26,7 +26,7 @@
       "id": "durable-spend",
       "name": "Scheduled estimated spend publication",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "The worker publishes a rolling 24-hour estimated spend report with hourly points every fifteen minutes from bounded six-hour reads. The compact transfer to Transform preserves source references. Usage and actions reconcile across read boundaries. Replay preserves the receipt, late source evidence appears on a newer cutoff, and expired events leave the active snapshot.",
+      "expectedResult": "The worker publishes a rolling 24-hour estimated spend report with hourly points every fifteen minutes from bounded six-hour reads. The compact transfer to Transform preserves source references. Usage and actions reconcile across read boundaries. The same cutoff publishes recurring same-head CI retry examples with independent coverage. Replay preserves the receipt, late source evidence appears on a newer cutoff, and expired events leave the active snapshot.",
       "verification": "platform/enablement/verification.json"
     },
     {
