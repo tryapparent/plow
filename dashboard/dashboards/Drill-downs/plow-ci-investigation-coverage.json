@@ -1,0 +1,87 @@
+{
+  "uid": "plow-ci-investigation-coverage",
+  "title": "CI investigation coverage",
+  "description": "Inspect the latest 24-hour CI investigation coverage. Panel 1 target A is the saved Viewer and Grafana MCP query. Send it unchanged to POST /api/ds/query. The publication window is independent of the dashboard time range.",
+  "tags": [
+    "plow",
+    "spend",
+    "ci"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 42,
+  "editable": false,
+  "refresh": "",
+  "timepicker": {
+    "hidden": true,
+    "refresh_intervals": [
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Spend opportunities",
+      "url": "d/plow-time-tokens/plow?viewPanel=45",
+      "keepTime": false,
+      "includeVars": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 2,
+      "type": "text",
+      "transparent": true,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Exact Plow counts matches to tryapparent/plow. Exact-action and known-target counts cover all retained requests. Unknown targets have no repository assignment. Unpriced requests can match. Complete collection can still yield zero matches."
+      }
+    },
+    {
+      "id": 1,
+      "type": "table",
+      "title": "CI investigation requests",
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 24,
+        "h": 17
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "plow-runtime-postgres"
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "plow-runtime-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH current AS (\n  SELECT *\n  FROM plow_read.spend_investigation_coverage\n  WHERE cutoff_ms - window_start_ms = 86400000\n)\nSELECT metric.label AS \"Evidence\", metric.retained AS \"Retained population\", metric.plow AS \"Exact Plow\"\nFROM (VALUES (1)) AS anchor(id)\nLEFT JOIN current ON true\nCROSS JOIN LATERAL (VALUES\n  (1, 'Match status',\n    CASE WHEN cutoff_ms IS NULL THEN 'No 24-hour publication'\n         WHEN matched_requests IS NULL THEN 'Coverage unavailable'\n         WHEN matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END,\n    CASE WHEN plow_matched_requests IS NULL THEN 'Unknown'\n         WHEN plow_matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END),\n  (2, 'Exact-action requests', coalesce(exact_action_requests::text, 'Unknown'), 'Unknown'),\n  (3, 'Requests with known CI target', coalesce(known_run_target_requests::text, 'Unknown'), 'Unknown'),\n  (4, 'Matched requests', coalesce(matched_requests::text, 'Unknown'), coalesce(plow_matched_requests::text, 'Unknown')),\n  (5, 'Priced matches', coalesce(priced_match_requests::text, 'Unknown'), coalesce(plow_priced_match_requests::text, 'Unknown')),\n  (6, 'Estimated API cost (USD)',\n    coalesce(trim_scale(estimated_usd_nano::numeric / 1000000000)::text, 'Unknown'),\n    coalesce(trim_scale(plow_estimated_usd_nano::numeric / 1000000000)::text, 'Unknown')),\n  (7, 'Window start (UTC)', to_char(to_timestamp(window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (8, 'Source cutoff (UTC)', to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (9, 'Published (UTC)', to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (10, 'CI collection', CASE ci_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (11, 'Usage collection', CASE spend_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (12, 'Target evidence', CASE target_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (13, 'Attribution revision', attribution_revision, NULL),\n  (14, 'Pricing revision', pricing_revision, NULL)\n) AS metric(position, label, retained, plow)\nORDER BY metric.position"
+        }
+      ]
+    }
+  ]
+}
