@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
-import { bashSyntax, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
+import { bashSyntax, reviewedCommandPreview, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
 export { readCiRetryAttempts } from "./readers/github/spend/read.ts";
 
@@ -206,13 +206,13 @@ export function readCodexActions(input: Window, endpoint: LokiEndpoint, options:
   return readCodexSpend(input, endpoint, "function_call", options.githubRunLookups);
 }
 
-export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoint) {
+export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoint, options: { codexCommandSyntax?: boolean } = {}) {
   const [start, end] = interval(input);
   const hour = 3_600_000_000_000n;
   for (let from = start; from < end;) {
     const boundary = (from / hour + 1n) * hour;
     const to = boundary < end ? boundary : end;
-    yield await readThreadTraceSlice({ startNs: String(from), endNs: String(to) }, endpoint);
+    yield await readThreadTraceSlice({ startNs: String(from), endNs: String(to) }, endpoint, options.codexCommandSyntax === true);
     from = to;
   }
 }
@@ -223,7 +223,7 @@ export async function readTraceSource(input: Window, endpoint: LokiEndpoint, sel
   const canSplit = splits > 0 && end - start > 1n;
   try {
     const result = await readEvidence(input, endpoint, selector, overviewPageLimit, undefined, commandSyntax);
-    if (!result.unread || !canSplit) return result;
+    if ((!result.unread && !result.syntaxPartial) || !canSplit) return result;
   } catch (error) {
     if (!canSplit || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
   }
@@ -233,7 +233,7 @@ export async function readTraceSource(input: Window, endpoint: LokiEndpoint, sel
   return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial };
 }
 
-async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
+async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint, codexCommandSyntax: boolean) {
   const activity = await readTraceSource(input, endpoint, traceActivitySelection);
   const commands = await readTraceSource(input, endpoint,
     `${t3Trace}trace_kind="operation" or __error__!=""`, true);
@@ -242,7 +242,7 @@ async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint) {
   const github = await readTraceSource(input, endpoint,
     '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""', true);
   const codex = await readTraceSource(input, endpoint,
-    '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""');
+    '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""', codexCommandSyntax);
   const ciPartial = links.partial || github.partial;
   return {
     evidence: [activity, commands, links, github, codex].flatMap(({ evidence }) =>
@@ -294,6 +294,7 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
   }
   const evidence: Evidence[] = [];
   let syntaxNodes = 0;
+  let syntaxPartial = false;
   for (const { reference, line, metadata } of result.entries.values()) {
     let record: unknown;
     try {
@@ -312,10 +313,7 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
     }
     const row: Evidence = { reference, record, metadata };
     const providerInput = reference.labels.plow_source === "t3_file_actions" && object(record.item) ? record.item.command : undefined;
-    const reviewed = (reference.labels.plow_source === "t3_history" && record.kind === "operation" &&
-      record.operation === "command_execution") ||
-      (reference.labels.plow_source === "github_history" && record.kind === "github_actions_step");
-    const reviewedInput = commandSyntax && reviewed ? record.toolInput : undefined;
+    const reviewedInput = commandSyntax ? reviewedCommandPreview(reference.labels.plow_source, record) : undefined;
     const command = reviewedInput ?? providerInput;
     if (typeof command === "string") {
       if (syntaxNodes < 100_000) {
@@ -323,13 +321,13 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
         syntaxNodes += row.syntax?.nodes.length ?? 0;
         if (syntaxNodes > 100_000) {
           row.syntax = undefined;
-          result.partial = true;
+          syntaxPartial = true;
         }
       } else {
-        result.partial = true;
+        syntaxPartial = true;
       }
     }
     evidence.push(row);
   }
-  return { evidence, partial: result.partial, referenceFound, unread: result.unread };
+  return { evidence, partial: result.partial || syntaxPartial, referenceFound, unread: result.unread, syntaxPartial };
 }

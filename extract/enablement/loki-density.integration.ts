@@ -29,4 +29,23 @@ test("The hourly trace read recovers a dense T3 operations range from Loki", {
   assert.equal(batches[0].partial, false);
   assert.equal(batches[0].evidence.length, operationCount);
   assert(batches[0].evidence.every(({ record }, index) => record.eventId === String(index)));
+
+  const previews = ["exec_command: cargo clippy", "exec_command: git status | cat",
+    "exec_commands:\ncargo clippy\ngit status", "write_stdin (empty input)"];
+  const codexStart = start + BigInt(operationCount);
+  const codex = previews.map((toolInput, index) => [String(codexStart + BigInt(index)),
+    JSON.stringify({ kind: "function_call", eventId: `codex-${index}`, toolName: "exec", toolInput })]);
+  const codexResult = await fetch(endpoint.origin + "/loki/api/v1/push", {
+    method: "POST",
+    headers: { "X-Scope-OrgID": endpoint.tenant, "Content-Type": "application/json" },
+    body: JSON.stringify({ streams: [{ stream: { plow_source: "codex_history" }, values: codex }] }),
+  });
+  assert.equal(codexResult.status, 204, await codexResult.text());
+  const codexRange = { startNs: String(codexStart), endNs: String(codexStart + BigInt(codex.length)) };
+  for await (const batch of readThreadTraceHours(codexRange, endpoint, { codexCommandSyntax: true })) {
+    assert.equal(batch.partial, false);
+    assert.deepEqual(batch.evidence.map(row => row.record.toolInput), previews);
+    assert.deepEqual(batch.evidence.map(row => row.syntax?.nodes.filter(node => node.type === "command").map(node => node.text)),
+      [["cargo clippy"], ["git status", "cat"], undefined, undefined]);
+  }
 });
