@@ -21,6 +21,7 @@ COPY --from=native-transform /opt/plow/policy/transform ./policy/transform
 COPY --from=thread-trace /opt/plow/policy/thread-trace.mjs ./policy/thread-trace.mjs
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/shell.ts extract/syntax.ts ./extract/
+COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
 COPY extract/readers/github/spend/read.ts ./extract/readers/github/spend/read.ts
 COPY load/postgres/publish.ts ./load/postgres/publish.ts
 COPY platform/runtime/ ./platform/runtime/

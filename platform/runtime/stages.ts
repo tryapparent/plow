@@ -77,12 +77,15 @@ type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial:
 
 export function spendInput(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries?: SpendSlice) {
   return { mode: "transform-spend-v2", windowStartMs, cutoffMs, partial: slices.some(slice => slice.partial),
-    ...(ciRetries && { ciEvidence: ciRetries.evidence, ciRetriesPartial: ciRetries.partial }),
+    ...(ciRetries && {
+      ciEvidence: ciRetries.evidence, ciRetriesPartial: ciRetries.partial, retryInvestigationEvidence: true,
+      retryTargetPartial: slices.some(slice => slice.evidence.some(({ record }) => record.retryTargetPartial === true)),
+    }),
     evidence: slices.flatMap(slice => slice.evidence.map(({ reference, record }) => [
       reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
       [record.kind, record.sessionId, record.eventId, record.timestampMs, record.callId, record.turnId,
         record.toolName, record.toolInput, record.provider, record.model, record.lastIncludesReasoning,
-        record.forkedFromSessionId, record.last, record.cumulative],
+        record.forkedFromSessionId, record.last, record.cumulative, record.githubRunLookup],
     ])),
   };
 }
