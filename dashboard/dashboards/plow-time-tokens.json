@@ -71,7 +71,7 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "pointSize": 5,
-            "showPoints": "auto",
+            "showPoints": "always",
             "spanNulls": false
           },
           "decimals": 1,
@@ -218,7 +218,7 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "pointSize": 5,
-            "showPoints": "auto",
+            "showPoints": "always",
             "spanNulls": false
           },
           "decimals": 1,
