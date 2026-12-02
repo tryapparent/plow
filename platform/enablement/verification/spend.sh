@@ -24,9 +24,30 @@ jq -nc --argjson base "$spend_base" '
     {kind:"github_actions_attempt",eventId:("retry-fixture:"+($n|tostring)+":"+($try|tostring)),timestampMs:$at,
      repository:"example/app",workflowId:"11",headSha:("a"*40),runId:($n|tostring),attempt:($try|tostring),
      status:"completed",conclusion:$outcome,lastJobCompletedMs:$at,jobsComplete:true};
+  def job($run; $attempt; $job; $name; $outcome):
+    {kind:"github_actions_job",repository:"example/app",runId:($run|tostring),attempt:($attempt|tostring),
+     headSha:("a"*40),jobId:$job,jobName:$name,status:"completed",conclusion:$outcome,
+     eventId:("job:"+($attempt|tostring)+":"+$job+":"+$outcome),
+     startedMs:($base+10),completedMs:($base+40),observedMs:($base+45)};
+  def step($job; $number; $label):
+    job(10;1;$job;"";"failure") | del(.jobName,.startedMs,.completedMs) |
+    . + {kind:"github_actions_step",stepNumber:$number,stepName:$label,eventId:("step:"+$job+":"+($number|tostring))};
   {streams:[{stream:{plow_source:"github_history",fixture:"ci-retry"},values:[
-    attempt(10;1;"failure"),attempt(10;2;"success"),attempt(20;1;"failure"),attempt(20;2;"success")
-  ]|map([(.timestampMs|tostring)+"000000",tojson])}]}' > "$job/ci-retry-evidence.json"
+    [($base+205|tostring)+"000000", (attempt(10;1;"failure") + {jobCount:2}|tojson)],
+    [($base+210|tostring)+"000000", (attempt(10;2;"success")|tojson)],
+    [($base+405|tostring)+"000000", (attempt(20;1;"failure") + {jobCount:1}|tojson)],
+    [($base+410|tostring)+"000000", (attempt(20;2;"success")|tojson)],
+    [($base+40|tostring)+"000001", (job(10;1;"77";"Platform / verify (linux)";"failure")|tojson)],
+    [($base+41|tostring)+"000002", (job(10;1;"77";"Platform / verify (linux)";"failure")|tojson)],
+    [($base+42|tostring)+"000003", (job(10;2;"77";"Platform / verify (linux)";"success")|tojson)],
+    [($base+43|tostring)+"000004", (job(10;1;"78";"Platform / verify (linux)";"failure")|tojson)],
+    [($base+44|tostring)+"000005", (job(10;1;"78";"Platform / verify (linux)";"success")|tojson)],
+    [($base+45|tostring)+"000006", (step("78";2;"Ambiguous parent")|tojson)],
+    [($base+46|tostring)+"000007", (step("77";4;"Build and verify")|tojson)],
+    [($base+47|tostring)+"000008", (step("77";5;"Different head") + {headSha:("b"*40)}|tojson)],
+    [($base+48|tostring)+"000009", (step("77";6;"Different host") + {host:"elsewhere.example"}|tojson)],
+    [($base+49|tostring)+"000010", (step("77";7;"Active revision") + {status:"in_progress"}|tojson)]
+  ]}]}' > "$job/ci-retry-evidence.json"
 loki_http loki/api/v1/push --json @"$job/ci-retry-evidence.json"
 spend_request=$(jq -nc --argjson cutoff "$spend_cutoff" '{cutoffMs:$cutoff}')
 invoke PlowSpend/roll "$spend_request" spend-first > "$job/spend-first.json"
@@ -50,6 +71,43 @@ grafana_api ds/query --json @"$job/ci-recovery-receipts-query.json" > "$job/ci-r
 jq -e '.results.A.frames[0].data.values == [
   ["10","10","20","20"],[1,2,1,2],["failure","success","failure","success"],
   ["retry-fixture:10:1","retry-fixture:10:2","retry-fixture:20:1","retry-fixture:20:2"]]' "$job/ci-recovery-receipts-grafana.json"
+viewer_account=$(grafana_api serviceaccounts --data '{"name":"ci-recovery-proof","role":"Viewer"}' -H 'Content-Type: application/json' | jq -er .id)
+viewer_token=$(grafana_api "serviceaccounts/$viewer_account/tokens" --data '{"name":"receipt-proof"}' -H 'Content-Type: application/json' | jq -er .key)
+viewer_api() {
+  local endpoint=$1
+  shift
+  curl -fsS --max-time 15 -H "Authorization: Bearer $viewer_token" "http://$grafana/api/$endpoint" "$@"
+}
+viewer_api dashboards/uid/plow-ci-recovery-evidence > "$job/ci-child-dashboard.json"
+jq --arg cutoff "'$spend_cutoff'" --arg repository "'example/app'" --arg workflow "'11'" '{from:"now-24h",to:"now",queries:[
+  .dashboard.panels[]|select(.id==4)|.targets[0] |
+  .rawSql |= (split("${repository:sqlstring}") | join($repository)) |
+  .rawSql |= (split("${workflow:sqlstring}") | join($workflow)) |
+  .rawSql |= (split("${cutoff:sqlstring}") | join($cutoff))
+]}' "$job/ci-child-dashboard.json" > "$job/ci-child-query.json"
+viewer_api ds/query --json @"$job/ci-child-query.json" > "$job/ci-child-grafana.json"
+jq -e --arg stamp "$((spend_base+46))000007" --arg observed "$((spend_base+45))" '
+  .results.A.frames[0].data.values as $v |
+  $v[0] == ["10 / 1","10 / 1","20 / 1"]
+  and $v[1] == ["Platform / verify (linux) · #77","Step 4 · Build and verify · job #77",""]
+  and $v[2] == ["Failure · partial (conflicting revisions)","Failure · partial (conflicting revisions)","Missing child receipts"]
+  and $v[3][1] == "Unknown · see receipt clock"
+  and $v[4][2] == null
+  and ($v[5][1] | fromjson |
+    .completed_ms == null and .started_ms == null and .observed_ms == ($observed|tonumber)
+    and .job_id == "77" and .step_number == 4 and .event_id == "step:77:4"
+    and .reference.labels == {plow_source:"github_history",fixture:"ci-retry"} and .reference.timestampNs == $stamp
+    and (.reference.lineSha256 | test("^[a-f0-9]{64}$")))
+' "$job/ci-child-grafana.json"
+jq -n --arg stamp "$((spend_base+46))000007" --arg from "$((spend_base+45))" --arg to "$((spend_base+47))" '
+  {from:$from,to:$to,queries:[{refId:"A",datasource:{uid:"plow-source-evidence",type:"loki"},
+    expr:("{fixture=\"ci-retry\",plow_source=\"github_history\"} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=\""+$stamp+"\" | json plow_receipt_event=\"eventId\" | plow_receipt_event=\"step:77:4\"")}]}
+' > "$job/ci-child-replay-query.json"
+viewer_api ds/query --json @"$job/ci-child-replay-query.json" > "$job/ci-child-replay.json"
+replayed_digest=$(jq -jer '.results.A.frames[0] | .data.values[.schema.fields | map(.name) | index("Line")][0]' \
+  "$job/ci-child-replay.json" | sha256sum | cut -d' ' -f1)
+[[ $replayed_digest == "$(jq -er '.results.A.frames[0].data.values[5][1]|fromjson|.reference.lineSha256' "$job/ci-child-grafana.json")" ]]
+
 grafana_api dashboards/uid/plow-time-tokens > "$job/spend-dashboard.json"
 jq '{from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==45)|.targets[0]]}' \
   "$job/spend-dashboard.json" > "$job/ci-retry-query.json"
