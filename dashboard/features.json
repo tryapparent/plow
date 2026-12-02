@@ -47,7 +47,7 @@
       "id": "runtime-ranking-mcp",
       "name": "Runtime ranking through Grafana MCP",
       "entryPoint": "Connect the managed Grafana MCP client to the ETL candidate and read the Runtime Ranking dashboard.",
-      "expectedResult": "The Viewer can query the same ranking and coverage, follow the snapshot-pinned invocation and source evidence, and identify an empty publication.",
+      "expectedResult": "The Viewer can query the same ranking and coverage, follow snapshot-pinned evidence, and read the empty ranking reason, timing counts by source, and next diagnostic in the same response.",
       "verification": "dashboard/README.md#grafana-mcp"
     },
     {

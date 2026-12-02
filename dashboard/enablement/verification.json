@@ -51,7 +51,7 @@
     {
       "name": "Runtime ranking and source evidence on loopback",
       "command": "bash dashboard/enablement/verify.sh",
-      "evidence": "Provisioned Grafana routes and Viewer and Grafana MCP frame parity against synthetic PostgreSQL rows, including rank order, coverage, cutoff, an empty publication, pinned source identity and Compose reapply.",
+      "evidence": "Provisioned Grafana routes and Viewer and Grafana MCP frame parity against synthetic PostgreSQL rows, including rank order, coverage, cutoff, pinned source identity and Compose reapply. Confirm the rank query reports snapshot-scoped timed and untimed counts by source and distinguishes no invocation rows, only untimed records, and timed records without published ranks. The empty states return a relevant next diagnostic.",
       "requires": [
         "Docker Compose v2.20 or newer",
         "Node.js 22",
