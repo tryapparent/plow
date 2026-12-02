@@ -19,6 +19,8 @@ import ../spend/retries/retry-investigation.bend as Investigation
 import ../spend/retries/retry-summary.bend as RetrySummary
 import ../spend/retries/opportunities.bend as Opportunities
 import ./spend-output.bend as S
+import ../spend/retries/child-evidence.bend as Children
+import ./output.bend as Out
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "./stdin.c"
@@ -82,6 +84,9 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json) -> IO(Unit)
       spend_request(doc,I.rows(False{},J.items(V.JArr{items})),ci)
     case "transform-spend-v2":
       spend_request(doc,SpendWire.rows(I.rows(False{},J.items(V.JArr{items}))),ci)
+    case "transform-spend-child-evidence":
+      report(Out.array(~V.Json,~Children.identity_json,
+        Children.report(J.items(ci),J.items(V.JArr{items}),W.flag(doc,"partial"))))
     case _: IO.die(Unit,1,"Expected a Transform mode")
 
 def request(evidence: V.Json, doc: W.Value, ci: V.Json) -> IO(Unit):
