@@ -13,6 +13,7 @@ import ./trace-input.bend as TI
 import ./trace-output.bend as TO
 import ../overview/activity-input.bend as Clocks
 import ../spend/report.bend as Spend
+import ../spend/wire.bend as SpendWire
 import ./spend-output.bend as S
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
@@ -28,10 +29,15 @@ def trace(valid: Bool, doc: W.Value, rows: V.Json) -> IO(Unit):
     case False{}: IO.die(Unit,1,"Expected a bounded thread evidence window")
     case True{}: report(TO.publication(TI.run(doc,rows)))
 
-def spend(valid: Bool, from: Nat, cutoff: Nat, partial: Bool, items: V.Json) -> IO(Unit):
+def spend(valid: Bool, from: Nat, cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>) -> IO(Unit):
   match valid:
     case False{}: IO.die(Unit,1,"Expected a bounded spend evidence window")
-    case True{}: report(S.report(Spend.report(from,cutoff,partial,I.rows(False{},J.items(V.JArr{items})))))
+    case True{}: report(S.report(Spend.report(from,cutoff,partial,items)))
+
+def spend_request(+doc: W.Value, items: List<&2,W.InputRow>) -> IO(Unit):
+  +from = Clocks.clock(doc,"windowStartMs")
+  +cutoff = Clocks.clock(doc,"cutoffMs")
+  spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),from,cutoff,W.flag(doc,"partial"),items)
 
 def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
   match mode:
@@ -47,10 +53,9 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
     case "transform-thread-traces":
       trace(Nat.is_lt(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs")),doc,items)
     case "transform-spend-v1":
-      +from = Clocks.clock(doc,"windowStartMs")
-      +cutoff = Clocks.clock(doc,"cutoffMs")
-      spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),
-        from,cutoff,W.flag(doc,"partial"),items)
+      spend_request(doc,I.rows(False{},J.items(V.JArr{items})))
+    case "transform-spend-v2":
+      spend_request(doc,SpendWire.rows(I.rows(False{},J.items(V.JArr{items}))))
     case _: IO.die(Unit,1,"Expected a Transform mode")
 
 def request(evidence: V.Json, doc: W.Value) -> IO(Unit):

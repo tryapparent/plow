@@ -58,12 +58,26 @@ compose run --rm -T --no-deps codex-backfill node --input-type=module -e '
   import { readFileSync, writeFileSync } from "node:fs";
   const file = "/state/codex-fixture-packaged-backfill.json";
   const state = JSON.parse(readFileSync(file, "utf8"));
-  const mark = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"))[1];
+  const [path, mark] = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"));
   if (!mark.done || !mark.projectionRevision) throw Error("The initial capture did not complete");
   delete mark.projectionRevision;
+  state.retries ??= {};
+  state.retries[path] = Date.now();
   state.count = 0;
   writeFileSync(file, JSON.stringify(state));
 ' < /dev/null
+node --input-type=module - "$PLOW_CODEX_SESSIONS" <<'JS'
+import { utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const root = process.argv[2];
+const older = new Date(Date.now() - 8 * 86400000);
+for (let index = 0; index < 8; index++) {
+  const file = join(root, `rollout-pending-${index}.jsonl`);
+  const row = { timestamp: "2025-06-03T12:00:11.000Z", type: "session_meta", payload: { id: `pending-${index}` } };
+  writeFileSync(file, JSON.stringify(row) + "\n");
+  utimesSync(file, older, older);
+}
+JS
 compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
 projection_receipt() {
   compose run --rm -T --no-deps codex-backfill node --input-type=module -e '
@@ -71,6 +85,8 @@ projection_receipt() {
     const state = JSON.parse(readFileSync("/state/codex-fixture-packaged-backfill.json", "utf8"));
     const mark = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"))[1];
     if (!mark.done || !mark.projectionRevision || state.count !== 1) throw Error("Expected one enriched retained action");
+    const olderScanned = Object.keys(state.paths).filter(path => path.includes("/rollout-pending-")).length;
+    if (olderScanned < 7) throw Error("Expected ordinary archive work to continue alongside the replay");
     console.log(JSON.stringify({ revision: mark.projectionRevision, records: state.count }));
   ' < /dev/null
 }

@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { buildPolicy, loadPolicy } from "../../platform/enablement/bend/compiler.ts";
 
 export type WireList<T> = { $: "Nil" } | { $: "Con"; head: T; tail: WireList<T> };
+type Target = { $: "Target"; id: string; updated: number; replayRetry: boolean };
 
 export function wireList<T>(items: T[]): WireList<T> {
   return items.reduceRight<WireList<T>>((tail, head) => ({ $: "Con", tail, head }), { $: "Nil" });
@@ -13,7 +14,8 @@ export type Capture = {
   health(...fields: string[]): string;
   coverage(...fields: string[]): string;
   poll_priority(updated: number, retry: number, now: number): number;
-  inventory(items: WireList<{ $: "Target"; id: string; updated: number }>): WireList<{ id: string }>;
+  inventory(items: WireList<Target>): WireList<{ id: string }>;
+  backfill_inventory(items: WireList<Target>): WireList<{ id: string }>;
 };
 
 export async function capturePolicy(scratch: string) {
@@ -74,13 +76,14 @@ export function resume<T>(path: string, initial: T): T {
   }
 }
 
-export function ordered(policy: Capture, items: { id: string; updated: number; retry?: number }[]) {
+export function ordered(policy: Capture, items: { id: string; updated: number; retry?: number }[], replay?: ReadonlySet<string>) {
   const output: string[] = [];
   const now = Date.now();
-  const ranked = items.map(({ id, updated, retry }) => ({
-    $: "Target" as const, id, updated: policy.poll_priority(updated, retry ?? 0, now),
-  }));
-  for (let list = policy.inventory(wireList(ranked));
+  const ranked = wireList<Target>(items.map(({ id, updated, retry }) => ({
+    $: "Target", id, updated: policy.poll_priority(updated, retry ?? 0, now),
+    replayRetry: (retry ?? 0) > 0 && replay?.has(id) === true,
+  })));
+  for (let list = replay ? policy.backfill_inventory(ranked) : policy.inventory(ranked);
     list.$ === "Con"; list = list.tail) output.push(list.head.id);
   return output;
 }

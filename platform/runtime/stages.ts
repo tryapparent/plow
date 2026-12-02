@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
-import type { readThreadTraceHours } from "../../extract/loki.ts";
+import type { Evidence, readThreadTraceHours } from "../../extract/loki.ts";
 import { criticalPathStageTimeoutMs } from "./critical-path-limits.ts";
 
 const threadTraceOutputLimit = 32 * 1024 * 1024;
@@ -73,10 +73,21 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
     evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) });
 }
 
-export async function transformSpend(windowStartMs: number, cutoffMs: number,
-    slices: { evidence: unknown[]; partial: boolean }[]) {
-  const prepared = await runTransform({ mode: "transform-spend-v1", windowStartMs, cutoffMs,
-    evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) }, spendOutputLimit);
+type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
+
+export function spendInput(windowStartMs: number, cutoffMs: number, slices: SpendSlice[]) {
+  return { mode: "transform-spend-v2", windowStartMs, cutoffMs, partial: slices.some(slice => slice.partial),
+    evidence: slices.flatMap(slice => slice.evidence.map(({ reference, record }) => [
+      reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
+      [record.kind, record.sessionId, record.eventId, record.timestampMs, record.callId, record.turnId,
+        record.toolName, record.toolInput, record.provider, record.model, record.lastIncludesReasoning,
+        record.forkedFromSessionId, record.last, record.cumulative],
+    ])),
+  };
+}
+
+export async function transformSpend(windowStartMs: number, cutoffMs: number, slices: SpendSlice[]) {
+  const prepared = await runTransform(spendInput(windowStartMs, cutoffMs, slices), spendOutputLimit);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
