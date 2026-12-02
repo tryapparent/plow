@@ -1,3 +1,4 @@
+import type { Verifier } from "./verifier/input.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -64,8 +65,9 @@ async function main() {
   const signal = new AbortController();
   for (const event of ["SIGINT", "SIGTERM"] as const) process.once(event, () => signal.abort());
   try {
-    const [evidenceModule, progressModule] = await buildPolicies(scratch, [
+    const [evidenceModule, verifierModule, progressModule] = await buildPolicies(scratch, [
       [new URL("./evidence.bend", import.meta.url), "evidence.mjs"],
+      [new URL("./verifier/evidence.bend", import.meta.url), "verifier.mjs"],
       [new URL("./progress.bend", import.meta.url), "progress.mjs"],
     ]);
     const evidence = await loadPolicy<Evidence>(evidenceModule);
@@ -73,6 +75,7 @@ async function main() {
     const stepsEnabled = value("PLOW_GITHUB_WORKFLOW_LOGS", "1");
     if (stepsEnabled !== "0" && stepsEnabled !== "1") throw Error("Set PLOW_GITHUB_WORKFLOW_LOGS to 0 or 1");
     let stepPolicy: Promise<StepPolicy> | undefined;
+    const verifier = await loadPolicy<Verifier>(verifierModule);
     const collectSteps = stepsEnabled === "1" ? () => stepPolicy ??= buildPolicies(scratch, [
       [new URL("./logs/step.bend", import.meta.url), "steps.mjs"],
     ]).then(([module]) => loadPolicy<StepPolicy>(module)) : undefined;
@@ -105,10 +108,14 @@ async function main() {
       if (collectSteps && !repoState.stepDetailSince) {
         repoState.stepDetailSince = progress.live_floor(configuredFloor, nowSeconds(), nowSeconds(), 86_400);
       }
+      if (repository === "tryapparent/plow" && !repoState.verifierSince) {
+        repoState.verifierSince = Math.max(configuredFloor, nowSeconds() - 7 * 86400);
+        repoState.verifierRefresh = true;
+      }
       repoState.throttle ??= layout === "legacy" ? state.throttle : 0;
     }
     const contextFor = (target: Target, read: Context["read"]): Context => ({
-      read, evidence, progress, now: nowSeconds(), repo: target.repository,
+      read, evidence, progress, verifier, now: nowSeconds(), repo: target.repository,
       floor: floors.get(target.scope) ?? floor, receipts, jobNames, steps: collectSteps,
       state: state.repositories[target.repository], records: [], confirmed: [],
     });

@@ -2,6 +2,13 @@
   "stream": "Extract",
   "features": [
     {
+      "id": "ci-verifier-evidence",
+      "name": "Platform verifier attempt receipts",
+      "entryPoint": "Read retained GitHub Actions evidence for Plow repository-policy main pushes.",
+      "expectedResult": "A terminal exact attempt with a complete job inventory has one allowlisted receipt with verified job and step IDs, available clocks, and an independent collection clock.",
+      "verification": "dashboard/enablement/verification.json#ci-verifier-history"
+    },
+    {
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack, or use the standalone Compose github profile for GitHub.",

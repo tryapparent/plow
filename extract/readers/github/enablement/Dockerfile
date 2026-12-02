@@ -12,6 +12,7 @@ RUN node --input-type=module -e 'import { prepareCompiler } from "./platform/ena
 COPY extract/readers/github/attempts.ts extract/readers/github/cycle.ts extract/readers/github/http.ts \
      extract/readers/github/inventory.ts extract/readers/github/main.ts extract/readers/github/store.ts \
      extract/readers/github/*.bend extract/readers/github/
+COPY extract/readers/github/verifier/evidence.bend extract/readers/github/verifier/input.ts extract/readers/github/verifier/
 COPY extract/readers/github/logs/archive.ts extract/readers/github/logs/step.bend extract/readers/github/logs/
 ENV PLOW_BEND_BUNDLE=/opt/plow/compiler
 ENTRYPOINT ["flock", "-n", "-F", "/state/writer.lock", "node", "extract/readers/github/main.ts"]
