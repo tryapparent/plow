@@ -14,8 +14,9 @@ exec 8>"$PLOW_LGTM_WORKDIR/dashboard-delivery.lock"
 flock -n 8 || exit 0
 git -C "$PLOW_GRAFANA_SOURCE" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
 main=$(git -C "$PLOW_GRAFANA_SOURCE" rev-parse refs/remotes/origin/main)
-runs=$(gh run list --repo tryapparent/plow --workflow repository-policy.yml --event push \
-  --branch main --status completed --limit 20 --json databaseId,headSha)
+runs=$(gh run list --repo tryapparent/plow --workflow repository-policy.yml --limit 50 \
+  --json databaseId,headSha,headBranch,event,status,conclusion \
+  --jq '[.[] | select(.headBranch == "main" and .event == "push" and .status == "completed" and .conclusion == "success")]')
 revision=
 while IFS=$'\t' read -r run candidate; do
   [[ $run =~ ^[0-9]+$ && $candidate =~ ^[0-9a-f]{40}$ ]] || exit 1
