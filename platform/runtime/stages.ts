@@ -113,6 +113,11 @@ export async function transformSpend(windowStartMs: number, cutoffMs: number, sl
       prepared.summary.ciRecoveryChildren = [];
     }
   }
+  const payload = JSON.stringify(prepared);
+  if (prepared.summary.ciRecoveryChildren === undefined || Buffer.byteLength(payload) <= spendOutputLimit) {
+    return gzipSync(payload).toString("base64");
+  }
+  delete prepared.summary.ciRecoveryChildren;
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
