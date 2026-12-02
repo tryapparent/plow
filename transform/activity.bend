@@ -36,6 +36,13 @@ def status_claim(row: S.Evidence) -> String:
   match row:
     case S.Evidence{_,_,_,_,_,_,_,status,_,_,_,_,_,_,_,_,_,_,_,_}: status
 
+def later_running_observation(previous: S.Evidence, next: S.Evidence) -> Bool:
+  match previous next:
+    case S.Evidence{_,_,_,_,_,_,_,_,_,before,_,_,_,_,_,_,_,_,_,_}
+         S.Evidence{"t3_history","run",_,_,_,_,_,"running",_,after,_,_,_,_,_,_,_,_,_,_}:
+      Nat.is_gt(after,before)
+    case _ _: False{}
+
 def one_missing(a: String, b: String) -> Bool:
   match a b:
     case "" +present: W.named(present)
@@ -88,7 +95,8 @@ def merge_revision(same: Bool, +previous: S.Evidence, +input: P.TextClaim, +matc
     case True{}:
       +richer = Bool.or(Bool.and(ci_attempt,W.named(pr_claim(record))),
         Bool.or(Bool.and(ci_watch,W.named(status_claim(record))),
-          Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger"))))
+          Bool.or(Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")),
+            later_running_observation(previous,record))))
       Current{Bool.pick(S.Evidence,richer,record,previous),
         P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))}
     case False{}:

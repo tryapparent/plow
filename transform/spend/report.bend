@@ -63,35 +63,52 @@ def choose_reference(+current: Claim, +previous: Claim) -> Slot:
       Bool.pick(Slot,String.is_lt(locator_key(ref),locator_key(prior)),
         Observed{Claim{s,t,e,k,d,ref,r}},Observed{Claim{p,u,f,l,h,prior,q}})
 
+def different_turn(+prior: String, +next: String) -> Bool:
+  Bool.and(Bool.and(W.named(prior),W.named(next)),Bool.not(String.eq(prior,next)))
+
+def action_reference(current: Claim, previous: Claim, turn: String, prior_turn: String) -> Slot:
+  match turn prior_turn:
+    case "" "": choose_reference(current,previous)
+    case "" _: Observed{previous}
+    case _ "": Observed{current}
+    case _ _: choose_reference(current,previous)
+
 def action_input(tool: String, record: W.Value) -> String:
   match tool:
     case "": ""
     case _: W.field(record,"toolInput")
 
-def action_preview(same_tool: Bool, same_input: Bool, input: String, prior_input: String,
+def action_preview(same_tool: Bool, same_input: Bool, input: String, prior_input: String, turn: String, prior_turn: String,
     current: Claim, previous: Claim) -> Slot:
   match same_tool same_input input prior_input:
-    case True{} True{} _ _: choose_reference(current,previous)
+    case True{} True{} _ _: action_reference(current,previous,turn,prior_turn)
     case True{} False{} "" _: Observed{previous}
     case True{} False{} _ "": Observed{current}
     case _ _ _ _: Conflict{}
 
-def action_projection(+tool: String, +input: String, +prior_tool: String, +prior_input: String,
+def action_projection(+tool: String, +input: String, +prior_tool: String, +prior_input: String, turn: String, prior_turn: String,
     current: Claim, previous: Claim) -> Slot:
   match tool prior_tool:
-    case "" "": choose_reference(current,previous)
+    case "" "": action_reference(current,previous,turn,prior_turn)
     case "" _: Observed{previous}
     case _ "": Observed{current}
     case tool prior_tool:
-      action_preview(String.eq(tool,prior_tool),String.eq(input,prior_input),input,prior_input,current,previous)
+      action_preview(String.eq(tool,prior_tool),String.eq(input,prior_input),input,prior_input,turn,prior_turn,current,previous)
 
-def action_revision(same_clock: Bool, +record: W.Value, +prior_record: W.Value, current: Claim, previous: Claim) -> Slot:
-  match same_clock:
+def compatible_action(compatible: Bool, +record: W.Value, +prior_record: W.Value,
+    turn: String, prior_turn: String, current: Claim, previous: Claim) -> Slot:
+  match compatible:
     case False{}: Conflict{}
     case True{}:
       +tool = W.field(record,"toolName")
       +prior_tool = W.field(prior_record,"toolName")
-      action_projection(tool,action_input(tool,record),prior_tool,action_input(prior_tool,prior_record),current,previous)
+      action_projection(tool,action_input(tool,record),prior_tool,action_input(prior_tool,prior_record),turn,prior_turn,current,previous)
+
+def action_revision(same_clock: Bool, +record: W.Value, +prior_record: W.Value, current: Claim, previous: Claim) -> Slot:
+  +turn = W.field(record,"turnId")
+  +prior_turn = W.field(prior_record,"turnId")
+  compatible_action(Bool.and(same_clock,Bool.not(different_turn(turn,prior_turn))),
+    record,prior_record,turn,prior_turn,current,previous)
 
 def deduplicate(prior: Slot, claim: Claim) -> Slot:
   match prior claim:
@@ -168,9 +185,6 @@ def next_sample(+sample: Sample, +inside: Bool, +samples: List<&2,Sample>) -> Li
 
 def no_actions() -> Actions:
   Actions{"",False{},A.NoAction{},None{},None{}}
-
-def different_turn(+prior: String, +next: String) -> Bool:
-  Bool.and(Bool.and(W.named(prior),W.named(next)),Bool.not(String.eq(prior,next)))
 
 def first_action(first: Maybe<&2,E.Reference>, current: Maybe<&2,String>) -> Maybe<&2,String>:
   match first:

@@ -76,6 +76,30 @@ assert.deepEqual(lane.blocks.map(b=>[b.startMs,b.endMs,b.classification,b.modelM
   [start,start+3000,"Implement",3000],
 ]);
 assert.equal(lane.blocks[0].segments[0].spendActivity,"Implement");
+const running = (id, startedMs, observedMs, status = "running") => row("t3_history", {
+  kind:"t3_activity_run", eventId:id, threadKey:`fixture:${id}`, timestampMs:startedMs || start,
+  observedMs, revisionMs:start, run:{id,status,startedMs,completedMs:null},
+});
+const firstSeen = running("active",start,start+1000);
+const lastSeen = running("active",start,start+2000);
+const recentEvidence = [firstSeen,lastSeen,running("queued",null,start+3000,"queued"),
+  running("missing-start",null,start+3000),running("missing-observation",start,0),
+  running("outside-window",cutoff-7205000,cutoff-7201000)];
+const active = run([...baseline,...spike,...recentEvidence]).summary;
+assert.deepEqual(active,run([...recentEvidence].reverse().concat(baseline,spike)).summary);
+assert.deepEqual(active.total,result.summary.total);
+assert.deepEqual(active.anomalies,result.summary.anomalies);
+assert.deepEqual(active.timeline.filter(x=>x.runKey!=="run:run-5"),[{
+  threadKey:"fixture:active",runKey:"run:active",status:"running",startMs:start,endMs:start+2000,
+  blocks:[{startMs:start,endMs:start+2000,classification:"running",modelMs:0,
+    segments:[{startMs:start,endMs:start+2000,classification:"running",spendActivity:""}]}],
+}]);
+const completed = row("t3_history", {...lastSeen.record,timestampMs:start+3000,observedMs:start+3000,revisionMs:start+3000,
+  run:{...lastSeen.record.run,status:"completed",completedMs:start+3000}});
+const resolved = run([completed,lastSeen,firstSeen]).summary;
+assert.deepEqual(resolved.timeline.map(x=>[x.runKey,x.status,x.endMs,x.blocks[0].classification]),[
+  ["run:active","completed",start+3000,"Unattributed"],
+]);
 const retained = Array.from({length:16000}, (_, i) => episode(i, cutoff-3*day, 1000)[0]);
 const weekly = run(retained).summary;
 assert.equal(weekly.total.durationMs,retained.length*3000);

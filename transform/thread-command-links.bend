@@ -13,6 +13,14 @@ type Candidate is Data:
 type Matches is Data:
   Matches{fingerprints: P.TextClaim, exact: P.TextClaim, feasible: P.TextClaim, opaque: Bool}
 
+def codex_row(label: C.CodexLabel, id: String, parent: String, invocation: String, a: Nat, b: Nat,
+    +tool: String, +input: String, +fingerprint: String) -> Span:
+  match label:
+    case C.CodexLabel{name,classification}:
+      +activity = C.codex_activity(tool,input,fingerprint)
+      +command = Bool.pick(String,String.eq(activity,"command_execution"),classification,"")
+      Span{id,parent,name,"codex_history",invocation,"",a,b,"",tool,input,fingerprint,command,activity}
+
 def retained(+input: String) -> String:
   +omitted = Bool.or(String.contains(input,"[arguments omitted]"),
     String.contains(String.to_lower(input),"[redact"))

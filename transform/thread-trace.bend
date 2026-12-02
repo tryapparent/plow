@@ -105,8 +105,11 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       Bool.pick(List<&2,Link.Span>,within(s,e,lo,hi),Command.ci_step(command,span,tail),tail)
     case _: tail
 
-def project(row: S.Evidence, lo: Nat, hi: Nat, tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
+def project(row: S.Evidence, lo: Nat, +hi: Nat, tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match row:
+    case S.Evidence{"t3_history","run",id,_,run,_,_,"running",_,seen,_,_,s,0n,_,_,_,_,_,_}:
+      add(Link.Span{t3_key(run),"","Agent run · last seen running","t3_history",id,"running",s,Nat.min(seen,hi),
+        "","","","","","running"},lo,hi,tail)
     case S.Evidence{source,kind,id,_,run,session,group,status,_,_,_,first,s,e,repo,attempt,sha,job,input,command}:
       project_kind(kind,source,id,run,session,group,status,first,s,e,repo,attempt,sha,job,input,command,lo,hi,tail)
 
@@ -155,14 +158,6 @@ def parent_for(rows: List<&2,S.Evidence>, +a: Nat, +b: Nat, +prior: P.TextClaim)
       +contains = Bool.and(S.valid(s,e),Bool.and(Nat.is_le(s,a),Nat.is_le(b,e)))
       parent_for(rest,a,b,Bool.pick(P.TextClaim,contains,P.text_claim(prior,t3_key(run)),prior))
 
-def codex_row(label: C.CodexLabel, id: String, parent: String, invocation: String, a: Nat, b: Nat,
-    +tool: String, +input: String, +fingerprint: String) -> Link.Span:
-  match label:
-    case C.CodexLabel{name,classification}:
-      +activity = C.codex_activity(tool,input,fingerprint)
-      +command = Bool.pick(String,String.eq(activity,"command_execution"),classification,"")
-      Link.Span{id,parent,name,"codex_history",invocation,"",a,b,"",tool,input,fingerprint,command,activity}
-
 def codex_span(+key: String, +session: String, +invocation: String, start: P.Claim, end: P.Claim, conflict: Bool,
     name_claim: P.TextClaim, input_claim: P.Preview, match_claim: P.TextClaim,
     rows: List<&2,S.Evidence>, from: Nat, to: Nat, entry: Map<&2,ThreadTrace> & ThreadTrace) -> Map<&2,ThreadTrace>:
@@ -171,7 +166,7 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +id = String.concat(["codex:",W.key(session,invocation)])
       +tool = P.text_value(name_claim)
       +input = Bool.pick(String,named(tool),P.preview_value(input_claim),"")
-      +placed = add(codex_row(C.codex_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
+      +placed = add(Link.codex_row(C.codex_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
         P.fingerprint_value(match_claim)),from,to,spans)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,V.increment(unknown,Nat.is_gt(a,b))})
     case _ _ _ Tuple{table, ThreadTrace{_,spans,unknown}}:
@@ -202,16 +197,18 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
 def empty_codex() -> V.Input:
   V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
 
-def waterfall_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+def critical_path_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match spans:
     case []: List.reverse(&2,Link.Span,out)
     case +span <> rest:
       match span:
-        case Link.Span{id,parent,_,source,_,_,_,_,_,_,_,_,_,_}:
+        case Link.Span{id,parent,_,source,_,_,_,_,_,_,_,_,_,activity}:
           +operation = String.starts_with(id,"operation:")
           +local = Bool.or(String.eq(source,"t3_history"),String.eq(source,"transform"))
           +ci_estimate = Bool.and(String.eq(source,"transform"),String.starts_with(parent,"ci:"))
-          waterfall_spans(rest,Bool.pick(List<&2,Link.Span>,Bool.or(ci_estimate,Bool.and(operation,local)),out,span <> out))
+          +display_only = String.eq(activity,"running")
+          critical_path_spans(rest,Bool.pick(List<&2,Link.Span>,
+            Bool.or(display_only,Bool.or(ci_estimate,Bool.and(operation,local))),out,span <> out))
 
 def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
@@ -219,7 +216,7 @@ def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,PublishedThread>) -> List
     case ThreadTrace{_,[],0n} <> rest: finalize(rest,out)
     case ThreadTrace{key,spans,unknown} <> rest:
       +linked = Link.link(spans)
-      finalize(rest,PublishedThread{key,linked,unknown,Critical.intervals(Waits.path_spans(waterfall_spans(linked,[])))} <> out)
+      finalize(rest,PublishedThread{key,linked,unknown,Critical.intervals(Waits.path_spans(critical_path_spans(linked,[])))} <> out)
 
 def report(result: Timelines, from: Nat, to: Nat, partial: Bool, ci_partial: Bool) -> Publication:
   match result:

@@ -945,7 +945,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "One row per thread in the latest two-hour publication. Gaps separate observed activity. Open a band to see the thread waterfall.",
+      "description": "One row per thread in the latest two-hour publication. A ‘Last seen running’ band ends at the latest observation included in the publication. Gaps separate observed activity. Open a band to see the thread waterfall.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1080,6 +1080,11 @@
                   "index": 21,
                   "color": "#7C826B",
                   "text": "Unattributed"
+                },
+                "running": {
+                  "index": 22,
+                  "color": "#69C4B4",
+                  "text": "Last seen running"
                 }
               },
               "type": "value"

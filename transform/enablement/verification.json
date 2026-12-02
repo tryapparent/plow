@@ -10,7 +10,7 @@
     {
       "name": "Comparable observed activity anomalies",
       "command": "PLOW_THREAD_TRACE_MODULE=/absolute/thread-trace.mjs PLOW_TRANSFORM_BINARY=/absolute/transform bash transform/enablement/verify.sh",
-      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples with the exact source digest. Counts of recent and eligible groups distinguish empty, sparse, partial, in-range and anomalous activity. Spend preserves source scan coverage separately from unresolved identities. The timeline returns a scoped run with a spend-labeled block and its original classified segments. A large retained history contributes to weekly totals without producing lanes outside the two-hour window. Scheduled gaps remain in trace history and are excluded from weekly totals and wait observations."
+      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples with the exact source digest. Counts of recent and eligible groups distinguish empty, sparse, partial, in-range and anomalous activity. Spend preserves source scan coverage separately from unresolved identities. The timeline returns a scoped run with a spend-labeled block and its original classified segments. The latest running observation produces one bounded band regardless of receipt order. Missing clocks and queued runs produce no band. A completion receipt replaces the running band, and the running band contributes zero model time. A large retained history contributes to weekly totals without producing lanes outside the two-hour window. Scheduled gaps remain in trace history and are excluded from weekly totals and wait observations."
     },
     {
       "name": "Critical-path activity and model-call trend",
@@ -51,7 +51,7 @@
       "name": "Native Transform receipt parity",
       "command": "out=$(mktemp -d /tmp/apparent-dev-plow-native-XXXXXX) && node transform/cli/main.ts --compile-native \"$out\" && PLOW_TRANSFORM_BINARY=\"$out/transform\" bash transform/enablement/verify.sh",
       "requires": ["Clang 14 or later", "Node 22.18 or later", "pinned Bend2 compiler bundle or its download endpoints"],
-      "expectedResult": "The native ranking and Overview executables agree with the JavaScript baseline on synthetic evidence, missing data, and replay."
+      "expectedResult": "The native ranking and Overview executables agree with the JavaScript baseline on synthetic evidence, missing data, and replay. Native spend preserves a single-action link when a replay adds an observed turn to the same tool and preview. Both input formats agree in either arrival order, and conflicting turns leave the link empty while retaining the price."
     },
     {
       "name": "GitHub Actions step timing",
