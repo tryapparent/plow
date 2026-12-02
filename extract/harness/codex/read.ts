@@ -241,7 +241,7 @@ export async function captureCodex(lane: string, once: boolean) {
           replay.has(item.id);
       });
       scanned = current.length - pending.length;
-      const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })));
+      const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })), lane === "backfill" ? replay : undefined);
       for (const file of queue.slice(0, 8)) {
         try {
           const result = await codexFile(file, state.paths[file], replay.has(file), project, events, details);

@@ -1,5 +1,6 @@
 import Base
 import ./project.bend as P
+import ./queue.bend as Queue
 import ./github/evidence.bend as GitHub
 import ./t3/policy/turn.bend as T
 import ./t3/policy/history.bend as H
@@ -195,16 +196,11 @@ def coverage(+scope: String, collector: String, lane: String, state: String, +ob
     ms(at),num("observedMs",at),num("oldestSourceMs",value(oldest)),num("cutoffMs",value(cutoff))]}
   Bool.pick(String,P.token(scope),P.render(row),"")
 
-type Target is Data:
-  Target{id: String, updated: Nat}
+def inventory(items: List<&2,Queue.Target>) -> List<&2,Queue.Target>:
+  Queue.inventory(items)
 
-def newer(a: Target,b: Target) -> Bool:
-  match a b:
-    case Target{x,+u} Target{y,+v}:
-      Bool.or(Nat.is_gt(u,v),Bool.and(Nat.is_eq(u,v),String.is_lt(x,y)))
-
-def inventory(items: List<&2,Target>) -> List<&2,Target>:
-  List.sort(~Target,~newer,items)
+def backfill_inventory(items: List<&2,Queue.Target>) -> List<&2,Queue.Target>:
+  Queue.backfill_inventory(items)
 
 def repo_chars(input: String) -> Bool:
   match input:

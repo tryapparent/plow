@@ -29,7 +29,7 @@
     "Alloy/Loki startup and reapply",
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",
-    "Downgrade the projection marker of an already checkpointed recent Codex rollout. Packaged backfill rereads it once, preserves its published evidence and skips it on the next invocation.",
+    "Downgrade the projection marker of an already checkpointed recent Codex rollout and mark it as a retry. With eight older archives waiting, packaged backfill rereads the recent rollout in the next batch, continues older archive work, preserves published evidence and skips the recent replay on the next invocation.",
     "Packaged Codex backfill emits token-count receipts and tool requests through Alloy to the bounded Loki reads. Check the source timestamp, model, last-request cache count and cumulative total, and the same observed turn on usage and its identified call. The literal wrapped patch request exposes the tool with arguments omitted. Conditional and dynamic patch calls omit this preview. The reader integration also checks restart, old checkpoints, fork context, missing usage, replay identity and private field omission.",
     "The Platform spend integration projects Codex usage and tool requests from independent bounded scans and preserves the full Loki reference, including the edit locator on the prepared estimate.",
     "Plain and compressed Codex backfill resumes through a record larger than 8 MiB and attributes tool records to their session segment across restart and replay",
