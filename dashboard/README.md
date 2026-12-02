@@ -43,6 +43,17 @@ empty results with the published coverage status. Recent activity without
 five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.
 
+The saved **Wait & runtime anomalies** target in panel 16 includes the
+published comparison scope with each ranked row or with the empty-state
+row. The prior period runs from **Prior window start (UTC)** up to
+**Recent window start (UTC)**. The recent period runs from that boundary
+up to **Source cutoff (UTC)**. Both periods include their start and
+exclude their end. The query also returns the publication clock, raw
+coverage status, recent and eligible group counts, and the weekly
+publication’s source and CI partial flags. The dashboard time picker
+does not change these periods. Use Plow health for the separate thread
+trace publication’s unlinked Codex count.
+
 Thread cards and bands carry the exact thread and run keys. The waterfall
 reads the original intervals for that run, including retained source clocks.
 For ranked anomalies, the evidence link opens the observed Loki stream at
