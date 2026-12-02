@@ -4,6 +4,7 @@ import ../runtime/json.bend as W
 import ../overview/anomalies.bend as A
 import ../thread-command-links.bend as L
 import ../thread-trace.bend as T
+import ../activity-spans.bend as S
 
 type Origin is Data:
   NoOrigin{}
@@ -21,6 +22,16 @@ def insert(found: Map<&2,Origin> & Origin, key: String, reference: E.Reference, 
   match found:
     case (table,prior): Map.set(&2,Origin,table,key,keep(prior,reference,activity))
 
+def operation_receipt(start: Maybe<&2,Nat>, end: Maybe<&2,Nat>, id: String) -> String:
+  match start end:
+    case Some{began} Some{completed}: Bool.pick(String,S.valid(began,completed),id,"")
+    case _ _: ""
+
+def t3_receipt(kind: String, +record: W.Value) -> String:
+  match kind:
+    case "operation": operation_receipt(W.clock(record,"startedMs"),W.clock(record,"completedMs"),W.field(record,"eventId"))
+    case _: W.prefer(W.field(record,"eventId"),W.field(W.at(record,"run"),"id"))
+
 def receipt_id(source: String, +record: W.Value) -> String:
   match source:
     case "codex_history":
@@ -28,6 +39,7 @@ def receipt_id(source: String, +record: W.Value) -> String:
       +call = W.field(record,"callId")
       +valid = Bool.and(String.eq(W.field(record,"kind"),"function_call"),Bool.and(W.named(session),W.named(call)))
       Bool.pick(String,valid,String.append("codex:",W.key(session,call)),"")
+    case "t3_history": t3_receipt(W.field(record,"kind"),record)
     case _: W.prefer(W.field(record,"eventId"),W.field(W.at(record,"run"),"id"))
 
 def admit(+id: String, +source: String, +ref: W.Value, activity: String, +table: Map<&2,Origin>) -> Map<&2,Origin>:
