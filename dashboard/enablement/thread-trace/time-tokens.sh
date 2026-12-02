@@ -85,6 +85,8 @@ jq -e --argjson cutoff "$cutoff" --argjson weekly "$weekly_flags" --argjson spen
     threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
       and ([$blocks[] | select(.[0] == "fixture:critical-overlap") | .[1]] | unique
         | index("run:scheduled-run") != null and index("run:handoff-run") != null)),
+    runningThread: ((rows("A13") | map(select(.[3] == "run:observed-running"))) ==
+      [[$cutoff-15000,$cutoff-7000,"fixture:observed-running","run:observed-running","Review a running thread","running"]]),
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
     prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),
     mergedPrCount: any(rows("A19")[]; .[1] == 1),

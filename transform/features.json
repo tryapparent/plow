@@ -5,7 +5,7 @@
       "id": "run-timeline",
       "name": "Grouped two-hour run timeline",
       "entryPoint": "Publish a critical-path summary with recent usage and action evidence.",
-      "expectedResult": "Each lane retains its scoped thread and run keys. Consecutive short intervals form blocks of at most five minutes. A strict model-call majority uses the matched spend activity. Other blocks use their dominant time category. Long spans and gaps retain their boundaries.",
+      "expectedResult": "Each lane retains its scoped thread and run keys. Consecutive short intervals form blocks of at most five minutes. A strict model-call majority uses the matched spend activity. Other blocks use their dominant time category. Long spans and gaps retain their boundaries. Running T3 runs appear through their latest observation within the publication window, without adding model time. A completion receipt replaces the running band.",
       "verification": "transform/enablement/verification.json"
     },
     {

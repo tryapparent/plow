@@ -126,7 +126,8 @@ db() {
   FROM plow_read.thread_critical_path
 ), bounds AS (
   SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms FROM plow_read.thread_trace_spans
-  WHERE source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%'
+  WHERE activity_classification <> 'running'
+    AND (source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%')
   GROUP BY thread_key HAVING min(start_ms) < max(end_ms)
 ), path AS (
   SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms

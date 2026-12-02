@@ -98,6 +98,9 @@ const criticalThread = (id, status, requested, started, completed, owner = id) =
   run: { id, sessionId: id, status, requestedMs: start + requested, startedMs: start + started,
     completedMs: completed == null ? null : start + completed },
 });
+const running = {...criticalThread('observed-running', 'running', 92_000, 95_000, null),
+  revisionMs: start + 95_000, observedMs: start + 98_000};
+t3.push(running, {...running, observedMs: start + 103_000});
 t3.push(criticalThread('critical-a', 'completed', 7_000, 8_000, 38_000),
   criticalThread('critical-b', 'running', 8_000, 9_000, null),
   { kind: 't3_human_input', eventId: 'critical-b-input', threadKey: 'fixture:critical-b',
@@ -130,7 +133,10 @@ const observations = [{ kind: 't3_thread_observation', schemaVersion: 2, eventId
   activeRunId: 'fixture-follow-up', activityRunStatus: 'running', activityRunStartedMs: start + 103_000 },
   { kind: 't3_thread_observation', schemaVersion: 2, eventId: 'overlap-title', threadKey: 'fixture:' + overlap,
     title: 'Scheduled work and agent handoff', observedMs: start + 106_000, timestampMs: start + 106_000,
-    status: 'running', activeRunId: 'unresolved-prior-run', activityRunStatus: 'running', activityRunStartedMs: start + 2_000 }];
+    status: 'running', activeRunId: 'unresolved-prior-run', activityRunStatus: 'running', activityRunStartedMs: start + 2_000 },
+  { kind: 't3_thread_observation', schemaVersion: 2, eventId: 'running-title', threadKey: 'fixture:observed-running',
+    title: 'Review a running thread', observedMs: start + 103_000, timestampMs: start + 103_000, status: 'running',
+    activeRunId: 'observed-running', activityRunStatus: 'running', activityRunStartedMs: start + 95_000 }];
 const indexedAt = row => row.indexedMs ?? row.timestampMs;
 const stream = (source, rows) => ({stream: {plow_source: source},
   values: rows.sort((a,b) => indexedAt(a) - indexedAt(b)).map(row => [String(BigInt(indexedAt(row)) * 1000000n), JSON.stringify(row)])});

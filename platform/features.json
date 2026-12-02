@@ -12,7 +12,7 @@
       "id": "durable-run-timeline",
       "name": "Scheduled two-hour run timeline",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "The critical-path publication includes the rolling two-hour timeline with run-scoped activities, source coverage and links to the original intervals.",
+      "expectedResult": "The critical-path publication includes the rolling two-hour timeline with run-scoped activities including observed running threads, source coverage and links to the original intervals.",
       "verification": "platform/enablement/verification.json"
     },
     {

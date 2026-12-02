@@ -19,3 +19,12 @@ jq -e '
   any($spans[].attributes[]; .key == "plow.evidence.id" and .value.stringValue == "call-local") and
   all($spans[].attributes[]; .key != "plow.evidence.id" or .value.stringValue != "fixture:run-2")
 ' "$job/exact-run-tempo.json" > /dev/null
+jq '.queries[0] |= (.threadId="fixture:observed-running" | .runKey="run:observed-running")' \
+  "$job/lookup.json" > "$job/running-lookup.json"
+api -H 'Content-Type: application/json' --data-binary @"$job/running-lookup.json" "$origin/api/ds/query" > "$job/running-result.json"
+running_trace=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/running-result.json")
+curl -fsS --max-time 10 "http://$tempo/api/traces/$running_trace" | jq -e \
+  --arg from "$((start+95000))000000" --arg to "$((start+103000))000000" '
+  any(.batches[].scopeSpans[].spans[]; .name == "Agent run · last seen running"
+    and .startTimeUnixNano == $from and .endTimeUnixNano == $to)
+' >/dev/null

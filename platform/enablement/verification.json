@@ -64,7 +64,7 @@
     {
       "name": "Two-hour timeline publication and drill-down",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "Publish the critical-path timeline through Restate with synthetic T3 and Codex evidence. Read published run keys and ungrouped detail in Grafana after stopping Loki. Resolve the run through the native Tempo datasource path."
+      "evidence": "Publish the critical-path timeline through Restate with synthetic T3 and Codex evidence. Read published run keys and ungrouped detail in Grafana after stopping Loki. Resolve the run through the native Tempo datasource path. Publish two observations of an unfinished run and check that Grafana and Tempo show its latest observed endpoint."
     },
     {
       "name": "Seven-day time summary on loopback",
