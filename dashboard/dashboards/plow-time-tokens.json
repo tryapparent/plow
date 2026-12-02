@@ -1,5 +1,5 @@
 {
-  "description": "Time, cost, and thread activity. For the prepared 24-hour model-share trend and delivery critical-path ranking, use the saved 24-hour time target (panel 11). Read the publication cutoff and coverage with the totals. For the published wait and runtime comparison windows and coverage, use the saved anomaly target (panel 16).",
+  "description": "Time, cost, and thread activity. For the prepared 24-hour model-share trend and delivery critical-path ranking, use the saved 24-hour time target (panel 11). Read the publication cutoff and coverage with the totals. For the published wait and runtime comparison windows and coverage, use the saved anomaly target (panel 16).\n\nFor Grafana MCP, send the saved Thread activity · Last 2 hours target (panel 13) unchanged to POST /api/ds/query. Keep its saved datasource and refId. Use epoch-millisecond strings for from and to, starting two hours before the 24-hour Source cutoff (UTC) and ending at that cutoff. The target reads the latest two-hour publication and returns band clocks without coverage flags.\n\nTo inspect a band, use its time and timeend as lookup bounds. Check the separate 48-hour Thread traces window in Plow health’s Published outputs (panel 16) and keep the bounds within that window. In Plow Thread Details, use the saved traceId variable’s datasource with view=threadTrace and threadId from Thread key. Add runKey from Run key for the exact run. Read Coverage. Send Trace ID as query with queryType=traceId to the native Tempo panel’s datasource. If no trace resolves, check Plow health and try a band within the published trace window.",
   "editable": true,
   "links": [
     {
@@ -1193,7 +1193,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "One row per thread in the latest two-hour publication. A ‘Last seen running’ band ends at the latest observation included in the publication. Gaps separate observed activity. Open a band to see the thread waterfall.",
+      "description": "One row per thread in the latest two-hour publication. Gaps separate observed activity. A ‘Last seen running’ band ends at the latest published observation. Open a band for the thread waterfall, or use its Threads card for the latest exact run. If a trace is unavailable, check the Thread traces window in Plow health.",
       "fieldConfig": {
         "defaults": {
           "color": {
