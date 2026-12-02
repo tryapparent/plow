@@ -10,5 +10,5 @@ export type Verifier = {
     updated: number, first: number, last: number, conclusion: string, jobs: List<VerifierJob>): Projected;
 };
 
-export const platformVerifier = (repo: string, row: Row, verifier: Verifier) =>
-  verifier.cohort(repo, id(row.workflow_id), text(row.path), text(row.event), text(row.head_branch));
+export const platformVerifier = (repo: string, row: Row, verifier: Verifier | undefined) =>
+  verifier?.cohort(repo, id(row.workflow_id), text(row.path), text(row.event), text(row.head_branch)) ?? false;

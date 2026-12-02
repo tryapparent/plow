@@ -1,6 +1,7 @@
 import Base
 import ../runtime/json.bend as W
 import ./trend.bend as T
+import ./inventory.bend as I
 
 type Receipt is Data:
   Receipt{runId: String, attempt: Nat, headSha: String, observedMs: Nat, runCreatedMs: Nat,
@@ -10,7 +11,7 @@ type Receipt is Data:
     jobStartedMs: Maybe<&2,Nat>, jobCompletedMs: Maybe<&2,Nat>, jobQueueMs: Maybe<&2,Nat>,
     jobRuntimeMs: Maybe<&2,Nat>, stepEvidence: String, stepNumber: Maybe<&2,Nat>, stepConclusion: String,
     stepStartedMs: Maybe<&2,Nat>, stepCompletedMs: Maybe<&2,Nat>, stepRuntimeMs: Maybe<&2,Nat>,
-    sampleMs: Maybe<&2,Nat>, sourceHour: String, sourceClock: String, sourceDigest: String}
+    sampleMs: Maybe<&2,Nat>, runToLastJobMs: Maybe<&2,Nat>, jobs: Maybe<&2,List<&2,I.Job>>, jobSummary: Maybe<&2,I.Summary>, sourceHour: String, sourceClock: String, sourceDigest: String}
 
 type Revision is Data:
   Missing{}
@@ -26,47 +27,36 @@ type Report is Data:
     conflicts: Nat, observedFromMs: Maybe<&2,Nat>, observedThroughMs: Maybe<&2,Nat>,
     days: List<&2,T.Day>, receipts: List<&2,Receipt>}
 
-def elapsed(start: Maybe<&2,Nat>, end: Maybe<&2,Nat>) -> Maybe<&2,Nat>:
-  match start end:
-    case Some{+a} Some{+b}:
-      Bool.pick(Maybe<&2,Nat>,Bool.and(Nat.is_gt(a,0n),Nat.is_le(a,b)),Some{Nat.sub(b,a)},None{})
-    case _ _: None{}
-
 def ordered_when_known(left: Maybe<&2,Nat>, right: Maybe<&2,Nat>) -> Bool:
   match left right:
     case Some{a} Some{b}: Nat.is_le(a,b)
     case _ _: True{}
 
-def bounded_clock(value: Maybe<&2,Nat>, +cutoff: Nat) -> Maybe<&2,Nat>:
-  match value:
-    case Some{+at}:
-      Bool.pick(Maybe<&2,Nat>,Bool.and(Nat.is_gt(at,0n),Nat.is_le(at,cutoff)),Some{at},None{})
-    case _: None{}
-
-def known_clock(row: W.Value, key: String, cutoff: Nat) -> Maybe<&2,Nat>:
-  bounded_clock(W.clock(row,key),cutoff)
-
 def receipt(+record: W.Value, +ref: W.Value, +run: String, +attempt: Nat, +created: Nat, observed: Nat, +cutoff: Nat) -> Receipt:
-  +ac = known_clock(record,"attemptCreatedMs",cutoff)
-  +as = known_clock(record,"attemptStartedMs",cutoff)
-  +jc = known_clock(record,"jobCreatedMs",cutoff)
-  +js = known_clock(record,"jobStartedMs",cutoff)
-  +je = known_clock(record,"jobCompletedMs",cutoff)
-  +ss = known_clock(record,"stepStartedMs",cutoff)
-  +se = known_clock(record,"stepCompletedMs",cutoff)
+  +ac = I.clock(record,"attemptCreatedMs",cutoff)
+  +as = I.clock(record,"attemptStartedMs",cutoff)
+  +jc = I.clock(record,"jobCreatedMs",cutoff)
+  +js = I.clock(record,"jobStartedMs",cutoff)
+  +je = I.clock(record,"jobCompletedMs",cutoff)
+  +ss = I.clock(record,"stepStartedMs",cutoff)
+  +se = I.clock(record,"stepCompletedMs",cutoff)
   +bounds_match = Bool.and(ordered_when_known(js,ss),ordered_when_known(se,je))
-  +runtime = Bool.pick(Maybe<&2,Nat>,bounds_match,elapsed(ss,se),None{})
+  +runtime = Bool.pick(Maybe<&2,Nat>,bounds_match,I.elapsed(ss,se),None{})
   +job = W.field(record,"jobEvidence")
   +step = W.field(record,"stepEvidence")
   +job_result = W.field(record,"jobConclusion")
   +step_result = W.field(record,"stepConclusion")
   +identified = Bool.and(String.eq(job,"identified"),String.eq(step,"identified"))
   +eligible = Bool.and(Nat.is_eq(attempt,1n),Bool.and(identified,Bool.and(String.eq(job_result,"success"),String.eq(step_result,"success"))))
+  +last = I.clock(record,"lastJobCompletedMs",cutoff)
+  +inventory = I.inventory(W.at(record,"jobs"),cutoff)
   Receipt{run,attempt,W.field(record,"headSha"),observed,created,
-    W.field(record,"attemptConclusion"),ac,as,known_clock(record,"attemptUpdatedMs",cutoff),
-    known_clock(record,"lastJobCompletedMs",cutoff),elapsed(ac,as),
-    job,W.field(record,"jobId"),job_result,jc,js,je,elapsed(jc,js),elapsed(js,je),
+    W.field(record,"attemptConclusion"),ac,as,I.clock(record,"attemptUpdatedMs",cutoff),
+    last,I.elapsed(ac,as),
+    job,W.field(record,"jobId"),job_result,jc,js,je,I.elapsed(jc,js),I.elapsed(js,je),
     step,W.clock(record,"stepNumber"),step_result,ss,se,runtime,Bool.pick(Maybe<&2,Nat>,eligible,runtime,None{}),
+    Bool.pick(Maybe<&2,Nat>,Nat.is_eq(attempt,1n),I.elapsed(Some{created},last),None{}),
+    inventory,I.summary(inventory,last),
     W.field(W.at(ref,"labels"),"plow_hour"),W.field(ref,"timestampNs"),W.field(ref,"lineSha256")}
 
 def choose_exact(comparison: Bool & Bool & Bool, +at: Nat, old: String, prior: Receipt,
@@ -142,7 +132,7 @@ type Results is Data:
 
 def record_result(+row: Receipt, state: Results) -> Results:
   match row state:
-    case Receipt{run,nth,_,_,+at,_,_,_,_,_,_,job,_,outcome,_,_,_,_,_,step,_,_,_,_,clock,sample,_,_,_}
+    case Receipt{run,nth,_,_,+at,_,_,_,_,_,_,job,_,outcome,_,_,_,_,_,step,_,_,_,_,clock,sample,_,_,_,_,_,_}
         Results{receipts,conflicts,+low,high,days}:
       Results{row <> receipts,conflicts,Bool.pick(Nat,Nat.is_eq(low,0n),at,Nat.min(at,low)),Nat.max(at,high),
         T.add(days,at,run,nth,job,outcome,step,clock,sample)}

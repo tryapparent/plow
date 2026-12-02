@@ -85,7 +85,7 @@ export function mismatch(): never {
   throw new SourceError(0, false, 0, true);
 }
 
-export function decodeRun(row: Row, repo: string, verifier: Verifier): Run {
+export function decodeRun(row: Row, repo: string, verifier: Verifier | undefined): Run {
   return { platformVerifier: platformVerifier(repo, row, verifier), run: id(row.id), attempt: u32(row.run_attempt), head: text(row.head_sha), created: seconds(row.created_at) };
 }
 
@@ -124,7 +124,7 @@ async function jobInventory(read: Read, repo: string, path: string, run: Run, ev
   }
 }
 
-function attemptMetadata(row: Row, expected: Run, evidence: Evidence, repo: string, verifier: Verifier) {
+function attemptMetadata(row: Row, expected: Run, evidence: Evidence, repo: string, verifier: Verifier | undefined) {
   if (!evidence.exact_attempt(expected.run, id(row.id), expected.attempt, u32(row.run_attempt), expected.head, text(row.head_sha))) mismatch();
   const links = row.pull_requests === undefined ? [] : rows(row.pull_requests);
   const pr = evidence.pull_link(id(object(row.repository ?? {}).id), list(links.map(link => ({
@@ -134,7 +134,7 @@ function attemptMetadata(row: Row, expected: Run, evidence: Evidence, repo: stri
     pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
 }
 
-export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, verifier: Verifier, steps?: () => Promise<StepPolicy>, detailed = false) {
+export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, verifier: Verifier | undefined, steps?: () => Promise<StepPolicy>, detailed = false) {
   const path = "actions/runs/" + run.run + "/attempts/" + run.attempt;
   const load = async () => attemptMetadata(object((await read(repo, path)).data), run, evidence, repo, verifier);
   const metadata = await load();
@@ -154,7 +154,7 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
   const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps, detailed) :
     { records: [], pending: false };
-  const verifierRecords = metadata.platformVerifier && terminal && jobsTerminal && complete
+  const verifierRecords = verifier && metadata.platformVerifier && terminal && jobsTerminal && complete
     ? [verifier.verifier_record(repo, run.run, run.attempt, run.head, run.created * 1000, metadata.created, metadata.started, metadata.updated,
         first, last, metadata.conclusion, list(jobs.map((job): VerifierJob => ({
           ...job, $: "Job", label: job.name, steps: list((job.stepsComplete ? job.steps : []).map(row => ({

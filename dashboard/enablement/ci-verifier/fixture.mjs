@@ -43,11 +43,12 @@ function job(item, attempt, rival = false) {
   const start = item.created + offset + 10000;
   const seconds = rival ? 30 : attempt === 1 ? item.seconds : 580;
   return { id: item.id * 100 + attempt + (rival ? 10 : 0), run_id: item.id, run_attempt: attempt,
-    head_sha: sha, runner_id: 42, name: rival ? "platform / grafana-integration" : "platform / platform",
+    head_sha: sha, runner_id: 42, name: rival ? (item.id === 101 ? "platform / grafana-integration" : "custom private label") : "platform / platform",
     status: "completed", conclusion: "success", created_at: time(start - 5000), started_at: time(start),
     completed_at: time(start + 30000 + (seconds ?? 0) * 1000),
-    steps: [{ number: 5, name: verifier, status: "completed", conclusion: "success", started_at: time(start + 7000),
-      completed_at: seconds === null ? null : time(start + 7000 + seconds * 1000) }],
+    steps: [{ number: 5, name: rival ? "Run bash platform/enablement/grafana.sh" : verifier, status: "completed", conclusion: "success", started_at: time(start + 7000),
+      completed_at: seconds === null ? null : time(start + 7000 + seconds * 1000) },
+      { number: 6, name: "Run private argument", status: "completed", conclusion: "success" }],
   };
 }
 
@@ -113,8 +114,15 @@ assert(receipts.every(({record}) => !Object.hasOwn(record,"stepName")));
 const first = receipts.find(({record}) => record.runId === "101");
 assert.equal(first.record.jobId,"10101");
 assert.equal(first.record.stepNumber,5);
+assert.equal(first.record.event,"push");
+assert.equal(first.record.branch,"main");
+assert.equal(first.record.jobs["10111"].name,"grafana-integration");
+assert.deepEqual(Object.keys(first.record.jobs["10101"].steps),["5"]);
+assert.equal(receipts.find(({record}) => record.runId === "102").record.jobs["10211"].name,"Other jobs");
+assert(!receipts.some(({line}) => line.includes("custom private label") || line.includes("private argument")));
 const older = { ...first.record, observedMs: first.record.observedMs - 1000, eventId: "older-fixture-revision",
   stepCompletedMs: first.record.stepStartedMs + 900000 };
+delete older.jobs;
 const request = {
   mode:"transform-ci-verifier-v1", windowStartMs, cutoffMs, partial:false,
   evidence:[...receipts,first,{...first,record:older}].map(({record,reference}) => ({record,reference})),

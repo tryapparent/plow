@@ -29,6 +29,12 @@ jq -e '
   and (.receipts[] | select(.runId == "101") | [
     .attemptQueueMs,.jobQueueMs,.jobRuntimeMs,.stepRuntimeMs,.sampleMs
   ]) == [2000,5000,430000,400000,400000]
+  and (.receipts[] | select(.runId == "101") | .runToLastJobMs) == 440000
+  and (.receipts[] | select(.runId == "101") | .jobs | map(select(.name == "platform")) | .[0] |
+    [.id,.queueMs,.elapsedMs,.steps[0].name,.steps[0].elapsedMs]) == ["10101",5000,430000,"Platform verification",400000]
+  and (.receipts[] | select(.runId == "103" and .attempt == 3) | .runToLastJobMs) == null
+  and (.receipts[] | select(.runId == "101") | .jobSummary) == {started:["grafana-integration","platform"],last:["platform"]}
+  and (.receipts[] | select(.runId == "104") | .jobs | map(select(.name == "platform")) | .[0].steps[0].elapsedMs) == null
   and (.receipts[] | select(.runId == "103" and .attempt == 3) | [
     .attemptQueueMs,.stepRuntimeMs,.sampleMs
   ]) == [null,580000,null]
@@ -38,10 +44,15 @@ jq '.evidence += [(.evidence[] | select(.record.runId == "102") | .record.eventI
   "$job/ci-verifier-request.json" | node transform/cli/main.ts > "$job/ci-verifier-conflict.json"
 jq -e '.conflicts == 1 and ([.receipts[] | select(.runId == "102")] | length) == 0' "$job/ci-verifier-conflict.json" > /dev/null
 
+jq '.evidence |= map(select(.record.eventId == "older-fixture-revision"))' \
+  "$job/ci-verifier-request.json" | node transform/cli/main.ts > "$job/ci-verifier-legacy.json"
+jq -e '(.receipts | length) == 1 and .receipts[0].jobs == null' "$job/ci-verifier-legacy.json" > /dev/null
+
 if [[ ${1:-} == --ci-verifier ]]; then
   sql -c 'CREATE SCHEMA plow_load; CREATE ROLE plow_writer; GRANT USAGE ON SCHEMA plow_load TO plow_writer' > /dev/null
 fi
 sql < load/postgres/migrations/ci/010-ci-verifier.sql > /dev/null
+sql < load/postgres/migrations/ci/011-ci-run-investigation.sql > /dev/null
 verifier_query() {
   local uid=$1 name=$2
   shift 2
@@ -80,6 +91,16 @@ verifier_frames verifier-partial 3 | jq -e '.["Median (s)"] | all(. == null)' > 
 verifier_publish "$job/ci-verifier-publication.json" > "$job/verifier-publish.log"
 verifier_publish "$job/ci-verifier-publication.json" | cmp "$job/verifier-publish.log" -
 verifier_publish "$job/ci-verifier-partial-publication.json" | cmp "$job/verifier-publish.log" -
+jq -n '{from:"now-7d",to:"now",queries:[{refId:"A",datasource:{uid:"plow-runtime-postgres",type:"postgres"},
+  format:"table",rawQuery:true,rawSql:"SELECT run_id, run_to_last_job_ms, jobs::text AS jobs, last_jobs::text AS last_jobs FROM plow_read.ci_run_investigation WHERE run_id = \u0027101\u0027 AND attempt = 1"}]}' \
+  > "$job/verifier-inventory-request.json"
+api -H 'Content-Type: application/json' --data-binary @"$job/verifier-inventory-request.json" \
+  "$origin/api/ds/query" > "$job/verifier-inventory.json"
+verifier_frames verifier-inventory A | jq -e '
+  .run_id == ["101"] and (.run_to_last_job_ms[0] | tonumber) == 440000
+  and (.last_jobs[0] | fromjson) == ["platform"]
+  and (.jobs[0] | fromjson | map(.name) | sort) == ["grafana-integration","platform"]
+' > /dev/null
 verifier_query plow-ci-verifier verifier-history 2 3 4 5
 verifier_frames verifier-history 3 | jq -e '.Samples == ["0","2","2","0","0","0","0"] or .Samples == [0,2,2,0,0,0,0]' > /dev/null
 verifier_frames verifier-history 5 | jq -e '.Value[0] == "Retained observations · total coverage unknown"' > /dev/null
@@ -105,7 +126,7 @@ api -H 'Content-Type: application/json' --data-binary @"$job/verifier-pin-reques
   "$origin/api/ds/query" > "$job/verifier-pin.json"
 jq -er '.results.A.frames[] | .data.values[2][] | select(type == "string")' "$job/verifier-pin.json" |
   tr -d '\n' | sha256sum | cut -d ' ' -f1 | cmp <(jq -r .lineSha256 "$job/ci-verifier-pin.json") -
-for view in history exact pin; do
+for view in history exact pin inventory; do
   uid=plow-ci-verifier
   if [[ $view != history ]]; then uid=plow-ci-verifier-clock; fi
   PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="$uid" \

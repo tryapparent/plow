@@ -69,7 +69,7 @@ export async function pullPage(read: Read, repo: string, current: Cursor, histor
   return { page, decision, signature: signature(reply.data), projected, oldest, newest };
 }
 
-export async function runPage(read: Read, repo: string, current: Cursor, evidence: Evidence, progress: Progress, verifier: Verifier) {
+export async function runPage(read: Read, repo: string, current: Cursor, evidence: Evidence, progress: Progress, verifier: Verifier | undefined) {
   const get = async (page: number) => {
     const query = new URLSearchParams({ created: iso(current.lo) + ".." + iso(current.hi), per_page: "100", page: String(page) });
     const reply = await read(repo, "actions/runs?" + query);
