@@ -17,3 +17,26 @@ api -H 'Content-Type: application/json' --data-binary @"$job/overview-query.json
 jq -e '.results.A.frames[0].data.values[0] |
   index("Between scheduled runs") == null and index("Waiting for agent handoff") != null and index("Admission wait") == null
 ' "$job/overview-panel.json" > /dev/null
+
+[[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_wait', 'process_wait')
+        ORDER BY start_ms") == $'ci_wait|11000|12000\nci_wait|13000|18000\nci_wait|20000|24000\nprocess_wait|26000|30000' ]]
+[[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
+        WHERE thread_key = 'fixture:process-observer' AND name = 'Wait · target unknown'
+          AND parent = 'run:process-observer'") == 2 ]]
+jq --argjson from "$((start+14000))" --argjson to "$((start+14500))" -n '{
+  from:($from|tostring),to:($to|tostring),queries:[{refId:"A",view:"threadTrace",threadId:"fixture:process-observer",
+    datasource:{type:"plow-thread-trace-datasource",uid:"plow-thread-trace"}}]
+}' > "$job/observer-lookup.json"
+observer_id=$(api --json @"$job/observer-lookup.json" "$origin/api/ds/query" | jq -er '.results.A.frames[0].data.values[0][0]')
+curl -fsS --max-time 10 "http://$tempo/api/traces/$observer_id" > "$job/observer-tempo.json"
+jq -e '
+  [.batches[].scopeSpans[].spans[]] as $spans |
+  first($spans[] | select(.name | startswith("Post-merge verification"))) as $group |
+  first($spans[] | select(.name == "Main CI")) as $ci |
+  first($spans[] | select(.name == "Wait for process output")) as $poll |
+  $ci.parentSpanId == $group.spanId and $poll.parentSpanId == $ci.spanId
+  and ($poll.attributes | any(.key == "plow.evidence.query"))
+  and ($ci.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/runs/310/attempts/1"))))
+  and ($group.attributes | any(.key == "plow.timing.basis"))
+' "$job/observer-tempo.json" > /dev/null

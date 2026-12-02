@@ -16,6 +16,49 @@ const sshLine = /^Connection to github\.com(?: port \d{1,5})? closed by remote h
 const maxText = 256 << 10;
 const maxMarkers = 64;
 
+function jsonObject(text: string): Record<string, unknown> {
+  try {
+    const value = JSON.parse(text);
+    return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function processId(value: unknown): string {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : "";
+}
+
+export function waitOutput(output: unknown) {
+  if (Array.isArray(output) && (output.length > maxMarkers || output[0]?.type !== "input_text")) return {};
+  const blocks: unknown[] = Array.isArray(output)
+    ? output.map(block => block?.type === "input_text" ? block.text : undefined)
+    : [output];
+  const header = typeof blocks[0] === "string" ? blocks[0] : "";
+  const cell = /^Script running with cell ID ((?:g[0-9]{1,9}:)?[0-9]{1,15})\r?\n/.exec(header)?.[1];
+  const receipts = blocks.length > 1 ? blocks.slice(1) : blocks;
+  const parsed = receipts.map(value => typeof value === "string" && value.length <= maxText ? jsonObject(value) : {});
+  const chunk = parsed.length === 1 && typeof parsed[0].chunk_id === "string" ? parsed[0] : undefined;
+  const process = processId(chunk?.session_id);
+  const legacyProcess = /^Chunk ID: [a-z0-9]+\r?\nWall time: [0-9.]+ seconds\r?\nProcess running with session ID ([0-9]{1,15})\r?\n/.exec(header)?.[1];
+  const waitResult = cell ? "cell|" + cell : process || legacyProcess ? "process|" + (process || legacyProcess) : "";
+  const phases = new Set<string>();
+  for (const receipt of parsed) {
+    if (typeof receipt.chunk_id !== "string" || typeof receipt.output !== "string") continue;
+    for (const line of receipt.output.split("\n")) {
+      if (line.length > 600 || !line.startsWith('{"version"')) continue;
+      const event = jsonObject(line);
+      const { repo, run, attempt, head, reason } = event;
+      if (event.version !== "1.1.0" || event.code !== 0 || reason !== "success") continue;
+      if (typeof repo === "string" && /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo) &&
+          typeof head === "string" && /^[0-9a-f]{40}$/.test(head) && processId(run) && processId(attempt)) {
+        phases.add(["ci-success", repo, String(run), String(attempt), head].join("|"));
+      }
+    }
+  }
+  return { waitResult, waitPhase: phases.size === 1 ? [...phases][0] : "" };
+}
+
 export function decodeResult(kind: unknown, output: unknown) {
   let blocks: unknown[];
   let first = 0;

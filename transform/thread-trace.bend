@@ -3,6 +3,7 @@ import ./activity-spans.bend as S
 import ./activity-ci.bend as CI
 import ./critical-path/main.bend as Critical
 import ./critical-path/ci-waits.bend as Waits
+import ./critical-path/wait-targets.bend as Targets
 import ./thread-lifecycle.bend as Life
 import ./thread-command-links.bend as Link
 import ./thread-command-spans.bend as Command
@@ -174,14 +175,14 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
 
 def codex_bound(found: Map<&2,Session> & Session, call: P.Call, from: Nat, to: Nat, out: Timelines) -> Timelines:
   match found call out:
-    case Tuple{_, Session{P.AssertedText{+key},runs}} P.Call{P.Identity{_,session,invocation},_,_,_,_,a,b,_,conflict,_,_,name,input,match_claim} Timelines{table,unlinked}:
+    case Tuple{_, Session{P.AssertedText{+key},runs}} P.Call{P.Identity{_,session,invocation},_,_,_,_,a,b,_,conflict,_,_,name,input,match_claim,_,_,_} Timelines{table,unlinked}:
       Timelines{codex_span(key,session,invocation,a,b,conflict,name,input,match_claim,runs,from,to,
         Map.get(ThreadTrace,ThreadTrace{key,[],0n},table,key)),unlinked}
     case _ _ Timelines{table,unlinked}: Timelines{table,Nat.add(unlinked,1n)}
 
 def codex_call(+call: P.Call, owners: Map<&2,Session>, +from: Nat, +to: Nat, +out: Timelines) -> Timelines:
   match call:
-    case P.Call{P.Identity{_,session,_},_,_,_,_,_,_,_,_,_,_,_,_,_}:
+    case P.Call{P.Identity{_,session,_},_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
       Bool.pick(Timelines,V.visible(call,from,to),
         codex_bound(Map.get(Session,Session{P.Absent{},[]},owners,session),call,from,to,out),out)
 
@@ -197,34 +198,26 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
 def empty_codex() -> V.Input:
   V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
 
-def critical_path_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
-  match spans:
-    case []: List.reverse(&2,Link.Span,out)
-    case +span <> rest:
-      match span:
-        case Link.Span{id,parent,_,source,_,_,_,_,_,_,_,_,_,activity}:
-          +operation = String.starts_with(id,"operation:")
-          +local = Bool.or(String.eq(source,"t3_history"),String.eq(source,"transform"))
-          +ci_estimate = Bool.and(String.eq(source,"transform"),String.starts_with(parent,"ci:"))
-          +display_only = String.eq(activity,"running")
-          critical_path_spans(rest,Bool.pick(List<&2,Link.Span>,
-            Bool.or(display_only,Bool.or(ci_estimate,Bool.and(operation,local))),out,span <> out))
+def finish_thread(key: String, unknown: Nat, value: Targets.WaitProjection) -> PublishedThread:
+  match value:
+    case Targets.WaitProjection{+trace,path}:
+      +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
+      PublishedThread{key,trace,unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible]))}
 
-def finalize(rows: List<&2,ThreadTrace>, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
+def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
     case []: List.reverse(&2,PublishedThread,out)
-    case ThreadTrace{_,[],0n} <> rest: finalize(rest,out)
+    case ThreadTrace{_,[],0n} <> rest: finalize(rest,facts,out)
     case ThreadTrace{key,spans,unknown} <> rest:
-      +linked = Link.link(spans)
-      finalize(rest,PublishedThread{key,linked,unknown,Critical.intervals(Waits.path_spans(critical_path_spans(linked,[])))} <> out)
+      finalize(rest,facts,finish_thread(key,unknown,Targets.project(Link.link(spans),facts)) <> out)
 
-def report(result: Timelines, from: Nat, to: Nat, partial: Bool, ci_partial: Bool) -> Publication:
+def report(result: Timelines, facts: Targets.WaitIndex, from: Nat, to: Nat, partial: Bool, ci_partial: Bool) -> Publication:
   match result:
     case Timelines{table,unlinked}:
-      Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),[])}
+      Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),facts,[])}
 
-def publication(prepared: PreparedRows, calls: List<&2,P.Call>, +from: Nat, +to: Nat) -> Publication:
+def publication(prepared: PreparedRows, +calls: List<&2,P.Call>, +from: Nat, +to: Nat) -> Publication:
   match prepared:
     case PreparedRows{runs,rows,partial,ci_partial}:
       +result = codex_calls(calls,sessions(runs,Map.new(&2,Session)),from,to,Timelines{collect(rows,from,to,Map.new(&2,ThreadTrace)),0n})
-      report(result,from,to,partial,ci_partial)
+      report(result,Targets.index(calls),from,to,partial,ci_partial)

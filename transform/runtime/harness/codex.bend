@@ -14,11 +14,11 @@ def preview_revision(value: Maybe<&2,Nat>) -> Nat:
 
 def codex_tool(request: Bool, +row: W.Value) -> E.ToolDetail:
   match request:
-    case False{}: E.ToolDetail{"", "", "", 0n}
+    case False{}: E.ToolDetail{"", "", "", 0n, "", bounded(W.field(row,"waitResult"),32n), bounded(W.field(row,"waitPhase"),300n)}
     case True{}:
       +name = bounded(W.field(row, "toolName"), 128n)
       +input = Bool.pick(String, W.named(name), bounded(W.field(row, "toolInput"), 1038n), "")
-      E.ToolDetail{name, input, bounded(W.field(row, "commandMatch"), 519n), preview_revision(W.nat(W.at(row,"toolInputRevision")))}
+      E.ToolDetail{name, input, bounded(W.field(row, "commandMatch"), 519n), preview_revision(W.nat(W.at(row,"toolInputRevision"))), bounded(W.field(row,"waitRequest"),300n), "", ""}
 
 def codex_event(+row: W.Value, +kind: String, ref: E.Reference, syntax: C.Syntax, +clock: Maybe<&2, Nat>) -> E.Row:
   +is_end = String.eq(kind, "end")

@@ -58,7 +58,7 @@ export function projectRollout(policy: Projection, raw: string) {
 }
 
 const patchProjectionRevision = 1;
-const projectionRevision = 2;
+const projectionRevision = 3;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
@@ -199,7 +199,8 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
         const tool = details(payload);
         const observedActionTurn = usage.turn !== "" && Number(t) >= turnReplayAfter &&
           (payload.type === "function_call" || payload.type === "custom_tool_call");
-        if (!previouslyRead || tool.nested === "apply_patch" || observedActionTurn) {
+        const observedWait = Number(t) >= turnReplayAfter && Boolean(tool.waitRequest || tool.waitResult || tool.waitPhase);
+        if (!previouslyRead || tool.nested === "apply_patch" || observedActionTurn || observedWait) {
           const event = policy.codex(string(payload.type), session, string(payload.call_id), t, usage.turn, tool);
           if (event) lines.push(event);
         }

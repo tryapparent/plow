@@ -1,6 +1,7 @@
 import { wireList, type WireList } from "../../readers/spool.ts";
 import { bashCommand } from "../../shell.ts";
 import { count } from "../wire.ts";
+import { waitOutput } from "./results/input.ts";
 
 type Fields = Record<string, unknown>;
 type NestedCall = { name: string; values: Fields; commands?: string[] };
@@ -20,6 +21,9 @@ export type ToolDetails = {
   shell: WireList<ShellDetails>;
   stdin: string;
   commandMatch: string;
+  waitRequest: string;
+  waitResult: string;
+  waitPhase: string;
 };
 const maxInputLength = 16_384;
 const object = (value: unknown): Fields | undefined =>
@@ -33,7 +37,7 @@ export function decode(line: string) {
   }
 }
 
-export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", shell: wireList([]), stdin: "", commandMatch: "" };
+export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", shell: wireList([]), stdin: "", commandMatch: "", waitRequest: "", waitResult: "", waitPhase: "" };
 
 export type UsageContext = {
   provider: string;
@@ -83,6 +87,9 @@ export function usageFacts(payload: Fields) {
 
 export function toolDetails(payload: Fields, match: (command?: string) => string = () => "",
     calls?: NestedCalls): ToolDetails {
+  if (payload.type === "function_call_output" || payload.type === "custom_tool_call_output") {
+    return { ...noToolDetails, ...waitOutput(payload.output) };
+  }
   if (payload.type !== "function_call" && payload.type !== "custom_tool_call") return noToolDetails;
   return codexToolInput(payload, match, calls);
 }
@@ -157,6 +164,29 @@ function shellDetails(input: string): ShellDetails {
   return { $: "ShellDetails", words: wireList(command), exact, input: input.includes("\0") ? "" : input };
 }
 
+function processId(value: unknown): string {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : "";
+}
+
+function waitInput(name: string, values: Fields | undefined, nested: NestedCall | undefined, command: unknown) {
+  if (/^(?:functions\.)?wait$/.test(name) && typeof values?.cell_id === "string" &&
+      /^(?:g[0-9]{1,9}:)?[0-9]{1,15}$/.test(values.cell_id)) return "cell|" + values.cell_id;
+  if ((nested?.name === "write_stdin" || /^(?:(?:functions|unified_exec)\.)?write_stdin$/.test(name)) &&
+      values?.chars === "" && processId(values.session_id)) return "process|" + processId(values.session_id);
+  if (typeof command !== "string") return "";
+  const head = /^landed=([a-f0-9]{40})$/m.exec(command)?.[1];
+  const ci = /^python3 [^\s]+\/gh_owned_wait\.py "\$run" --repo ([A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}) --head "\$landed" --attempt "\$attempt" /m.exec(command)?.[1];
+  if (head && ci && /^bash [^\s]+\/observe-rollout\.sh "\$landed" /m.test(command) &&
+      / timeout [0-9]+ python3 "\$proof\/verify-delivered\.py" /m.test(command)) return ["post-merge", ci, head].join("|");
+  if (/^.*\/t3-build [^\r\n]* -- bash platform\/enablement\/git\/transport\/push\.sh(?= )/m.test(command)) {
+    return "command|platform/enablement/git/transport/push.sh";
+  }
+  if (/^.*\/t3-build [^\r\n]* -- bash "\$proof\/(?:dashboard-)?verify\.sh"(?= |$)/m.test(command)) {
+    return "command|dashboard/enablement/verify.sh";
+  }
+  return "";
+}
+
 function codexToolInput(payload: Fields, match: (command?: string) => string,
     calls?: NestedCalls): ToolDetails {
   const name = typeof payload.name === "string" && payload.name.length <= 128 ? payload.name : "";
@@ -174,5 +204,8 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
     shell: wireList(commands.map(shellDetails)),
     stdin: typeof chars !== "string" ? "" : chars.length === 0 ? "empty" : "nonempty",
     commandMatch: [...new Set(commands.map(match).filter(Boolean))].sort().join(","),
+    waitRequest: waitInput(name, values, nested, shell ? command : undefined),
+    waitResult: "",
+    waitPhase: "",
   };
 }

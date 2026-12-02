@@ -202,6 +202,9 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 		if row.ActivityClassification != "" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.activity.classification", row.ActivityClassification))
 		}
+		if row.ActivityClassification == "wait_group" {
+			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.basis", "Bounds of linked wait calls. The critical path credits observed blocking intervals and excludes gaps between calls."))
+		}
 		if row.Source == "t3_history" && row.ActivityClassification == "model_call" {
 			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.basis", "Enclosing agent run elapsed time. Model call credits intervals to the run and can include harness overhead."))
 		}

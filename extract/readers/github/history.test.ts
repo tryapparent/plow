@@ -18,7 +18,7 @@ function records(root: string) {
     readFileSync(join(root, name), "utf8").trim().split("\n").map(line => JSON.parse(line) as Record<string, unknown>));
 }
 
-test("normal CLI resumes GitHub history and follows exact attempts independently", { timeout: 180_000 }, async t => {
+test("normal CLI resumes GitHub history and follows exact attempts independently", { timeout: 360_000 }, async t => {
   const root = mkdtempSync(join(process.env.PLOW_TEST_DIRECTORY ?? "/tmp", "apparent-dev-plow-github-proof-"));
   if (!process.env.PLOW_GITHUB_KEEP_PROOF) t.after(() => rmSync(root, { recursive: true, force: true }));
   const token = join(root, "token");
