@@ -47,6 +47,7 @@ const batch = {
 assert.equal(read("SELECT count(*) FROM plow_read.spend_latest"), "0");
 const original = receipt(batch);
 assert.deepEqual(receipt(batch), original);
+assert.equal(read("SELECT count(*) FROM plow_read.spend_by_hour"), "0");
 assert.equal(read(`
   SELECT d.cumulative = s.totals AND a.totals = s.totals
   FROM plow_read.spend_latest s JOIN plow_read.spend_by_activity a USING (cutoff_ms)
@@ -68,11 +69,17 @@ assert.equal(read(`
 assert.match(publish({ ...batch, partial: true }).stderr, /23505/);
 assert.match(publish(batch, reader).stderr, /42501/);
 
-const witnessed = { ...batch, windowStartMs: batch.windowStartMs + 1, cutoffMs: cutoff + 1,
+const witnessed = { ...batch, windowStartMs: cutoff + 1 - 86400000, cutoffMs: cutoff + 1,
+  summary: { ...batch.summary, hours: [{ hourMs: cutoff - cutoff % 3600000, pointMs: cutoff + 1,
+    hourly: totals, cumulative: totals }] },
   samples: batch.samples.map(sample => ({ ...sample,
     sourceAction: { invocationId: "fixture-call", reference: sample.activityReference } })) };
 const witnessedReceipt = receipt(witnessed);
 assert.deepEqual(receipt(witnessed), witnessedReceipt);
+assert.equal(read(`
+  SELECT h.hourly = s.totals AND h.cumulative = s.totals AND h.point_ms = s.cutoff_ms
+  FROM plow_read.spend_latest s JOIN plow_read.spend_by_hour h USING (cutoff_ms)
+`), "t");
 assert.equal(read(`SELECT source_action->>'invocationId' FROM plow_read.spend_receipts
   WHERE source_action->'reference' = activity_reference`), "fixture-call");
 
@@ -133,4 +140,9 @@ assert.equal(read(`
 `), "fixture:thread|run:example|Implement|Implement|7200000|f");
 assert.match(publish({...time, partial: false}, ingest, command).stderr, /23505/);
 assert.match(publish(time, reader, command).stderr, /42501/);
+const nextTime = { ...time, cutoffMs: cutoff + 1, windowStartMs: cutoff + 1 - 86400000 };
+const nextTimeReceipt = receipt(nextTime, command);
+assert.deepEqual(receipt(nextTime, command), nextTimeReceipt);
+assert.deepEqual(receipt(time, command), nextTimeReceipt);
+assert.equal(read("SELECT cutoff_ms - window_start_ms FROM plow_read.critical_path_summary"), "86400000");
 console.log("Load time proof passed for cutoff reconciliation, coverage, replay and reader permissions.");

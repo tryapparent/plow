@@ -17,16 +17,16 @@
     },
     {
       "id": "critical-path-summary",
-      "name": "Prepared seven-day critical-path views",
+      "name": "Prepared 24-hour critical-path views",
       "entryPoint": "Publish a critical-path summary through the Load CLI and query it as a Dashboard reader.",
-      "expectedResult": "The activity totals and cumulative model-call series reconcile at one cutoff, with explicit coverage and an unchanged replay receipt.",
+      "expectedResult": "The activity totals and hourly cumulative model-call series reconcile at one cutoff, with explicit coverage and an unchanged replay receipt.",
       "verification": "load/enablement/verification.json"
     },
     {
       "id": "spend-publication",
       "name": "Prepared estimated spend views",
       "entryPoint": "Publish a native spend report with the Load CLI and read the spend views as a Dashboard reader.",
-      "expectedResult": "Spend totals, categories, daily points, coverage and source drill-down rows use the same cutoff. Each receipt exposes optional same-turn single-action evidence. Earlier publications return null for this field. The reader can inspect prepared CI retry groups, the candidate count, coverage and the spend publication cutoff. Replay preserves the original receipt and older data cannot replace a newer snapshot.",
+      "expectedResult": "Spend totals, categories, hourly and daily points, coverage and source drill-down rows use the same cutoff. Each receipt exposes optional same-turn single-action evidence. Earlier publications return null for this field. The reader can inspect prepared CI retry groups, the candidate count, coverage and the spend publication cutoff. Replay preserves the original receipt and older data cannot replace a newer snapshot.",
       "verification": "load/enablement/verification.json"
     },
     {

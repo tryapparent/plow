@@ -39,7 +39,8 @@ turn uses that turn's latest action group. If several turns are present
 and usage supplies no turn, its activity is ambiguous. Session cumulative
 counters still reconcile independently of turn boundaries.
 The activity and daily views are summarized from the same priced requests.
-Their rolling window is at most seven days. The last cumulative point is at
+The scheduled rolling window is 24 hours. Hourly buckets align to UTC and
+cumulative points cover the clipped publication window. The last point is at
 the exact published cutoff, with Implement cost and total estimated cost
 available as distinct amounts.
 
@@ -81,8 +82,8 @@ a spend total. The Codex reconciliation input consumes Codex
 
 ## Activity comparisons
 
-The seven-day reports compare the highest eligible observation in the last
-24 hours with the mean of observations in the preceding six days. A group
+The 24-hour reports compare the highest eligible observation in the last
+hour with the mean of observations in the preceding 23 hours. A group
 needs five prior samples, a positive baseline and an increase of at least
 50 percent. Comparisons are scoped to a common metric, category and fine
 activity. The spend observation needs a priced request with a single

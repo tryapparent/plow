@@ -72,10 +72,15 @@ def provider(value: B.Category) -> V.Json:
     case B.Category{name,B.Totals{_,_,_,_,_,requests,_}}:
       J.obj([("provider",J.str(name)),("requestCount",O.number(requests))])
 
-def day(value: B.Day) -> V.Json:
+def day(value: B.Point) -> V.Json:
   match value:
-    case B.Day{start,point,daily,cumulative}:
+    case B.Point{start,point,daily,cumulative}:
       J.obj([("dayMs",O.number(start)),("pointMs",O.number(point)),("daily",totals(daily)),("cumulative",totals(cumulative))])
+
+def hour(value: B.Point) -> V.Json:
+  match value:
+    case B.Point{start,point,hourly,cumulative}:
+      J.obj([("hourMs",O.number(start)),("pointMs",O.number(point)),("hourly",totals(hourly)),("cumulative",totals(cumulative))])
 
 def anomaly(value: Anomaly.Anomaly) -> V.Json:
   match value:
@@ -100,10 +105,10 @@ def ci_field(value: Maybe<&2,CI.Report>) -> List<&1,String & V.Json>:
 
 def summary(value: B.Summary, evaluation: Anomaly.Evaluation, source_partial: Bool, ci: Maybe<&2,CI.Report>) -> V.Json:
   match value evaluation:
-    case B.Summary{counts,categories,providers,days} Anomaly.Evaluation{Anomaly.Coverage{status,recent,eligible},anomalies}:
+    case B.Summary{counts,categories,providers,days,hours} Anomaly.Evaluation{Anomaly.Coverage{status,recent,eligible},anomalies}:
       J.obj(List.append(&1,String & V.Json,[("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),
         ("providers",O.array(~B.Category,~provider,providers)),
-        ("days",O.array(~B.Day,~day,days)),("anomalyRevision",J.str(Anomaly.revision())),
+        ("days",O.array(~B.Point,~day,days)),("hours",O.array(~B.Point,~hour,hours)),("anomalyRevision",J.str(Anomaly.revision())),
         ("anomalyCoverage",J.obj([("status",J.str(status)),("recentGroups",O.number(recent)),
           ("eligibleGroups",O.number(eligible)),("sourcePartial",J.bool(source_partial))])),
         ("anomalies",O.array(~Anomaly.Anomaly,~anomaly,anomalies))],ci_field(ci)))

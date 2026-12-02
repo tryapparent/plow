@@ -36,10 +36,10 @@ function episode(index, start, duration) {
   ];
 }
 
-const baseline = Array.from({length:5}, (_, i) => episode(i, cutoff-2*day+i*10000, 1000)).flat();
+const baseline = Array.from({length:5}, (_, i) => episode(i, cutoff-3*3600000+i*10000, 1000)).flat();
 const spike = episode(5,cutoff-10000,2000);
 const run = (evidence, partial = false, spending) => {
-  const input = [{windowStartMs:cutoff-7*day,cutoffMs:cutoff,observedMs:cutoff}, {evidence,partial},
+  const input = [{windowStartMs:cutoff-day,cutoffMs:cutoff,observedMs:cutoff}, {evidence,partial},
     ...(spending ? [{spendEvidence:spending}] : []),
     {complete:true}].map(JSON.stringify).join("\n")+"\n";
   return JSON.parse(execFileSync(process.execPath, ["transform/cli/main.ts","--critical-path-summary-stream"], {
@@ -47,6 +47,10 @@ const run = (evidence, partial = false, spending) => {
   }));
 };
 const result = run([...baseline,...spike]);
+assert.equal(result.summary.points.length,25);
+assert.equal(result.summary.points.at(-1).timestampMs,cutoff);
+assert.deepEqual(result.summary.points.at(-1).cumulative,result.summary.total);
+assert.ok(result.summary.points.slice(0,-1).every(point=>point.timestampMs%3600000===0));
 assert.deepEqual(result,run([...spike,...baseline].reverse()));
 assert.deepEqual(result.summary.anomalies.map(a=>[a.metric,a.category,a.activity,a.observed,a.baseline,a.sampleSize,
   a.deviationBasisPoints,a.reference.lineSha256]), [
@@ -126,9 +130,9 @@ const resolved = run([completed,lastSeen,firstSeen]).summary;
 assert.deepEqual(resolved.timeline.map(x=>[x.runKey,x.status,x.endMs,x.blocks[0].classification]),[
   ["run:active","completed",start+3000,"Unattributed"],
 ]);
-const retained = Array.from({length:16000}, (_, i) => episode(i, cutoff-3*day, 1000)[0]);
-const weekly = run(retained).summary;
-assert.equal(weekly.total.durationMs,retained.length*3000);
-assert.equal(weekly.total.modelMs,weekly.total.durationMs);
-assert.deepEqual(weekly.timeline,[]);
+const retained = Array.from({length:16000}, (_, i) => episode(i, cutoff-20*3600000, 1000)[0]);
+const rolling = run([...retained,episode(retained.length,cutoff-day-5000,1000)[0]]).summary;
+assert.equal(rolling.total.durationMs,retained.length*3000);
+assert.equal(rolling.total.modelMs,rolling.total.durationMs);
+assert.deepEqual(rolling.timeline,[]);
 console.log("Time anomaly stream verified comparable wait and runtime samples, exact evidence, and sparse and partial coverage.");

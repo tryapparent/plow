@@ -1,5 +1,5 @@
 {
-  "description": "Time, cost, and thread activity. For the prepared seven-day model-share trend and delivery critical-path ranking, use the saved weekly time target (panel 11). Read the publication cutoff and coverage with the totals. For the published wait and runtime comparison windows and coverage, use the saved anomaly target (panel 16).",
+  "description": "Time, cost, and thread activity. For the prepared 24-hour model-share trend and delivery critical-path ranking, use the saved 24-hour time target (panel 11). Read the publication cutoff and coverage with the totals. For the published wait and runtime comparison windows and coverage, use the saved anomaly target (panel 16).",
   "editable": true,
   "links": [
     {
@@ -19,7 +19,7 @@
   "uid": "plow-time-tokens",
   "title": "plow",
   "time": {
-    "from": "now-7d",
+    "from": "now-24h",
     "to": "now"
   },
   "templating": {
@@ -58,7 +58,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Cumulative share of delivery critical-path time in the latest seven-day publication. The last point uses the same cutoff and denominator as the treemap.",
+      "description": "Cumulative share of delivery critical-path time in the latest 24-hour publication. The last point uses the same cutoff and denominator as the treemap.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -71,7 +71,7 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "pointSize": 5,
-            "showPoints": "auto",
+            "showPoints": "always",
             "spanNulls": false
           },
           "decimals": 1,
@@ -109,11 +109,11 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH publication AS (\n  SELECT window_start_ms, cutoff_ms, partial, ci_partial, published_at, total\n  FROM plow_read.critical_path_summary\n), trend AS (\n  SELECT to_timestamp(timestamp_ms / 1000.0) AS time,\n         model_ms::double precision / nullif(duration_ms, 0) AS \"Model call share\"\n  FROM plow_read.model_call_share_series JOIN publication USING (cutoff_ms)\n), tiles AS (\n  SELECT CASE a.classification\n    WHEN 'model_call' THEN 'Model call'\n    WHEN 'ci_wait' THEN 'Waiting for CI'\n    WHEN 'ci_queue' THEN 'CI queue'\n    WHEN 'ci_execution' THEN 'CI execution'\n    WHEN 'scheduled_wait' THEN 'Between scheduled runs'\n    WHEN 'agent_handoff_wait' THEN 'Waiting for agent handoff'\n    WHEN 'notification_wait' THEN 'Waiting for notification'\n    WHEN 'process_wait' THEN 'Waiting for process output'\n    WHEN 'unlabeled' THEN 'Unlabeled'\n    ELSE initcap(replace(a.classification, '_', ' '))\n  END AS \"Activity\", a.duration_ms AS \"Elapsed time\",\n         a.duration_ms::double precision / nullif((s.total->>'durationMs')::double precision, 0) AS \"Share\",\n         CASE WHEN a.classification = 'model_call' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.critical_path_by_activity a JOIN publication s USING (cutoff_ms)\n  WHERE a.duration_ms > 0\n  ORDER BY a.duration_ms DESC, a.classification\n), data AS (\nSELECT time, NULL::text AS \"Activity\", NULL::bigint AS \"Elapsed time\", \"Model call share\" AS \"Share\", NULL::integer AS \"_color\"\nFROM trend\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Elapsed time\", \"Share\", \"_color\"\nFROM tiles\n)\nSELECT data.*,\n       to_timestamp(publication.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(publication.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       publication.published_at AS \"Published (UTC)\",\n       CASE WHEN publication.cutoff_ms IS NULL THEN 'No publication'\n            WHEN publication.partial OR publication.ci_partial THEN 'Partial'\n            ELSE 'Complete' END AS \"Coverage\",\n       publication.partial AS \"Source partial\", publication.ci_partial AS \"CI source partial\"\nFROM (VALUES (1)) AS seed(n)\nLEFT JOIN publication ON true\nLEFT JOIN data ON true\nORDER BY time NULLS LAST, \"Elapsed time\" DESC",
+          "rawSql": "WITH publication AS (\n  SELECT window_start_ms, cutoff_ms, partial, ci_partial, published_at, total\n  FROM plow_read.critical_path_summary\n  WHERE cutoff_ms - window_start_ms = 86400000\n), trend AS (\n  SELECT to_timestamp(timestamp_ms / 1000.0) AS time,\n         model_ms::double precision / nullif(duration_ms, 0) AS \"Model call share\"\n  FROM plow_read.model_call_share_series JOIN publication USING (cutoff_ms)\n), tiles AS (\n  SELECT CASE a.classification\n    WHEN 'model_call' THEN 'Model call'\n    WHEN 'ci_wait' THEN 'Waiting for CI'\n    WHEN 'ci_queue' THEN 'CI queue'\n    WHEN 'ci_execution' THEN 'CI execution'\n    WHEN 'scheduled_wait' THEN 'Between scheduled runs'\n    WHEN 'agent_handoff_wait' THEN 'Waiting for agent handoff'\n    WHEN 'notification_wait' THEN 'Waiting for notification'\n    WHEN 'process_wait' THEN 'Waiting for process output'\n    WHEN 'unlabeled' THEN 'Unlabeled'\n    ELSE initcap(replace(a.classification, '_', ' '))\n  END AS \"Activity\", a.duration_ms AS \"Elapsed time\",\n         a.duration_ms::double precision / nullif((s.total->>'durationMs')::double precision, 0) AS \"Share\",\n         CASE WHEN a.classification = 'model_call' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.critical_path_by_activity a JOIN publication s USING (cutoff_ms)\n  WHERE a.duration_ms > 0\n  ORDER BY a.duration_ms DESC, a.classification\n), data AS (\nSELECT time, NULL::text AS \"Activity\", NULL::bigint AS \"Elapsed time\", \"Model call share\" AS \"Share\", NULL::integer AS \"_color\"\nFROM trend\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Elapsed time\", \"Share\", \"_color\"\nFROM tiles\n)\nSELECT data.*,\n       to_timestamp(publication.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(publication.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       publication.published_at AS \"Published (UTC)\",\n       CASE WHEN publication.cutoff_ms IS NULL THEN 'No publication'\n            WHEN publication.partial OR publication.ci_partial THEN 'Partial'\n            ELSE 'Complete' END AS \"Coverage\",\n       publication.partial AS \"Source partial\", publication.ci_partial AS \"CI source partial\"\nFROM (VALUES (1)) AS seed(n)\nLEFT JOIN publication ON true\nLEFT JOIN data ON true\nORDER BY time NULLS LAST, \"Elapsed time\" DESC",
           "editorMode": "code"
         }
       ],
-      "timeFrom": "7d",
+      "timeFrom": "24h",
       "title": "",
       "type": "timeseries",
       "transformations": [
@@ -196,7 +196,7 @@
           "withTransforms": true
         }
       ],
-      "timeFrom": "7d",
+      "timeFrom": "24h",
       "title": "Model call share",
       "type": "stat"
     },
@@ -205,7 +205,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Cumulative share of estimated API spend in the latest seven-day publication. The last point uses the same cutoff and denominator as the treemap.",
+      "description": "Cumulative share of estimated API spend in the latest 24-hour publication. The last point uses the same cutoff and denominator as the treemap.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -218,7 +218,7 @@
             "lineInterpolation": "linear",
             "lineWidth": 2,
             "pointSize": 5,
-            "showPoints": "auto",
+            "showPoints": "always",
             "spanNulls": false
           },
           "decimals": 1,
@@ -256,11 +256,11 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH publication AS (\n  SELECT window_start_ms, cutoff_ms, partial, unresolved_receipts, published_at,\n         pricing_revision, attribution_revision, totals\n  FROM plow_read.spend_latest\n), trend AS (\n  SELECT point_ms, to_timestamp(point_ms / 1000.0) AS time,\n         (cumulative->>'implementationUsdNano')::double precision /\n         nullif((cumulative->>'estimatedUsdNano')::double precision, 0) AS \"Implementation cost share\"\n  FROM plow_read.spend_by_day JOIN publication USING (cutoff_ms)\n), tiles AS (\n  SELECT a.activity AS \"Activity\", (a.totals->>'estimatedUsdNano')::double precision / 1000000000 AS \"Estimated API cost\",\n         (a.totals->>'estimatedUsdNano')::double precision / nullif((s.totals->>'estimatedUsdNano')::double precision, 0) AS \"Share\",\n         CASE WHEN a.activity = 'Implement' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.spend_by_activity a JOIN publication s USING (cutoff_ms)\n  WHERE (a.totals->>'estimatedUsdNano')::bigint > 0\n  ORDER BY \"Estimated API cost\" DESC, a.activity\n), data AS (\nSELECT time, NULL::text AS \"Activity\", NULL::double precision AS \"Estimated API cost\", \"Implementation cost share\" AS \"Share\", NULL::integer AS \"_color\",\n       coverage.unpriced_receipts AS \"Unpriced receipts\",\n       coverage.unattributed_usd_nano::double precision / 1000000000 AS \"Unattributed API cost\"\nFROM trend\nLEFT JOIN plow_read.spend_attribution_coverage coverage ON trend.point_ms = coverage.cutoff_ms\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Estimated API cost\", \"Share\", \"_color\", NULL::bigint, NULL::double precision\nFROM tiles\n)\nSELECT data.*,\n       to_timestamp(publication.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(publication.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       publication.published_at AS \"Published (UTC)\",\n       CASE WHEN publication.cutoff_ms IS NULL THEN 'No publication'\n            WHEN publication.partial THEN 'Partial'\n            ELSE 'Complete' END AS \"Coverage\",\n       publication.unresolved_receipts AS \"Unresolved receipts\",\n       (publication.totals->>'pricedRequests')::bigint AS \"Priced requests\",\n       publication.pricing_revision AS \"Pricing revision\",\n       publication.attribution_revision AS \"Attribution revision\",\n       1.0 - data.\"Unattributed API cost\" /\n         nullif((publication.totals->>'estimatedUsdNano')::double precision / 1000000000, 0) AS \"Attributed cost share\"\nFROM (VALUES (1)) AS seed(n)\nLEFT JOIN publication ON true\nLEFT JOIN data ON true\nORDER BY time NULLS LAST, \"Estimated API cost\" DESC",
+          "rawSql": "WITH publication AS (\n  SELECT window_start_ms, cutoff_ms, partial, unresolved_receipts, published_at,\n         pricing_revision, attribution_revision, totals\n  FROM plow_read.spend_latest\n  WHERE cutoff_ms - window_start_ms = 86400000\n), trend AS (\n  SELECT point_ms, to_timestamp(point_ms / 1000.0) AS time,\n         (cumulative->>'implementationUsdNano')::double precision /\n         nullif((cumulative->>'estimatedUsdNano')::double precision, 0) AS \"Implementation cost share\"\n  FROM plow_read.spend_by_hour JOIN publication USING (cutoff_ms)\n), tiles AS (\n  SELECT a.activity AS \"Activity\", (a.totals->>'estimatedUsdNano')::double precision / 1000000000 AS \"Estimated API cost\",\n         (a.totals->>'estimatedUsdNano')::double precision / nullif((s.totals->>'estimatedUsdNano')::double precision, 0) AS \"Share\",\n         CASE WHEN a.activity = 'Implement' THEN 0 ELSE 1 END AS \"_color\"\n  FROM plow_read.spend_by_activity a JOIN publication s USING (cutoff_ms)\n  WHERE (a.totals->>'estimatedUsdNano')::bigint > 0\n  ORDER BY \"Estimated API cost\" DESC, a.activity\n), data AS (\nSELECT time, NULL::text AS \"Activity\", NULL::double precision AS \"Estimated API cost\", \"Implementation cost share\" AS \"Share\", NULL::integer AS \"_color\",\n       coverage.unpriced_receipts AS \"Unpriced receipts\",\n       coverage.unattributed_usd_nano::double precision / 1000000000 AS \"Unattributed API cost\"\nFROM trend\nLEFT JOIN plow_read.spend_attribution_coverage coverage ON trend.point_ms = coverage.cutoff_ms\nUNION ALL\nSELECT NULL::timestamptz, \"Activity\", \"Estimated API cost\", \"Share\", \"_color\", NULL::bigint, NULL::double precision\nFROM tiles\n)\nSELECT data.*,\n       to_timestamp(publication.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(publication.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       publication.published_at AS \"Published (UTC)\",\n       CASE WHEN publication.cutoff_ms IS NULL THEN 'No publication'\n            WHEN publication.partial THEN 'Partial'\n            ELSE 'Complete' END AS \"Coverage\",\n       publication.unresolved_receipts AS \"Unresolved receipts\",\n       (publication.totals->>'pricedRequests')::bigint AS \"Priced requests\",\n       publication.pricing_revision AS \"Pricing revision\",\n       publication.attribution_revision AS \"Attribution revision\",\n       1.0 - data.\"Unattributed API cost\" /\n         nullif((publication.totals->>'estimatedUsdNano')::double precision / 1000000000, 0) AS \"Attributed cost share\"\nFROM (VALUES (1)) AS seed(n)\nLEFT JOIN publication ON true\nLEFT JOIN data ON true\nORDER BY time NULLS LAST, \"Estimated API cost\" DESC",
           "editorMode": "code"
         }
       ],
-      "timeFrom": "7d",
+      "timeFrom": "24h",
       "title": "",
       "type": "timeseries",
       "transformations": [
@@ -323,7 +323,7 @@
           "withTransforms": false
         }
       ],
-      "timeFrom": "7d",
+      "timeFrom": "24h",
       "title": "Implementation cost share",
       "type": "marcusolsson-dynamictext-panel"
     },
@@ -332,7 +332,7 @@
         "type": "datasource",
         "uid": "-- Dashboard --"
       },
-      "description": "Seven-day delivery critical path. Totals and shares exclude scheduled gaps and waits for human input.",
+      "description": "24-hour delivery critical path. Totals and shares exclude scheduled gaps and waits for human input.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -424,7 +424,7 @@
           "withTransforms": false
         }
       ],
-      "title": "Delivery critical path · 7 days",
+      "title": "Delivery critical path · 24h",
       "type": "marcusolsson-treemap-panel",
       "transformations": [
         {
@@ -555,7 +555,7 @@
           "withTransforms": false
         }
       ],
-      "title": "Token spend by activity · 7 days",
+      "title": "Token spend by activity · 24h",
       "type": "marcusolsson-treemap-panel",
       "transformations": [
         {
@@ -597,9 +597,9 @@
         "x": 0,
         "y": 18
       },
-      "title": "Wait & runtime anomalies · 7 days",
+      "title": "Wait & runtime anomalies · 24h",
       "type": "table",
-      "description": "The latest 24 hours compared with the prior six days. A ranking requires at least five comparable observations and complete source coverage. The saved query also returns the publication cutoff, comparison boundaries, and source coverage. Choose View receipt to verify the matching source record.",
+      "description": "The latest hour compared with the preceding 23 hours. A ranking requires at least five comparable observations and complete source coverage. The saved query also returns the publication cutoff, comparison boundaries, and source coverage. Choose View receipt to verify the matching source record.",
       "options": {
         "showHeader": true,
         "cellHeight": "sm"
@@ -719,7 +719,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH coverage AS (\n  SELECT a.window_start_ms, a.cutoff_ms, p.published_at, a.status, a.recent_groups, a.eligible_groups,\n         p.partial, p.ci_partial\n  FROM plow_read.activity_anomaly_coverage a\n  JOIN plow_read.critical_path_summary p USING (cutoff_ms)\n  WHERE a.kind = 'time'\n), ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1 AS \"Observed\", baseline::double precision / 1 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.time_anomalies\nJOIN coverage USING (cutoff_ms)\n), rows AS (\n  SELECT * FROM ranked\n  UNION ALL\n  SELECT coalesce((SELECT CASE status\n           WHEN 'zero_activity' THEN 'No recent activity'\n           WHEN 'incomplete_collection' THEN 'Incomplete collection'\n           WHEN 'insufficient_history' THEN 'Insufficient history'\n           WHEN 'no_outliers' THEN 'No outliers'\n           ELSE 'Coverage unavailable'\n         END FROM coverage), 'No publication') AS \"Activity\",\n         (SELECT eligible_groups || ' groups compared' FROM coverage WHERE status = 'no_outliers'),\n         NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n         NULL::double precision, NULL::timestamptz, NULL::text, NULL::text\n  WHERE NOT EXISTS (SELECT 1 FROM ranked)\n)\nSELECT rows.*,\n       to_timestamp(coverage.window_start_ms / 1000.0) AS \"Prior window start (UTC)\",\n       to_timestamp((coverage.cutoff_ms - 86400000) / 1000.0) AS \"Recent window start (UTC)\",\n       to_timestamp(coverage.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       coverage.published_at AS \"Published (UTC)\",\n       coverage.status AS \"Coverage status\",\n       coverage.recent_groups AS \"Recent groups\",\n       coverage.eligible_groups AS \"Eligible groups\",\n       coverage.partial AS \"Source partial\",\n       coverage.ci_partial AS \"CI source partial\",\n       CASE WHEN \"Evidence query\" IS NOT NULL AND \"Evidence digest\" ~ '^[a-f0-9]{64}$' THEN\n         'd/plow-wait-receipt/wait-anomaly-receipt?digest=' || \"Evidence digest\" || '&receipt=' ||\n         translate(encode(convert_to(\"Evidence query\", 'UTF8'), 'base64'), E'+/=\\n', '-_')\n       END AS \"Receipt\"\nFROM rows LEFT JOIN coverage ON true\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
+          "rawSql": "WITH coverage AS (\n  SELECT a.window_start_ms, a.cutoff_ms, p.published_at, a.status, a.recent_groups, a.eligible_groups,\n         p.partial, p.ci_partial\n  FROM plow_read.activity_anomaly_coverage a\n  JOIN plow_read.critical_path_summary p USING (cutoff_ms)\n  WHERE a.kind = 'time' AND a.cutoff_ms - a.window_start_ms = 86400000\n), ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1 AS \"Observed\", baseline::double precision / 1 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.time_anomalies\nJOIN coverage USING (cutoff_ms)\n), rows AS (\n  SELECT * FROM ranked\n  UNION ALL\n  SELECT coalesce((SELECT CASE status\n           WHEN 'zero_activity' THEN 'No recent activity'\n           WHEN 'incomplete_collection' THEN 'Incomplete collection'\n           WHEN 'insufficient_history' THEN 'Insufficient history'\n           WHEN 'no_outliers' THEN 'No outliers'\n           ELSE 'Coverage unavailable'\n         END FROM coverage), 'No publication') AS \"Activity\",\n         (SELECT eligible_groups || ' groups compared' FROM coverage WHERE status = 'no_outliers'),\n         NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n         NULL::double precision, NULL::timestamptz, NULL::text, NULL::text\n  WHERE NOT EXISTS (SELECT 1 FROM ranked)\n)\nSELECT rows.*,\n       to_timestamp(coverage.window_start_ms / 1000.0) AS \"Prior window start (UTC)\",\n       to_timestamp((coverage.cutoff_ms - 3600000) / 1000.0) AS \"Recent window start (UTC)\",\n       to_timestamp(coverage.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       coverage.published_at AS \"Published (UTC)\",\n       coverage.status AS \"Coverage status\",\n       coverage.recent_groups AS \"Recent groups\",\n       coverage.eligible_groups AS \"Eligible groups\",\n       coverage.partial AS \"Source partial\",\n       coverage.ci_partial AS \"CI source partial\",\n       CASE WHEN \"Evidence query\" IS NOT NULL AND \"Evidence digest\" ~ '^[a-f0-9]{64}$' THEN\n         'd/plow-wait-receipt/wait-anomaly-receipt?digest=' || \"Evidence digest\" || '&receipt=' ||\n         translate(encode(convert_to(\"Evidence query\", 'UTF8'), 'base64'), E'+/=\\n', '-_')\n       END AS \"Receipt\"\nFROM rows LEFT JOIN coverage ON true\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
           "editorMode": "code"
         }
       ],
@@ -763,7 +763,7 @@
     {
       "id": 45,
       "type": "table",
-      "title": "Spend opportunities · 7 days",
+      "title": "Spend opportunities · 24h",
       "description": "Inspect workflows with repeated failures that passed on retry against the same commit. Reruns count observed runs. Model spend and savings need separate evidence.",
       "gridPos": {
         "h": 10,
@@ -784,7 +784,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH published AS (SELECT * FROM plow_read.spend_ci_retries),\nstate AS (\n SELECT window_start_ms, cutoff_ms, published_at, available, partial, conflicting_attempts, attempts_without_completion_clock, recurring_workflows\n FROM published LIMIT 1\n), display AS (\n SELECT position, split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        'Open failure'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\"\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI evidence'\n    WHEN state.partial AND state.recurring_workflows < 3 THEN format('%s of 3 candidates · partial CI coverage', state.recurring_workflows)\n    WHEN state.partial THEN 'Partial CI coverage'\n    ELSE format('%s of 3 candidates supported', state.recurring_workflows) END, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available OR state.partial OR state.recurring_workflows < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Evidence\", display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial AS \"Partial CI coverage\", state.conflicting_attempts AS \"Conflicting attempts\",\n       state.attempts_without_completion_clock AS \"Attempts without completion clock\",\n       state.recurring_workflows AS \"Recurring workflows\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
+          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_ci_retries WHERE cutoff_ms - window_start_ms = 86400000\n),\nstate AS (\n SELECT window_start_ms, cutoff_ms, published_at, available, partial, conflicting_attempts, attempts_without_completion_clock, recurring_workflows\n FROM published LIMIT 1\n), display AS (\n SELECT position, split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        'Open failure'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\"\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI evidence'\n    WHEN state.partial AND state.recurring_workflows < 3 THEN format('%s of 3 candidates · partial CI coverage', state.recurring_workflows)\n    WHEN state.partial THEN 'Partial CI coverage'\n    ELSE format('%s of 3 candidates supported', state.recurring_workflows) END, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available OR state.partial OR state.recurring_workflows < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Evidence\", display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial AS \"Partial CI coverage\", state.conflicting_attempts AS \"Conflicting attempts\",\n       state.attempts_without_completion_clock AS \"Attempts without completion clock\",\n       state.recurring_workflows AS \"Recurring workflows\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
           "refId": "A"
         }
       ],
@@ -968,9 +968,9 @@
         "x": 12,
         "y": 67
       },
-      "title": "Spend anomalies · 7 days",
+      "title": "Spend anomalies · 24h",
       "type": "table",
-      "description": "The latest 24 hours compared with the prior six days. A ranking requires at least five comparable observations and complete source coverage.",
+      "description": "The latest hour compared with the preceding 23 hours. A ranking requires at least five comparable observations and complete source coverage.",
       "options": {
         "showHeader": true,
         "cellHeight": "sm"
@@ -1096,7 +1096,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1000000000 AS \"Observed\", baseline::double precision / 1000000000 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.spend_anomalies\n), coverage AS (\n  SELECT status, eligible_groups, source_partial, unresolved_receipts\n  FROM plow_read.activity_anomaly_coverage WHERE kind = 'spend'\n)\nSELECT * FROM ranked\nUNION ALL\nSELECT coalesce((SELECT CASE status\n         WHEN 'zero_activity' THEN 'No recent activity'\n         WHEN 'incomplete_collection' THEN 'Incomplete collection'\n         WHEN 'insufficient_history' THEN 'Insufficient history'\n         WHEN 'no_outliers' THEN 'No outliers'\n         ELSE 'Coverage unavailable'\n       END FROM coverage), 'No publication') AS \"Activity\",\n       (SELECT CASE WHEN status = 'no_outliers' THEN eligible_groups || ' groups compared'\n         WHEN status = 'incomplete_collection' AND source_partial THEN 'Source scan incomplete'\n         WHEN status = 'incomplete_collection' AND unresolved_receipts > 0 THEN unresolved_receipts || ' unresolved receipts'\n       END FROM coverage),\n       NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n       NULL::double precision, NULL::timestamptz, NULL::text, NULL::text\nWHERE NOT EXISTS (SELECT 1 FROM ranked)\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
+          "rawSql": "WITH coverage AS (\n  SELECT cutoff_ms, status, eligible_groups, source_partial, unresolved_receipts\n  FROM plow_read.activity_anomaly_coverage\n  WHERE kind = 'spend' AND cutoff_ms - window_start_ms = 86400000\n), ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1000000000 AS \"Observed\", baseline::double precision / 1000000000 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\"\nFROM plow_read.spend_anomalies\nJOIN coverage USING (cutoff_ms)\n)\nSELECT * FROM ranked\nUNION ALL\nSELECT coalesce((SELECT CASE status\n         WHEN 'zero_activity' THEN 'No recent activity'\n         WHEN 'incomplete_collection' THEN 'Incomplete collection'\n         WHEN 'insufficient_history' THEN 'Insufficient history'\n         WHEN 'no_outliers' THEN 'No outliers'\n         ELSE 'Coverage unavailable'\n       END FROM coverage), 'No publication') AS \"Activity\",\n       (SELECT CASE WHEN status = 'no_outliers' THEN eligible_groups || ' groups compared'\n         WHEN status = 'incomplete_collection' AND source_partial THEN 'Source scan incomplete'\n         WHEN status = 'incomplete_collection' AND unresolved_receipts > 0 THEN unresolved_receipts || ' unresolved receipts'\n       END FROM coverage),\n       NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n       NULL::double precision, NULL::timestamptz, NULL::text, NULL::text\nWHERE NOT EXISTS (SELECT 1 FROM ranked)\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
           "editorMode": "code"
         }
       ]
@@ -1365,7 +1365,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "UTC merge days. The tooltip includes the number of usable open-to-merge samples. Evidence without usable clocks contributes only to the separate merge count.",
+      "description": "Open-to-merge percentiles by UTC merge hour. The tooltip includes the number of usable open-to-merge samples. Evidence without usable clocks contributes only to the separate merge count.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1374,8 +1374,9 @@
             "drawStyle": "line",
             "fillOpacity": 16,
             "lineWidth": 2,
-            "showPoints": "never",
-            "spanNulls": false
+            "showPoints": "always",
+            "spanNulls": false,
+            "pointSize": 4
           },
           "decimals": 1,
           "min": 0,
@@ -1490,12 +1491,12 @@
           "refId": "A",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT day_utc AS time, p50_ms AS p50, p90_ms AS p90, p99_ms AS p99,\n       sample_count AS \"Duration samples\"\nFROM plow_read.pr_cycle_time WHERE day_utc >= date_trunc('day', cutoff AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '6 days'\n  AND day_utc < cutoff\nORDER BY time",
+          "rawSql": "SELECT hour_utc AS time, p50_ms AS p50, p90_ms AS p90, p99_ms AS p99,\n       sample_count AS \"Duration samples\"\nFROM plow_read.pr_cycle_time_by_hour\nWHERE hour_utc >= cutoff - interval '24 hours' AND hour_utc < cutoff\nORDER BY time",
           "editorMode": "code"
         }
       ],
-      "timeFrom": "7d",
-      "title": "PR open to merge · 7 days",
+      "timeFrom": "24h",
+      "title": "PR open to merge · 24h",
       "type": "timeseries"
     },
     {
@@ -1503,7 +1504,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Estimated API-equivalent cost of priced requests by UTC day. Days without a priceable request have no estimate.",
+      "description": "Estimated API-equivalent cost of priced requests by UTC hour. Hours without a priceable request have no estimate.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1515,12 +1516,13 @@
             "fillOpacity": 22,
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "showPoints": "never",
+            "showPoints": "always",
             "spanNulls": false,
             "stacking": {
               "group": "usage",
               "mode": "normal"
-            }
+            },
+            "pointSize": 4
           },
           "min": 0,
           "unit": "currencyUSD"
@@ -1554,12 +1556,12 @@
           "refId": "A",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT to_timestamp(day_ms / 1000.0) AS time,\n       CASE WHEN (daily->>'pricedRequests')::bigint > 0\n            THEN (daily->>'estimatedUsdNano')::double precision / 1000000000 END AS \"Estimated API cost\"\nFROM plow_read.spend_by_day\nORDER BY time",
+          "rawSql": "SELECT to_timestamp(greatest(h.hour_ms, s.window_start_ms) / 1000.0) AS time,\n       CASE WHEN (h.hourly->>'pricedRequests')::bigint > 0\n            THEN (h.hourly->>'estimatedUsdNano')::double precision / 1000000000 END AS \"Estimated API cost\"\nFROM plow_read.spend_by_hour h JOIN plow_read.spend_latest s USING (cutoff_ms)\nWHERE s.cutoff_ms - s.window_start_ms = 86400000\nORDER BY time",
           "editorMode": "code"
         }
       ],
-      "timeFrom": "7d",
-      "title": "Estimated cost by day",
+      "timeFrom": "24h",
+      "title": "Estimated cost per hour",
       "type": "timeseries"
     },
     {
@@ -1567,7 +1569,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Distinct pull requests with a confirmed merge time, grouped by UTC day.",
+      "description": "Distinct pull requests with a confirmed merge time, grouped by UTC hour.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1616,12 +1618,12 @@
           "refId": "A",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT day_utc AS time,\n       CASE WHEN partial THEN 'Merged PRs (partial source)' ELSE 'Merged PRs' END AS metric,\n       merged_count AS value\nFROM plow_read.pr_cycle_time WHERE day_utc >= date_trunc('day', cutoff AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '6 days'\n  AND day_utc < cutoff\nORDER BY time",
+          "rawSql": "SELECT hour_utc AS time,\n       CASE WHEN partial THEN 'Merged PRs (partial source)' ELSE 'Merged PRs' END AS metric,\n       merged_count AS value\nFROM plow_read.pr_cycle_time_by_hour\nWHERE hour_utc >= cutoff - interval '24 hours' AND hour_utc < cutoff\nORDER BY time",
           "editorMode": "code"
         }
       ],
-      "timeFrom": "7d",
-      "title": "PRs merged per day",
+      "timeFrom": "24h",
+      "title": "PRs merged per hour",
       "type": "timeseries"
     },
     {
@@ -1629,7 +1631,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Share of all reconciled usage requests by model provider in the same seven-day spend window. Unknown providers are included. Current coverage is retained Codex receipts.",
+      "description": "Share of all reconciled usage requests by model provider in the same 24-hour spend window. Unknown providers are included. Current coverage is retained Codex receipts.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1698,7 +1700,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT provider AS \"Provider\", request_count AS \"Requests\"\nFROM plow_read.spend_by_provider\nORDER BY request_count DESC, provider",
+          "rawSql": "SELECT provider AS \"Provider\", request_count AS \"Requests\"\nFROM plow_read.spend_by_provider\nWHERE cutoff_ms - window_start_ms = 86400000\nORDER BY request_count DESC, provider",
           "editorMode": "code"
         }
       ],

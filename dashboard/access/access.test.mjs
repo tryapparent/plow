@@ -213,7 +213,7 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
 
       const provisioned = await call(entry, '/app/api/dashboards/uid/plow-time-tokens')
       const query = JSON.parse(provisioned.body).dashboard.panels.find(panel => panel.id === 19).targets[0]
-      const payload = JSON.stringify({ from: 'now-7d', to: 'now', queries: [query] })
+      const payload = JSON.stringify({ from: 'now-24h', to: 'now', queries: [query] })
       const post = { ...entry, headers: { ...entry.headers, 'content-type': 'application/json',
         'content-length': Buffer.byteLength(payload) } }
       const response = await call(post, '/app/api/ds/query', payload)

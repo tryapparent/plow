@@ -9,9 +9,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 const threadWindowMs = 2 * dayMs;
 const threadLookbackMs = 3 * 60 * 60 * 1000;
 const overviewLookbackMs = 60 * 60 * 1000;
-const spendWindowMs = 7 * dayMs;
 const spendReadSliceMs = 6 * hourMs;
-const timeWindowMs = 7 * dayMs;
 const nanosPerMilli = 1_000_000n;
 const retry = { initialRetryInterval: 1_000, maxRetryInterval: 30_000, maxRetryDuration: 5 * 60 * 1000 };
 const endpoint = {
@@ -128,8 +126,8 @@ const spend = restate.service({
   handlers: {
     async roll(ctx: restate.Context, input: { cutoffMs: number }) {
       const cutoff = milliseconds(input?.cutoffMs);
-      if (cutoff < spendWindowMs + hourMs) throw new restate.TerminalError("Cutoff precedes the spend window", { errorCode: 400 });
-      const start = cutoff - spendWindowMs;
+      if (cutoff < dayMs + hourMs) throw new restate.TerminalError("Cutoff precedes the spend window", { errorCode: 400 });
+      const start = cutoff - dayMs;
       const prepared = await ctx.run("prepare-spend", async () => {
         const slices = [];
         for (let from = start - hourMs; from < cutoff; from += spendReadSliceMs) {
@@ -151,8 +149,8 @@ const time = restate.service({
   handlers: {
     async roll(ctx: restate.Context, input: { cutoffMs: number }) {
       const cutoff = milliseconds(input?.cutoffMs);
-      if (cutoff < timeWindowMs + threadLookbackMs) throw new restate.TerminalError("Cutoff precedes the critical path window", { errorCode: 400 });
-      const start = cutoff - timeWindowMs;
+      if (cutoff < dayMs + threadLookbackMs) throw new restate.TerminalError("Cutoff precedes the critical path window", { errorCode: 400 });
+      const start = cutoff - dayMs;
       const observed = await ctx.date.now();
       const prepared = await ctx.run("prepare-critical-path-summary", async () => {
         const recent = range(ns(cutoff - threadLookbackMs), ns(cutoff));

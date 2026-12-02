@@ -171,7 +171,7 @@ assert.deepEqual(byProvider.summary.providers, [
 assert.equal(byProvider.summary.totals.usageRequests, 4);
 assert.equal(byProvider.summary.days.at(-1).daily.reportedTokens, 600);
 assert.deepEqual(run([]).summary.providers, []);
-const earlier = -2 * 86400000;
+const earlier = -2 * 3600000;
 const baseline = Array.from({length:5}, (_, i) => [
   action((100+i).toString(16), earlier+i*10, "functions.apply_patch"),
   observation((200+i).toString(16), earlier+i*10+1,150*(i+1)),
@@ -180,22 +180,26 @@ const spike = observation("ee",2,1000);
 spike.record.last.output_tokens = 125;
 spike.record.last.total_tokens = 250;
 const recent = [action("ef",1,"functions.apply_patch"),spike];
-const ranked = run([...baseline,...recent],base-3*86400000);
+const ranked = run([...baseline,...recent],base+100-86400000);
 assert.deepEqual(ranked.summary.anomalies.map(({metric,category,activity,observed,baseline,sampleSize,deviationBasisPoints,reference}) =>
   [metric,category,activity,observed,baseline,sampleSize,deviationBasisPoints,reference.lineSha256]), [
   ["estimated_usd_nano","Implement","File editing",1310000,310000,5,32258,spike.reference.lineSha256],
 ]);
+assert.equal(ranked.summary.hours.length,25);
+assert.equal(ranked.summary.hours.at(-1).pointMs,ranked.cutoffMs);
+assert.deepEqual(ranked.summary.hours.at(-1).cumulative,ranked.summary.totals);
+assert.ok(ranked.summary.hours.every(point=>point.hourMs%3600000===0));
 assert.deepEqual(ranked.summary.anomalyCoverage, {status:"outliers",recentGroups:1,eligibleGroups:1,sourcePartial:false});
-const shortHistory = run([...baseline.slice(2),...recent],base-3*86400000).summary;
+const shortHistory = run([...baseline.slice(2),...recent],base+100-86400000).summary;
 assert.deepEqual(shortHistory.anomalies,[]);
 assert.deepEqual(shortHistory.anomalyCoverage, {status:"insufficient_history",recentGroups:1,eligibleGroups:0,sourcePartial:false});
-const incomplete = run([...baseline,...recent],base-3*86400000,base+100,true).summary;
+const incomplete = run([...baseline,...recent],base+100-86400000,base+100,true).summary;
 assert.deepEqual(incomplete.anomalies,[]);
 assert.deepEqual(incomplete.anomalyCoverage, {status:"incomplete_collection",recentGroups:1,eligibleGroups:0,sourcePartial:true});
 assert.equal(report.summary.anomalyCoverage.sourcePartial,false);
 assert.equal(report.summary.anomalyCoverage.status,"incomplete_collection");
 assert.deepEqual(run([]).summary.anomalyCoverage, {status:"zero_activity",recentGroups:0,eligibleGroups:0,sourcePartial:false});
-const noOutliers = run([...baseline,recent[0],observation("ee",2,900)],base-3*86400000).summary;
+const noOutliers = run([...baseline,recent[0],observation("ee",2,900)],base+100-86400000).summary;
 assert.deepEqual(noOutliers.anomalies,[]);
 assert.deepEqual(noOutliers.anomalyCoverage, {status:"no_outliers",recentGroups:1,eligibleGroups:1,sourcePartial:false});
 const ciAttempt = (runId, attempt, conclusion, offset, extra = {}) => ({
@@ -219,4 +223,4 @@ assert.deepEqual(ci.summary.ciRetries,{partial:true,conflictingAttempts:1,attemp
   {repository:"example/app",workflowId:"11",recoveredRuns:2,exampleRunId:"20",failedAttempt:1,recoveredAtMs:base+32},
 ]});
 assert.deepEqual(ci.summary.totals,report.summary.totals);
-console.log("Native spend proof passed for replay, late arrivals, source locators, attribution and matching daily and category totals.");
+console.log("Native spend proof passed for replay, late arrivals, source locators, attribution and matching hourly, daily and category totals.");

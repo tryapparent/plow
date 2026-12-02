@@ -19,7 +19,7 @@ type Evaluation is Data:
   Evaluation{coverage: Coverage, anomalies: List<&2,Anomaly>}
 
 def revision() -> String:
-  "prior-mean-5-samples-50-percent-v1"
+  "latest-hour-prior-mean-5-samples-50-percent-v2"
 
 def before_reference(a: E.Reference, b: E.Reference) -> Bool:
   match a b:
@@ -113,5 +113,5 @@ def evaluated(+complete: Bool, selection: Selection) -> Evaluation:
 
 def evaluate(partial: Bool, observations: List<&2,Observation>, from: Nat, +cutoff: Nat) -> Evaluation:
   +complete = Bool.not(partial)
-  table = group(observations,from,Nat.sub(cutoff,86400000n),cutoff,Map.new(&2,Bucket))
+  table = group(observations,from,Nat.sub(cutoff,3600000n),cutoff,Map.new(&2,Bucket))
   evaluated(complete,select(Map.values(&2,Bucket,table),complete,0n,0n,[]))
