@@ -147,11 +147,13 @@ SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
          WHERE thread_key IN ('fixture:critical-a','fixture:critical-b')
            AND end_ms > $((start+11000)) AND start_ms < $((start+27000))
          GROUP BY classification ORDER BY classification") == $'command_execution|31000\nunlabeled|1000' ]]
-source dashboard/enablement/thread-trace/path-proof.sh
-source dashboard/enablement/thread-trace/ci-wait.sh
+trace_checks=dashboard/enablement/thread-trace
+source "$trace_checks/path-proof.sh"
+source "$trace_checks/ci-wait.sh"
 curl -fsS --max-time 120 --json @"$job/roll.json" \
   "http://$restate/PlowCriticalPath/roll" > "$job/published-timeline.json"
-source dashboard/enablement/thread-trace/time-tokens.sh
+source "$trace_checks/time-tokens.sh"
+source "$trace_checks/wait-receipts.sh"
 compose stop loki
 
 api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
@@ -166,13 +168,13 @@ done
 id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/first.json")
 [[ $(jq -er '.results.A.frames[0].data.values[0][0]' "$job/replay.json") == "$id" ]]
 curl -fsS --max-time 10 "http://$tempo/api/traces/$id" > "$job/tempo.json"
-node dashboard/enablement/thread-trace/tempo.mjs "$start" "$job/tempo.json" > /dev/null
+node "$trace_checks/tempo.mjs" "$start" "$job/tempo.json" > /dev/null
 
 jq -n --arg id "$id" '{from:"0",to:"0",queries:[{
   refId:"A",queryType:"traceId",query:$id,datasource:{type:"tempo",uid:"plow-tempo"}}]}' > "$job/grafana-query.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/grafana-query.json" "$origin/api/ds/query" > "$job/grafana-tempo.json"
 jq -e '.results.A.status == 200 and (.results.A.frames | length > 0)' "$job/grafana-tempo.json" > /dev/null
-source dashboard/enablement/thread-trace/time-tokens-run.sh
+source "$trace_checks/time-tokens-run.sh"
 jq --arg from "$((start+46010))" --arg to "$((start+46020))" '.from=$from | .to=$to' "$job/lookup.json" > "$job/narrow.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/narrow.json" "$origin/api/ds/query" > "$job/narrow-result.json"
 narrow_id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/narrow-result.json")
