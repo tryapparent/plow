@@ -60,7 +60,13 @@ row. The prior period runs from **Prior window start (UTC)** up to
 up to **Source cutoff (UTC)**. Both periods include their start and
 exclude their end. The query also returns the publication clock, raw
 coverage status, recent and eligible group counts, and the 24-hour
-publication’s source and CI partial flags. The dashboard time picker
+publication’s source and CI partial flags. The latest hour’s total is
+compared with an average hour in the preceding 23 hours, including hours
+without observations. The ranking uses added milliseconds, so longer or
+more frequent observations can move an activity up the list. A row needs
+complete source coverage, at least five prior observations, and a 50%
+increase. A previous publication shows **Awaiting hourly totals** until
+the new comparison is available. The dashboard time picker
 does not change these periods. Use Plow health for the separate thread
 trace publication’s unlinked Codex count.
 
@@ -110,7 +116,8 @@ to inspect the latest exact run and its retained source clocks.
 ### Inspect an anomaly receipt
 
 In **Wait & runtime anomalies**, choose **View receipt** on a ranked row
-with a source locator. Grafana checks the saved Loki query with Viewer
+with a source locator. The receipt is for the longest recent observation
+in that group. Grafana checks the saved Loki query with Viewer
 access and compares the SHA-256 digest of receipts at the retained source
 clock. The drill-down shows the source, nanosecond UTC clock, digest and
 match result. **Copy Viewer query** copies the exact request body for

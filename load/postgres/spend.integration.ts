@@ -176,9 +176,9 @@ assert.equal(read(`
   WHERE a.classification = 'model_call' AND d.timestamp_ms = d.cutoff_ms
 `), "t");
 assert.equal(read(`
-  SELECT concat_ws('|', a.metric, a.sample_size, a.reference->>'lineSha256')
+  SELECT concat_ws('|', a.metric, a.sample_size, a.reference->>'lineSha256', a.increase_ms IS NULL)
   FROM plow_read.time_anomalies a JOIN plow_read.critical_path_summary s USING (cutoff_ms)
-`), "runtime_ms|5|fixture-command");
+`), "runtime_ms|5|fixture-command|t");
 assert.equal(read(`
   SELECT concat_ws('|', r.thread_key, r.run_key, b.classification, b.segments->0->>'spendActivity',
                         p.cutoff_ms - p.window_start_ms, p.partial)
@@ -188,9 +188,18 @@ assert.equal(read(`
 `), "fixture:thread|run:example|Implement|Implement|7200000|f");
 assert.match(publish({...time, partial: false}, ingest, command).stderr, /23505/);
 assert.match(publish(time, reader, command).stderr, /42501/);
-const nextTime = { ...time, cutoffMs: cutoff + 1, windowStartMs: cutoff + 1 - 86400000 };
+const nextTime = { ...time, partial: false, cutoffMs: cutoff + 1, windowStartMs: cutoff + 1 - 86400000,
+  summary: { ...time.summary, anomalyRevision: "latest-hour-prior-hourly-total-5-samples-50-percent-v1",
+    anomalyCoverage: {status:"outliers",recentGroups:2,eligibleGroups:1},
+    anomalies: [{...time.summary.anomalies[0], observed:10000, increase:9000, deviationBasisPoints:90000}],
+  },
+};
 const nextTimeReceipt = receipt(nextTime, command);
 assert.deepEqual(receipt(nextTime, command), nextTimeReceipt);
 assert.deepEqual(receipt(time, command), nextTimeReceipt);
 assert.equal(read("SELECT cutoff_ms - window_start_ms FROM plow_read.critical_path_summary"), "86400000");
+assert.equal(read(`
+  SELECT concat_ws('|', a.observed, a.baseline, a.increase_ms, a.anomaly_revision = s.anomaly_revision)
+  FROM plow_read.time_anomalies a JOIN plow_read.critical_path_summary s USING (cutoff_ms)
+`), "10000|1000|9000|t");
 console.log("Load time proof passed for cutoff reconciliation, coverage, replay and reader permissions.");
