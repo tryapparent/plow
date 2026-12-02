@@ -19,6 +19,12 @@ including those with unknown pricing or provider. PR merge counts use
 confirmed merge clocks, and percentile sample counts report usable
 open-to-merge clocks.
 
+The latest implementation share shows the priced amount with no activity
+attribution and how many receipts lack a price. The anomaly tables explain
+empty results with the published coverage status. Recent activity without
+five comparable prior samples appears as insufficient history. A complete
+comparison below the outlier threshold appears as no outliers.
+
 Thread cards and bands carry the exact thread and run keys. The waterfall
 reads the original intervals for that run, including retained source clocks.
 For ranked anomalies, the evidence link opens the observed Loki stream at

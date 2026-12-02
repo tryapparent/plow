@@ -136,6 +136,17 @@ assert.deepEqual(ranked.summary.anomalies.map(({metric,category,activity,observe
   [metric,category,activity,observed,baseline,sampleSize,deviationBasisPoints,reference.lineSha256]), [
   ["estimated_usd_nano","Implement","File editing",1310000,310000,5,32258,spike.reference.lineSha256],
 ]);
-assert.deepEqual(run([...baseline.slice(2),...recent],base-3*86400000).summary.anomalies,[]);
-assert.deepEqual(run([...baseline,...recent],base-3*86400000,base+100,true).summary.anomalies,[]);
+assert.deepEqual(ranked.summary.anomalyCoverage, {status:"outliers",recentGroups:1,eligibleGroups:1,sourcePartial:false});
+const shortHistory = run([...baseline.slice(2),...recent],base-3*86400000).summary;
+assert.deepEqual(shortHistory.anomalies,[]);
+assert.deepEqual(shortHistory.anomalyCoverage, {status:"insufficient_history",recentGroups:1,eligibleGroups:0,sourcePartial:false});
+const incomplete = run([...baseline,...recent],base-3*86400000,base+100,true).summary;
+assert.deepEqual(incomplete.anomalies,[]);
+assert.deepEqual(incomplete.anomalyCoverage, {status:"incomplete_collection",recentGroups:1,eligibleGroups:0,sourcePartial:true});
+assert.equal(report.summary.anomalyCoverage.sourcePartial,false);
+assert.equal(report.summary.anomalyCoverage.status,"incomplete_collection");
+assert.deepEqual(run([]).summary.anomalyCoverage, {status:"zero_activity",recentGroups:0,eligibleGroups:0,sourcePartial:false});
+const noOutliers = run([...baseline,recent[0],observation("ee",2,900)],base-3*86400000).summary;
+assert.deepEqual(noOutliers.anomalies,[]);
+assert.deepEqual(noOutliers.anomalyCoverage, {status:"no_outliers",recentGroups:1,eligibleGroups:1,sourcePartial:false});
 console.log("Native spend proof passed for replay, late arrivals, source locators, attribution and matching daily and category totals.");

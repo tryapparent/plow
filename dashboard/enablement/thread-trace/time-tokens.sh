@@ -38,6 +38,8 @@ jq -e '
   if all($r[]; .status == 200 and .error == null) then {
     measuredTimeShare: matchShare("A11"; "Model call"),
     implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == 0.5)),
+    implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
+    spendAnomalyStatus: any(rows("A44")[]; .[0] == "Incomplete collection" and .[1] == "3 unresolved receipts" and .[8] == null),
     threadTimeline: any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"]),
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
     prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),

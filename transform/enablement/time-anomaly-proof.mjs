@@ -53,8 +53,12 @@ assert.deepEqual(result.summary.anomalies.map(a=>[a.metric,a.category,a.activity
   ["runtime_ms","command_execution","Rust lint",2000,1000,5,10000,spike[1].reference.lineSha256],
   ["wait_ms","process_wait","Wait for process output",2000,1000,5,10000,spike[2].reference.lineSha256],
 ]);
-assert.deepEqual(run([...baseline.slice(4),...spike]).summary.anomalies,[]);
-assert.deepEqual(run([...baseline,...spike],true).summary.anomalies,[]);
+assert.deepEqual(result.summary.anomalyCoverage,{status:"outliers",recentGroups:2,eligibleGroups:2});
+assert.deepEqual(run([...baseline.slice(4),...spike]).summary.anomalyCoverage,
+  {status:"insufficient_history",recentGroups:2,eligibleGroups:0});
+const incomplete = run([...baseline,...spike],true).summary;
+assert.deepEqual(incomplete.anomalies,[]);
+assert.deepEqual(incomplete.anomalyCoverage,{status:"incomplete_collection",recentGroups:2,eligibleGroups:0});
 
 const start = cutoff-20000;
 const owner = episode(6,start,1000)[0];

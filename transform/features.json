@@ -12,7 +12,7 @@
       "id": "activity-anomalies",
       "name": "Observed wait, runtime, and spend anomalies",
       "entryPoint": "Publish a seven-day critical-path or spend report from complete evidence.",
-      "expectedResult": "Rank the highest recent observation per comparable activity when it exceeds its prior mean by at least 50 percent and the baseline has five or more observations. Preserve source evidence and omit ranking for incomplete coverage.",
+      "expectedResult": "Rank the highest recent observation per comparable activity when it exceeds its prior mean by at least 50 percent and the baseline has five or more observations. Preserve source evidence and report how many groups had recent activity and an eligible baseline. Distinguish incomplete collection, zero recent activity, insufficient history, a completed comparison with no outliers, and ranked outliers.",
       "verification": "transform/enablement/verification.json"
     },
     {
