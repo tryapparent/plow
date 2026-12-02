@@ -42,7 +42,7 @@ compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts 
 PLOW_LOKI_ORIGIN="http://$loki" node --input-type=module <<'JS'
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-import { readCodexUsage } from "./extract/loki.ts";
+import { readCodexActions, readCodexUsage } from "./extract/loki.ts";
 
 const endpoint = { origin: process.env.PLOW_LOKI_ORIGIN, tenant: "plow-fixture" };
 const timestamp = BigInt(Date.parse("2025-06-03T12:00:13.000Z")) * 1_000_000n;
@@ -61,5 +61,13 @@ assert.equal(record.model, "gpt-5.2");
 assert.equal(record.last.cached_input_tokens, 100);
 assert.equal(record.cumulative.total_tokens, 425);
 assert.doesNotMatch(JSON.stringify(record), /PRIVATE_FIXTURE/);
-console.log("Packaged Codex usage capture reached Loki with source clocks and counters");
+const actions = await readCodexActions({startNs:String(timestamp-1_000_000_000n),endNs:String(timestamp)}, endpoint);
+assert.equal(actions.partial, false);
+const action = actions.evidence.find(row => row.record.callId === "fixture-usage-call");
+assert.ok(action);
+assert.equal(record.turnId, "fixture-turn");
+assert.equal(action.record.turnId, record.turnId);
+assert.equal(action.record.sessionId, record.sessionId);
+assert.doesNotMatch(JSON.stringify(action.record), /PRIVATE_FIXTURE/);
+console.log("Packaged Codex usage and its action reached Loki with source clocks, turn IDs and counters");
 JS
