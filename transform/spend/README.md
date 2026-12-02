@@ -30,8 +30,12 @@ the Unknown slice. Replays and unresolved usage contribute to neither
 measure. Empty evidence publishes no provider slices. The present input
 coverage is retained Codex usage.
 
-The pricing revision records a Standard short-context text API equivalent
-estimate based on [OpenAI's published rates](https://developers.openai.com/api/docs/pricing).
+The pricing revision records Standard text API equivalent estimates for
+[GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+and [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
+Above 272,000 input tokens, the full request uses twice the input and cache-read
+rates and 1.5 times the output rate. The estimator accepts up to the published
+922,000 input-token limit.
 Amounts are integer billionths of a US dollar. Cache reads receive their
 own rate and are deducted from ordinary input. Reasoning already included
 in the output count is charged once. Unsupported cache writes, contexts,

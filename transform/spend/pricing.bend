@@ -12,7 +12,7 @@ type Rates is Data:
   Unsupported{}
 
 def revision() -> String:
-  "openai-standard-short-text-2026-12-01"
+  "openai-standard-text-2026-12-02"
 
 def rates(provider: String, model: String) -> Rates:
   match provider model:
@@ -26,12 +26,20 @@ def estimate(usage: Usage, rate: Rates) -> Estimate:
       Estimated{Nat.add(Nat.mul(Nat.sub(input,cached),i),Nat.add(Nat.mul(cached,c),Nat.mul(output,o)))}
     case _ Unsupported{}: Unpriced{"unknown_price"}
 
-def short_context(eligible: Bool, usage: Usage, rate: Rates) -> Estimate:
-  match eligible:
-    case False{}: Unpriced{"unsupported_context"}
-    case True{}: estimate(usage,rate)
+def context_rate(long: Bool, rate: Rates) -> Rates:
+  match long rate:
+    case True{} Rates{input,cached,output}:
+      Rates{Nat.mul(input,2n),Nat.mul(cached,2n),Nat.div(Nat.mul(output,3n),2n)}
+    case _ rate: rate
+
+def priced_context(valid: Bool, long: Bool, usage: Usage, rate: Rates) -> Estimate:
+  match valid rate:
+    case _ Unsupported{}: Unpriced{"unknown_price"}
+    case False{} _: Unpriced{"unsupported_context"}
+    case True{} rate: estimate(usage,context_rate(long,rate))
 
 def price(provider: String, model: String, usage: Usage) -> Estimate:
   match usage:
     case Usage{+input,cached,output}:
-      short_context(Nat.is_lt(input,272000n),Usage{input,cached,output},rates(provider,model))
+      priced_context(Nat.is_le(input,922000n),Nat.is_gt(input,272000n),
+        Usage{input,cached,output},rates(provider,model))
