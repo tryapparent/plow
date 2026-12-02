@@ -34,7 +34,7 @@ function episode(index, start, duration) {
     row("codex_history", {kind:"function_call_output", eventId:`result-${index}`, sessionId, callId,
       timestampMs:start+2*duration+2}),
     row("codex_history", {kind:"function_call", eventId:`shell-${index}`, sessionId, callId:`shell-${callId}`,
-      toolName:"exec", toolInput:`exec_command: ${command}`, timestampMs:start+1}),
+      toolName:"exec", toolInput:`exec_command: ${command}`, timestampMs:start+1},syntax),
     row("codex_history", {kind:"function_call_output", eventId:`shell-output-${index}`, sessionId, callId:`shell-${callId}`,
       timestampMs:start+2*duration+1}),
   ];
@@ -73,11 +73,21 @@ assert.deepEqual(run(commandsOnly).summary.anomalies, result.summary.anomalies.s
 const t3Only = [...baseline,...spike].filter(({reference}) => reference.labels.plow_source === "t3_history");
 assert.deepEqual(run(t3Only).summary.anomalies, []);
 assert.deepEqual(run(commandsOnly.filter(item => item !== spike[5])).summary.anomalies, []);
-const compound = row("codex_history", {...spike[4].record, toolInput:"exec_command: cargo clippy | cat"});
+const compound = row("codex_history", {...spike[4].record, toolInput:"exec_command: cargo clippy | cat"},
+    {...syntax,nodes:[
+    syntax.nodes[0],
+    {type:"pipeline",parent:0},
+    ...syntax.nodes.slice(1).map(node=>({...node,parent:node.parent+1})),
+    {type:"|",parent:1},
+    {type:"command",text:"cat",parent:1},
+    {type:"command_name",parent:7},
+    {type:"word",text:"cat",parent:8},
+  ]});
 assert.deepEqual(run(commandsOnly.map(item => item === spike[4] ? compound : item)).summary.anomalies, []);
 const multi = row("codex_history", {...spike[4].record, toolInput:"exec_commands:\ncargo clippy\ngit status"});
 assert.deepEqual(run(commandsOnly.map(item => item === spike[4] ? multi : item)).summary.anomalies, []);
-const substitution = row("codex_history", {...spike[4].record, toolInput:"exec_command: cargo clippy $(git status)"});
+const substitution = row("codex_history", {...spike[4].record, toolInput:"exec_command: cargo clippy $(git status)"},
+  {...syntax,nodes:[...syntax.nodes,{type:"command_substitution",parent:1}]});
 assert.deepEqual(run(commandsOnly.map(item => item === spike[4] ? substitution : item)).summary.anomalies, []);
 
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);

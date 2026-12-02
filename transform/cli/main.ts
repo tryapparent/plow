@@ -60,18 +60,7 @@ function traceWindow(request: Record<string, unknown>) {
   return [from, to, nat(request.observedMs)] as const;
 }
 
-async function codexCommandSyntax(record: Record<string, unknown>) {
-  if (record.kind !== "function_call" || typeof record.toolInput !== "string") return undefined;
-  const tool = field(record.toolName).replace(/^(?:functions|unified_exec)\./, "");
-  const input = record.toolInput;
-  const command = /^(?:exec_command|shell_command)$/.test(tool) ? input
-    : tool === "exec" && input.startsWith("exec_command: ") ? input.slice(14) : "";
-  if (!command) return undefined;
-  const { reviewedCommandSyntax } = await import("../../extract/syntax.ts");
-  return reviewedCommandSyntax(command);
-}
-
-async function traceBatch(request: Record<string, unknown>, summary: boolean) {
+function traceBatch(request: Record<string, unknown>) {
   if (!Array.isArray(request.evidence)) throw Error("Expected a thread evidence array");
   const rows: ReturnType<typeof evidence>[] = [];
   const codex: { $: string; encoded: string; value: object }[] = [];
@@ -80,9 +69,7 @@ async function traceBatch(request: Record<string, unknown>, summary: boolean) {
     const reference = object(row.reference, "reference");
     const source = field(object(reference.labels, "source labels").plow_source);
     if (source === "codex_history") {
-      const record = object(row.record, "Codex receipt");
-      const syntax = summary ? await codexCommandSyntax(record) : undefined;
-      codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record, syntax: syntax ?? null }) });
+      codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record: row.record, syntax: row.syntax ?? null }) });
     } else {
       rows.push(evidence(source, row.record, row.syntax));
     }
@@ -96,12 +83,12 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   const { default: policy } = await import(pathToFileURL(module).href);
   const finish = summary ? policy.time_finish : policy.trace_finish;
   const start = summary ? policy.time_start : policy.trace_start;
-  const accept = async (state: unknown, frame: Record<string, unknown>) => {
+  const accept = (state: unknown, frame: Record<string, unknown>) => {
     if (summary && Array.isArray(frame.spendEvidence)) {
       return policy.time_usage(state, bendList(frame.spendEvidence.map(row =>
         ({ $: "InputRow", encoded: "", value: wire(row) }))), frame.partial === true);
     }
-    const { rows, codex, coverage } = await traceBatch(frame, summary);
+    const { rows, codex, coverage } = traceBatch(frame);
     if (summary) {
       const source = (frame.evidence as unknown[]).map(value => {
         const row = object(value, "source evidence");
@@ -117,7 +104,7 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
     return policy.trace_accept(state, rows, codex, ...coverage);
   };
   if (request) {
-    const state = await accept(start(...traceWindow(request)), request);
+    const state = accept(start(...traceWindow(request)), request);
     process.stdout.write(JSON.stringify(finish(state), serialize) + "\n");
     return;
   }
@@ -128,7 +115,7 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
     const frame = object(JSON.parse(line), "thread evidence frame");
     if (state === undefined) state = start(...traceWindow(frame));
     else if (frame.complete === true) complete = true;
-    else state = await accept(state, frame);
+    else state = accept(state, frame);
   }
   if (!complete) throw Error("Incomplete thread evidence stream");
   process.stdout.write(JSON.stringify(finish(state), serialize) + "\n");
