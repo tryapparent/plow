@@ -8,7 +8,7 @@ The overview reads all three panels from one PostgreSQL query. Grafana reuses th
 
 The raw ranking frame also returns **Snapshot**, **Ranking state**, **Runtime by source**, and **Next diagnostic**. Read the **Top 3 by measured runtime** target through Grafana MCP. **Runtime by source** is a JSON array with timed and untimed invocation counts from the returned snapshot only. A null **Rank** carries the diagnostic for a missing publication, no published invocation rows, no timed invocations, or timed invocations with no published rank. Follow the diagnostic in the same frame and use **Plow health** to check the affected source or publication. The requested dashboard range does not change the prepared ranking window.
 
-**Measured clocks** is a JSON array of timed records grouped by their retained clock kind. A snapshot with only tool envelopes or CI steps has measured timing outside the invocation ranking. Use **Delivery critical path** on Overview to investigate tool and CI timing in that case. Older rows without a reported clock kind are grouped under `unknown`.
+**Measured clocks** is a JSON array of timed records grouped by their retained clock kind. **Measured clocks by source** groups the same timed records by source and clock kind within the returned snapshot. Read it alongside **Runtime by source** to identify which source supplied each kind of timing. A snapshot with only tool envelopes or CI steps has measured timing outside the invocation ranking. Use **Delivery critical path** on Overview to investigate tool and CI timing in that case. Older rows without a reported clock kind are grouped under `unknown`.
 
 ## Time and Tokens
 
