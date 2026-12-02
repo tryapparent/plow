@@ -112,7 +112,7 @@
     {
       "id": 1,
       "title": "Thread waterfall",
-      "description": "Select a span and expand Span attributes to inspect its source, evidence ID and available GitHub URL. Agent run shows the enclosing run clock. See plow.timing.basis for how Model call time is credited. The root shows coverage and the count of records with unknown clocks. For Codex process waits, copy plow.evidence.query and submit it to /api/ds/query with Viewer access. The span measures request to result. Process runtime is unknown. If the query or a receipt is missing, check Thread traces and Codex collection in Plow health.",
+      "description": "Select a span and expand Span attributes to inspect its source, evidence ID and available GitHub URL. Agent run shows the enclosing run clock. See plow.timing.basis for how Model call time is credited. The root shows coverage and the count of records with unknown clocks. For a Codex tool call or process wait, copy plow.evidence.query when available and submit it to /api/ds/query with Viewer access. Compare the receipt clocks with the span start and end. Process waits measure request to result and leave process runtime unknown. If receipts are unavailable, check Thread traces and Codex collection in Plow health.",
       "type": "traces",
       "gridPos": {
         "x": 0,
