@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -184,26 +184,42 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
     `;
     return policies.map(([source, filename]) => {
       const output = resolve(directory, filename);
-      const artifact = native ? join(scratch, "policy.c") : output;
-      execFileSync(process.execPath, [
-        "--stack-size=4096", "--experimental-transform-types", "--input-type=module", "-e", compile, fileURLToPath(source), artifact,
-      ], {
-        cwd: scratch,
-        timeout: native ? 180_000 : 60_000,
-        stdio: "inherit",
-        env: {
-          ...process.env,
-          TMPDIR: scratch,
-          BEND_NO_TELEMETRY: "1",
-          BEND_LIB: join(scratch, "bend-lib"),
-          BEND_HUB: "http://127.0.0.1:1",
-          BENDTT: "",
-        },
-      });
+      const threadTrace = !native && filename === "thread-trace.mjs";
+      const timeout = native ? 180_000 : threadTrace ? 90_000 : 60_000;
+      const artifact = native ? join(scratch, "policy.c") : threadTrace ? join(scratch, filename) : output;
+      const input = fileURLToPath(source);
+      try {
+        execFileSync(process.execPath, [
+          "--stack-size=4096", "--experimental-transform-types", "--input-type=module", "-e", compile, input, artifact,
+        ], {
+          cwd: scratch,
+          timeout,
+          killSignal: threadTrace ? "SIGKILL" : "SIGTERM",
+          stdio: "inherit",
+          env: {
+            ...process.env,
+            TMPDIR: scratch,
+            BEND_NO_TELEMETRY: "1",
+            BEND_LIB: join(scratch, "bend-lib"),
+            BEND_HUB: "http://127.0.0.1:1",
+            BENDTT: "",
+          },
+        });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
+          throw Error(`Bend2 compiler timed out after ${timeout / 1_000}s building ${filename} from ${input}`, { cause: error });
+        }
+        throw error;
+      }
       if (native) {
         execFileSync("clang", ["-std=c11", "-O3", artifact, "-pthread", "-lm", "-o", output], {
           timeout: 120_000, stdio: "inherit",
         });
+      } else if (threadTrace) {
+        if (!statSync(artifact, { throwIfNoEntry: false })?.size) {
+          throw Error(`Bend2 compiler produced no output for ${filename}`);
+        }
+        renameSync(artifact, output);
       }
       return output;
     });
