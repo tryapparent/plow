@@ -9,6 +9,7 @@ import ../spend/reconcile.bend as R
 import ../spend/report.bend as S
 import ../spend/attribution.bend as A
 import ../spend/summary.bend as B
+import ../spend/ci-retries.bend as CI
 import ../overview/anomalies.bend as Anomaly
 
 def estimate(value: P.Estimate) -> List<&1,String & V.Json>:
@@ -83,20 +84,34 @@ def anomaly(value: Anomaly.Anomaly) -> V.Json:
         ("timestampMs",O.number(at)),("observed",O.number(observed)),("baseline",O.number(baseline)),
         ("sampleSize",O.number(n)),("deviationBasisPoints",O.number(bps)),("reference",Evidence.reference(ref))])
 
-def summary(value: B.Summary, evaluation: Anomaly.Evaluation, source_partial: Bool) -> V.Json:
+def ci_group(value: CI.Group) -> V.Json:
+  match value:
+    case CI.Group{repo,workflow,count,example,failed,at}:
+      J.obj([("repository",J.str(repo)),("workflowId",J.str(workflow)),("recoveredRuns",O.number(count)),
+        ("exampleRunId",J.str(example)),("failedAttempt",O.number(failed)),("recoveredAtMs",O.number(at))])
+
+def ci_field(value: Maybe<&2,CI.Report>) -> List<&1,String & V.Json>:
+  match value:
+    case Some{CI.Report{partial,conflicts,missing,groups}}:
+      [("ciRetries",J.obj([("partial",J.bool(partial)),("conflictingAttempts",O.number(conflicts)),
+        ("attemptsWithoutCompletionClock",O.number(missing)),
+        ("groups",O.array(~CI.Group,~ci_group,groups))]))]
+    case None{}: []
+
+def summary(value: B.Summary, evaluation: Anomaly.Evaluation, source_partial: Bool, ci: Maybe<&2,CI.Report>) -> V.Json:
   match value evaluation:
     case B.Summary{counts,categories,providers,days} Anomaly.Evaluation{Anomaly.Coverage{status,recent,eligible},anomalies}:
-      J.obj([("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),
+      J.obj(List.append(&1,String & V.Json,[("totals",totals(counts)),("categories",O.array(~B.Category,~bucket,categories)),
         ("providers",O.array(~B.Category,~provider,providers)),
         ("days",O.array(~B.Day,~day,days)),("anomalyRevision",J.str(Anomaly.revision())),
         ("anomalyCoverage",J.obj([("status",J.str(status)),("recentGroups",O.number(recent)),
           ("eligibleGroups",O.number(eligible)),("sourcePartial",J.bool(source_partial))])),
-        ("anomalies",O.array(~Anomaly.Anomaly,~anomaly,anomalies))])
+        ("anomalies",O.array(~Anomaly.Anomaly,~anomaly,anomalies))],ci_field(ci)))
 
-def report(value: S.Report) -> V.Json:
+def report(value: S.Report, ci: Maybe<&2,CI.Report>) -> V.Json:
   match value:
     case S.Report{+from,+cutoff,+partial,source_partial,unknown,+samples}:
       J.obj([("windowStartMs",O.number(from)),("cutoffMs",O.number(cutoff)),("pricingRevision",J.str(P.revision())),
         ("attributionRevision",J.str(A.revision())),("partial",J.bool(partial)),("unresolvedReceipts",O.number(unknown)),
-        ("summary",summary(B.summary(samples,from,cutoff),Anomaly.evaluate(partial,B.observations(samples),from,cutoff),source_partial)),
+        ("summary",summary(B.summary(samples,from,cutoff),Anomaly.evaluate(partial,B.observations(samples),from,cutoff),source_partial,ci)),
         ("samples",O.array(~S.Sample,~sample,samples))])
