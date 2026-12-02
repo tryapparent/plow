@@ -157,7 +157,15 @@ verify_mcp ranking untimed
 sql -c "UPDATE plow_read.invocations SET duration_ms = 1000 WHERE snapshot_id = 42" > /dev/null
 query ranking unranked | jq -e '.Rank == [null] and .["Ranking state"] == ["No ranked categories"]
   and (.["Runtime by source"][0] | fromjson) == [{source:"github_history",timed:1,untimed:0}]
+  and (.["Measured clocks"][0] | fromjson) == [{clock:"unknown",timed:1}]
   and (.["Next diagnostic"][0] | contains("classification coverage"))' > /dev/null
+sql -c "UPDATE plow_read.invocations SET evidence = jsonb_build_object('clockKind','ci_step') WHERE snapshot_id = 42;
+  INSERT INTO plow_read.invocations (snapshot_id,source,session_id,invocation_id,duration_ms,evidence)
+  VALUES (42,'codex_history','fixture-envelope-session','fixture-envelope',2000,jsonb_build_object('clockKind','tool_envelope'))" > /dev/null
+query ranking other-clocks | jq -e '.Rank == [null] and .["Ranking state"] == ["Only tool-envelope or CI-step clocks measured"]
+  and (.["Measured clocks"][0] | fromjson) == [{clock:"ci_step",timed:1},{clock:"tool_envelope",timed:1}]
+  and (.["Next diagnostic"][0] | contains("Delivery critical path on Plow overview"))' > /dev/null
+verify_mcp ranking other-clocks
 sql -c 'DELETE FROM plow_read.invocations WHERE snapshot_id = 42' > /dev/null
 query source pinned | jq -e '[.Field,.Value] | transpose | any(.[0] == "Source receipts"
   and (.[1] | fromjson | .[0].eventId) == "fixture-event-C")' > /dev/null
