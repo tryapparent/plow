@@ -44,10 +44,17 @@ export function verifyRetryReceipts({base, transform, prior, action, currentTurn
   const repeatedWithoutPrice = retryAttempts.map(observation => ({
     ...observation, record:{...observation.record, workflowId:"01", runId:"1" + observation.record.runId},
   }));
-  const twoWorkflows = transform({ ...retryRequest, retryInvestigationEvidence:true,
-    ciEvidence:[...repeatedWithoutPrice, ...retryAttempts] }).summary.spendOpportunities;
-  assert.deepEqual(twoWorkflows.candidates.map(item => [item.workflowId,item.recoveredRuns,item.associatedUsdNano]),
-    [["11",2,310000],["01",2,null]]);
+  const higherCostAttempts = repeatedWithoutPrice.map(observation => ({
+    ...observation, record:{...observation.record, workflowId:"22", runId:"2" + observation.record.runId},
+  }));
+  const higherCostRows = [prior,retryLookup("b9",7,"current-turn","2110"),currentTurnUsage].map(observation => ({
+    ...observation, record:{...observation.record, sessionId:"session-cost", model:"gpt-6.2-astra"},
+  }));
+  const workflows = transform({ ...retryRequest, retryInvestigationEvidence:true,
+    evidence:[...retryRows,...higherCostRows],
+    ciEvidence:[...repeatedWithoutPrice, ...retryAttempts, ...higherCostAttempts] }).summary.spendOpportunities;
+  assert.deepEqual(workflows.candidates.map(item => [item.workflowId,item.recoveredRuns,item.associatedUsdNano]),
+    [["22",2,1240000],["11",2,310000],["01",2,null]]);
   const uncertain = transform({ ...retryRequest, retryInvestigationEvidence:true,
     ciEvidence:retryAttempts.map((attempt,index) => index === 1
       ? {...attempt, record:{...attempt.record, jobsComplete:false}}
@@ -60,7 +67,7 @@ export function verifyRetryReceipts({base, transform, prior, action, currentTurn
   assert.equal(ambiguous.spendOpportunities.ambiguousRequests,1);
   assert.equal(ambiguous.spendOpportunities.candidates[0].associatedUsdNano,null);
   assert.deepEqual(ambiguous.ciInvestigationEvidence,[]);
-  const anotherSession = [retryAction,currentTurnUsage].map(observation => ({
+  const anotherSession = [prior,retryAction,currentTurnUsage].map(observation => ({
     ...observation, record:{...observation.record, sessionId:"session-b"},
   }));
   const scoped = transform({ ...retryRequest, retryInvestigationEvidence:true,
