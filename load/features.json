@@ -19,7 +19,7 @@
       "id": "spend-investigation-coverage",
       "name": "Prepared CI investigation coverage",
       "entryPoint": "Query plow_read.spend_investigation_coverage as a Dashboard reader.",
-      "expectedResult": "Read the published exact-action, known-target, matched and priced-match counts for the retained population, and exact tryapparent/plow matched and priced-match subtotals. Read independent source coverage flags, UTC window and publication clocks, and pricing and attribution revisions. Legacy snapshots preserve unknown fields, and matches without a price keep their estimate unknown.",
+      "expectedResult": "Read the published observed and priced receipt counts, exact-action, known-target, matched and priced-match stages, exclusion counts and ambiguous IDs for the retained population, and exact tryapparent/plow matched and priced-match subtotals. Read independent source coverage flags, UTC window and publication clocks, and pricing and attribution revisions. Legacy snapshots preserve unknown fields, and matches without a price keep their estimate unknown.",
       "verification": "load/enablement/verification.json"
     },
     {
