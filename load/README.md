@@ -69,7 +69,7 @@ The read view exposes a structured `classification` field (128 UTF-8 bytes) when
 ## Estimated spend publication
 
 The `publish-spend` writer stores one prepared window at a time. Readers can
-join the cutoff in `plow_read.spend_latest`, `spend_by_activity`, `spend_by_day`
+join the cutoff in `plow_read.spend_latest`, `spend_by_activity`, `spend_by_hour`, `spend_by_day`
 and `spend_receipts`. Estimates are stored in billionths of a US dollar.
 The category and cumulative totals include priced requests with unknown
 activity. Receipt status and counts distinguish missing prices, unresolved
@@ -111,6 +111,6 @@ The isolated verification suite asks the PostgreSQL process to exit without issu
 
 ## PR cycle time
 
-`publish-pr-cycle-time` accepts the prepared Bend2 report. PostgreSQL publishes the 28 days atomically through `plow_read.pr_cycle_time`. Each row supplies a UTC day, measured merge count, nullable p50, p90 and p95 in milliseconds, the source cutoff, a scan partial flag and the prepared hourly summaries for that day. Publications from earlier workers have no hourly summaries. Older cutoffs leave the latest report intact. Repeating a cutoff with different contents fails visibly.
+`publish-pr-cycle-time` accepts the prepared Bend2 report. PostgreSQL publishes the 28 days atomically through `plow_read.pr_cycle_time`. Each row supplies a UTC day, measured merge count, nullable p50, p90 and p95 in milliseconds, the source cutoff, a scan partial flag and the prepared hourly summaries for that day. `plow_read.pr_cycle_time_by_hour` exposes the recorded hourly buckets with duration sample counts and p99. Publications from earlier workers have no hourly summaries. Older cutoffs leave the latest report intact. Repeating a cutoff with different contents fails visibly.
 
 The thread trace publication also exposes `plow_read.thread_critical_path` with `thread_key`, `classification`, `start_ms`, and `end_ms`. The critical-path classification is the span activity classification. The trace span view retains command and activity classifications independently. Rows are replaced within the trace publication transaction. Readers intersect intervals with their selected time range before summing elapsed time across threads. Concurrent threads each contribute their own elapsed time.
