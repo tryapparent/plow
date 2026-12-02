@@ -764,7 +764,7 @@
       "id": 45,
       "type": "table",
       "title": "Spend opportunities · 24h",
-      "description": "Inspect workflows with repeated failures that passed on retry against the same commit. Reruns count observed runs. Model spend and savings need separate evidence.",
+      "description": "Inspect workflows with repeated failures that passed on retry against the same commit. Open the Grafana receipts to see the observed window, coverage, and both attempts. Reruns count observed runs.",
       "gridPos": {
         "h": 10,
         "w": 12,
@@ -784,7 +784,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_ci_retries WHERE cutoff_ms - window_start_ms = 86400000\n),\nstate AS (\n SELECT window_start_ms, cutoff_ms, published_at, available, partial, conflicting_attempts, attempts_without_completion_clock, recurring_workflows\n FROM published LIMIT 1\n), display AS (\n SELECT position, split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        'Open failure'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\"\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI evidence'\n    WHEN state.partial AND state.recurring_workflows < 3 THEN format('%s of 3 candidates · partial CI coverage', state.recurring_workflows)\n    WHEN state.partial THEN 'Partial CI coverage'\n    ELSE format('%s of 3 candidates supported', state.recurring_workflows) END, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available OR state.partial OR state.recurring_workflows < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Evidence\", display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial AS \"Partial CI coverage\", state.conflicting_attempts AS \"Conflicting attempts\",\n       state.attempts_without_completion_clock AS \"Attempts without completion clock\",\n       state.recurring_workflows AS \"Recurring workflows\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
+          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_ci_retries WHERE cutoff_ms - window_start_ms = 86400000\n),\nstate AS (\n SELECT window_start_ms, cutoff_ms, published_at, available, partial, conflicting_attempts, attempts_without_completion_clock, recurring_workflows\n FROM published LIMIT 1\n), display AS (\n SELECT position, repository, workflow_id, cutoff_ms, split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        'View receipts'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\"\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, NULL, NULL, NULL, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI evidence'\n    WHEN state.partial AND state.recurring_workflows < 3 THEN format('%s of 3 candidates · partial CI coverage', state.recurring_workflows)\n    WHEN state.partial THEN 'Partial CI coverage'\n    ELSE format('%s of 3 candidates supported', state.recurring_workflows) END, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available OR state.partial OR state.recurring_workflows < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Evidence\", display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial AS \"Partial CI coverage\", state.conflicting_attempts AS \"Conflicting attempts\",\n       state.attempts_without_completion_clock AS \"Attempts without completion clock\",\n       state.recurring_workflows AS \"Recurring workflows\",\n       display.repository AS \"Repository\", display.workflow_id AS \"Workflow ID\", display.cutoff_ms AS \"Cutoff ms\",\n       CASE WHEN display.repository ~ '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' AND display.workflow_id ~ '^[0-9]+$'\n            THEN format('d/plow-ci-recovery-evidence/ci-recovery-evidence?var-repository=%s&var-workflow=%s&var-cutoff=%s',\n                        display.repository, display.workflow_id, display.cutoff_ms) END AS \"Evidence path\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
           "refId": "A"
         }
       ],
@@ -834,9 +834,9 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "Open failed attempt",
-                    "url": "${__data.fields[\"CI URL\"]}",
-                    "targetBlank": true
+                    "title": "View CI recovery receipts",
+                    "url": "${__data.fields[\"Evidence path\"]}",
+                    "targetBlank": false
                   }
                 ]
               }
@@ -942,6 +942,54 @@
             "matcher": {
               "id": "byName",
               "options": "Attempts without completion clock"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Repository"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Workflow ID"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cutoff ms"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence path"
             },
             "properties": [
               {
