@@ -69,6 +69,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
       mkdirSync(join(cwd, dirname(path)), { recursive: true });
       write(path, JSON.stringify({ inputs }));
     }
+    write("dashboard/enablement/verify.sh", 'set -e\n[ "$1" = --push ]\n');
     write(".gitattributes", "extract/readers/source/attempt.test.ts export-ignore\n");
     write(`${tooling}/check-comments.ts`, "process.exit(0)\n");
     write("README.md", "Baseline\n");
@@ -108,33 +109,33 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     pass("restore", "--staged", "--worktree", "public/assets/synthetic.svg", "dashboard/enablement/verification.json");
     write("transform/legacy.bend", 'def synthetic_legacy() -> Nat: 1n\n');
     pass("add", "transform/legacy.bend");
-    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "platform"]);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "dashboard", "platform"]);
     pass("restore", "--staged", "--worktree", "transform/legacy.bend");
 
 
     pass("rm", "load/postgres/migrations/001.sql");
     const deletion = pass("write-tree").stdout.trim();
-    assert.deepEqual(plan(docs, deletion), ["load", "platform"]);
+    assert.deepEqual(plan(docs, deletion), ["load", "dashboard", "platform"]);
     pass("restore", "--staged", "--worktree", "load/postgres/migrations/001.sql");
 
     write("transform/runtime/rank.bend", 'def synthetic_rank() -> Nat: 1n\n');
     pass("add", "transform/runtime/rank.bend");
-    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "platform"]);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["transform", "dashboard", "platform"]);
     pass("restore", "--staged", "--worktree", "transform/runtime/rank.bend");
 
     write(compiler, readFileSync(join(cwd, compiler), "utf8") + "\n");
     pass("add", compiler);
-    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "platform"]);
+    assert.deepEqual(plan(docs, pass("write-tree").stdout.trim()), ["hooks", "extract", "transform", "dashboard", "platform"]);
     pass("restore", "--staged", "--worktree", compiler);
 
     for (const [path, expected] of [
-      ["extract/alloy/config.txt", ["extract", "platform"]],
+      ["extract/alloy/config.txt", ["extract", "dashboard", "platform"]],
       ["load/enablement/deploy/postgres.compose.yaml", ["load", "platform"]],
       ["platform/legacy/loki.yaml", ["extract", "platform"]],
       ["platform/legacy/tempo.yaml", ["platform"]],
       ["dashboard/dashboards/plow-health.json", ["dashboard", "platform"]],
       ["dashboard/enablement/overview-proof.sh", ["dashboard"]],
-      ["transform/thread-trace.bend", ["transform", "platform"]],
+      ["transform/thread-trace.bend", ["transform", "dashboard", "platform"]],
       ["public/assets/plow-cream.png", ["dashboard", "platform", "public"]],
     ] as const) {
       mkdirSync(dirname(join(cwd, path)), { recursive: true });
@@ -150,6 +151,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     const success = pass("push", "origin", "feature");
     assert.match(success.stderr, /Bend2 warning: "extract\/readers\/source\/attempt.test.ts"/);
     assert.match(success.stderr, /pre-push: verifying extract at /);
+    assert.match(success.stderr, /pre-push: verifying dashboard at /);
     assert.match(success.stdout, /pushed snapshot test/);
     assert.doesNotMatch(success.stdout, /synthetic transform suite/);
     assert.doesNotMatch(success.stderr, /pre-push: verifying (hooks|transform|platform) at /);
