@@ -60,6 +60,32 @@ const incomplete = run([...baseline,...spike],true).summary;
 assert.deepEqual(incomplete.anomalies,[]);
 assert.deepEqual(incomplete.anomalyCoverage,{status:"incomplete_collection",recentGroups:2,eligibleGroups:0});
 
+const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
+const startOnlyOperation = row("t3_history", {...completedOperation.record,
+  timestampMs:completedOperation.record.startedMs, completedMs:null});
+const completedEpisode = spike.map(item => item === spike[1] ? completedOperation : item);
+const completionReport = run([...baseline,...completedEpisode]);
+assert.equal(completionReport.partial,false);
+assert.deepEqual(completionReport.summary.anomalies.find(a => a.metric === "runtime_ms").reference, {
+  version:1, plowSource:"t3_history", plowHour:"", timestampNs:completedOperation.reference.timestampNs,
+  lineSha256:completedOperation.reference.lineSha256,
+});
+assert.deepEqual(run([...baseline,startOnlyOperation,...completedEpisode]),completionReport);
+assert.deepEqual(run([...baseline,...completedEpisode,startOnlyOperation]),completionReport);
+const disputedEnd = row("t3_history", {...completedOperation.record,
+  completedMs:completedOperation.record.completedMs+1, timestampMs:completedOperation.record.timestampMs+1},syntax);
+const disputedStart = row("t3_history", {...startOnlyOperation.record,
+  startedMs:startOnlyOperation.record.startedMs-1, timestampMs:startOnlyOperation.record.timestampMs-1});
+for (const disputed of [disputedEnd,disputedStart]) {
+  for (const receipts of [[...completedEpisode,disputed],[disputed,...completedEpisode]]) {
+    const report = run([...baseline,...receipts]);
+    assert.equal(report.partial,true);
+    assert.equal(report.ciPartial,false);
+    assert.equal(report.summary.anomalyCoverage.status,"incomplete_collection");
+    assert.deepEqual(report.summary.anomalies,[]);
+  }
+}
+
 const start = cutoff-20000;
 const owner = episode(6,start,1000)[0];
 const edit = row("codex_history",{kind:"function_call",eventId:"edit",sessionId:"fixture-session-6",

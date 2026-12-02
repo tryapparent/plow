@@ -19,14 +19,23 @@ def key(+left: String,right: String) -> String:
 def receipt_kind(+kind: String) -> String:
   Bool.pick(String,String.eq(kind,"t3_scheduled_trigger"),"t3_human_input",kind)
 
-def signature(item: S.Evidence, +ci_attempt: Bool, watch_missing_status: Bool) -> String:
+def signature(item: S.Evidence, +ci_attempt: Bool, watch_missing_status: Bool, +operation_completion: Bool) -> String:
   match item:
-    case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,_,revision,a,b,c,repo,attempt,sha,job,_,_}:
+    case S.Evidence{source,kind,id,thread,run,session,group,status,stamp,_,revision,a,+b,c,repo,attempt,sha,job,_,_}:
       +evidence = Bool.pick(String,ci_attempt,"",id)
       +claim = Bool.pick(String,ci_attempt,"",group)
       +outcome = Bool.pick(String,watch_missing_status,"",status)
-      String.concat([key(source,receipt_kind(kind)),key(evidence,thread),key(run,session),key(claim,outcome),key(Nat.show(stamp),Nat.show(revision)),
-        key(Nat.show(a),Nat.show(b)),key(Nat.show(c),repo),key(attempt,sha),job])
+      +clock = Bool.pick(Nat,operation_completion,b,stamp)
+      +end = Bool.pick(Nat,operation_completion,0n,c)
+      String.concat([key(source,receipt_kind(kind)),key(evidence,thread),key(run,session),key(claim,outcome),key(Nat.show(clock),Nat.show(revision)),
+        key(Nat.show(a),Nat.show(b)),key(Nat.show(end),repo),key(attempt,sha),job])
+
+def completes_operation(before: S.Evidence, after: S.Evidence) -> Bool:
+  match before after:
+    case S.Evidence{"t3_history","operation",_,_,_,_,_,_,stamp,_,_,_,start,0n,_,_,_,_,_,_}
+         S.Evidence{"t3_history","operation",_,_,_,_,_,_,finished,_,_,_,began,+end,_,_,_,_,_,_}:
+      Bool.and(Nat.is_eq(stamp,start),Bool.and(Nat.is_eq(finished,end),S.valid(began,end)))
+    case _ _: False{}
 
 def pr_claim(row: S.Evidence) -> String:
   match row:
@@ -52,7 +61,7 @@ def one_missing(a: String, b: String) -> Bool:
 def same_revision(+previous: S.Evidence, +record: S.Evidence, ci_attempt: Bool, ci_watch: Bool) -> Bool:
   +sparse = Bool.and(ci_attempt,one_missing(pr_claim(previous),pr_claim(record)))
   +watch_sparse = Bool.and(ci_watch,one_missing(status_claim(previous),status_claim(record)))
-  String.eq(signature(previous,sparse,watch_sparse),signature(record,sparse,watch_sparse))
+  String.eq(signature(previous,sparse,watch_sparse,False{}),signature(record,sparse,watch_sparse,False{}))
 
 def ownership_key(row: S.Evidence) -> String:
   match row:
@@ -89,6 +98,9 @@ def with_input(row: S.Evidence, input: P.TextClaim, match_claim: P.TextClaim) ->
       S.Evidence{source,kind,id,thread,run,session,group,status,stamp,seen,revision,a,b,c,repo,attempt,sha,job,
         P.text_value(input),S.ToolEvidence{P.fingerprint_value(match_claim),syntax}}
 
+def merge_input(selected: S.Evidence, input: P.TextClaim, match_claim: P.TextClaim, +record: S.Evidence) -> Receipt:
+  Current{selected,P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))}
+
 def merge_revision(same: Bool, +previous: S.Evidence, +input: P.TextClaim, +match_claim: P.TextClaim,
     +record: S.Evidence, revision: Nat, +kind: String, +ci_attempt: Bool, ci_watch: Bool) -> Receipt:
   match same:
@@ -97,10 +109,21 @@ def merge_revision(same: Bool, +previous: S.Evidence, +input: P.TextClaim, +matc
         Bool.or(Bool.and(ci_watch,W.named(status_claim(record))),
           Bool.or(Bool.or(has_syntax(record),String.eq(kind,"t3_scheduled_trigger")),
             later_running_observation(previous,record))))
-      Current{Bool.pick(S.Evidence,richer,record,previous),
-        P.text_claim(input,tool_input(record)),P.text_claim(match_claim,fingerprint(record))}
+      merge_input(Bool.pick(S.Evidence,richer,record,previous),input,match_claim,record)
     case False{}:
       Conflict{revision,kind,Bool.pick(Maybe<&2,S.Evidence>,ci_attempt,agree(Some{previous},record),None{})}
+
+def merge_same_revision(completion: Bool, ends_here: Bool, +previous: S.Evidence, input: P.TextClaim,
+    match_claim: P.TextClaim, +record: S.Evidence, revision: Nat, +kind: String) -> Receipt:
+  match completion:
+    case True{}:
+      +same = String.eq(signature(previous,False{},False{},True{}),signature(record,False{},False{},True{}))
+      Bool.pick(Receipt,same,merge_input(Bool.pick(S.Evidence,ends_here,record,previous),input,match_claim,record),
+        Conflict{revision,kind,None{}})
+    case False{}:
+      +ci_attempt = String.eq(kind,"github_actions_attempt")
+      +ci_watch = String.eq(kind,"t3_pr_watch_result")
+      merge_revision(same_revision(previous,record,ci_attempt,ci_watch),previous,input,match_claim,record,revision,kind,ci_attempt,ci_watch)
 
 def resolve_current(newer: Bool, older: Bool, +previous: S.Evidence, input: P.TextClaim, match_claim: P.TextClaim,
     +record: S.Evidence, revision: Nat, +kind: String) -> Receipt:
@@ -108,9 +131,9 @@ def resolve_current(newer: Bool, older: Bool, +previous: S.Evidence, input: P.Te
     case True{} _: current(record)
     case False{} True{}: Current{previous,input,match_claim}
     case False{} False{}:
-      +ci_attempt = String.eq(kind,"github_actions_attempt")
-      +ci_watch = String.eq(kind,"t3_pr_watch_result")
-      merge_revision(same_revision(previous,record,ci_attempt,ci_watch),previous,input,match_claim,record,revision,kind,ci_attempt,ci_watch)
+      +ends_here = completes_operation(previous,record)
+      +completion = Bool.or(ends_here,completes_operation(record,previous))
+      merge_same_revision(completion,ends_here,previous,input,match_claim,record,revision,kind)
 
 def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) -> Receipt:
   match prior:
