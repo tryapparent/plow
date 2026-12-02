@@ -719,6 +719,18 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Metric"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 168
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Activity"
             },
             "properties": [
