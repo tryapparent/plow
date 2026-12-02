@@ -1,3 +1,4 @@
+import { processWaitFixture } from './thread-trace/process-wait-fixture.mjs';
 import { watchFixture } from './thread-trace/watch-fixture.mjs';
 
 const start = Number(process.argv[2]);
@@ -125,6 +126,9 @@ codex.push(
   ...command('critical-overlap', 20_000, 29_000, 'cargo fmt', 'critical-a'),
   ...command('critical-build-a', 22_000, 30_000, 'cargo build', 'critical-a'),
   ...command('critical-build-b', 12_000, 29_000, 'cargo build', 'critical-b'));
+const processWait = processWaitFixture(codexCall, criticalThread);
+t3.push(processWait.t3);
+codex.push(...processWait.codex);
 const watch = watchFixture(start, criticalThread, trigger, t3.find(row => row.eventId === 'link'), attempt, job);
 t3.push(...watch.t3);
 github.push(...watch.github);

@@ -1,0 +1,20 @@
+export function processWaitFixture(codexCall, criticalThread) {
+  const observer = 'process-observer';
+  const observerHead = 'f'.repeat(40);
+  const observerCall = (id, from, to, request, result, phase, toolName = 'wait') => {
+    const [call, reply] = codexCall(id, from, to, { toolName, waitRequest: request }, observer);
+    return [call, { ...reply, waitResult: result, waitPhase: phase }];
+  };
+  return { t3: criticalThread(observer, 'completed', 7_000, 8_000, 38_000), codex: [
+    ...observerCall('observer-command', 9_000, 10_000, 'post-merge|fixture/repo|' + observerHead, 'process|17', '', 'exec'),
+    ...observerCall('observer-cell', 11_000, 12_000, 'process|17', 'cell|g1:2', '', 'exec'),
+    ...observerCall('observer-wait-a', 13_000, 16_000, 'cell|g1:2', 'cell|g1:2', ''),
+    ...observerCall('observer-wait-b', 15_000, 18_000, 'cell|g1:2', 'cell|g1:2', ''),
+    ...observerCall('observer-wait-ci', 20_000, 24_000, 'cell|g1:2', 'cell|g1:2', 'ci-success|fixture/repo|310|1|' + observerHead),
+    ...observerCall('observer-wait-rollout', 26_000, 30_000, 'cell|g1:2', '', ''),
+    ...observerCall('observer-processor-collision-a', 31_000, 32_000, 'command', 'process|25', '', 'exec'),
+    ...observerCall('observer-processor-collision-b', 32_000, 33_000, 'command', 'process|25', '', 'exec'),
+    ...observerCall('observer-ambiguous-cell', 33_000, 34_000, 'process|25', 'cell|g1:9', '', 'exec'),
+    ...observerCall('observer-ambiguous-wait', 35_000, 36_000, 'cell|g1:9', '', ''),
+    ...observerCall('observer-legacy-wait', 36_000, 37_000, '', '', '')] };
+}
