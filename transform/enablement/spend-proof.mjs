@@ -202,4 +202,25 @@ assert.deepEqual(run([]).summary.anomalyCoverage, {status:"zero_activity",recent
 const noOutliers = run([...baseline,recent[0],observation("ee",2,900)],base+100-86400000).summary;
 assert.deepEqual(noOutliers.anomalies,[]);
 assert.deepEqual(noOutliers.anomalyCoverage, {status:"no_outliers",recentGroups:1,eligibleGroups:1,sourcePartial:false});
+const ciAttempt = (runId, attempt, conclusion, offset, extra = {}) => ({
+  reference: { version: 1, labels: { plow_source: "github_history" } },
+  record: {kind:"github_actions_attempt",repository:"example/app",workflowId:"11",headSha:"a".repeat(40),
+    runId,attempt:String(attempt),conclusion,status:"completed",lastJobCompletedMs:base+offset,...extra},
+});
+const ciEvidence = [
+  ciAttempt("10",1,"failure",5),ciAttempt("10",2,"success",12),
+  ciAttempt("20",1,"failure",15),ciAttempt("20",2,"failure",23),ciAttempt("20",3,"success",32),
+  ciAttempt("30",1,"failure",35),ciAttempt("30",2,"success",44,{headSha:"b".repeat(40)}),
+  ciAttempt("40",1,"failure",45),ciAttempt("40",2,"success",54,{lastJobCompletedMs:null}),
+  ciAttempt("50",1,"failure",55),ciAttempt("50",1,"success",65),ciAttempt("50",2,"success",70),
+  ciAttempt("60",1,"failure",75,{workflowId:"22"}),ciAttempt("60",2,"success",85,{workflowId:"22"}),
+];
+const ciReport = ciEvidence => transform({mode:"transform-spend-v1",windowStartMs:base+1,cutoffMs:base+100,partial:false,
+  evidence: rows, ciEvidence, ciRetriesPartial:false});
+const ci = ciReport(ciEvidence);
+assert.deepEqual(ciReport(ciEvidence.concat(ciEvidence[0]).reverse()),ci);
+assert.deepEqual(ci.summary.ciRetries,{partial:true,conflictingAttempts:1,attemptsWithoutCompletionClock:1,groups:[
+  {repository:"example/app",workflowId:"11",recoveredRuns:2,exampleRunId:"20",failedAttempt:1,recoveredAtMs:base+32},
+]});
+assert.deepEqual(ci.summary.totals,report.summary.totals);
 console.log("Native spend proof passed for replay, late arrivals, source locators, attribution and matching hourly, daily and category totals.");

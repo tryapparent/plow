@@ -14,6 +14,7 @@ import ./trace-output.bend as TO
 import ../overview/activity-input.bend as Clocks
 import ../spend/report.bend as Spend
 import ../spend/wire.bend as SpendWire
+import ../spend/ci-retries.bend as Retries
 import ./spend-output.bend as S
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
@@ -29,17 +30,24 @@ def trace(valid: Bool, doc: W.Value, rows: V.Json) -> IO(Unit):
     case False{}: IO.die(Unit,1,"Expected a bounded thread evidence window")
     case True{}: report(TO.publication(TI.run(doc,rows)))
 
-def spend(valid: Bool, from: Nat, cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>) -> IO(Unit):
+def retries(+from: Nat, +cutoff: Nat, partial: Bool, evidence: W.Value) -> Maybe<&2,Retries.Report>:
+  match evidence:
+    case W.ArrayValue{items}: Some{Retries.evaluate(from,cutoff,partial,items)}
+    case _: None{}
+
+def spend(valid: Bool, +from: Nat, +cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
+    ci_partial: Bool, evidence: V.Json) -> IO(Unit):
   match valid:
     case False{}: IO.die(Unit,1,"Expected a bounded spend evidence window")
-    case True{}: report(S.report(Spend.report(from,cutoff,partial,items)))
+    case True{}: report(S.report(Spend.report(from,cutoff,partial,items),retries(from,cutoff,ci_partial,I.wire(12n,evidence))))
 
-def spend_request(+doc: W.Value, items: List<&2,W.InputRow>) -> IO(Unit):
+def spend_request(+doc: W.Value, items: List<&2,W.InputRow>, evidence: V.Json) -> IO(Unit):
   +from = Clocks.clock(doc,"windowStartMs")
   +cutoff = Clocks.clock(doc,"cutoffMs")
-  spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),from,cutoff,W.flag(doc,"partial"),items)
+  spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),from,cutoff,W.flag(doc,"partial"),
+    items,W.flag(doc,"ciRetriesPartial"),evidence)
 
-def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
+def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json) -> IO(Unit):
   match mode:
     case "transform-v1":
       report(R.report(Ranking.transform_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),
@@ -53,19 +61,19 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json) -> IO(Unit):
     case "transform-thread-traces":
       trace(Nat.is_lt(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs")),doc,items)
     case "transform-spend-v1":
-      spend_request(doc,I.rows(False{},J.items(V.JArr{items})))
+      spend_request(doc,I.rows(False{},J.items(V.JArr{items})),ci)
     case "transform-spend-v2":
-      spend_request(doc,SpendWire.rows(I.rows(False{},J.items(V.JArr{items}))))
+      spend_request(doc,SpendWire.rows(I.rows(False{},J.items(V.JArr{items}))),ci)
     case _: IO.die(Unit,1,"Expected a Transform mode")
 
-def request(evidence: V.Json, doc: W.Value) -> IO(Unit):
+def request(evidence: V.Json, doc: W.Value, ci: V.Json) -> IO(Unit):
   match evidence doc:
-    case V.JArr{items} +doc: dispatch(W.field(doc,"mode"),doc,items)
+    case V.JArr{items} +doc: dispatch(W.field(doc,"mode"),doc,items,ci)
     case _ _: IO.die(Unit,1,"Expected an evidence array")
 
 def run(parsed: Maybe<&2,V.Json>) -> IO(Unit):
   match parsed:
-    case Some{+doc}: request(J.get(doc,"evidence"),I.metadata(doc))
+    case Some{+doc}: request(J.get(doc,"evidence"),I.metadata(doc),J.get(doc,"ciEvidence"))
     case None{}: IO.die(Unit,1,"Invalid JSON request")
 
 def main() -> IO(Unit):

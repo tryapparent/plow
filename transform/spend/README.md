@@ -52,6 +52,14 @@ the Unknown slice. Replays and unresolved usage contribute to neither
 measure. Empty evidence publishes no provider slices. The present input
 coverage is retained Codex usage.
 
+The scheduled spend report also accepts terminal GitHub Actions attempt
+evidence. A recovered run has an observed failure followed by a higher
+successful attempt with the same repository, workflow, run and commit.
+Repeated records count once. Conflicting outcomes and attempts without
+completion clocks are excluded and reported in CI coverage. The report orders workflows with at least two
+observed recoveries by their number of recovered runs and supplies an
+example failure. This analysis has independent coverage from model pricing.
+
 The pricing revision records Standard text API equivalent estimates for
 [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
 and [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra).
