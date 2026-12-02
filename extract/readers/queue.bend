@@ -23,3 +23,6 @@ def reserve_replay_retries(items: List<&2,Target>, +remaining: Nat,
 
 def backfill_inventory(items: List<&2,Target>) -> List<&2,Target>:
   reserve_replay_retries(inventory(items),4n,[],[])
+
+def continues_recent_replay(done: Bool, prior: Nat, next: Nat, updated: Nat, recent_after: Nat) -> Bool:
+  Bool.and(Bool.not(done),Bool.and(Nat.is_gt(next,prior),Nat.is_ge(updated,recent_after)))

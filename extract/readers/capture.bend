@@ -202,6 +202,9 @@ def inventory(items: List<&2,Queue.Target>) -> List<&2,Queue.Target>:
 def backfill_inventory(items: List<&2,Queue.Target>) -> List<&2,Queue.Target>:
   Queue.backfill_inventory(items)
 
+def continues_recent_replay(done: Bool, prior: Nat, next: Nat, updated: Nat, recent_after: Nat) -> Bool:
+  Queue.continues_recent_replay(done,prior,next,updated,recent_after)
+
 def repo_chars(input: String) -> Bool:
   match input:
     case SNil{}: True{}
