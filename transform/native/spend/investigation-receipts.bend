@@ -11,7 +11,7 @@ def optional_text(+value: String) -> V.Json:
 def cells(rows: List<&2,Investigation.Receipt>) -> V.Json:
   match rows:
     case []: V.JNil{}
-    case Investigation.Receipt{session,event,Investigation.Link{repo,workflow,run,head,_,
+    case Investigation.Receipt{session,event,_,Investigation.Link{repo,workflow,run,head,_,
         Investigation.Witness{at,CI.Receipt{first,failed,first_event},CI.Receipt{last,recovered,last_event},attempt}}} <> rest:
       receipt = J.obj([("sessionId",J.str(session)),("eventId",J.str(event)),
         ("repository",J.str(repo)),("workflowId",J.str(workflow)),("runId",J.str(run)),("headSha",J.str(head)),

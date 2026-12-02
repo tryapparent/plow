@@ -17,7 +17,7 @@ type Link is Data:
   Unlinked{reason: String}
 
 type Receipt is Data:
-  Receipt{session: String, event: String, link: Link}
+  Receipt{session: String, event: String, priced: Maybe<&2,Bool>, link: Link}
 
 type Analysis is Data:
   Analysis{spend: S.Report, links: List<&2,Receipt>, runs: Map<&2,PreparedRun>, ambiguousRequests: Nat}
@@ -231,10 +231,11 @@ def price(price: P.Estimate) -> Maybe<&2,Nat>:
 
 def receipt(sample: S.Sample, lookups: Map<&2,Lookup>, runs: Map<&2,PreparedRun>) -> Receipt:
   match sample:
-    case S.Sample{+session,_,event,_,R.Count{estimate,False{}},_,Some{ref},_,Some{call}}:
-      Receipt{session,event,action(Map.get(Lookup,UnknownLookup{},lookups,source_key(session,call,ref)),runs,price(estimate))}
-    case S.Sample{session,_,event,_,R.Count{_,False{}},_,_,_,_}: Receipt{session,event,Unlinked{"no_exact_action"}}
-    case S.Sample{session,_,event,_,_,_,_,_,_}: Receipt{session,event,Unlinked{"no_reconciled_request"}}
+    case S.Sample{+session,_,event,_,R.Count{+estimate,False{}},_,Some{ref},_,Some{call}}:
+      Receipt{session,event,Some{P.priced(estimate)},action(Map.get(Lookup,UnknownLookup{},lookups,source_key(session,call,ref)),runs,price(estimate))}
+    case S.Sample{session,_,event,_,R.Count{estimate,gap},_,_,_,_}:
+      Receipt{session,event,Some{P.priced(estimate)},Unlinked{Bool.pick(String,gap,"no_reconciled_request","no_exact_action")}}
+    case S.Sample{session,_,event,_,_,_,_,_,_}: Receipt{session,event,None{},Unlinked{"no_reconciled_request"}}
 
 def unique_receipt(row: S.Sample, found: Map<&2,Request.RequestSlot> & Request.RequestSlot, lookups: Map<&2,Lookup>,
     runs: Map<&2,PreparedRun>, result: List<&2,Receipt>) -> List<&2,Receipt>:

@@ -9,8 +9,14 @@ type Totals is Data:
 type Workflow is Data:
   Workflow{repository: String, workflow: String, totals: Totals}
 
+type Exclusion is Data:
+  Exclusion{reason: String, count: Nat}
+
+type Coverage is Data:
+  Coverage{observed: Nat, priced: Nat, ambiguous: Nat, exclusions: Map<&2,Exclusion>}
+
 type Summary is Data:
-  Summary{exactActions: Nat, knownTargets: Nat, totals: Totals, workflows: List<&2,Workflow>}
+  Summary{exactActions: Nat, knownTargets: Nat, totals: Totals, workflows: List<&2,Workflow>, coverage: Coverage}
 
 type Accumulator is Data:
   Accumulator{exactActions: Nat, knownTargets: Nat, totals: Totals, workflows: Map<&2,Workflow>}
@@ -42,20 +48,38 @@ def update(link: Investigation.Link, current: Accumulator) -> Accumulator:
       Accumulator{Nat.add(exact,1n),Nat.add(targets,1n),add(totals,amount,W.key(repo,run)),
         add_workflow(Map.get(Workflow,Workflow{repo,workflow,zero()},workflows,key),key,run,amount)}
 
-def accumulate(rows: List<&2,Investigation.Receipt>, state: Accumulator) -> Accumulator:
-  match rows:
-    case []: state
-    case Investigation.Receipt{_,_,link} <> rest: accumulate(rest,update(link,state))
+def increment(found: Map<&2,Exclusion> & Exclusion, +reason: String) -> Map<&2,Exclusion>:
+  match found:
+    case (counts,Exclusion{_,count}): Map.set(&2,Exclusion,counts,reason,Exclusion{reason,Nat.add(count,1n)})
+
+def exclusion(link: Investigation.Link, counts: Map<&2,Exclusion>) -> Map<&2,Exclusion>:
+  match link:
+    case Investigation.Unlinked{+reason}: increment(Map.get(Exclusion,Exclusion{reason,0n},counts,reason),reason)
+    case _: counts
+
+def priced_increment(priced: Bool) -> Nat:
+  match priced:
+    case True{}: 1n
+    case False{}: 0n
 
 def earlier(a: Workflow, b: Workflow) -> Bool:
   match a b:
     case Workflow{repo,workflow,_} Workflow{other_repo,other_workflow,_}:
       String.is_lt(W.key(repo,workflow),W.key(other_repo,other_workflow))
 
-def finished(state: Accumulator) -> Summary:
+def finished(state: Accumulator, coverage: Coverage) -> Summary:
   match state:
     case Accumulator{exact,targets,totals,workflows}:
-      Summary{exact,targets,totals,Sort.sort(~Workflow,~earlier,Map.values(&2,Workflow,workflows))}
+      Summary{exact,targets,totals,Sort.sort(~Workflow,~earlier,Map.values(&2,Workflow,workflows)),coverage}
 
-def summarize(rows: List<&2,Investigation.Receipt>) -> Summary:
-  finished(accumulate(rows,Accumulator{0n,0n,zero(),Map.new(&2,Workflow)}))
+def accumulate(rows: List<&2,Investigation.Receipt>, state: Accumulator, coverage: Coverage) -> Summary:
+  match rows coverage:
+    case [] coverage: finished(state,coverage)
+    case Investigation.Receipt{_,_,None{},_} <> rest coverage:
+      accumulate(rest,state,coverage)
+    case Investigation.Receipt{_,_,Some{has_price},+link} <> rest Coverage{observed,priced,ambiguous,counts}:
+      accumulate(rest,update(link,state),
+        Coverage{Nat.add(observed,1n),Nat.add(priced,priced_increment(has_price)),ambiguous,exclusion(link,counts)})
+
+def summarize(rows: List<&2,Investigation.Receipt>, ambiguous: Nat) -> Summary:
+  accumulate(rows,Accumulator{0n,0n,zero(),Map.new(&2,Workflow)},Coverage{0n,0n,ambiguous,Map.new(&2,Exclusion)})

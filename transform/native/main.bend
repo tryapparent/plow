@@ -42,8 +42,8 @@ def retries(+from: Nat, +cutoff: Nat, partial: Bool, evidence: W.Value) -> Maybe
 
 def investigation(result: Investigation.Analysis, ci: Retries.Report, ci_partial: Bool, target_partial: Bool) -> IO(Unit):
   match result:
-    case Investigation.Analysis{receipt_report,+links,runs,ambiguous}:
-      +summary = RetrySummary.summarize(links)
+    case Investigation.Analysis{receipt_report,+links,runs,+ambiguous}:
+      +summary = RetrySummary.summarize(links,ambiguous)
       report(S.report(receipt_report,Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,summary,links,
         Opportunities.evaluate(runs,summary,links,ambiguous)}}))
 

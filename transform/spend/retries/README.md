@@ -8,6 +8,24 @@ The ordering uses observed associated spend as the investigation priority becaus
 
 The prepared shortlist joins no raw records at read time. Its evidence path pins repository, workflow and cutoff. The `plow_read.spend_opportunity_receipts` view resolves the scoped request to its stable usage and action locators and exact attempt pair. The UTC action clock lies strictly between the observed fail and recovery bounds. Coverage, price status, attribution revision and pricing revision are read at that cutoff. An older publication without the new ranking field stays readable and shows that the ranking is pending.
 
+## Receipt coverage
+
+The investigation summary counts observed usage and its priced subset from
+the same scoped, deduplicated reconciliation used for the match decisions.
+Only counted usage receipts enter the observed denominator. A usage gap can
+leave a counted, priced receipt without an eligible exact action. Repeated
+and uncertain samples stay outside the receipt counts. Distinct ambiguous
+scoped IDs are reported separately and are excluded before the receipt
+decision.
+
+Each counted receipt that did not match contributes its existing decision
+reason once. The exclusions distinguish an ineligible usage gap, a missing
+exact action, an unknown literal target, unavailable CI run or completion
+evidence, conflicting CI attempts, identity or clocks, an action outside
+the recovery window, and an unverified explicit attempt. These counts describe
+the evidence inspected in the publication. Source and target coverage flags
+describe where that evidence may be incomplete.
+
 ## Draft overlap policy for future evidence families
 
 Each family proposes a claim with scoped request identity, optional exact action/source receipt, exact run and episode identity, UTC bounds, cutoff and attribution revisions, nullable estimate and explicit coverage. Merge within one publication before computing any candidate totals. Take the price once from the reconciled usage receipt. Keep all compatible locators. Assign the price to one episode only when the evidence uniquely supports an owner. Otherwise expose the overlap as unresolved evidence and exclude it from ranked spend totals.
