@@ -12,7 +12,7 @@
       "id": "anomaly-publication",
       "name": "Prepared activity anomaly views",
       "entryPoint": "Query plow_read.time_anomalies, plow_read.spend_anomalies and plow_read.activity_anomaly_coverage as a Dashboard reader.",
-      "expectedResult": "Read the observed value, comparable baseline, sample count, relative deviation and exact receipt locator at the same cutoff as the published reason and group counts. Spend coverage also shows priced, unpriced and unattributed evidence.",
+      "expectedResult": "Read the observed value, comparable baseline, sample count, relative deviation and exact receipt locator at the same cutoff as the published reason and group counts. Time rows include added milliseconds for the hourly-total ranking. Earlier publications retain their policy revision and have no added-time value. Spend coverage also shows priced, unpriced and unattributed evidence.",
       "verification": "load/enablement/verification.json"
     },
     {
