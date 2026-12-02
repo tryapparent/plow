@@ -10,7 +10,7 @@
     {
       "name": "Comparable observed activity anomalies",
       "command": "PLOW_THREAD_TRACE_MODULE=/absolute/thread-trace.mjs PLOW_TRANSFORM_BINARY=/absolute/transform bash transform/enablement/verify.sh",
-      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples with the exact source digest. Counts of recent and eligible groups distinguish empty, sparse, partial, in-range and anomalous activity. Spend preserves source scan coverage separately from unresolved identities. The timeline returns a scoped run with a spend-labeled block and its original classified segments. A large retained history contributes to weekly totals without producing lanes outside the two-hour window."
+      "expectedResult": "Compiled time and spend entry points rank recent spikes against five comparable prior samples with the exact source digest. Counts of recent and eligible groups distinguish empty, sparse, partial, in-range and anomalous activity. Spend preserves source scan coverage separately from unresolved identities. The timeline returns a scoped run with a spend-labeled block and its original classified segments. A large retained history contributes to weekly totals without producing lanes outside the two-hour window. Scheduled gaps remain in trace history and are excluded from weekly totals and wait observations."
     },
     {
       "name": "Critical-path activity and model-call trend",

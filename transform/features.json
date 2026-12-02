@@ -12,14 +12,14 @@
       "id": "activity-anomalies",
       "name": "Observed wait, runtime, and spend anomalies",
       "entryPoint": "Publish a seven-day critical-path or spend report from complete evidence.",
-      "expectedResult": "Rank the highest recent observation per comparable activity when it exceeds its prior mean by at least 50 percent and the baseline has five or more observations. Preserve source evidence and report how many groups had recent activity and an eligible baseline. Distinguish incomplete collection, zero recent activity, insufficient history, a completed comparison with no outliers, and ranked outliers.",
+      "expectedResult": "Rank the highest recent observation per comparable activity when it exceeds its prior mean by at least 50 percent and the baseline has five or more observations. Exclude gaps between scheduled runs from the wait comparison. Preserve source evidence and report how many groups had recent activity and an eligible baseline. Distinguish incomplete collection, zero recent activity, insufficient history, a completed comparison with no outliers, and ranked outliers.",
       "verification": "transform/enablement/verification.json"
     },
     {
       "id": "critical-path-summary",
       "name": "Seven-day critical-path totals and model-call trend",
       "entryPoint": "Send thread evidence batches to the compiled critical-path summary stream.",
-      "expectedResult": "The final trend point and activity categories share the same clipped window and observed duration. Indexing repeated source receipts retains revision and conflict handling. Human waits are excluded and incomplete source coverage is retained.",
+      "expectedResult": "The final trend point and activity categories share the same clipped window and observed duration. Indexing repeated source receipts retains revision and conflict handling. Scheduled gaps and human waits are excluded and incomplete source coverage is retained.",
       "verification": "transform/enablement/verification.json"
     },
     {
