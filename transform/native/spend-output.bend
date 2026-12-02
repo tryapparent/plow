@@ -91,7 +91,7 @@ def hour(value: B.Point) -> V.Json:
 
 def anomaly(value: Anomaly.Anomaly) -> V.Json:
   match value:
-    case Anomaly.Anomaly{metric,category,activity,at,observed,baseline,n,bps,ref}:
+    case Anomaly.Anomaly{metric,category,activity,at,observed,baseline,n,bps,ref,_}:
       J.obj([("metric",J.str(metric)),("category",J.str(category)),("activity",J.str(activity)),
         ("timestampMs",O.number(at)),("observed",O.number(observed)),("baseline",O.number(baseline)),
         ("sampleSize",O.number(n)),("deviationBasisPoints",O.number(bps)),("reference",Evidence.reference(ref))])

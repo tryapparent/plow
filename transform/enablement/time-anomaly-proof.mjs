@@ -18,12 +18,12 @@ const reference = (source, record) => ({
 });
 const row = (source, record, syntax) => ({reference: reference(source, record), record, ...(syntax && {syntax})});
 
-function episode(index, start, duration) {
+function episode(index, start, duration, wait = duration) {
   const thread = `fixture:thread-${index}`;
   const sessionId = `fixture-session-${index}`;
   const id = `run-${index}`;
   const callId = `call-${index}`;
-  const finish = start + 3 * duration;
+  const finish = start + duration + wait + Math.max(duration, 3);
   return [
     row("t3_history", {kind:"t3_activity_run", eventId:id, threadKey:thread, timestampMs:finish,
       run:{id, sessionId, requestedMs:start-1, startedMs:start, completedMs:finish, status:"completed"}}),
@@ -32,7 +32,7 @@ function episode(index, start, duration) {
     row("codex_history", {kind:"function_call", eventId:`wait-${index}`, sessionId, callId,
       toolName:"exec", toolInput:"write_stdin (empty input)", timestampMs:start+duration+2}),
     row("codex_history", {kind:"function_call_output", eventId:`result-${index}`, sessionId, callId,
-      timestampMs:start+2*duration+2}),
+      timestampMs:start+duration+wait+2}),
   ];
 }
 
@@ -53,9 +53,9 @@ assert.deepEqual(result.summary.points.at(-1).cumulative,result.summary.total);
 assert.ok(result.summary.points.slice(0,-1).every(point=>point.timestampMs%3600000===0));
 assert.deepEqual(result,run([...spike,...baseline].reverse()));
 assert.deepEqual(result.summary.anomalies.map(a=>[a.metric,a.category,a.activity,a.observed,a.baseline,a.sampleSize,
-  a.deviationBasisPoints,a.reference.lineSha256]), [
-  ["runtime_ms","command_execution","Rust lint",2000,1000,5,10000,spike[1].reference.lineSha256],
-  ["wait_ms","process_wait","Wait for process output",2000,1000,5,10000,spike[2].reference.lineSha256],
+  a.increase,a.deviationBasisPoints,a.reference.lineSha256]), [
+  ["runtime_ms","command_execution","Rust lint",2000,217,5,1783,82000,spike[1].reference.lineSha256],
+  ["wait_ms","process_wait","Wait for process output",2000,217,5,1783,82000,spike[2].reference.lineSha256],
 ]);
 assert.deepEqual(result.summary.anomalyCoverage,{status:"outliers",recentGroups:2,eligibleGroups:2});
 assert.deepEqual(run([...baseline.slice(4),...spike]).summary.anomalyCoverage,
@@ -63,6 +63,19 @@ assert.deepEqual(run([...baseline.slice(4),...spike]).summary.anomalyCoverage,
 const incomplete = run([...baseline,...spike],true).summary;
 assert.deepEqual(incomplete.anomalies,[]);
 assert.deepEqual(incomplete.anomalyCoverage,{status:"incomplete_collection",recentGroups:2,eligibleGroups:0});
+
+const comparison = Array.from({length:23}, (_, i) =>
+  episode(i+30,cutoff-(i+2)*3600000+10000,1000,300000)).flat();
+const longer = episode(60,cutoff-1800000,20000,600000);
+assert.deepEqual(run([...comparison,...longer]).summary.anomalies.map(a=>[a.metric,a.increase,a.deviationBasisPoints]), [
+  ["wait_ms",300000,10000],
+  ["runtime_ms",19000,190000],
+]);
+const moreOften = Array.from({length:10}, (_, i) =>
+  episode(i+70,cutoff-900000+i*10000,1000)).flat();
+assert.deepEqual(run([...comparison,...moreOften]).summary.anomalies.map(a=>[a.metric,a.observed,a.baseline,a.increase]), [
+  ["runtime_ms",10000,1000,9000],
+]);
 
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
 const startOnlyOperation = row("t3_history", {...completedOperation.record,
