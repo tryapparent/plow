@@ -23,8 +23,7 @@
 
 ## What you can see
 
-- **Overview.** See provider run share, where measured time went, and observed phases for active threads.
-- **Runtime ranking.** Open a ranked category and inspect its invocations and source receipts.
+- **Time and Tokens.** See where measured time went, browse activity by thread, and inspect its waterfall.
 - **Plow health.** Check collector reports and the freshness and coverage of published snapshots.
 
 [Dashboard guide](dashboard/README.md) · [Set up extraction for your own runs](extract/agent-setup.md)
