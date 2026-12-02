@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { bashSyntax, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
+export { readCiRetryAttempts } from "./readers/github/spend/read.ts";
+
 export type LokiEndpoint = { origin: string; tenant: string };
 export type Window = { startNs: string; endNs: string };
 export type Reference = { version: 1; labels: Record<string, string>; timestampNs: string; lineSha256: string };
@@ -189,23 +191,21 @@ export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
 const codexSpendFields = ["kind", "sessionId", "eventId", "timestampMs", "callId", "turnId", "toolName", "toolInput",
   "provider", "model", "lastIncludesReasoning", "forkedFromSessionId", "last"];
 
-function selectFields(record: unknown, fields: readonly string[]) {
-  return object(record) ? Object.fromEntries(fields.map(field => [field, record[field]])) : undefined;
-}
-
-function spendFields({ evidence, partial }: Awaited<ReturnType<typeof readTraceSource>>) {
-  return { partial, evidence: evidence.map(({ reference, record }) => ({
-    reference,
-    record: {
-      ...selectFields(record, codexSpendFields),
-      cumulative: selectFields(record.cumulative, ["total_tokens"]),
-    },
-  })) };
-}
-
 function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call") {
   return readTraceSource(input, endpoint,
-    `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind="${kind}" or __error__!=""`).then(spendFields);
+    `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind="${kind}" or __error__!=""`).then(({ evidence, partial }) => ({
+      partial,
+      evidence: evidence.map(({ reference, record }) => {
+        const cumulative = record.cumulative;
+        return {
+          reference,
+          record: {
+            ...Object.fromEntries(codexSpendFields.map(field => [field, record[field]])),
+            cumulative: object(cumulative) ? { total_tokens: cumulative.total_tokens } : undefined,
+          },
+        };
+      }),
+    }));
 }
 
 export function readCodexUsage(input: Window, endpoint: LokiEndpoint) {
@@ -227,7 +227,7 @@ export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoin
   }
 }
 
-async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 6):
+export async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 6):
     Promise<{ evidence: Evidence[]; partial: boolean }> {
   const [start, end] = interval(input);
   const canSplit = splits > 0 && end - start > 1n;
