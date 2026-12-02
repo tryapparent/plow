@@ -4,12 +4,12 @@
   "timezone": "utc",
   "uid": "plow-health",
   "title": "Plow health",
-  "description": "To diagnose a partial Overview result as a Viewer, use the saved Published outputs target (panel 16) and compare the Thread traces cutoff with Overview. Query all saved Source reports targets (panel 3) together through POST /api/ds/query with from and to as epoch-millisecond strings. Match the instant frames by collector, scope, and lane labels. A gives report time, B gives status (1 working, 2 idle, 3 retrying, 4 blocked, 5 complete), C gives last success, and D gives records staged. Clocks are epoch milliseconds. A value of -1 is unknown. After all four queries succeed, a missing lane has no report in the selected range. Use Thread traces for publication coverage.",
+  "description": "To diagnose a partial Overview result as a Viewer, use the saved Published outputs target (panel 16) and compare the Thread traces cutoff with Overview. Query all saved Source reports targets (panel 3) together through POST /api/ds/query with from and to as epoch-millisecond strings. Match the instant frames by collector, scope, and lane labels. A gives report time, B gives status (1 working, 2 idle, 3 retrying, 4 blocked, 5 complete), C gives last success, and D gives records staged. Clocks are epoch milliseconds. A value of -1 is unknown. After all four queries succeed, a missing lane has no report in the selected range. In panel 16, use the Thread traces row for publication coverage. The saved field Unlinked Codex records counts calls seen in the trace window whose sessions have no unique T3 thread owner. Each call group counts once, even with multiple receipts or missing endpoint clocks. The field is null without a trace publication. Thread Details reports timing gaps for the selected thread.",
   "tags": [
     "plow",
     "health"
   ],
-  "version": 3,
+  "version": 4,
   "refresh": "1m",
   "time": {
     "from": "now-24h",
@@ -462,7 +462,7 @@
       "id": 16,
       "type": "table",
       "title": "Transform → Load · Published outputs",
-      "description": "The native waterfall uses Thread traces. Source cutoff shows the end of each input window. Published shows when Load stored the result. Freshness uses the configured cutoff threshold, which defaults to 15 minutes.",
+      "description": "The waterfall uses the Thread traces publication. Source cutoff marks the end of each input window. Published shows when Load stored the result. Freshness defaults to 15 minutes.\n\n**Unlinked Codex calls** appears on the Thread traces row. The count covers calls seen in the trace window whose sessions have no unique T3 thread owner. One call can have several receipts or missing clocks. Thread Details counts timing gaps for the selected thread.",
       "gridPos": {
         "x": 0,
         "y": 20,
@@ -506,6 +506,10 @@
               {
                 "id": "unit",
                 "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 162
               }
             ]
           },
@@ -518,6 +522,38 @@
               {
                 "id": "unit",
                 "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 162
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Snapshot"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unlinked Codex records"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Unlinked Codex calls"
+              },
+              {
+                "id": "custom.width",
+                "value": 168
               }
             ]
           }
@@ -534,7 +570,8 @@
                 "Coverage",
                 "Source cutoff",
                 "Published",
-                "Snapshot"
+                "Snapshot",
+                "Unlinked Codex records"
               ]
             }
           }
