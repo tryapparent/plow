@@ -90,7 +90,7 @@
     {
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
-      "checks": ["fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs"]
+      "checks": ["ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs"]
     },
     {
       "name": "Standalone GitHub collection",
