@@ -1,12 +1,20 @@
 {
   "inputs": [
     ".dockerignore",
+    "extract/",
+    "load/postgres/",
+    "package.json",
+    "package-lock.json",
+    "platform/enablement/bend/",
+    "platform/enablement/deploy/time-tokens.sh",
+    "platform/runtime/",
     "public/assets/plow-cream.png",
     "public/assets/youngserif.woff2",
     "public/assets/youngserif-ofl.txt",
     "public/assets/field.jpg",
     "platform/enablement/deploy/recover-dashboard.py",
-    "platform/enablement/verification/dashboard-recovery.py"
+    "platform/enablement/verification/dashboard-recovery.py",
+    "transform/"
   ],
   "recipes": [
     {
@@ -31,7 +39,7 @@
     {
       "name": "Verified protected Dashboard delivery",
       "command": "systemctl --user start plow-dashboard-delivery.service",
-      "evidence": "The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open the provisioned Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged. The controller checks dependency state before skipping a delivered release.",
+      "evidence": "A change to the protected Time and Tokens producers or their publication schema selects the Dashboard CI job. The journal names the passing Dashboard CI run and the delivered revision. The protected Viewer can open Overview and query its PostgreSQL publication. Reapply and confirm the image, container and volume are unchanged. The controller checks dependency state before skipping a delivered release.",
       "fixture": "dashboard/README.md#protected-deployment"
     },
     {

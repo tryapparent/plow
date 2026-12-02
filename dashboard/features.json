@@ -25,7 +25,7 @@
     {
       "id": "protected-delivery",
       "name": "Automatic protected Dashboard delivery",
-      "entryPoint": "Merge a Dashboard change and let the Clanker delivery timer run once the Dashboard CI job on main passes.",
+      "entryPoint": "Merge a Dashboard or protected Time and Tokens producer change and let the Clanker delivery timer run once the Dashboard CI job on main passes.",
       "expectedResult": "The protected Grafana service runs the verified revision and a Viewer can query the prepared Overview publication. The timer can recover existing dependencies from a duplicate Docker container ID and clear a retired Grafana listener. Reapplying a healthy release preserves the service and its data.",
       "verification": "dashboard/enablement/verification.json"
     },
