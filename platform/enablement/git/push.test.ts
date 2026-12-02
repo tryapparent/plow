@@ -131,7 +131,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     for (const [path, expected] of [
       ["extract/alloy/config.txt", ["extract", "dashboard", "platform"]],
       ["load/enablement/deploy/postgres.compose.yaml", ["load", "platform"]],
-      ["platform/legacy/loki.yaml", ["extract", "platform"]],
+      ["platform/legacy/loki.yaml", ["extract", "dashboard", "platform"]],
       ["platform/legacy/tempo.yaml", ["platform"]],
       ["dashboard/dashboards/plow-health.json", ["dashboard", "platform"]],
       ["dashboard/enablement/overview-proof.sh", ["dashboard"]],
