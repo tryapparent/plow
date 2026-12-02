@@ -12,14 +12,14 @@ type Totals is Data:
 type Category is Data:
   Category{name: String, totals: Totals}
 
-type Day is Data:
-  Day{dayMs: Nat, pointMs: Nat, daily: Totals, cumulative: Totals}
+type Point is Data:
+  Point{startMs: Nat, pointMs: Nat, totals: Totals, cumulative: Totals}
 
 type Summary is Data:
-  Summary{totals: Totals, categories: List<&2,Category>, providers: List<&2,Category>, days: List<&2,Day>}
+  Summary{totals: Totals, categories: List<&2,Category>, providers: List<&2,Category>, days: List<&2,Point>, hours: List<&2,Point>}
 
 type Buckets is Data:
-  Buckets{total: Totals, categories: Map<&2,Category>, providers: Map<&2,Category>, days: Map<&2,Totals>}
+  Buckets{total: Totals, categories: Map<&2,Category>, providers: Map<&2,Category>, days: Map<&2,Totals>, hours: Map<&2,Totals>}
 
 def zero() -> Totals:
   Totals{0n,0n,0n,0n,0n,0n,0n}
@@ -42,14 +42,14 @@ def amount(estimate: P.Estimate, +name: String, tokens: Nat) -> Totals:
         Bool.pick(Nat,String.eq(name,"Unattributed"),1n,0n),1n,tokens}
     case P.Unpriced{_}: Totals{0n,0n,0n,1n,0n,1n,tokens}
 
-def day_start(at: Nat) -> Nat:
-  Nat.mul(Nat.div(at,86400000n),86400000n)
+def bucket_start(at: Nat, +width: Nat) -> Nat:
+  Nat.mul(Nat.div(at,width),width)
 
 def category(found: Map<&2,Category> & Category, +name: String, delta: Totals) -> Map<&2,Category>:
   match found:
     case (map,Category{_,prior}): Map.set(&2,Category,map,name,Category{name,add(prior,delta)})
 
-def day(found: Map<&2,Totals> & Totals, key: String, delta: Totals) -> Map<&2,Totals>:
+def add_bucket(found: Map<&2,Totals> & Totals, key: String, delta: Totals) -> Map<&2,Totals>:
   match found:
     case (map,prior): Map.set(&2,Totals,map,key,add(prior,delta))
 
@@ -58,12 +58,14 @@ def add_provider(provider: Maybe<&2,String>, providers: Map<&2,Category>, delta:
     case Some{+name}: category(Map.get(Category,Category{name,zero()},providers,name),name,delta)
     case None{}: providers
 
-def add_sample(buckets: Buckets, at: Nat, +name: String, provider: Maybe<&2,String>, +delta: Totals) -> Buckets:
+def add_sample(buckets: Buckets, +at: Nat, +name: String, provider: Maybe<&2,String>, +delta: Totals) -> Buckets:
   match buckets:
-    case Buckets{total,categories,providers,days}:
-      +key = Nat.show(day_start(at))
+    case Buckets{total,categories,providers,days,hours}:
+      +day = Nat.show(bucket_start(at,86400000n))
+      +hour = Nat.show(bucket_start(at,3600000n))
       Buckets{add(total,delta),category(Map.get(Category,Category{name,zero()},categories,name),name,delta),
-        add_provider(provider,providers,delta),day(Map.get(Totals,zero(),days,key),key,delta)}
+        add_provider(provider,providers,delta),add_bucket(Map.get(Totals,zero(),days,day),day,delta),
+        add_bucket(Map.get(Totals,zero(),hours,hour),hour,delta)}
 
 def accumulate(buckets: Buckets, at: Nat, activity: A.Activity, outcome: R.Decision, usage: S.Usage) -> Buckets:
   match outcome usage:
@@ -85,24 +87,28 @@ def category_before(first: Category, second: Category) -> Bool:
 def ordered(table: Map<&2,Category>) -> List<&2,Category>:
   List.sort(~Category,~category_before,Map.values(&2,Category,table))
 
-def days(count: Nat, found: Map<&2,Totals> & Totals, +at: Nat, +cutoff: Nat, +prior: Totals) -> List<&2,Day>:
+def points(count: Nat, found: Map<&2,Totals> & Totals, +at: Nat, +cutoff: Nat, +width: Nat, +prior: Totals) -> List<&2,Point>:
   match count found:
     case 0n _: []
-    case 1n+n Tuple{map,+today}:
-      +next = Nat.add(at,86400000n)
-      +total = add(prior,today)
-      Day{at,Nat.min(cutoff,next),today,total} <> days(n,Map.get(Totals,zero(),map,Nat.show(next)),next,cutoff,total)
+    case 1n+n Tuple{map,+bucket}:
+      +next = Nat.add(at,width)
+      +total = add(prior,bucket)
+      Point{at,Nat.min(cutoff,next),bucket,total} <> points(n,Map.get(Totals,zero(),map,Nat.show(next)),next,cutoff,width,total)
+
+def series(buckets: Map<&2,Totals>, from: Nat, +cutoff: Nat, +width: Nat) -> List<&2,Point>:
+  +first = bucket_start(from,width)
+  count = Nat.div(Nat.add(Nat.sub(cutoff,first),Nat.sub(width,1n)),width)
+  points(count,Map.get(Totals,zero(),buckets,Nat.show(first)),first,cutoff,width,zero())
 
 def summarize(buckets: Buckets, +from: Nat, +cutoff: Nat) -> Summary:
   match buckets:
-    case Buckets{total,categories,providers,daily}:
-      +first = day_start(from)
-      count = Nat.div(Nat.add(Nat.sub(cutoff,first),86399999n),86400000n)
+    case Buckets{total,categories,providers,days,hours}:
       Summary{total,ordered(categories),ordered(providers),
-        days(count,Map.get(Totals,zero(),daily,Nat.show(first)),first,cutoff,zero())}
+        series(days,from,cutoff,86400000n),series(hours,from,cutoff,3600000n)}
 
 def summary(samples: List<&2,S.Sample>, from: Nat, cutoff: Nat) -> Summary:
-  summarize(group(samples,Buckets{zero(),Map.new(&2,Category),Map.new(&2,Category),Map.new(&2,Totals)}),from,cutoff)
+  summarize(group(samples,Buckets{zero(),Map.new(&2,Category),Map.new(&2,Category),
+    Map.new(&2,Totals),Map.new(&2,Totals)}),from,cutoff)
 
 def observations(samples: List<&2,S.Sample>) -> List<&2,Anomaly.Observation>:
   match samples:
