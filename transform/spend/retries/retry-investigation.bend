@@ -7,6 +7,7 @@ import ../ci-retries.bend as CI
 import ../pricing.bend as P
 import ../reconcile.bend as R
 import ../report.bend as S
+import ./request-identity.bend as Request
 
 type Witness is Data:
   Witness{actionAt: Nat, failed: CI.Receipt, recovered: CI.Receipt, requestedAttempt: String}
@@ -19,7 +20,7 @@ type Receipt is Data:
   Receipt{session: String, event: String, link: Link}
 
 type Analysis is Data:
-  Analysis{spend: S.Report, links: List<&2,Receipt>}
+  Analysis{spend: S.Report, links: List<&2,Receipt>, runs: Map<&2,PreparedRun>, ambiguousRequests: Nat}
 
 type Lookup is Data:
   Lookup{at: Nat, repo: String, run: String, attempt: String}
@@ -235,15 +236,30 @@ def receipt(sample: S.Sample, lookups: Map<&2,Lookup>, runs: Map<&2,PreparedRun>
     case S.Sample{session,_,event,_,R.Count{_,False{}},_,_,_,_}: Receipt{session,event,Unlinked{"no_exact_action"}}
     case S.Sample{session,_,event,_,_,_,_,_,_}: Receipt{session,event,Unlinked{"no_reconciled_request"}}
 
-def links(rows: List<&2,S.Sample>, +lookups: Map<&2,Lookup>, +runs: Map<&2,PreparedRun>, result: List<&2,Receipt>) -> List<&2,Receipt>:
+def unique_receipt(row: S.Sample, found: Map<&2,Request.RequestSlot> & Request.RequestSlot, lookups: Map<&2,Lookup>,
+    runs: Map<&2,PreparedRun>, result: List<&2,Receipt>) -> List<&2,Receipt>:
+  match found:
+    case (_,Request.UniqueRequest{}): receipt(row,lookups,runs) <> result
+    case _: result
+
+def links(rows: List<&2,S.Sample>, +lookups: Map<&2,Lookup>, +runs: Map<&2,PreparedRun>, +slots: Map<&2,Request.RequestSlot>, result: List<&2,Receipt>) -> List<&2,Receipt>:
   match rows:
     case []: List.reverse(&2,Receipt,result)
-    case row <> rest: links(rest,lookups,runs,receipt(row,lookups,runs) <> result)
+    case S.Sample{+session,at,+event,ref,decision,activity,action_ref,action_status,single} <> rest:
+      +row = S.Sample{session,at,event,ref,decision,activity,action_ref,action_status,single}
+      links(rest,lookups,runs,slots,unique_receipt(row,Map.get(Request.RequestSlot,Request.MissingRequest{},slots,W.key(session,event)),
+        lookups,runs,result))
 
-def evaluate(report: S.Report, lookups: Map<&2,Lookup>, runs: Map<&2,PreparedRun>) -> Analysis:
+def linked_report(report: S.Report, lookups: Map<&2,Lookup>, +runs: Map<&2,PreparedRun>, index: Request.RequestIndex) -> Analysis:
+  match report index:
+    case S.Report{from,cutoff,partial,source_partial,unknown,+samples} Request.RequestIndex{slots,ambiguous}:
+      Analysis{S.Report{from,cutoff,partial,source_partial,unknown,samples},links(samples,lookups,runs,slots,[]),runs,ambiguous}
+
+def evaluate(+report: S.Report, lookups: Map<&2,Lookup>, runs: Map<&2,PreparedRun>) -> Analysis:
   match report:
     case S.Report{from,cutoff,partial,source_partial,unknown,+samples}:
-      Analysis{S.Report{from,cutoff,partial,source_partial,unknown,samples},links(samples,lookups,runs,[])}
+      linked_report(S.Report{from,cutoff,partial,source_partial,unknown,samples},lookups,runs,
+        Request.build(samples))
 
 def evaluate_index(indexed: S.Index, runs: Map<&2,PreparedRun>, from: Nat, cutoff: Nat, partial: Bool) -> Analysis:
   match indexed:

@@ -18,10 +18,16 @@ export function verifyRetryReceipts({base, transform, prior, action, currentTurn
     evidence:retryRows, ciEvidence:retryAttempts};
   const retryReport = transform({ ...retryRequest, retryInvestigationEvidence:true });
   const legacyRetry = transform(retryRequest);
-  const {ciInvestigation,ciInvestigationEvidence,ciRecoveryEvidence,...retryBaseline} = retryReport.summary;
+  const {ciInvestigation,ciInvestigationEvidence,ciRecoveryEvidence,spendOpportunities,...retryBaseline} = retryReport.summary;
   assert.deepEqual({ ...retryReport, summary:retryBaseline }, legacyRetry);
   assert.deepEqual(retryReport, transform({ ...retryRequest, retryInvestigationEvidence:true,
     evidence:[...retryRows].reverse().concat(retryAction), ciEvidence:[...retryAttempts].reverse() }));
+  assert.deepEqual(spendOpportunities, {
+    revision:"ci-recovery-opportunities-v1", unverifiedRuns:0, ambiguousRequests:0, candidates:[
+      {repository:"example/app",workflowId:"11",recoveredRuns:2,exampleRunId:"20",failedAttempt:1,
+        recoveredAtMs:base+32,matchedRequests:2,pricedRequests:1,pricedRuns:1,associatedUsdNano:310000},
+    ],
+  });
   assert.equal(ciInvestigation.matchedRequests, 2);
   assert.equal(ciInvestigation.pricedRequests, 1);
   assert.equal(ciInvestigation.estimatedUsdNano, 310000);
@@ -35,6 +41,34 @@ export function verifyRetryReceipts({base, transform, prior, action, currentTurn
   ]);
   assert.deepEqual(retryReport.samples.map(sample => [sample.eventId,sample.sourceAction.invocationId,sample.estimatedUsdNano]),
     [["b","b6",310000],["d","b7",null]]);
+  const repeatedWithoutPrice = retryAttempts.map(observation => ({
+    ...observation, record:{...observation.record, workflowId:"01", runId:"1" + observation.record.runId},
+  }));
+  const twoWorkflows = transform({ ...retryRequest, retryInvestigationEvidence:true,
+    ciEvidence:[...repeatedWithoutPrice, ...retryAttempts] }).summary.spendOpportunities;
+  assert.deepEqual(twoWorkflows.candidates.map(item => [item.workflowId,item.recoveredRuns,item.associatedUsdNano]),
+    [["11",2,310000],["01",2,null]]);
+  const uncertain = transform({ ...retryRequest, retryInvestigationEvidence:true,
+    ciEvidence:retryAttempts.map((attempt,index) => index === 1
+      ? {...attempt, record:{...attempt.record, jobsComplete:false}}
+      : attempt) }).summary.spendOpportunities;
+  assert.equal(uncertain.unverifiedRuns,1);
+  assert.deepEqual(uncertain.candidates,[]);
+  const collision = {reference:unknownUsage.reference, record:{...unknownUsage.record,eventId:currentTurnUsage.record.eventId}};
+  const ambiguous = transform({ ...retryRequest, retryInvestigationEvidence:true,
+    evidence:[prior,retryAction,currentTurnUsage,unknownAction,collision] }).summary;
+  assert.equal(ambiguous.spendOpportunities.ambiguousRequests,1);
+  assert.equal(ambiguous.spendOpportunities.candidates[0].associatedUsdNano,null);
+  assert.deepEqual(ambiguous.ciInvestigationEvidence,[]);
+  const anotherSession = [retryAction,currentTurnUsage].map(observation => ({
+    ...observation, record:{...observation.record, sessionId:"session-b"},
+  }));
+  const scoped = transform({ ...retryRequest, retryInvestigationEvidence:true,
+    evidence:[...retryRows,...anotherSession] }).summary;
+  assert.equal(scoped.spendOpportunities.ambiguousRequests,0);
+  assert.equal(scoped.spendOpportunities.candidates[0].associatedUsdNano,620000);
+  assert.deepEqual(scoped.ciInvestigationEvidence.filter(row => row.eventId==="b").map(row => row.sessionId).sort(),
+    ["session-a","session-b"]);
   const exactBoundary = retryLookup("b6", 5, "current-turn", "10");
   assert.deepEqual(transform({ ...retryRequest, retryInvestigationEvidence:true,
     evidence:[prior,exactBoundary,currentTurnUsage,unknownAction,unknownUsage] }).summary.ciInvestigationEvidence,
