@@ -97,3 +97,16 @@ def intervals(+spans: List<&2,Link.Span>) -> List<&2,Interval>:
     case []: []
     case Link.Span{_,_,_,_,_,_,start,_,_,_,_,_,_,_} <> _:
       indexed_intervals(index(spans,(identify(spans,Set.new()),Index{Map.new(&2,List<&2,Child>),start,0n})),S.count(~Link.Span,spans,0n))
+
+def eligible_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+  match spans:
+    case []: List.reverse(&2,Link.Span,out)
+    case +span <> rest:
+      match span:
+        case Link.Span{id,+parent,_,source,_,_,_,_,_,_,_,_,_,activity}:
+          +operation = String.starts_with(id,"operation:")
+          +local = Bool.or(String.eq(source,"t3_history"),String.eq(source,"transform"))
+          +ci_estimate = Bool.and(String.eq(source,"transform"),String.starts_with(parent,"ci:"))
+          +display_only = Bool.or(String.eq(activity,"running"),Bool.or(String.eq(activity,"wait_group"),Bool.or(String.starts_with(parent,"wait-group:"),String.starts_with(parent,"wait-phase:"))))
+          eligible_spans(rest,Bool.pick(List<&2,Link.Span>,
+            Bool.or(display_only,Bool.or(ci_estimate,Bool.and(operation,local))),out,span <> out))

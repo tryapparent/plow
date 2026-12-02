@@ -20,7 +20,7 @@ def normalized_event(+row: W.Value, +kind: String, session: String, thread: Stri
   +category = C.receipt_category(tool, W.rows(W.at(row, "commandActions")))
   +reported = Bool.pick(Maybe<&2, Nat>, String.eq(kind, "end"), W.clock(row, "durationMs"), None{})
   E.make(W.field(row, "source"), session, W.field(row, "invocationId"), thread, W.field(row, "eventId"), kind,
-    None{}, anchor, start, end, reported, clock_kind(tool), category, C.syntax(W.at(row, "syntax")), E.ToolDetail{"", "", "", 0n})
+    None{}, anchor, start, end, reported, clock_kind(tool), category, C.syntax(W.at(row, "syntax")), E.ToolDetail{"", "", "", 0n, "", "", ""})
 
 def normalized_claim(+row: W.Value, kind: String, +ending: Bool, +clock: Maybe<&2, Nat>) -> E.Row:
   normalized_event(row, kind, W.field(row, "sessionId"), W.field(row, "threadId"),
@@ -60,7 +60,7 @@ def provider_receipt(+row: W.Value, +syntax: W.Value, +ref: E.Reference, +kind: 
       +valid = Bool.and(String.eq(W.field(item, "type"), "commandExecution"), Bool.and(W.named(thread), W.named(turn)))
       Bool.pick(E.Row, valid, E.make("t3_file_actions", W.key(thread, turn), W.field(item, "id"), thread, digest, kind,
         Some{ref}, anchor, start, end, None{}, "invocation",
-        C.receipt_category("", W.rows(W.at(item, "commandActions"))), C.syntax(syntax), E.ToolDetail{"", "", "", 0n}), E.Invalid{})
+        C.receipt_category("", W.rows(W.at(item, "commandActions"))), C.syntax(syntax), E.ToolDetail{"", "", "", 0n, "", "", ""}), E.Invalid{})
 
 def step_number(number: Maybe<&2,Nat>) -> String:
   match number:
@@ -80,7 +80,7 @@ def github_step(+row: W.Value, ref: E.Reference) -> E.Row:
   +session = String.concat([W.key_part(repo),W.key_part(run),W.key_part(attempt),sha])
   E.make("github_history",session,W.key(job,step_number(number)),"",id,"step",Some{ref},
     W.fallback(W.clock(row,"timestampMs"),W.clock(row,"observedMs")),start,end,None{},"ci_step",
-    C.category(W.field(row,"program"),W.field(row,"action")),C.Syntax{"",[]}, E.ToolDetail{"", "", "", 0n})
+    C.category(W.field(row,"program"),W.field(row,"action")),C.Syntax{"",[]}, E.ToolDetail{"", "", "", 0n, "", "", ""})
 
 def native_kind(source: String, kind: String, method: String, +row: W.Value, +syntax: W.Value, +ref: E.Reference) -> E.Row:
   match source kind method:

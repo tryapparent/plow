@@ -86,3 +86,9 @@ Run the compiled CLI integration check in [verification.json](enablement/verific
 ## PR cycle time
 
 The `transform-pr-cycle-time-v1` mode takes `windowStartMs`, `cutoffMs`, `evidence` and `partial`. It uses the UTC day containing the cutoff and the preceding 27 UTC days. Merge timestamps use the half-open interval from the window start to the cutoff. Duration is merge time minus open time, including draft and review elapsed time. Use the GitHub repository and PR number as identity. Identical clocks count once. Missing, reversed, or conflicting clocks leave the result partial and contribute no duration. Percentiles use nearest rank, the value at rank ⌈p × n⌉ in ascending order for percentile fraction p and n samples. The report includes UTC-day summaries and UTC-hour summaries nested under each day. Empty buckets emit zero samples and null percentiles. Hour buckets end at the observed cutoff.
+
+### Process wait targets
+
+Codex receipts can carry scoped process and cell handles. The CLI syntax decoder extracts literal handles, validated process-return headers and the success receipt from the bounded GitHub Actions observer. The supported post-merge command shape also supplies its declared repository and head without retaining the raw shell script. Older receipts and harnesses without a comparable handle chain continue to use their observed tool and timing evidence.
+
+Bend2 requires one compatible producer before each consumer. The display group spans the first and last linked poll and retains each poll's own clock and evidence. A success receipt with the same repository and head supplies the CI attempt link and the observed transition to the rollout and Viewer verification phase. A missing or disputed transition leaves that wait with process attribution. The critical path consumes the original blocking intervals with the observed phase boundary applied. The parent and phase envelopes are for display. Gaps retain their previous attribution.
