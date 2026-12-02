@@ -5,23 +5,34 @@ latest prepared 24-hour spend publication. The displayed UTC clocks identify
 the window, source cutoff and publication. The time picker cannot change
 those bounds.
 
-The retained population includes requests from any repository and requests
-without a repository assignment. An exact-action request has a single
-observed action in the same known turn. A known target is an exact GitHub
-repository and run named by that action. A matched request has a verified CI
-recovery interval. A priced match also has an estimated API cost.
+The **Retained population** spans all repositories and includes receipts
+without a repository assignment. Observed usage counts distinct scoped
+receipts that reconciliation counted. Priced usage is a parallel subset of
+observed usage. A receipt with a gap in its cumulative usage can contribute
+observed usage and price and is excluded from exact-action matching.
+
+An exact-action request has a single observed action in the same known turn.
+A known target is an exact GitHub repository and run named by that action.
+A matched request has a verified CI recovery interval. A priced match also
+has an estimated API cost.
 
 The **Exact Plow** column uses the published workflow subtotals for
-`tryapparent/plow`. The publication has no repository-specific counts for
-exact actions or known targets, so those cells say **Unknown**. An
-unpriced request can match. Zero observed matches leaves the cost unknown,
-even with complete CI, usage and target coverage. The flags describe the
-inputs to the publication and the counts describe attained attribution.
+`tryapparent/plow`. The publication has no repository-specific counts before
+the match stage, so those cells say **Unknown**. An unpriced request can
+match. Zero observed matches leaves the cost unknown.
 
-The Load interface projects counters already computed in Bend2. Its SQL
-sums the prepared Plow workflow subtotals at a single cutoff and preserves
-null estimates. Earlier publications without investigation counters still
-expose their publication clocks and revisions.
+Each excluded counted receipt contributes one reason from the existing
+match decision. Only reasons with observed exclusions appear. The separate
+ambiguous receipt ID count measures distinct conflicting scoped identities
+excluded before receipt counting. The usage publication status and unresolved
+usage receipt count describe the broader spend report. Collection and target
+flags describe inputs, which can be complete even when coverage yields zero
+matches.
+
+Load exposes the published Bend2 counters and sums the prepared Plow
+workflow subtotals at a single cutoff. Earlier publications retain their
+existing counts, flags and clocks. Newly introduced counters and reasons
+stay unknown until a publication supplies them.
 
 ## Viewer and MCP replay
 
@@ -30,10 +41,12 @@ expose their publication clocks and revisions.
 2. Send panel 1 target A unchanged in `queries` to `POST /api/ds/query`,
    with a range such as `from: "now-24h"` and `to: "now"`. The same
    request works through the Grafana MCP Viewer bridge.
-3. Read the match counts with the collection flags and UTC window on the
-   same frame. Use **Spend opportunities** to return to the shortlist.
+3. Read the match counts, observed reasons, collection flags and UTC window
+   on the same frame. Use **Spend opportunities** to return to the shortlist.
 
 The Dashboard verification fixture includes three matches across two
 repositories, of which two match Plow and one of those two is priced.
-The positive case reports partial usage and target coverage. A subsequent
-complete case has zero matches and an unknown estimate.
+The positive case reports partial usage and target coverage, four observed
+exclusion reasons, and an ambiguous scoped ID. Missing and legacy fixtures
+keep absent counts unknown. The complete empty fixture reports zero usage
+and matches with an unknown estimate.

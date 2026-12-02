@@ -11,6 +11,11 @@ type Rates is Data:
   Rates{input: Nat, cached: Nat, output: Nat}
   Unsupported{}
 
+def priced(estimate: Estimate) -> Bool:
+  match estimate:
+    case Estimated{_}: True{}
+    case _: False{}
+
 def revision() -> String:
   "openai-standard-text-2026-12-02"
 

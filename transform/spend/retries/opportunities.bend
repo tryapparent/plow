@@ -53,7 +53,7 @@ def enter_priced_run(value: Map<&2,Bool> & Bool, run_key: String, +workflow_key:
 def priced_runs(rows: List<&2,Investigation.Receipt>, state: PricedRuns) -> Map<&2,Nat>:
   match rows state:
     case [] PricedRuns{counts,_}: counts
-    case Investigation.Receipt{_,_,Investigation.Link{+repo,workflow,run,_,Some{_},_}} <> rest PricedRuns{counts,seen}:
+    case Investigation.Receipt{_,_,_,Investigation.Link{+repo,workflow,run,_,Some{_},_}} <> rest PricedRuns{counts,seen}:
       +key = Investigation.run_key(repo,run)
       priced_runs(rest,enter_priced_run(Map.get(Bool,False{},seen,key),key,CI.group_key(repo,workflow),counts))
     case _ <> rest state: priced_runs(rest,state)
@@ -96,7 +96,7 @@ def before(a: Candidate, b: Candidate) -> Bool:
 
 def rank(state: Inventory, summary: Summary.Summary, priced: Map<&2,Nat>, ambiguous: Nat) -> Ranking:
   match state summary:
-    case Inventory{groups,unknown} Summary.Summary{_,_,_,workflows}:
+    case Inventory{groups,unknown} Summary.Summary{_,_,_,workflows,_}:
       Ranking{unknown,ambiguous,Sort.sort(~Candidate,~before,candidates(CI.recurring(Map.values(&2,CI.Group,groups)),
         workflow_totals(workflows,Map.new(&2,Summary.Totals)),priced))}
 

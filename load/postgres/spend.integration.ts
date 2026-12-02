@@ -59,6 +59,7 @@ assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_recovery_receipts"), 
 assert.equal(read("SELECT count(*) FROM plow_read.spend_ci_investigation_receipts"), "0");
 assert.equal(read("SELECT available FROM plow_read.spend_ci_investigation_coverage"), "f");
 assert.equal(read(`SELECT NOT available AND exact_action_requests IS NULL AND plow_matched_requests IS NULL
+  AND observed_receipts IS NULL AND priced_receipts IS NULL AND match_exclusions IS NULL
   AND NOT has_table_privilege('plow_dashboard', 'plow_read.spend_investigation_coverage', 'UPDATE')
   FROM plow_read.spend_investigation_coverage`), "t");
 assert.equal(read("SELECT available FROM plow_read.spend_opportunities"), "f");
@@ -87,6 +88,8 @@ const witnessed = { ...batch, windowStartMs: cutoff + 1 - 86400000, cutoffMs: cu
     }],
     ciInvestigation: { ciSourcePartial:false, spendSourcePartial:true, targetPartial:false,
       exactActionRequests:4, knownRunTargetRequests:3, matchedRequests:1, pricedRequests:1, estimatedUsdNano:310000,
+      coverage: { observedReceipts:6, pricedReceipts:2, ambiguousReceiptIds:1,
+        exclusions: { no_exact_action:2, unknown_literal_target:1, unknown_ci_run:1, ambiguous_ci_clock:1 } },
       workflows: [{ repository:"tryapparent/plow", workflowId:"10", matchedRequests:1, pricedRequests:1, estimatedUsdNano:310000 }],
     },
     spendOpportunities: { revision:"ci-recovery-opportunities-v1", unverifiedRuns:1, ambiguousRequests:0, candidates:[
@@ -133,6 +136,9 @@ assert.equal(read(`SELECT concat_ws('|', coverage.available, coverage.window_sta
     coverage.plow_priced_match_requests, coverage.plow_estimated_usd_nano)
   FROM plow_read.spend_investigation_coverage coverage JOIN plow_read.spend_latest spend USING (cutoff_ms)`),
   "t|t|activity-fixture|4|3|1|1|1|1|310000");
+assert.equal(read(`SELECT observed_receipts = 6 AND priced_receipts = 2 AND ambiguous_receipt_ids = 1
+    AND match_exclusions = '{"no_exact_action":2,"unknown_literal_target":1,"unknown_ci_run":1,"ambiguous_ci_clock":1}'::jsonb
+  FROM plow_read.spend_investigation_coverage`), "t");
 
 assert.equal(read(`SELECT concat_ws('|', position, workflow_id, associated_usd_nano IS NULL, unverified_runs)
   FROM plow_read.spend_opportunities ORDER BY position`), "1|10|f|1\n2|30|t|1");

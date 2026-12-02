@@ -158,13 +158,25 @@ def opportunities(value: Opportunities.Ranking) -> V.Json:
       J.obj([("revision",J.str("ci-recovery-opportunities-v1")),("unverifiedRuns",O.number(unknown)),
         ("ambiguousRequests",O.number(ambiguous)),("candidates",O.array(~Opportunities.Candidate,~opportunity,rows))])
 
+def exclusion_fields(rows: List<&2,RetrySummary.Exclusion>) -> List<&1,String & V.Json>:
+  match rows:
+    case []: []
+    case RetrySummary.Exclusion{reason,count} <> rest: (reason,O.number(count)) <> exclusion_fields(rest)
+
+def investigation_coverage(value: RetrySummary.Coverage) -> V.Json:
+  match value:
+    case RetrySummary.Coverage{observed,priced,ambiguous,exclusions}:
+      J.obj([("observedReceipts",O.number(observed)),("pricedReceipts",O.number(priced)),
+        ("ambiguousReceiptIds",O.number(ambiguous)),
+        ("exclusions",J.obj(exclusion_fields(Map.values(&2,RetrySummary.Exclusion,exclusions))))])
+
 def investigation_field(value: Maybe<&2,InvestigationReport>, spend_partial: Bool) -> List<&1,String & V.Json>:
   match value:
-    case Some{InvestigationReport{ci_partial,target_partial,RetrySummary.Summary{exact,targets,totals,workflows},matches,ranking}}:
+    case Some{InvestigationReport{ci_partial,target_partial,RetrySummary.Summary{exact,targets,totals,workflows,coverage},matches,ranking}}:
       [("ciInvestigationEvidence",InvestigationReceipts.evidence(matches)),("spendOpportunities",opportunities(ranking)),
         ("ciInvestigation",J.obj(("ciSourcePartial",J.bool(ci_partial)) <> ("spendSourcePartial",J.bool(spend_partial)) <>
         ("targetPartial",J.bool(target_partial)) <> ("exactActionRequests",O.number(exact)) <> ("knownRunTargetRequests",O.number(targets)) <>
-        ("workflows",O.array(~RetrySummary.Workflow,~investigation_workflow,workflows)) <> investigation_totals(totals)))]
+        ("coverage",investigation_coverage(coverage)) <> ("workflows",O.array(~RetrySummary.Workflow,~investigation_workflow,workflows)) <> investigation_totals(totals)))]
     case None{}: []
 
 def with_evidence(investigation: Maybe<&2,InvestigationReport>) -> Bool:
