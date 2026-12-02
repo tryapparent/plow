@@ -4,6 +4,7 @@
   "timezone": "utc",
   "uid": "plow-health",
   "title": "Plow health",
+  "description": "To diagnose a partial Overview result as a Viewer, use the saved Published outputs target (panel 16) and compare the Thread traces cutoff with Overview. Query all saved Source reports targets (panel 3) together through POST /api/ds/query with from and to as epoch-millisecond strings. Match the instant frames by collector, scope, and lane labels. A gives report time, B gives status (1 working, 2 idle, 3 retrying, 4 blocked, 5 complete), C gives last success, and D gives records staged. Clocks are epoch milliseconds. A value of -1 is unknown. After all four queries succeed, a missing lane has no report in the selected range. Use Thread traces for publication coverage.",
   "tags": [
     "plow",
     "health"
