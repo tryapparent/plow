@@ -62,6 +62,9 @@ for state in published replay; do
   ' < "$job/run-spend-publication.json" > "$job/run-spend-$state.json"
 done
 diff -u "$job/run-spend-published.json" "$job/run-spend-replay.json"
+[[ $(db "SELECT operation, count(*), sum(estimated_usd_nano) FROM plow_read.span_operation_spend
+        WHERE thread_key = 'fixture:thread-selected' AND run_key = 'run:fixture-run'
+          AND event_id = 'fixture-usage-priced' GROUP BY operation") == 'Rust test|1|310000' ]]
 
 for selection in run:fixture-run run:empty run:missing '' ; do
   case $selection in

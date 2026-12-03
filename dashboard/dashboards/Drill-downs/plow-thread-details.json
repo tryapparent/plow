@@ -34,6 +34,17 @@
   "templating": {
     "list": [
       {
+        "name": "span",
+        "type": "textbox",
+        "hide": 2,
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      },
+      {
         "name": "run",
         "type": "textbox",
         "hide": 2,
@@ -150,6 +161,17 @@
           },
           "queryType": "traceql",
           "query": "${traceId:raw}"
+        }
+      ],
+      "options": {
+        "spanFilters": {
+          "query": "$span"
+        }
+      },
+      "links": [
+        {
+          "title": "Browse operation spans",
+          "url": "d/plow-operation-spans/operation-spans?var-thread=${thread:percentencode}&var-run=${run:percentencode}&from=${__from}&to=${__to}"
         }
       ]
     },

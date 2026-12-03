@@ -100,6 +100,12 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
     cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
     prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),
     mergedPrCount: any(rows("A19")[]; .[1] == 1),
+    operationTime: ((records("A12") | length > 0) and
+      all(records("A12")[]; .["Source cutoff (UTC)"] == $cutoff) and
+      any(records("A12")[]; .Operation == "Rust test" and .Spans >= 2)),
+    operationSpend: (records("A31") | length == 1 and
+      .[0].Operation == "Unmatched to a span" and .[0]["Priced requests"] == 3 and
+      .[0]["Source cutoff (UTC)"] == $cutoff and .[0]["Estimated API cost"] == 0.00093),
     hourlyTime: ([rows("A11")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
     hourlySpend: ([rows("A32")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
     hourlyPrs: (rows("A19") | length == 24 and all(.[]; .[0] % 3600000 == 0)),
