@@ -96,11 +96,10 @@ const cycleTime = restate.service({
           const from = start + days * dayMs;
           return range(ns(from), ns(Math.min(from + 7 * dayMs, cutoff)));
         });
-        const [merges, links] = await Promise.all([
-          Promise.all(windows.map(window => readPullRequestMerges(window, endpoint))),
-          Promise.all(windows.map(window => readPullRequestLinks(window, endpoint)
-            .catch(() => ({ evidence: [], partial: true })))),
-        ]);
+        const merges = await Promise.all(windows.map(window => readPullRequestMerges(window, endpoint)));
+        const mergeKeys = merges.toReversed().flatMap(slice => slice.evidence.map(({ record }) => record));
+        const links = await Promise.all(windows.map(window => readPullRequestLinks(window, endpoint, mergeKeys)
+          .catch(() => ({ evidence: [], partial: true }))));
         const threadKeys = [...new Set(links.toReversed().flatMap(slice => slice.evidence.flatMap(({ record }) =>
           typeof record.threadId === "string" ? [record.threadId] : [])))];
         const threads = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys)

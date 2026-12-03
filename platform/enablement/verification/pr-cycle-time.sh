@@ -112,3 +112,16 @@ delivery_partial=$(postgres "SELECT merged_count,timed_count,unlinked_count,comp
 delivery_spend=$(postgres "SELECT period,priced_count,average_usd_nano,spend_comparison_status,spend_direction
   FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/cycles' ORDER BY period")
 [[ $delivery_spend == $'baseline|5|2480000|comparable|improved\nrecent|5|620000|comparable|improved' ]]
+
+jq '
+  [.streams[].values[] | . as [$at,$line] | ($line|fromjson) |
+    select(.kind=="t3_pr_link" and .threadId=="fixture:cycle-6") |
+    [$at, (. + {eventId:"shared-unmerged-link",repository:"fixture/unmerged",prNumber:"42"} | tojson)]] |
+  {streams:[{stream:{plow_source:"t3_history",fixture:"delivery-cycles-shared"},values:.}]}
+' "$job/pr-delivery-cycle-evidence.json" > "$job/pr-shared-thread-evidence.json"
+loki_http loki/api/v1/push --json @"$job/pr-shared-thread-evidence.json"
+shared_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 2))" '{cutoffMs:$cutoff}')
+invoke PlowCycleTime/cycleTime "$shared_request" delivery-cycle-shared > "$job/pr-delivery-cycle-shared.json"
+delivery_shared=$(postgres "SELECT adjusted_elapsed_ms,estimated_usd_nano IS NULL,spend_status
+  FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
+[[ $delivery_shared == '300000|t|ambiguous' ]]

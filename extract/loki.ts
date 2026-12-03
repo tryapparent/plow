@@ -129,9 +129,14 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
   let bytes = 0;
   const issues = new Set<ReadIssue>();
   const deadline = AbortSignal.timeout(30_000);
+  const pageAt = (to: bigint, limit: number) => fetchPage(endpoint, selector, from, to, limit, deadline).catch(error => {
+    if (entries.size && error instanceof DOMException && error.name === "TimeoutError") return undefined;
+    throw error;
+  });
   for (let queries = 0; from < end && queries < scanBudget && bytes < maxScanBytes; queries++) {
     const limit = end - from === 1n ? exactLimit : batchSize;
-    let page = await fetchPage(endpoint, selector, from, end, limit, deadline);
+    let page = await pageAt(end, limit);
+    if (!page) break;
     bytes += page.bytes;
     for (const issue of page.issues) issues.add(issue);
     let next = end;
@@ -145,7 +150,8 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
       } else {
         next = from + 1n;
         if (limit !== exactLimit && queries + 1 < scanBudget && bytes < maxScanBytes) {
-          page = await fetchPage(endpoint, selector, from, next, exactLimit, deadline);
+          page = await pageAt(next, exactLimit);
+          if (!page) break;
           queries++;
           bytes += page.bytes;
           for (const issue of page.issues) issues.add(issue);
@@ -197,12 +203,12 @@ export function readThreadObservations(input: Window, endpoint: LokiEndpoint) {
 
 export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
   return readEvidence(input, endpoint,
-    '{plow_source="github_history"} | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
+    '{plow_source="github_history"} |= "github_pr" | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
     overviewPageLimit).then(publicEvidence);
 }
 
-export function readPullRequestLinks(input: Window, endpoint: LokiEndpoint) {
-  return readCycleLinks(readTraceSource, input, endpoint);
+export function readPullRequestLinks(input: Window, endpoint: LokiEndpoint, merges: Evidence["record"][]) {
+  return readCycleLinks(readTraceSource, input, endpoint, merges);
 }
 
 export function readPullRequestThreadEvidence(input: Window, endpoint: LokiEndpoint, threads: string[]) {

@@ -92,8 +92,8 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
     merges: CycleSlice[], links: CycleSlice[], threads: CycleSlice[], usage?: CycleSlice[]) {
   const merged = cycleInput(merges);
   const associations = cycleInput(links.toReversed());
-  const lifecycle = cycleInput(threads);
-  const spend = usage && cycleInput(usage);
+  const lifecycle = cycleInput(threads.toReversed());
+  const spend = usage && cycleInput(usage.toReversed());
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
     evidence: merged.evidence.concat(associations.evidence, lifecycle.evidence), partial: merged.partial,
     t3WindowStartMs: windowStartMs, t3Partial: associations.partial || lifecycle.partial,
