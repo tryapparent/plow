@@ -55,10 +55,10 @@ def step_clock_key(row: S.Evidence) -> String:
 
 def has_step_detail(row: S.Evidence) -> Bool:
   match row:
-    case S.Evidence{_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,+input,S.ToolEvidence{_,syntax}}:
+    case S.Evidence{_,_,_,_,_,_,action,_,_,_,_,_,_,_,_,_,_,_,+input,S.ToolEvidence{_,syntax}}:
       +label = W.field(syntax,"stepName")
       +generic = Bool.and(String.eq(input,"bash"),Bool.or(String.is_empty(label),String.eq(label,"Run bash")))
-      Bool.and(Bool.or(nonempty(input),nonempty(label)),Bool.not(generic))
+      Bool.or(nonempty(action),Bool.and(Bool.or(nonempty(input),nonempty(label)),Bool.not(generic)))
 
 def detail_version(+prior: StepDetail, row: S.Evidence, +revision: Nat, +id: String) -> StepDetail:
   match prior:
