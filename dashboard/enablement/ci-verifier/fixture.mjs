@@ -141,6 +141,8 @@ try {
 const directory = join(spool,"github");
 const lines = readdirSync(directory).filter(name => name.endsWith(".jsonl"))
   .flatMap(name => readFileSync(join(directory,name),"utf8").trim().split("\n"));
+assert(lines.map(line => JSON.parse(line)).some(row => row.kind === "github_actions_job" &&
+  row.jobId === "10111" && row.jobName === "platform / grafana-integration"));
 const receipts = lines.flatMap(line => {
   const record = JSON.parse(line);
   if (record.kind !== "github_actions_platform_verifier") return [];
