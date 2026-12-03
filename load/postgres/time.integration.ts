@@ -47,7 +47,7 @@ assert.equal(read(`
   JOIN plow_read.timeline_runs r USING (cutoff_ms)
   JOIN plow_read.timeline_blocks b USING (cutoff_ms, thread_key, run_key)
 `), "fixture:thread|run:example|Implement|Implement|7200000|f");
-assert.match(publish({...time, partial: false}, ingest, command).stderr, /23505/);
+assert.match(publish({...time, partial: false}, undefined, command).stderr, /23505/);
 assert.match(publish(time, reader, command).stderr, /42501/);
 const nextTime = { ...time, partial: false, cutoffMs: cutoff + 1, windowStartMs: cutoff + 1 - 86400000,
   summary: { ...time.summary, anomalyRevision: "latest-hour-prior-hourly-total-5-samples-50-percent-v1",
