@@ -37,9 +37,10 @@ jq -e '.dashboard |
     and any(.panels[]; .id == 13 and any(.transformations[];
       .id == "partitionByValues" and .options.fields == ["Thread key","Thread"]))
   ' "$job/time-tokens-dashboard.json" > /dev/null
-jq -c --arg from "$((cutoff-86400000))" --arg to "$cutoff" '
+jq -c --arg from "$((cutoff-86400000))" --arg to "$cutoff" --arg repo "'fixture/plow'" '
   {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]
-    | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))]}
+    | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))
+    | .rawSql |= gsub("\\$\\{repository:sqlstring\\}"; $repo)]}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
 published_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
@@ -109,13 +110,12 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
     hourlyTime: ([rows("A11")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
     hourlySpend: ([rows("A32")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
     hourlyPrs: (rows("A19") | length == 24 and all(.[]; .[0] % 3600000 == 0)),
-    hourlyCost: any(rows("A20")[]; .[0] % 3600000 == 0 and .[1] == 0.00093),
+    repositoryHealth: (records("A50") | map(.Measure) == ["PR cycle time", "Estimated token cost per PR"]),
     ciOpportunities: (records("A45") | .[0] |
       .Workflow == "plow · #11" and .Reruns == 2 and .["Est. spend"] == "Unknown"
       and .["Associated estimated USD nano"] == null
       and .["CI URL"] == "https://github.com/fixture/plow/actions/runs/20/attempts/1"
-      and .["Window start (UTC)"] == $cutoff-86400000 and .["Source cutoff (UTC)"] == $cutoff),
-    providerRequests: (rows("A24") == [["openai", 3], ["Unknown", 1]])
+      and .["Window start (UTC)"] == $cutoff-86400000 and .["Source cutoff (UTC)"] == $cutoff)
   } else error("Time and Tokens query errors: " + ($r|map_values(select(.status != 200 or .error != null)|.error)|tostring)) end |
   with_entries(select(.value == false)) | keys |
   if length == 0 then true else error("Time and Tokens assertions failed: " + join(", ")) end

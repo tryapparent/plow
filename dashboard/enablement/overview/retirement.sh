@@ -2,7 +2,12 @@ api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens.json"
 jq -e '.meta.provisioned
   and .dashboard.time == {from:"now-24h",to:"now"}
   and ([.dashboard.panels[] | select(.timeFrom != null and .id != 13) | .timeFrom] | length > 0 and all(. == "24h"))
-  and any(.dashboard.panels[]; .id == 20 and .title == "Estimated cost per hour")
+  and any(.dashboard.panels[]; .id == 50 and .title == "Repository health" and .gridPos.y == 3)
+  and any(.dashboard.panels[]; .id == 11 and .title == "Delivery time coverage")
+  and any(.dashboard.panels[]; .id == 32 and .title == "Token spend coverage")
+  and all(.dashboard.panels[]; .id != 20 and .id != 24 and .id != 42 and .id != 43)
+  and ([.dashboard.panels[] | select(.id == 53 or .id == 16) | [.id, .gridPos.x, .gridPos.y]] == [[53,0,20],[16,12,20]])
+  and any(.dashboard.panels[]; .id == 53 and .targets[0].panelId == 12)
   and any(.dashboard.panels[]; .id == 19 and .title == "PRs merged per hour")
   and (.dashboard.panels[] | select(.id == 13) |
   [.transformations[].id] == ["filterByValue","filterFieldsByName","partitionByValues"]

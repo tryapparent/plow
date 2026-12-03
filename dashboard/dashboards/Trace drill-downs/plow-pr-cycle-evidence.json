@@ -1,0 +1,267 @@
+{
+  "title": "PR cycle evidence",
+  "uid": "plow-pr-cycle-evidence",
+  "schemaVersion": 41,
+  "editable": true,
+  "timezone": "utc",
+  "links": [
+    {
+      "title": "Return to Plow",
+      "url": "d/plow-time-tokens/plow"
+    }
+  ],
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true
+  },
+  "description": "Use saved target 1 to inspect PR cycle samples for a selected repository. Substitute the repository as a SQL string literal.",
+  "templating": {
+    "list": [
+      {
+        "name": "repository",
+        "label": "Repository health scope",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "query": "SELECT repository AS __text, repository AS __value FROM plow_read.repository_pr_cycle_time GROUP BY repository ORDER BY repository",
+        "definition": "SELECT repository AS __text, repository AS __value FROM plow_read.repository_pr_cycle_time GROUP BY repository ORDER BY repository",
+        "refresh": 1,
+        "allowCustomValue": true,
+        "current": {
+          "text": "tryapparent/plow",
+          "value": "tryapparent/plow"
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "PR cycle evidence",
+      "description": "Latest two seven-day PR cohorts. Cycle duration subtracts observed waits for human input from the linked thread start-to-merge interval. PR open time is available in the saved Viewer result. Unknown values stay blank. The evidence status reports a timing gap first and otherwise shows whether linked usage is fully priced. Displayed durations use hours, minutes and seconds. The saved result retains raw milliseconds.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH cohorts AS (\n  SELECT min(window_start_ms) AS first_ms, max(window_end_ms) AS last_ms\n  FROM plow_read.repository_pr_cycle_time WHERE repository = ${repository:sqlstring}\n), rows AS (\n  SELECT sample.*\n  FROM plow_read.repository_pr_cycle_samples sample CROSS JOIN cohorts\n  WHERE repository = ${repository:sqlstring} AND sample.merged_ms >= cohorts.first_ms AND sample.merged_ms < cohorts.last_ms\n  ORDER BY sample.merged_ms DESC, sample.pr_number LIMIT 200\n)\nSELECT CASE WHEN rows.pr_number IS NOT NULL THEN rows.repository || ' #' || rows.pr_number\n            ELSE 'No PR evidence for this repository' END AS \"Pull request\",\n       to_timestamp(rows.started_ms / 1000.0) AS \"Thread start (UTC)\",\n       to_timestamp(rows.merged_ms / 1000.0) AS \"Merged (UTC)\",\n       rows.elapsed_ms AS \"Raw elapsed\", rows.human_wait_ms AS \"Human wait excluded\",\n       rows.adjusted_elapsed_ms AS \"PR cycle time\",\n       rows.elapsed_ms / 1000.0 AS \"Elapsed\",\n       rows.human_wait_ms / 1000.0 AS \"Human wait\",\n       rows.adjusted_elapsed_ms / 1000.0 AS \"Cycle time\",\n       rows.estimated_usd_nano::double precision / 1000000000 AS \"Estimated token cost\",\n       CASE WHEN rows.status = 'measured' THEN 'Measured' ELSE initcap(replace(rows.status, '-', ' ')) END AS \"Timing\",\n       CASE WHEN rows.spend_status = 'measured' THEN 'Priced' ELSE initcap(replace(rows.spend_status, '-', ' ')) END AS \"Spend\",\n       CASE WHEN rows.status IS NULL THEN NULL\n            WHEN rows.status <> 'measured' THEN initcap(replace(rows.status, '-', ' '))\n            WHEN rows.spend_status = 'measured' THEN 'Priced'\n            ELSE initcap(replace(rows.spend_status, '-', ' '))\n       END AS \"Evidence status\",\n       to_timestamp(rows.opened_ms / 1000.0) AS \"Opened (UTC)\",\n       rows.thread_key AS \"Thread key\", rows.priced_requests AS \"Priced requests\", rows.unpriced_requests AS \"Unpriced requests\",\n       rows.cutoff_ms AS \"Cutoff ms\", rows.published_at AS \"Published (UTC)\",\n       CASE WHEN rows.repository ~ '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' AND rows.pr_number ~ '^[0-9]+$'\n            THEN format('https://github.com/%s/pull/%s', rows.repository, rows.pr_number) END AS \"PR URL\"\nFROM (VALUES (1)) AS seed(n) LEFT JOIN rows ON true\nORDER BY rows.merged_ms DESC NULLS LAST, rows.pr_number",
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pull request"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 120
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open pull request",
+                    "url": "${__data.fields[\"PR URL\"]}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 134
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Thread start (UTC)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 156
+              },
+              {
+                "id": "displayName",
+                "value": "Start (UTC)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Merged (UTC)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 156
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Elapsed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dthms"
+              },
+              {
+                "id": "custom.width",
+                "value": 98
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Human wait"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dthms"
+              },
+              {
+                "id": "custom.width",
+                "value": 101
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cycle time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dthms"
+              },
+              {
+                "id": "custom.width",
+                "value": 99
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estimated token cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 5
+              },
+              {
+                "id": "custom.width",
+                "value": 96
+              },
+              {
+                "id": "displayName",
+                "value": "Est. cost"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/^(Raw elapsed|Human wait excluded|PR cycle time|Timing|Spend|Opened \\(UTC\\)|Thread key|Priced requests|Unpriced requests|Cutoff ms|Published \\(UTC\\)|PR URL)$/"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PR URL"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Evidence status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 117
+              },
+              {
+                "id": "displayName",
+                "value": "Evidence"
+              },
+              {
+                "id": "custom.inspect",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 17,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "version": 1
+}
