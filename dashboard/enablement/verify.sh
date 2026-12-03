@@ -10,6 +10,10 @@ case ${1:-} in
     shift
     exec node dashboard/enablement/grafana-mcp.ts --status "$@"
     ;;
+  --mcp-readout)
+    shift
+    exec node dashboard/enablement/grafana-mcp.ts --readout "$@"
+    ;;
 esac
 python3 platform/enablement/verification/dashboard-recovery.py
 root=$PWD
@@ -104,7 +108,6 @@ sql() { compose exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d plo
 
 compose up -d --wait --wait-timeout 90 postgres
 sql < dashboard/fixtures/runtime.sql > "$job/seed.log"
-sql < dashboard/fixtures/overview.sql >> "$job/seed.log"
 sql -c "ALTER ROLE plow_dashboard PASSWORD '$(cat "$PLOW_PG_READER_FILE")'" > /dev/null
 [[ $(sql -c "SELECT has_table_privilege('plow_dashboard','plow_read.snapshots','SELECT')
              AND NOT has_table_privilege('plow_dashboard','plow_read.snapshots','UPDATE')") == t ]]
@@ -123,6 +126,12 @@ api() { curl -sS --fail-with-body --max-time 10 -H "Authorization: Bearer $token
 printf '%s\n' "$token" > "$PLOW_MCP_TOKEN_FILE"
 chmod 444 "$PLOW_MCP_TOKEN_FILE"
 compose build grafana-etl-mcp
+
+if [[ ${1:-} != --ci-verifier ]]; then
+  source dashboard/enablement/overview/repository-readout.sh
+  if [[ ${1:-} == --repository-readout ]]; then exit; fi
+fi
+sql < dashboard/fixtures/overview.sql >> "$job/seed.log"
 
 if [[ ${1:-} == --ci-verifier ]]; then
   (source dashboard/enablement/ci-verifier/verify.sh)

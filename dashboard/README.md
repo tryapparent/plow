@@ -224,6 +224,10 @@ Use the [Access gateway](access/README.md) for the protected deployment.
 
 ## Grafana MCP
 
+Use the [repository decision readout](access/repository-readout/README.md)
+to compare repository health, recurring CI recoveries and recent runtime
+leads in one Viewer call.
+
 ### Start with an existing Viewer connection
 
 1. Call `GET /api/search?type=dash-db` and find **plow** (UID `plow-time-tokens`).

@@ -2,6 +2,13 @@
   "stream": "Dashboard",
   "features": [
     {
+      "id": "repository-decision-readout",
+      "name": "Repository decision readout through Grafana MCP",
+      "entryPoint": "Call grafana_api_request with GET /api/plow/repository-readout?repository=owner%2Frepo through the Plow Viewer MCP.",
+      "expectedResult": "Read repository health, recurring CI recoveries and recent runtime leads in one response. Inspect source cutoffs, measured and priced counts, partial coverage and evidence links. An exact unknown repository has empty candidate lists and unavailable health. Fleet anomaly coverage retains its scope.",
+      "verification": "dashboard/enablement/verification.json#repository-decision-readout"
+    },
+    {
       "id": "repository-file-revisits",
       "name": "File revisits in CI investigations",
       "entryPoint": "Open File revisits in CI investigations from Wait & runtime anomalies on Time and Tokens.",
