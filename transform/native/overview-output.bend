@@ -24,16 +24,6 @@ def active_thread(value: L.ActiveThread) -> V.Json:
         ("observedAtMs",O.number(observedAtMs)),
         ("phases",O.array(~L.Phase,~phase,phases))])
 
-def observation(value: L.Metadata) -> V.Json:
-  match value:
-    case L.Metadata{thread,title,at}:
-      J.obj([("threadKey",J.str(thread)),("title",O.optional(String,J.str,title)),("observedAtMs",O.number(at))])
-
-def observations(publication: L.MetadataPublication) -> V.Json:
-  match publication:
-    case L.MetadataPublication{cutoff,threads}:
-      J.obj([("cutoffMs",O.number(cutoff)),("threads",O.array(~L.Metadata,~observation,threads))])
-
 def operation(value: R.Operation) -> V.Json:
   match value:
     case R.Operation{category,operation,runtimeMs,executionCount}:

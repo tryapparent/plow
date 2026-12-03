@@ -204,7 +204,7 @@ async function main() {
     await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), "transform"]], undefined, true);
     return;
   }
-  if ((mode === "--compile-ci-verifier" || mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
+  if ((mode === "--compile-thread-metadata" || mode === "--compile-ci-verifier" || mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
     await compile(directory, mode);
     return;
   }
@@ -217,7 +217,7 @@ async function main() {
   const trace = request.mode === "transform-thread-traces";
   const cycle = request.mode === "transform-pr-cycle-time-v1";
   if (request.mode === "transform-thread-metadata") {
-    return withPolicy("--compile-thread-metadata", undefined, module => etl(request, module, "metadata"));
+    return withPolicy("--compile-thread-metadata", process.env.PLOW_THREAD_METADATA_MODULE, module => etl(request, module, "metadata"));
   }
   if (request.mode === "transform-ci-verifier-v1") {
     return withPolicy("--compile-ci-verifier", process.env.PLOW_CI_VERIFIER_MODULE, module => etl(request, module, "ci_verifier_v1"));

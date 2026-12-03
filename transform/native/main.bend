@@ -21,7 +21,6 @@ import ../spend/retries/opportunities.bend as Opportunities
 import ./spend-output.bend as S
 import ../spend/retries/child-evidence.bend as Children
 import ./output.bend as Out
-import ../overview/lifecycle.bend as Lifecycle
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "./stdin.c"
@@ -76,9 +75,6 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json) -> IO(Unit)
     case "transform-overview-v1":
       report(O.report(Overview.overview_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),
         I.rows(False{},J.items(V.JArr{items})))))
-    case "transform-thread-metadata":
-      +cutoff = Clocks.clock(doc,"cutoffMs")
-      report(O.observations(Lifecycle.metadata(cutoff,I.rows(False{},J.items(V.JArr{items})))))
     case "transform-pr-cycle-time-v1":
       report(C.report(Cycle.cycle_time(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs"),
         W.flag(doc,"partial"),I.rows(False{},J.items(V.JArr{items})))))
