@@ -240,6 +240,18 @@ context stays with the file checkpoint and is cleared across session
 boundaries. `readCodexUsage` reads these receipts from a bounded Loki range
 without consuming the thread trace's scan budget.
 
+For an explicitly forked rollout, the header supplies the child session,
+provider and parent ID. Extraction starts child receipts after the first
+`thread_settings_applied` event naming that child. Codex writes this
+checkpoint after a copied prefix and before local activity. Clocks, parent
+settings and copied metadata cannot establish this boundary. Inherited
+receipts stay with the original rollout. Forks without a matching checkpoint
+leave ownership unknown, and a conflicting header after the checkpoint
+ends attribution. Repeated child metadata does not replace the header or
+clear the observed turn. The checkpoint persists ownership with the read
+offset. When an old checkpointed file advances, the reader reconstructs
+ownership from its prefix and leaves previously staged fork receipts alone.
+
 On the first upgrade, the collector revisits eligible files whose checkpoints
 predate usage capture. Existing tool event identities and clocks survive the
 replay. Subsequent checkpoints resume where they left off. For a targeted retained

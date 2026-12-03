@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
-import { fixturePolicy, projectRollout } from "../../harness/codex/read.ts";
+import { fixturePolicy } from "../../harness/codex/read.ts";
+import { decode, toolDetails } from "../../harness/codex/input.ts";
 
 type RunProjection = { run(id: string, thread: string, session: string, started: string, completed: string): string };
 
@@ -19,6 +20,22 @@ export function projectRun(policy: RunProjection, raw: string) {
   const line = policy.run(string(run.id), string(run.threadId), string(run.sessionId), millis(run.startedAt), millis(run.completedAt));
   if (!line) throw Error("Invalid T3 run identity or clocks");
   return line;
+}
+
+export function projectRollout(policy: Awaited<ReturnType<typeof fixturePolicy>>, raw: string) {
+  let session = "";
+  const output: string[] = [];
+  for (const [index, line] of raw.split("\n").entries()) {
+    const envelope = decode(line);
+    const payload = object(envelope.payload);
+    const step = policy.rollout(session, string(envelope.type), string(payload.type), string(payload.id),
+      string(payload.call_id),
+      millis(envelope.timestamp), index + 1, toolDetails(payload));
+    if (step.$ === "Rejected") throw Error("Invalid Codex session identity");
+    session = step.session;
+    if (step.line) output.push(step.line);
+  }
+  return output;
 }
 
 if (import.meta.main) {

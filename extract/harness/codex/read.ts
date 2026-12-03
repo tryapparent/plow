@@ -27,9 +27,12 @@ export async function codexPolicy(scratch: string) {
 }
 
 type Step = { $: "Step"; session: string; line: string } | { $: "Rejected" };
+type OwnerMode = "" | "regular" | "fork_prefix" | "fork_local" | "unknown";
 type Projection = {
   rollout(session: string, envelope: string, kind: string, metadataId: string, callId: string,
     timestamp: string, ordinal: number, details: ToolDetails): Step;
+  capture_owner(session: string, mode: OwnerMode, envelope: string, kind: string, id: string, fork: string,
+    thread: string): { session: string; mode: OwnerMode | "invalid"; metadata: boolean; local: boolean };
 };
 
 const object = (value: unknown) => (value && typeof value === "object" ? value as Record<string, unknown> : {});
@@ -41,29 +44,13 @@ export async function fixturePolicy(scratch: string) {
   return loadPolicy<Projection>(path);
 }
 
-export function projectRollout(policy: Projection, raw: string) {
-  let session = "";
-  const output: string[] = [];
-  for (const [index, line] of raw.split("\n").entries()) {
-    const envelope = decode(line);
-    const payload = object(envelope.payload);
-    const step = policy.rollout(session, string(envelope.type), string(payload.type), string(payload.id),
-      string(payload.call_id),
-      millis(envelope.timestamp), index + 1, toolDetails(payload));
-    if (step.$ === "Rejected") throw Error("Invalid Codex session identity");
-    session = step.session;
-    if (step.line) output.push(step.line);
-  }
-  return output;
-}
-
 const patchProjectionRevision = 1;
 const projectionRevision = 3;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
 type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean;
-  usage?: UsageContext; projectionRevision?: number; replayedThrough?: number };
+  usage?: UsageContext; ownerMode?: OwnerMode; projectionRevision?: number; replayedThrough?: number };
 type CodexState = { started: number; last: number; oldest: number; newest?: number; count: number; paths: Record<string, Mark>; retries?: Record<string, number> };
 
 function codexInventory(roots: string[]) {
@@ -143,13 +130,13 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
     const zstd = path.endsWith(".zst");
     const compressed = zstd || path.endsWith(".gz");
     const updated = Math.floor(st.mtimeMs);
-    const saved = previous?.usage && previous.inode === inode && (compressed
+    const saved = previous?.inode === inode && (compressed
       ? previous.size === st.size && previous.updated === updated
       : previous.offset <= st.size && (previous.offset !== st.size || previous.updated === updated) &&
         previous.anchor === anchor(file, previous.offset)) ? previous : undefined;
-    const prior = reproject ? undefined : saved;
+    const prior = reproject || saved?.ownerMode === undefined || !saved.usage ? undefined : saved;
     const offset = prior?.offset ?? 0;
-    const replayedThrough = reproject ? saved?.offset ?? 0 : prior?.replayedThrough ?? 0;
+    const replayedThrough = prior?.replayedThrough ?? (prior ? 0 : Math.max(saved?.offset ?? 0, saved?.replayedThrough ?? 0));
     closeFile = !compressed;
     const read = (limit: number) => compressed ? archiveBytes(file, offset, limit, zstd) : {
       data: readBytes(file, offset, limit), eof: st.size - offset <= limit,
@@ -170,6 +157,7 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
     let oldest = 0;
     let newest = 0;
     let session = prior?.session ?? "";
+    let ownerMode = prior?.ownerMode ?? "";
     let usage = prior?.usage ?? { provider: "", model: "", turn: "", forkedFrom: "" };
     for (let cursor = 0; cursor <= end;) {
       const recordOffset = offset + cursor;
@@ -180,14 +168,19 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
       const previouslyRead = offset + Math.min(cursor, end + 1) <= replayedThrough;
       const payload = object(envelope.payload);
       const t = millis(envelope.timestamp);
-      const step = project.rollout(session, string(envelope.type), string(payload.type), string(payload.id), "", t, 1, noToolDetails);
-      if (step.$ === "Rejected") throw Error("incomplete_projection");
-      session = step.session;
-      usage = usageContext(usage, envelope.type, payload);
+      const owner = project.capture_owner(session, ownerMode, string(envelope.type), string(payload.type), string(payload.id),
+        payload.forked_from_id == null ? "" : string(payload.forked_from_id) || "?", string(payload.thread_id));
+      if (owner.mode === "invalid") throw Error("incomplete_projection");
+      session = owner.session;
+      ownerMode = owner.mode;
+      if (owner.metadata || (owner.local && envelope.type === "turn_context")) {
+        usage = usageContext(usage, envelope.type, payload);
+      }
       if (Number(t) > 0) {
         oldest = oldest ? Math.min(oldest, Number(t)) : Number(t);
         newest = Math.max(newest, Number(t));
       }
+      if (!owner.local) continue;
       if (envelope.type === "response_item") {
         if (!previouslyRead) {
           const result = decodeResult(payload.type, payload.output);
@@ -200,7 +193,7 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
         const observedActionTurn = usage.turn !== "" && Number(t) >= turnReplayAfter &&
           (payload.type === "function_call" || payload.type === "custom_tool_call");
         const observedWait = Number(t) >= turnReplayAfter && Boolean(tool.waitRequest || tool.waitResult || tool.waitPhase);
-        if (!previouslyRead || tool.nested === "apply_patch" || observedActionTurn || observedWait) {
+        if (!previouslyRead || (ownerMode === "regular" && (tool.nested === "apply_patch" || observedActionTurn || observedWait))) {
           const event = policy.codex(string(payload.type), session, string(payload.call_id), t, usage.turn, tool);
           if (event) lines.push(event);
         }
@@ -215,7 +208,7 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
     const next = offset + end + 1;
     const done = compressed ? eof && end === data.length - 1 : next === st.size;
     return { lines, oldest, newest, done,
-      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage,
+      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage, ownerMode,
         replayedThrough: next < replayedThrough ? replayedThrough : undefined } };
   } finally {
     if (closeFile) closeSync(file);
