@@ -28,7 +28,7 @@ type Lookup is Data:
   UnknownLookup{}
 
 def source_key(session: String, call: String, ref: E.Reference) -> String:
-  W.key(session,W.key(call,S.locator_key(ref)))
+  W.key(session,W.key(call,Claims.locator_key(ref)))
 
 def lookup(host: String, +repo: String, +run: String, attempt: String, at: Nat) -> Lookup:
   match host:
