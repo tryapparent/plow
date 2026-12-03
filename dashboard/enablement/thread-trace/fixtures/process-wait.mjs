@@ -53,5 +53,12 @@ export function processWaitFixture(start, codexCall, criticalThread) {
     ...renderCall('render-final-wait', 29_000, 38_000, 'cell|g2:3', '', 'wait'),
     ...renderCall('render-second-command', 40_000, 41_000, '', 'process|43', 'exec_command', 'cargo build'),
     ...renderCall('render-other-poll', 43_000, 47_000, 'process|43', '', 'write_stdin', 'write_stdin (empty input)'),
+    ...renderCall('render-parallel-command', 48_000, 49_000, 'parallel|2', 'parallel|44,45', 'exec',
+      'exec_commands:\n/fixture/bin/t3-build --jobs 1 -- apparent video narrator\ncargo check'),
+    ...renderCall('render-parallel-poll-one', 50_000, 52_000, 'process|44', '', 'write_stdin', 'write_stdin (empty input)'),
+    ...renderCall('render-parallel-poll-two', 53_000, 55_000, 'process|45', '', 'write_stdin', 'write_stdin (empty input)'),
+    ...renderCall('render-parallel-incomplete', 55_000, 56_000, 'parallel|3', 'parallel|46,-', 'exec',
+      'exec_commands:\ncargo test\ncargo fmt'),
+    ...renderCall('render-parallel-unresolved', 57_000, 58_000, 'process|46', '', 'write_stdin', 'write_stdin (empty input)'),
   ] };
 }

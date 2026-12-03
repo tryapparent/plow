@@ -32,6 +32,23 @@ function processId(value: unknown): string {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : "";
 }
 
+function parallelResult(text: unknown): string {
+  if (typeof text !== "string" || text.length > maxText) return "";
+  try {
+    const batch = JSON.parse(text);
+    if (!Array.isArray(batch) || batch.length < 2 || batch.length > 8) return "";
+    const handles = batch.map(item => {
+      if (item?.status === "rejected") return "-";
+      const chunk = item?.status === "fulfilled" ? item.value : item;
+      if (typeof chunk?.chunk_id !== "string" || !/^[a-f0-9]{1,32}$/.test(chunk.chunk_id)) return "";
+      return processId(chunk.session_id) || (Number.isInteger(chunk.exit_code) ? "-" : "");
+    });
+    return handles.every(Boolean) && handles.some(handle => handle !== "-") ? "parallel|" + handles.join(",") : "";
+  } catch {
+    return "";
+  }
+}
+
 export function waitOutput(output: unknown) {
   if (Array.isArray(output) && (output.length > maxMarkers || output[0]?.type !== "input_text")) return {};
   const blocks: unknown[] = Array.isArray(output)
@@ -44,7 +61,8 @@ export function waitOutput(output: unknown) {
   const chunk = parsed.length === 1 && typeof parsed[0].chunk_id === "string" ? parsed[0] : undefined;
   const process = processId(chunk?.session_id);
   const legacyProcess = /^Chunk ID: [a-z0-9]+\r?\nWall time: [0-9.]+ seconds\r?\nProcess running with session ID ([0-9]{1,15})\r?\n/.exec(header)?.[1];
-  const waitResult = cell ? "cell|" + cell : process || legacyProcess ? "process|" + (process || legacyProcess) : "";
+  const parallel = blocks.length === 2 && scriptHeader.test(header) ? parallelResult(blocks[1]) : "";
+  const waitResult = cell ? "cell|" + cell : process || legacyProcess ? "process|" + (process || legacyProcess) : parallel;
   const phases = new Set<string>();
   for (const receipt of parsed) {
     if (typeof receipt.chunk_id !== "string" || typeof receipt.output !== "string") continue;

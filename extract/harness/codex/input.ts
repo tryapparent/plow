@@ -4,7 +4,7 @@ import { count } from "../wire.ts";
 import { waitOutput } from "./results/input.ts";
 
 type Fields = Record<string, unknown>;
-type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[] };
+type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[]; parallel?: number };
 type NestedCalls = (input: unknown) => NestedCall | undefined;
 
 type ShellDetails = {
@@ -207,7 +207,7 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
     shell: wireList(commands.map(shellDetails)),
     stdin: typeof chars !== "string" ? "" : chars.length === 0 ? "empty" : "nonempty",
     commandMatch: [...new Set(commands.map(match).filter(Boolean))].sort().join(","),
-    waitRequest: waitInput(name, values, nested, shell ? command : undefined),
+    waitRequest: nested?.parallel ? "parallel|" + nested.parallel : waitInput(name, values, nested, shell ? command : undefined),
     waitResult: "",
     waitPhase: "",
   };

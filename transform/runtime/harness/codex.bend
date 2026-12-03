@@ -14,7 +14,7 @@ def preview_revision(value: Maybe<&2,Nat>) -> Nat:
 
 def codex_tool(request: Bool, +row: W.Value) -> E.ToolDetail:
   match request:
-    case False{}: E.ToolDetail{"", "", "", 0n, "", bounded(W.field(row,"waitResult"),32n), bounded(W.field(row,"waitPhase"),300n)}
+    case False{}: E.ToolDetail{"", "", "", 0n, "", bounded(W.field(row,"waitResult"),160n), bounded(W.field(row,"waitPhase"),300n)}
     case True{}:
       +name = bounded(W.field(row, "toolName"), 128n)
       +input = Bool.pick(String, W.named(name), bounded(W.field(row, "toolInput"), 1038n), "")

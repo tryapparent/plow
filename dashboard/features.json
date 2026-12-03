@@ -105,6 +105,13 @@
       "entryPoint": "Run bash dashboard/enablement/verify.sh with its disposable Compose project.",
       "expectedResult": "Retry teardown for the same project after a transient Docker failure. Report persistent cleanup errors, preserve the original verification failure, and clear the fixture credentials.",
       "verification": "dashboard/enablement/verification.json#dashboard-fixture-teardown"
+    },
+    {
+      "id": "parallel-command-waits",
+      "name": "Parallel command labels in Thread Details",
+      "entryPoint": "Open a thread waterfall that contains process waits from a supported parallel command launch.",
+      "expectedResult": "The wait group and its polls name the command tied to each returned process handle. Open Span attributes on the group to see the full retained command preview.",
+      "verification": "dashboard/enablement/verification.json"
     }
   ]
 }

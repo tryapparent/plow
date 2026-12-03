@@ -35,8 +35,16 @@ test("Codex reader replays only the allowlisted push-result observations at exac
     const fixture = row("custom_tool_call_output", "fixture", [wrapped[0], {
       type: "input_text", text: JSON.stringify({chunk_id:"abcd",output:[privateText,pool,teardown,wrong].join("\n")}),
     }], timestamp);
+    const parallel = JSON.stringify({ type: "response_item", timestamp, payload: {
+      type: "custom_tool_call", name: "exec", call_id: "parallel",
+      input: 'text(await Promise.allSettled([tools.exec_command({cmd:"cargo check"}),tools.exec_command({cmd:"cargo test"})]))',
+    } });
+    const batch = row("custom_tool_call_output", "parallel", [wrapped[0], { type: "input_text", text: JSON.stringify([
+      { status: "fulfilled", value: { chunk_id: "abcd", session_id: 501, output: privateText } },
+      { status: "fulfilled", value: { chunk_id: "def0", exit_code: 0, output: privateText } },
+    ]) }], timestamp);
     const rollout = [
-      metadata, directResult, wrapperResult, fixture,
+      metadata, directResult, wrapperResult, fixture, parallel, batch,
       row("custom_tool_call_output", "unsupported", [wrapped[1]], timestamp),
       row("function_call_output", "unknown-scope", direct(`pre-push: verifying ignored at ${head}`), timestamp),
       row("function_call_output", "quoted-marker", direct(`quoted: ${marker}`), timestamp),
@@ -59,6 +67,11 @@ test("Codex reader replays only the allowlisted push-result observations at exac
     };
 
     capture("fixture-plain");
+    const wait = readdirSync(join(spool, "codex")).flatMap(file =>
+      readFileSync(join(spool, "codex", file), "utf8").trim().split("\n"))
+      .map(line => JSON.parse(line)).filter(row => row.callId === "parallel");
+    assert.equal(wait.find(row => row.kind === "function_call")?.waitRequest, "parallel|2");
+    assert.equal(wait.find(row => row.kind === "function_call_output")?.waitResult, "parallel|501,-");
     const receipts = read("fixture-plain");
     assert.equal(receipts.length, 2);
     const [processResult, observation] = receipts;
