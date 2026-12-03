@@ -157,7 +157,7 @@
     {
       "name": "Time and estimated API spend by operation and span",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "Query panels 12 and 31 as a Viewer. Read the common UTC cutoff and coverage, named time contributions, and Unmatched to a span spend. In Plow and Grafana Dark at 1440 and 1024 pixels, open an operation tile and verify the same name and window in Operation spans. Use Browse operation spans and the native operation picker and table with the keyboard. Compare credited time with full span duration, follow a row link to the matching waterfall span, and open the scoped drill-down from Thread Details. Check incomplete data, missing publication, and a span with no matched price.",
+      "evidence": "Query panels 12 and 31 as a Viewer. Read the common UTC cutoff and coverage, named time contributions, and Unmatched to a span spend. In Plow and Grafana Dark at 1440 and 1024 pixels, open an operation tile and verify the same name and window in Operation spans. Use Browse operation spans and the native operation picker and table with the keyboard. Compare credited time with full span duration, follow a row link to the matching waterfall span, including a 1 ms call whose link spans distinct Tempo seconds, and open the scoped drill-down from Thread Details. Check incomplete data, missing publication, and a span with no matched price.",
       "fixture": "dashboard/README.md#operation-spans"
     },
     {
