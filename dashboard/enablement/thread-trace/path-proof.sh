@@ -89,3 +89,30 @@ jq -e '
   and ($ci.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/runs/310/attempts/1"))))
   and ($group.attributes | any(.key == "plow.timing.basis"))
 ' "$job/observer-tempo.json" > /dev/null
+
+[[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
+        FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
+          ON child.thread_key = parent.thread_key AND child.parent = parent.id
+        WHERE child.thread_key = 'fixture:exact-ci-observer' AND child.source = 'github_history'
+        ORDER BY child.start_ms") == $'CI job queue|Wait for GitHub Actions · 410/1|10000|12000\nCI job · Verify main #411|Wait for GitHub Actions · 410/1|12000|23000' ]]
+[[ $(db "SELECT classification, start_ms - $start, end_ms - $start
+        FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:exact-ci-observer' AND classification IN ('ci_wait', 'process_wait')
+        ORDER BY start_ms") == $'process_wait|14000|15000\nprocess_wait|16000|20000' ]]
+[[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
+        WHERE thread_key = 'fixture:exact-ci-observer' AND url <> '' AND id LIKE '%exact-ambiguous-poll'") == 0 ]]
+
+jq --arg from "$((start+14000))" --arg to "$((start+15000))" '
+  .from = $from | .to = $to | .queries[0].threadId = "fixture:exact-ci-observer"
+' "$job/observer-lookup.json" > "$job/exact-observer-lookup.json"
+exact_observer_id=$(api --json @"$job/exact-observer-lookup.json" "$origin/api/ds/query" | jq -er '.results.A.frames[0].data.values[0][0]')
+curl -fsS --max-time 10 "http://$tempo/api/traces/$exact_observer_id" > "$job/exact-observer-tempo.json"
+jq -e '
+  [.batches[].scopeSpans[].spans[]] as $spans |
+  first($spans[] | select(.name == "Wait for GitHub Actions · 410/1")) as $group |
+  first($spans[] | select(.name == "Wait for process output")) as $poll |
+  first($spans[] | select(.name == "CI job · Verify main #411")) as $job |
+  $poll.parentSpanId == $group.spanId and $job.parentSpanId == $group.spanId
+  and ($poll.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/runs/410/attempts/1"))))
+  and ($spans | all(.name != "CI job · Verify main #412"))
+' "$job/exact-observer-tempo.json" > /dev/null
