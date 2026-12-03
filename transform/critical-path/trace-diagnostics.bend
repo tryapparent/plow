@@ -28,4 +28,4 @@ def finish(+publication: Trace.Publication, state: State, conflicts: Nat) -> Rep
   match state:
     case State{available,reversed}:
       +reads = Reads.publication(publication)
-      Report{publication,Diagnostics{available,List.reverse(&2,Gap,reversed),conflicts},reads,Revisit.report(reads)}
+      Report{publication,Diagnostics{available,List.reverse(&2,Gap,reversed),conflicts},reads,Revisit.report(publication,reads)}

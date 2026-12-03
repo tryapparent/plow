@@ -1,7 +1,6 @@
 import Base
 import ./classify.bend as C
 import ./json.bend as W
-import ./pair.bend as Pair
 import ../thread-command-links.bend as Link
 import ../thread-trace.bend as Trace
 
@@ -89,42 +88,17 @@ def rank(spans: List<&2,Link.Span>) -> List<&2,ReadTotal>:
   repeated(Map.values(&2,ReadTotal,scan(spans,Map.new(&2,ReadTotal))))
 
 type ThreadReads is Data:
-  ThreadReads{threadKey: String, repository: String, reads: List<&2,ReadTotal>}
+  ThreadReads{threadKey: String, reads: List<&2,ReadTotal>}
 
-type CIRepository is Data:
-  CIRepository{seen: Pair.TextClaim, failed: Bool}
-
-def attempt_repository(parts: List<&2,String>) -> String:
-  match parts:
-    case ["https:","","github.com",+owner,+repo,"actions","runs",run,"attempts",attempt]:
-      Bool.pick(String,Bool.and(Bool.and(W.named(owner),W.named(repo)),Bool.and(numeric(run),numeric(attempt))),
-        String.concat([owner,"/",repo]),"")
-    case _: ""
-
-def note_attempt(+repo: String, status: String, state: CIRepository) -> CIRepository:
-  match state:
-    case CIRepository{known,failed}:
-      CIRepository{Pair.text_claim(known,repo),Bool.or(failed,Bool.and(W.named(repo),String.eq(status,"failure")))}
-
-def ci_repository(spans: List<&2,Link.Span>, +state: CIRepository) -> String:
-  match spans state:
-    case [] CIRepository{claim,failed}: Bool.pick(String,failed,Pair.text_value(claim),"")
-    case Link.Span{_,_,_,"github_history",_,status,_,_,url,_,_,_,_,"ci_execution"} <> rest _:
-      ci_repository(rest,note_attempt(attempt_repository(String.split(url,'/')),status,state))
-    case _ <> rest _: ci_repository(rest,state)
-
-def attach_reads(thread: String, reads: List<&2,ReadTotal>, repository: String, tail: List<&2,ThreadReads>) -> List<&2,ThreadReads>:
+def attach(thread: String, reads: List<&2,ReadTotal>, tail: List<&2,ThreadReads>) -> List<&2,ThreadReads>:
   match reads:
     case []: tail
-    case _: ThreadReads{thread,repository,reads} <> tail
-
-def attach(thread: String, +spans: List<&2,Link.Span>, tail: List<&2,ThreadReads>) -> List<&2,ThreadReads>:
-  attach_reads(thread,rank(spans),ci_repository(spans,CIRepository{Pair.Absent{},False{}}),tail)
+    case _: ThreadReads{thread,reads} <> tail
 
 def threads(items: List<&2,Trace.PublishedThread>) -> List<&2,ThreadReads>:
   match items:
     case []: []
-    case Trace.PublishedThread{thread,spans,_,_,_} <> rest: attach(thread,spans,threads(rest))
+    case Trace.PublishedThread{thread,spans,_,_,_} <> rest: attach(thread,rank(spans),threads(rest))
 
 def publication(value: Trace.Publication) -> List<&2,ThreadReads>:
   match value:

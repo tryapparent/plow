@@ -7,7 +7,6 @@ import ../thread-trace/timing-gaps.bend as Gaps
 import ../thread-command-links.bend as Link
 import ../critical-path/main.bend as Critical
 import ../runtime/file-reads.bend as Reads
-import ../runtime/repository-revisits.bend as Revisit
 
 def span(value: Link.Span) -> V.Json:
   match value:
@@ -40,7 +39,7 @@ def file_read(value: Reads.ReadTotal) -> V.Json:
 
 def thread_reads(value: Reads.ThreadReads) -> V.Json:
   match value:
-    case Reads.ThreadReads{thread,_,reads}:
+    case Reads.ThreadReads{thread,reads}:
       J.obj([("threadKey",J.str(thread)),("reads",O.array(~Reads.ReadTotal,~file_read,reads))])
 def timing_gap(value: Gaps.TimingGap) -> V.Json:
   match value:
@@ -57,24 +56,15 @@ def thread_trace(value: T.PublishedThread) -> V.Json:
         ("criticalPath",O.array(~Critical.Interval,~interval,critical_path)),
         ("timingGaps",O.array(~Gaps.TimingGap,~timing_gap,gaps))])
 
-def revisit(value: Revisit.Revisit) -> V.Json:
-  match value:
-    case Revisit.Revisit{repository,path,threads,runs,rereads,thread,run,from,to}:
-      J.obj([("repository",J.str(repository)),("path",J.str(path)),("threads",O.number(threads)),
-        ("runs",O.number(runs)),("rereads",O.number(rereads)),("threadKey",J.str(thread)),("run",J.str(run)),
-        ("from",O.number(from)),("to",O.number(to))])
-
 def publication(value: T.Publication) -> V.Json:
   match value:
     case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,+threads}:
-      +reads = Reads.threads(threads)
       J.obj([
         ("version",O.number(version)),
         ("windowStartMs",O.number(windowStartMs)),
         ("cutoffMs",O.number(cutoffMs)),
         ("partial",J.bool(partial)),
-        ("fileReads",O.array(~Reads.ThreadReads,~thread_reads,reads)),
-        ("repositoryRevisits",O.array(~Revisit.Revisit,~revisit,Revisit.report(reads))),
+        ("fileReads",O.array(~Reads.ThreadReads,~thread_reads,Reads.threads(threads))),
         ("ciPartial",J.bool(ciPartial)),
         ("unlinkedCodex",O.number(unlinkedCodex)),
         ("threads",O.array(~T.PublishedThread,~thread_trace,threads))])
