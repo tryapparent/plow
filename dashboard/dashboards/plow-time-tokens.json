@@ -605,6 +605,12 @@
         "y": 18
       },
       "title": "Wait & runtime anomalies · 24h",
+      "links": [
+        {
+          "title": "File revisits in CI investigations",
+          "url": "d/plow-ci-file-revisits/file-revisits-in-ci-investigations"
+        }
+      ],
       "type": "table",
       "description": "Ranked by added wait or runtime in the latest hour compared with an average hour in the preceding 23 hours. Requires at least five prior observations, complete source coverage, and a 50% increase. View receipt opens the longest recent observation for the row.",
       "options": {

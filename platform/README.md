@@ -41,6 +41,8 @@ The worker image builds the native Transform executable and the thread-trace Jav
 
 The Node subprocess that builds `thread-trace.mjs` has 180 seconds to compile. The combined worker build on main exceeded the previous 90-second deadline after the expanded spend and wait policies landed. Node applies the limit to the compiler subprocess after the pinned inputs are prepared. On timeout it kills the child and reports the deadline, artifact name and Bend2 entry point. The module is staged in compiler scratch space and moved into place only after a successful compile produces a non-empty artifact. Bend2 emits the policy, while the Node host owns the subprocess deadline and artifact publication.
 
+The native build allows up to 300 seconds each for Bend2 to generate C and for Clang to compile it. The two-minute Clang deadline expired after Bend2 successfully lowered the native policy during the file revisits build. A Clang timeout identifies that phase and the target executable.
+
 The candidate uses `platform/compose.yaml` explicitly. The legacy assembly uses `platform/legacy/compose.yaml`.
 
 ## Restate dashboard on Clanker

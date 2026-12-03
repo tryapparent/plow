@@ -2,6 +2,13 @@
   "stream": "Load",
   "features": [
     {
+      "id": "repository-file-revisits",
+      "name": "File revisits in CI investigations",
+      "entryPoint": "Query plow_read.repository_file_revisits and plow_read.repository_file_revisit_publication as a Viewer.",
+      "expectedResult": "Read prepared repository and path counts and the latest matching thread, run and tool-call bounds. They share the thread trace snapshot and replay without duplicate rows. Earlier publications report unavailable coverage.",
+      "verification": "dashboard/enablement/verification.json#repository-file-revisits"
+    },
+    {
       "id": "repeated-file-reads",
       "name": "Repeated file reads per run",
       "entryPoint": "Query plow_read.thread_file_reads for an exact thread and run.",

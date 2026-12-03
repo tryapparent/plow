@@ -70,6 +70,8 @@ The read view exposes a structured `classification` field (128 UTF-8 bytes) when
 
 Read `plow_read.thread_file_reads` for repeated paths, inferred read counts and latest call clocks keyed by thread and run. The same trace transaction persists Bend2's prepared per-thread records. Earlier publications without this field yield no rows.
 
+The same trace transaction stores the prepared repository file revisit report. `plow_read.repository_file_revisits` exposes its counts and example coordinates. `plow_read.repository_file_revisit_publication` exposes the window and availability, including earlier trace publications without this report.
+
 ## Estimated spend publication
 
 The `publish-spend` writer stores one prepared window at a time. Readers can
