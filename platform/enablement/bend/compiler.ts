@@ -185,7 +185,7 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
     return policies.map(([source, filename]) => {
       const output = resolve(directory, filename);
       const threadTrace = !native && filename === "thread-trace.mjs";
-      const timeout = native ? 300_000 : threadTrace ? 180_000 : 60_000;
+      const timeout = native ? 480_000 : threadTrace ? 180_000 : 60_000;
       const artifact = native ? join(scratch, "policy.c") : threadTrace ? join(scratch, filename) : output;
       const input = fileURLToPath(source);
       try {
@@ -213,7 +213,7 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
       }
       if (native) {
         execFileSync("clang", ["-std=c11", "-O3", artifact, "-pthread", "-lm", "-o", output], {
-          timeout: 120_000, stdio: "inherit",
+          timeout: 300_000, stdio: "inherit",
         });
       } else if (threadTrace) {
         if (!statSync(artifact, { throwIfNoEntry: false })?.size) {

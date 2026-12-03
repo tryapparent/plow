@@ -107,7 +107,7 @@
     {
       "name": "Bounded worker thread-trace compilation",
       "command": "out=$(mktemp -d /tmp/apparent-dev-plow-thread-trace-XXXXXX) && NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace \"$out\" && test -s \"$out/thread-trace.mjs\" && node --check \"$out/thread-trace.mjs\" && node transform/enablement/time-anomaly-proof.mjs \"$out/thread-trace.mjs\"",
-      "checks": ["the generated module parses and runs through the compiled stream entry point", "under controlled delay a real compiler child can finish after 90 seconds and before 180 seconds with the same artifact", "a child stalled at 180 seconds is killed, names the policy and deadline, exits nonzero and leaves no scratch or partial artifact", "a cold worker image starts both compiler stages before either finishes"]
+      "checks": ["the generated module parses and runs through the compiled stream entry point", "under controlled delay a real compiler child can finish after 90 seconds and before 180 seconds with the same artifact", "a child stalled at 180 seconds is killed, names the policy and deadline, exits nonzero and leaves no scratch or partial artifact", "a cold worker image starts both compiler stages before either finishes, and the native executable builds within the separate eight-minute Bend2 and five-minute Clang deadlines"]
     },
     {
       "name": "Standalone self-host installation",
