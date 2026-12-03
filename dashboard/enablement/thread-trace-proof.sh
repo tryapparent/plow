@@ -24,17 +24,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" "$PLOW_ETL_GRAFANA_PASSWORD_FILE"; do
-  openssl rand -hex 24 > "$file"
-  chmod 444 "$file"
-done
-compose up -d --wait --wait-timeout 120 loki tempo postgres
-bash load/enablement/deploy/migrate.sh -p "$project" -f platform/compose.yaml
-compose up -d --build --wait --wait-timeout 120 plow-etl
-compose run --rm --no-deps plow-etl-register platform/runtime/register.ts
-image_args=(--build)
-if [[ -n ${PLOW_GRAFANA_IMAGE:-} ]]; then image_args=(--no-build); fi
-compose up -d "${image_args[@]}" --wait --wait-timeout 120 grafana-etl
+source dashboard/enablement/thread-trace/fixtures/start.sh
 loki=$(compose port loki 3100)
 grafana=$(compose port grafana-etl 3000)
 tempo=$(compose port tempo 3200)
