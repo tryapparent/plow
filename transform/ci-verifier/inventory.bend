@@ -2,7 +2,8 @@ import Base
 import ../runtime/json.bend as W
 
 type Step is Data:
-  Step{number: String, name: String, conclusion: String, startedMs: Maybe<&2,Nat>, completedMs: Maybe<&2,Nat>, elapsedMs: Maybe<&2,Nat>}
+  Step{number: String, name: String, conclusion: String, startedMs: Maybe<&2,Nat>, completedMs: Maybe<&2,Nat>, elapsedMs: Maybe<&2,Nat>,
+    nativeCompileOutcome: Maybe<&2,String>, nativeCompileElapsedMs: Maybe<&2,Nat>}
 
 type Job is Data:
   Job{id: String, name: String, conclusion: String, createdMs: Maybe<&2,Nat>, startedMs: Maybe<&2,Nat>,
@@ -23,13 +24,26 @@ def bounded_clock(value: Maybe<&2,Nat>, cutoff: Nat) -> Maybe<&2,Nat>:
 def clock(row: W.Value, key: String, cutoff: Nat) -> Maybe<&2,Nat>:
   bounded_clock(W.clock(row,key),cutoff)
 
+def native_outcome(value: String, elapsed_ms: Maybe<&2,Nat>) -> Maybe<&2,String>:
+  match value elapsed_ms:
+    case "cached" None{}: Some{"cached"}
+    case "compiled" Some{ms}: Bool.pick(Maybe<&2,String>,Nat.is_gt(ms,0n),Some{"compiled"},None{})
+    case _ _: None{}
+
+def native_elapsed(outcome: Maybe<&2,String>, elapsed_ms: Maybe<&2,Nat>) -> Maybe<&2,Nat>:
+  match outcome:
+    case Some{"compiled"}: elapsed_ms
+    case _: None{}
+
 def steps(items: List<&2,W.Field>, +cutoff: Nat) -> List<&2,Step>:
   match items:
     case []: []
     case W.Field{id,+row} <> tail:
       +start = clock(row,"startedMs",cutoff)
       +end = clock(row,"completedMs",cutoff)
-      Step{id,W.field(row,"name"),W.field(row,"conclusion"),start,end,elapsed(start,end)} <> steps(tail,cutoff)
+      +duration = W.clock(row,"nativeCompileElapsedMs")
+      +outcome = native_outcome(W.field(row,"nativeCompileOutcome"),duration)
+      Step{id,W.field(row,"name"),W.field(row,"conclusion"),start,end,elapsed(start,end),outcome,native_elapsed(outcome,duration)} <> steps(tail,cutoff)
 
 def fields(row: W.Value) -> List<&2,W.Field>:
   match row:
