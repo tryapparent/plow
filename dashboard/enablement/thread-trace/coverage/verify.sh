@@ -53,6 +53,7 @@ publish_trace_coverage_fixture() {
   coverage_cutoff=$((cutoff + 1))
   curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: application/json' \
     --data-binary @"$job/coverage-evidence.json" "http://$loki/loki/api/v1/push"
+  compose restart plow-etl
   jq -n --argjson cutoff "$coverage_cutoff" '{cutoffMs:$cutoff}' > "$job/coverage-roll.json"
   for publication in coverage-published coverage-replayed; do
     curl -fsS --max-time 80 --json @"$job/coverage-roll.json" \
