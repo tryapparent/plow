@@ -8,8 +8,10 @@ average PR cycle time and estimated token cost per merged PR across two
 adjacent seven-day periods of complete UTC days. Time starts with the
 first observed run start of the linked delivery thread and ends at confirmed
 merge, less observed waits for human input. Estimated token cost uses linked
-requests in the same interval. Both rows show the measured subset of merged
-PRs and whether the comparison is usable. Open **PR cycle evidence** to see
+requests in the same interval. Separate paired bar charts give time and cost
+their own scales. Each week shows the measured subset of merged PRs and each
+chart shows whether the comparison is usable. An unavailable value has no
+bar. Open **PR cycle evidence** to see
 the raw elapsed, excluded human wait, adjusted elapsed, estimate and evidence
 status for individual PRs.
 
@@ -20,12 +22,19 @@ links. **Supporting PR and thread evidence** contains hourly open-to-merge
 percentiles, confirmed merge counts, thread activity and exact-run links.
 
 Compare **Persistent bottlenecks** with **Recent regressions** to choose
-what to investigate. The repeated operations table shows named operations
-with more than one retained span in the shared window. Open the operation
-to inspect its spans. A GitHub commit in a regression is the head of the
+what to investigate. Horizontal bars show credited time, recovery count,
+added time, or observed spend on the scale labeled by each panel. Repeated
+operations have more than one retained span in the shared window. Follow a
+chart label with the keyboard or pointer to inspect its evidence. A GitHub
+commit in a regression is the head of the
 representative receipt and serves as an investigation lead. The receipt and
 the observation counts and per-occurrence values help distinguish more
-activity from a higher cost per occurrence.
+activity from a higher cost per occurrence. The overview uses native Grafana
+stats for coverage and its existing Business Text renderer for bars with
+keyboard-focusable evidence links and explicit missing values. The saved
+PostgreSQL targets remain available to machine readers. The spend chart opens
+its exact receipt through the Viewer source page. Its saved target also
+returns the Explore URL for callers with Explore access.
 
 For repository health through Grafana MCP, send the saved panel 50 target
 after replacing `${repository:sqlstring}` with the SQL string literal for the selected
@@ -55,8 +64,8 @@ the latest 24-hour publication regardless of the dashboard time picker.
 
 The spend coverage panel shows the estimated cost without an activity
 label and how many receipts lack a price. Its saved frame includes
-the attributed cost share when the window has priced usage. The anomaly tables explain
-empty results with the published coverage status. The tables compare the last hour to the preceding 23 hours. Recent activity without
+the attributed cost share when the window has priced usage. The anomaly charts explain
+empty results with the published coverage status. The charts compare the last hour to the preceding 23 hours. Recent activity without
 five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.
 
@@ -349,7 +358,7 @@ PostgreSQL supplies the prepared spans and their hierarchy. Grafana sends the se
 
 Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise all three inputs through Restate and PostgreSQL. The proof stops Loki before resolving the thread as a Grafana Viewer, checks replay, and reads the resulting trace through the native Tempo datasource. In Plow and Dark at 1440 and 1024 pixels wide, select **Rust test** and expand **Span attributes**. Check that the tool name is `exec_command` and the input is `cargo test`. Find the single **exec** row at 37 ms and open its attributes. Its input is absent and it has no child rows. Narrow the range to the exec call and check that the agent run remains visible. Check **Wait for process output** for the empty input marker and **Codex tool call** for a timing-only span.
 
-Open the latest run from its Time and Tokens thread card, then scroll below the waterfall to **Run spend**. The subtotal is the estimated API cost of matched requests. **Shared window** shows where the latest spend and trace publications overlap in UTC. **Covered run** shows the part of the selected run within that window. The subtotal follows the exact run when you zoom the waterfall. An estimate can be partial even with complete source scans because some usage receipts have no exact action or run link. If exact requests are unpriced or ownership is ambiguous, their costs remain unknown. For Viewer replay, discover the saved Run spend and Request receipts targets from **Thread Details** (UID `plow-thread-details`, panels 4 and 5). Replace `${thread:sqlstring}` with the SQL-quoted scoped thread key and `${run:sqlstring}` with the SQL-quoted `threadKey|runKey` selection from the dashboard URL. Submit the targets to `POST /api/ds/query` with their saved PostgreSQL datasource. The receipt response includes the original usage locator and, when available, the exact action locator.
+Open the latest run from its label in the Time and Tokens **Threads** chart, then scroll below the waterfall to **Run spend**. The subtotal is the estimated API cost of matched requests. **Shared window** shows where the latest spend and trace publications overlap in UTC. **Covered run** shows the part of the selected run within that window. The subtotal follows the exact run when you zoom the waterfall. An estimate can be partial even with complete source scans because some usage receipts have no exact action or run link. If exact requests are unpriced or ownership is ambiguous, their costs remain unknown. For Viewer replay, discover the saved Run spend and Request receipts targets from **Thread Details** (UID `plow-thread-details`, panels 4 and 5). Replace `${thread:sqlstring}` with the SQL-quoted scoped thread key and `${run:sqlstring}` with the SQL-quoted `threadKey|runKey` selection from the dashboard URL. Submit the targets to `POST /api/ds/query` with their saved PostgreSQL datasource. The receipt response includes the original usage locator and, when available, the exact action locator.
 
 ### Repeated file reads
 

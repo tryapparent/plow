@@ -33,7 +33,10 @@ jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]?; .scenarioId == 
 jq -e '.dashboard |
     .time == {from:"now-24h",to:"now"}
     and (.description | contains("24-hour time target (panel 11)") and contains("anomaly target (panel 16)"))
-    and any(.panels[]; .id == 11 and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
+    and all(.panels[]; .type != "table")
+    and any(.panels[]; .id == 11 and .type == "stat" and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
+    and any(.panels[]; .id == 50 and .type == "marcusolsson-dynamictext-panel"
+      and (.options.afterRender | contains("renderOverviewChart")))
     and any(.panels[]; .id == 13 and any(.transformations[];
       .id == "partitionByValues" and .options.fields == ["Thread key","Thread"]))
   ' "$job/time-tokens-dashboard.json" > /dev/null

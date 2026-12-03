@@ -65,7 +65,6 @@
       "id": 10,
       "options": {
         "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1></div>",
-        "afterRender": "const gridLayout = context.element.closest('.react-grid-layout');\nif (!gridLayout) return;\nconst openReceipt = event => {\n  if (event.key !== 'Enter' || event.defaultPrevented || event.repeat || !event.target.matches('[role=gridcell]')) return;\n  const link = event.target.querySelector('a[href^=\"d/plow-wait-receipt/\"], a[href^=\"d/plow-ci-recovery-evidence/\"]');\n  if (!link) return;\n  event.preventDefault();\n  link.click();\n};\ngridLayout.addEventListener('keydown', openReceipt);\nreturn () => gridLayout.removeEventListener('keydown', openReceipt);",
         "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #FFF4DF; background: #392820 url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }"
       },
       "targets": [
@@ -80,7 +79,7 @@
     },
     {
       "id": 50,
-      "type": "table",
+      "type": "marcusolsson-dynamictext-panel",
       "title": "Repository health",
       "description": "Average per measured merged PR. Cycle time starts at the first observed start of the linked delivery thread and ends at confirmed merge, excluding observed waits for human input. Estimated token cost uses linked usage in the same interval. Two consecutive seven-day periods use complete UTC days. Check coverage before interpreting the comparison.",
       "datasource": {
@@ -101,96 +100,15 @@
         }
       ],
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "—"
+        "editor": {
+          "format": "html"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Measure"
-            },
-            "properties": [
-              {
-                "id": "custom.minWidth",
-                "value": 213
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "PR coverage · recent / prior"
-            },
-            "properties": [
-              {
-                "id": "custom.minWidth",
-                "value": 176
-              },
-              {
-                "id": "displayName",
-                "value": "PR coverage"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Recent week"
-            },
-            "properties": [
-              {
-                "id": "noValue",
-                "value": "Unknown"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Prior week"
-            },
-            "properties": [
-              {
-                "id": "noValue",
-                "value": "Unknown"
-              }
-            ]
-          }
-        ]
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>No repository health publication</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'health');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Measure",
-                "Recent week",
-                "Prior week",
-                "PR coverage · recent / prior",
-                "Comparison"
-              ]
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Measure": 0,
-              "Recent week": 1,
-              "Prior week": 2,
-              "PR coverage · recent / prior": 3,
-              "Comparison": 4
-            }
-          }
-        }
-      ],
       "links": [
         {
           "title": "Open PR cycle evidence",
@@ -198,7 +116,7 @@
         }
       ],
       "gridPos": {
-        "h": 5,
+        "h": 6,
         "w": 24,
         "x": 0,
         "y": 3
@@ -217,7 +135,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 8
+        "y": 9
       },
       "options": {
         "textField": "Operation",
@@ -314,7 +232,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 9
       },
       "options": {
         "textField": "Operation",
@@ -444,13 +362,28 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 17
       },
       "hideTimeOverride": true,
       "id": 11,
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
+        "orientation": "horizontal",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "wideLayout": false,
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/"
+        },
+        "text": {
+          "titleSize": 12,
+          "valueSize": 18
+        }
       },
       "targets": [
         {
@@ -467,7 +400,7 @@
       ],
       "timeFrom": "24h",
       "title": "Delivery time coverage",
-      "type": "table",
+      "type": "stat",
       "transformations": [
         {
           "id": "filterFieldsByName",
@@ -546,13 +479,28 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 16
+        "y": 17
       },
       "hideTimeOverride": true,
       "id": 32,
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
+        "orientation": "horizontal",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none",
+        "wideLayout": false,
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/"
+        },
+        "text": {
+          "titleSize": 12,
+          "valueSize": 18
+        }
       },
       "targets": [
         {
@@ -569,7 +517,7 @@
       ],
       "timeFrom": "24h",
       "title": "Token spend coverage",
-      "type": "table",
+      "type": "stat",
       "transformations": [
         {
           "id": "filterFieldsByName",
@@ -607,9 +555,9 @@
     },
     {
       "id": 53,
-      "type": "table",
+      "type": "marcusolsson-dynamictext-panel",
       "title": "Persistent bottlenecks · repeated operations",
-      "description": "Named operations from the same shared window as the time treemap, up to 24 hours. An operation contributes when two or more retained spans share its name in that window. Open the operation to inspect its individual spans.",
+      "description": "Named operations from the same shared window as the time treemap, up to 24 hours. An operation contributes when two or more retained spans share its name in that window. Open the operation to inspect its individual spans. Bar length shows total credited time on a common scale.",
       "datasource": {
         "type": "datasource",
         "uid": "-- Dashboard --"
@@ -622,120 +570,20 @@
         }
       ],
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "—"
+        "editor": {
+          "format": "html"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Operation"
-            },
-            "properties": [
-              {
-                "id": "custom.minWidth",
-                "value": 145
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
-              },
-              {
-                "id": "custom.inspect",
-                "value": true
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "View contributing spans",
-                    "url": "d/plow-operation-spans/operation-spans?var-operation=${__data.fields[\"Operation\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Credited time"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dtdurationms"
-              },
-              {
-                "id": "custom.width",
-                "value": 109
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Spans"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 66
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^(?!(Operation|Credited time|Spans)$).+$/"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          }
-        ]
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>No operation data</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
-      "transformations": [
-        {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Spans",
-                "config": {
-                  "id": "greater",
-                  "options": {
-                    "value": 1
-                  }
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Operation": 0,
-              "Credited time": 1,
-              "Spans": 2
-            }
-          }
-        }
-      ],
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 20
+        "y": 21
       }
     },
     {
@@ -744,7 +592,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 20
+        "y": 21
       },
       "title": "Recent regressions · wait & runtime",
       "links": [
@@ -753,138 +601,17 @@
           "url": "d/plow-ci-file-revisits/file-revisits-in-ci-investigations"
         }
       ],
-      "type": "table",
-      "description": "Ranked by added wait or runtime in the latest hour compared with an average hour in the preceding 23 hours. Requires at least five prior observations, complete source coverage, and a 50% increase. View receipt opens the longest recent observation for the row. Recent and prior observation counts and per-occurrence means are available in the saved result. A linked commit is the head observed on the representative CI receipt and gives a lead to inspect. Select a linked activity to open its representative receipt.",
+      "type": "marcusolsson-dynamictext-panel",
+      "description": "Ranked by added wait or runtime in the latest hour compared with an average hour in the preceding 23 hours. Requires at least five prior observations, complete source coverage, and a 50% increase. Bar length shows added time. An activity link opens its representative receipt. Recent and prior observation counts and per-occurrence means are available in the saved result. A linked commit is the head observed on the representative CI receipt and gives a lead to inspect.",
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm",
-        "sortBy": [
-          {
-            "displayName": "Added",
-            "desc": true
-          }
-        ]
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "—"
+        "editor": {
+          "format": "html"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Activity"
-            },
-            "properties": [
-              {
-                "id": "custom.minWidth",
-                "value": 120
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
-              },
-              {
-                "id": "custom.inspect",
-                "value": true
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open receipt",
-                    "url": "${__data.fields[\"Receipt\"]:raw}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Added time"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "dtdurationms"
-              },
-              {
-                "id": "custom.width",
-                "value": 92
-              },
-              {
-                "id": "displayName",
-                "value": "Added"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Commit lead"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 90
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Commit",
-                    "url": "${__data.fields[\"Commit URL\"]}"
-                  }
-                ]
-              },
-              {
-                "id": "noValue",
-                "value": ""
-              },
-              {
-                "id": "displayName",
-                "value": "Commit"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^(?!(Activity|Added(?: time)?|Commit(?: lead)?)$).+$/"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Commit URL"
-            },
-            "properties": [
-              {
-                "id": "noValue",
-                "value": ""
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Receipt"
-            },
-            "properties": [
-              {
-                "id": "noValue",
-                "value": ""
-              }
-            ]
-          }
-        ]
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>No wait or runtime comparison data</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'runtime');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -902,23 +629,11 @@
           "rawSql": "WITH coverage AS (\n  SELECT a.window_start_ms, a.cutoff_ms, p.published_at, CASE WHEN p.anomaly_revision IN ('latest-hour-prior-hourly-total-5-samples-50-percent-v1', 'latest-hour-prior-hourly-total-5-samples-50-percent-v1-codex-command-elapsed')\n              THEN a.status ELSE 'awaiting_hourly_totals' END AS status,\n         a.recent_groups, a.eligible_groups, p.anomaly_revision,\n         p.partial, p.ci_partial\n  FROM plow_read.activity_anomaly_coverage a\n  JOIN plow_read.critical_path_summary p USING (cutoff_ms)\n  WHERE a.kind = 'time' AND a.cutoff_ms - a.window_start_ms = 86400000\n), ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", CASE metric WHEN 'tool_call_elapsed_ms' THEN 'Tool-call elapsed time' ELSE metric END AS \"Metric\",\n       observed::double precision / 1 AS \"Latest hour\", baseline::double precision / 1 AS \"Prior hourly avg\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase %\",\n       increase_ms::double precision AS \"Added time\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Receipt time\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\",\n       recent_sample_size AS \"Recent samples\", prior_per_observation AS \"Prior per occurrence\",\n       recent_per_observation AS \"Recent per occurrence\",\n       left(observed_commit->>'headSha', 8) AS \"Commit lead\", observed_commit AS \"Observed commit\",\n       CASE\n       WHEN observed_commit->>'repository' ~ '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'\n         AND observed_commit->>'headSha' ~ '^[a-f0-9]{40,64}$'\n       THEN format('https://github.com/%s/commit/%s', observed_commit->>'repository', observed_commit->>'headSha')\n       END AS \"Commit URL\" \nFROM plow_read.time_anomalies\nJOIN coverage USING (cutoff_ms)\nWHERE coverage.status = 'outliers' AND increase_ms IS NOT NULL\n), rows AS (\n  SELECT * FROM ranked\n  UNION ALL\n  SELECT coalesce((SELECT CASE status\n           WHEN 'awaiting_hourly_totals' THEN 'Awaiting hourly totals'\n           WHEN 'zero_activity' THEN 'No recent activity'\n           WHEN 'incomplete_collection' THEN 'Incomplete collection'\n           WHEN 'insufficient_history' THEN 'Insufficient history'\n           WHEN 'no_outliers' THEN 'No outliers'\n           ELSE 'Coverage unavailable'\n         END FROM coverage), 'No publication') AS \"Activity\",\n         (SELECT eligible_groups || ' groups compared' FROM coverage WHERE status = 'no_outliers'),\n         NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n         NULL::double precision, NULL::double precision, NULL::timestamptz, NULL::text, NULL::text,\n         NULL::bigint, NULL::bigint, NULL::bigint, NULL::text, NULL::jsonb, NULL::text\n  WHERE NOT EXISTS (SELECT 1 FROM ranked)\n)\nSELECT rows.*,\n       to_timestamp(coverage.window_start_ms / 1000.0) AS \"Prior window start (UTC)\",\n       to_timestamp((coverage.cutoff_ms - 3600000) / 1000.0) AS \"Recent window start (UTC)\",\n       to_timestamp(coverage.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       coverage.published_at AS \"Published (UTC)\",\n       coverage.status AS \"Coverage status\",\n       coverage.anomaly_revision AS \"Anomaly revision\",\n       coverage.recent_groups AS \"Recent groups\",\n       coverage.eligible_groups AS \"Eligible groups\",\n       coverage.partial AS \"Source partial\",\n       coverage.ci_partial AS \"CI source partial\",\n       CASE WHEN \"Evidence query\" IS NOT NULL AND \"Evidence digest\" ~ '^[a-f0-9]{64}$' THEN\n         'd/plow-wait-receipt/wait-anomaly-receipt?digest=' || \"Evidence digest\" || '&receipt=' ||\n         translate(encode(convert_to(\"Evidence query\", 'UTF8'), 'base64'), E'+/=\\n', '-_')\n       END AS \"Receipt\"\nFROM rows LEFT JOIN coverage ON true\nORDER BY \"Added time\" DESC NULLS LAST, \"Activity\", \"Category\", \"Metric\", \"Receipt time\" DESC",
           "editorMode": "code"
         }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Activity": 0,
-              "Added time": 1,
-              "Commit lead": 2
-            }
-          }
-        }
       ]
     },
     {
       "id": 45,
-      "type": "table",
+      "type": "marcusolsson-dynamictext-panel",
       "title": "Persistent bottlenecks · CI recovery",
       "links": [
         {
@@ -929,12 +644,12 @@
           "targetBlank": false
         }
       ],
-      "description": "Repeated same-commit CI recoveries, ordered by estimated spend on linked Codex requests, then by recovered runs. Estimates describe observed API usage. Savings are unknown. Partial estimates omit unpriced requests or runs without priced matches. Open receipts for the attempts and linked requests. Usage collection describes source completeness. The usage publication can still be partial when collected receipts remain unresolved.",
+      "description": "Repeated same-commit CI recoveries, ordered by estimated spend on linked Codex requests, then by recovered runs. Estimates describe observed API usage. Savings are unknown. Partial estimates omit unpriced requests or runs without priced matches. Bar length shows how many runs recovered. Open the workflow to inspect attempts and linked requests. Usage collection describes source completeness. The usage publication can still be partial when collected receipts remain unresolved.",
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 29
+        "y": 30
       },
       "datasource": {
         "type": "postgres",
@@ -953,92 +668,15 @@
           "refId": "A"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "",
-          "custom": {
-            "wrapText": true
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Workflow"
-            },
-            "properties": [
-              {
-                "id": "custom.minWidth",
-                "value": 136
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Reruns"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 64
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Est. spend"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 112
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Evidence"
-            },
-            "properties": [
-              {
-                "id": "custom.width",
-                "value": 104
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "View CI recovery receipts",
-                    "url": "${__data.fields[\"Evidence path\"]}",
-                    "targetBlank": false
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^(?!(Workflow|Reruns|Est\\. spend|Evidence)$).+$/"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          }
-        ]
-      },
       "options": {
-        "showHeader": true,
-        "cellHeight": "md",
-        "footer": {
-          "show": false
-        }
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>No CI recovery publication</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       }
     },
     {
@@ -1047,134 +685,20 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 29
+        "y": 30
       },
       "title": "Recent regressions · token spend",
-      "type": "table",
-      "description": "The latest hour compared with the preceding 23 hours. A ranking requires at least five comparable observations and complete source coverage. The saved result includes counts and per-occurrence averages for both periods. The observed value is the highest recent observation. Select a linked activity to open its representative receipt.",
+      "type": "marcusolsson-dynamictext-panel",
+      "description": "The latest hour compared with the preceding 23 hours. A ranking requires at least five comparable observations and complete source coverage. The saved result includes counts and per-occurrence averages for both periods. Bar length shows the cost of the highest recent observation. Select a linked activity to open its representative receipt.",
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "—"
+        "editor": {
+          "format": "html"
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Activity"
-            },
-            "properties": [
-              {
-                "id": "custom.minWidth",
-                "value": 120
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
-              },
-              {
-                "id": "custom.inspect",
-                "value": true
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open receipt",
-                    "url": "${__data.fields[\"Receipt\"]:raw}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Category"
-            },
-            "properties": [
-              {
-                "id": "custom.minWidth",
-                "value": 86
-              },
-              {
-                "id": "custom.wrapText",
-                "value": true
-              },
-              {
-                "id": "custom.inspect",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Observed"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyUSD"
-              },
-              {
-                "id": "custom.width",
-                "value": 84
-              },
-              {
-                "id": "decimals",
-                "value": 5
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Increase"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percentunit"
-              },
-              {
-                "id": "custom.width",
-                "value": 77
-              },
-              {
-                "id": "decimals",
-                "value": 0
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/^(?!(Activity|Category|Observed|Increase)$).+$/"
-            },
-            "properties": [
-              {
-                "id": "custom.hidden",
-                "value": true
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Receipt"
-            },
-            "properties": [
-              {
-                "id": "noValue",
-                "value": ""
-              }
-            ]
-          }
-        ]
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>No token spend comparison data</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -1192,19 +716,6 @@
           "rawSql": "WITH coverage AS (\n  SELECT cutoff_ms, status, eligible_groups, source_partial, unresolved_receipts\n  FROM plow_read.activity_anomaly_coverage\n  WHERE kind = 'spend' AND cutoff_ms - window_start_ms = 86400000\n), ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1000000000 AS \"Observed\", baseline::double precision / 1000000000 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\",\n       recent_sample_size AS \"Recent samples\", prior_per_observation::double precision / 1000000000 AS \"Prior cost per occurrence\",\n       recent_per_observation::double precision / 1000000000 AS \"Recent cost per occurrence\"\nFROM plow_read.spend_anomalies\nJOIN coverage USING (cutoff_ms)\n), rows AS (\nSELECT * FROM ranked\nUNION ALL\nSELECT coalesce((SELECT CASE status\n         WHEN 'zero_activity' THEN 'No recent activity'\n         WHEN 'incomplete_collection' THEN 'Incomplete collection'\n         WHEN 'insufficient_history' THEN 'Insufficient history'\n         WHEN 'no_outliers' THEN 'No outliers'\n         ELSE 'Coverage unavailable'\n       END FROM coverage), 'No publication') AS \"Activity\",\n       (SELECT CASE WHEN status = 'no_outliers' THEN eligible_groups || ' groups compared'\n         WHEN status = 'incomplete_collection' AND source_partial THEN 'Source scan incomplete'\n         WHEN status = 'incomplete_collection' AND unresolved_receipts > 0 THEN unresolved_receipts || ' unresolved receipts'\n       END FROM coverage),\n       NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n       NULL::double precision, NULL::timestamptz, NULL::text, NULL::text,\n       NULL::bigint, NULL::double precision, NULL::double precision\nWHERE NOT EXISTS (SELECT 1 FROM ranked)\n)\nSELECT rows.*,\n       CASE WHEN \"Evidence query\" IS NOT NULL AND \"Evidence digest\" ~ '^[a-f0-9]{64}$' THEN\n         'explore?schemaVersion=1&orgId=1&panes=' ||\n         regexp_replace(encode(convert_to(\"Evidence query\", 'UTF8'), 'hex'), '(.{2})', '%\\1', 'g')\n       END AS \"Receipt\"\nFROM rows\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
           "editorMode": "code"
         }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "indexByName": {
-              "Activity": 0,
-              "Category": 1,
-              "Observed": 2,
-              "Increase": 3
-            }
-          }
-        }
       ]
     },
     {
@@ -1217,7 +728,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 38
+        "y": 39
       }
     },
     {
@@ -1326,7 +837,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 39
+        "y": 40
       },
       "hideTimeOverride": true,
       "id": 15,
@@ -1388,7 +899,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 39
+        "y": 40
       },
       "hideTimeOverride": true,
       "id": 19,
@@ -1426,23 +937,23 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Latest observed run for each thread in the two-hour timeline.",
+      "description": "Latest observed run for each thread in the two-hour timeline. Bar length shows observed elapsed time up to the latest observation. Select a thread title to open its exact run.",
       "gridPos": {
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 48
       },
       "id": 17,
       "options": {
-        "afterRender": "const root = context.element.querySelector('.plow-status');\nconst frame = context.panelData.series.find(series => series.refId === 'A');\nif (!root || !frame) return;\nconst value = (name, index) => frame.fields.find(field => field.name === name)?.values[index];\nconst colors = { Implement:'#6A934F', Verify:'#92A5D5', Investigate:'#FFF4DF', Delivery:'#A36E9D', human_wait:'#D1C66B' };\nroot.replaceChildren();\nfor (let index = 0; index < frame.length; index++) {\n  const thread = value('Thread key',index);\n  const run = value('Run key',index);\n  const activity = value('Activity',index);\n  const card = document.createElement('article');\n  const title = document.createElement('strong');\n  const link = document.createElement('a');\n  const status = document.createElement('span');\n  const params = new URLSearchParams({'var-thread':thread,'var-run':thread+'|'+run,from:'now-48h',to:'now'});\n  link.href = 'd/plow-thread-details/plow-thread-details?' + params;\n  link.textContent = value('Thread',index);\n  status.textContent = value('Status',index) || 'Status unknown';\n  card.style.backgroundColor = colors[activity] || '#A3B395';\n  title.append(link);\n  card.append(title,status);\n  root.append(card);\n}",
-        "defaultContent": "<p>No observed threads in the two-hour window</p>",
         "editor": {
           "format": "html"
         },
-        "styles": "\n.plow-status { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; }\n.plow-status article { padding:8px; color:#1A130D; border-radius:4px; }\n.plow-status span { display:block; font-size:13px; margin-top:2px; }\n.plow-status article { padding:6px 8px; }.plow-status span { font-size:12px; }\n.plow-status a,.plow-status a:hover {color:inherit;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}.plow-status a:focus-visible {outline:2px solid currentColor;outline-offset:2px}\n.plow-status strong span {display:inline;margin:0;font:inherit}.plow-status article {background:#A3B395}",
         "renderMode": "data",
-        "content": "<div class=\"plow-status\"></div>"
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>No observed threads in the two-hour window</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'threads');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "targets": [
         {
@@ -1453,7 +964,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH recent AS (\n  SELECT DISTINCT ON (thread_key) thread_key, run_key, status, start_ms, end_ms, blocks\n  FROM plow_read.timeline_runs\n  ORDER BY thread_key, end_ms DESC, start_ms DESC, run_key\n)\nSELECT r.thread_key AS \"Thread key\", r.run_key AS \"Run key\", coalesce(t.title, r.thread_key) AS \"Thread\",\n       nullif(r.status,'') AS \"Status\", r.blocks->-1->>'classification' AS \"Activity\"\nFROM recent r\nLEFT JOIN LATERAL (\n  SELECT title FROM plow_read.thread_metadata\n  WHERE thread_key = r.thread_key AND title IS NOT NULL\n  ORDER BY observed_at DESC\n  LIMIT 1\n) t ON true\nORDER BY r.end_ms DESC, r.thread_key",
+          "rawSql": "WITH recent AS (\n  SELECT DISTINCT ON (thread_key) thread_key, run_key, status, start_ms, end_ms, blocks\n  FROM plow_read.timeline_runs\n  ORDER BY thread_key, end_ms DESC, start_ms DESC, run_key\n)\nSELECT r.thread_key AS \"Thread key\", r.run_key AS \"Run key\", coalesce(t.title, r.thread_key) AS \"Thread\",\n       nullif(r.status,'') AS \"Status\", r.blocks->-1->>'classification' AS \"Activity\",\n       CASE WHEN r.end_ms >= r.start_ms THEN r.end_ms - r.start_ms END AS \"Observed duration\"\nFROM recent r\nLEFT JOIN LATERAL (\n  SELECT title FROM plow_read.thread_metadata\n  WHERE thread_key = r.thread_key AND title IS NOT NULL\n  ORDER BY observed_at DESC\n  LIMIT 1\n) t ON true\nORDER BY r.end_ms DESC, r.thread_key",
           "editorMode": "code"
         }
       ],
@@ -1628,7 +1139,7 @@
         "h": 15,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 55
       },
       "id": 13,
       "interval": "1ms",
