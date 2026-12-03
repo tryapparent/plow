@@ -56,7 +56,7 @@
     {
       "name": "GitHub Actions step timing",
       "command": "node --test transform/cli/transform.test.ts",
-      "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category."
+      "expectedResult": "Synthetic GitHub evidence becomes a CI step with its own measured clock and Rust build category. The two reviewed Plow Bash invocations get shared categories and stay out of agent rankings. The 426-second Grafana step has no estimated children. A Platform step with missing completion remains untimed. Another repository cannot claim the Plow verifier category."
     },
     {
       "name": "Agent work share and active thread phases",

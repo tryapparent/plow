@@ -56,6 +56,14 @@ def category(program: String, +action: String) -> String:
     case "sed": "File inspection"
     case _: ""
 
+def verifier_category(+action: String) -> String:
+  Bool.pick(String,String.eq(action,"platform/enablement/grafana.sh"),"Grafana integration",
+    Bool.pick(String,String.eq(action,"platform/enablement/verify.sh"),"Platform verification",""))
+
+def ci_category(repo: String, +program: String, +action: String) -> String:
+  +scoped = Bool.and(String.eq(repo,"tryapparent/plow"),String.eq(program,"bash"))
+  Bool.pick(String,scoped,verifier_category(action),category(program,action))
+
 def first(args: List<&2, String>) -> String:
   match args:
     case value <> _: value

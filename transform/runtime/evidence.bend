@@ -80,7 +80,7 @@ def github_step(+row: W.Value, ref: E.Reference) -> E.Row:
   +session = String.concat([W.key_part(repo),W.key_part(run),W.key_part(attempt),sha])
   E.make("github_history",session,W.key(job,step_number(number)),"",id,"step",Some{ref},
     W.fallback(W.clock(row,"timestampMs"),W.clock(row,"observedMs")),start,end,None{},"ci_step",
-    C.category(W.field(row,"program"),W.field(row,"action")),C.Syntax{"",[]}, E.ToolDetail{"", "", "", 0n, "", "", ""})
+    C.ci_category(repo,W.field(row,"program"),W.field(row,"action")),C.Syntax{"",[]}, E.ToolDetail{"", "", "", 0n, "", "", ""})
 
 def native_kind(source: String, kind: String, method: String, +row: W.Value, +syntax: W.Value, +ref: E.Reference) -> E.Row:
   match source kind method:
