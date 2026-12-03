@@ -1,13 +1,36 @@
 import type { Evidence, LokiEndpoint, Window, readTraceSource } from "../loki.ts";
 import { codexSpendRecord } from "../harness/codex/spend/evidence.ts";
 
-export function readPullRequestLinks(read: typeof readTraceSource, input: Window, endpoint: LokiEndpoint) {
-  return read(input, endpoint,
-    '{plow_source="t3_history"} |= "t3_pr_link" | json cycle_kind="kind", cycle_repository="repository", cycle_thread="threadId"'
-    + ' | (cycle_kind="t3_pr_link" and cycle_repository!="" and cycle_thread!="") or __error__!=""', false, 0);
-}
-
 type CycleEvidence = Pick<Evidence, "reference" | "record">;
+
+export async function readPullRequestLinks(read: typeof readTraceSource, input: Window, endpoint: LokiEndpoint,
+    merges: Evidence["record"][]) {
+  const repositories = new Map<string, Set<string>>();
+  for (const { repository, prNumber } of merges) {
+    if (typeof repository !== "string" || typeof prNumber !== "string" || !/^\d+$/.test(prNumber)) continue;
+    const numbers = repositories.get(repository) ?? new Set<string>();
+    numbers.add(prNumber);
+    repositories.set(repository, numbers);
+  }
+  const evidence: CycleEvidence[] = [];
+  let partial = false;
+  const deadline = Date.now() + 45_000;
+  for (const [repository, numbers] of repositories) {
+    const keys = [...numbers];
+    const repo = JSON.stringify(repository);
+    for (let offset = 0; offset < keys.length; offset += 128) {
+      if (Date.now() >= deadline) return { evidence, partial: true };
+      const pr = JSON.stringify(keys.slice(offset, offset + 128).join("|"));
+      const selector = `{plow_source="t3_history"} |= "t3_pr_link" |= ${repo}`
+        + ' | json cycle_kind="kind", cycle_repository="repository", cycle_pr="prNumber"'
+        + ` | (cycle_kind="t3_pr_link" and cycle_repository=${repo} and cycle_pr=~${pr}) or __error__!=""`;
+      const page = await read(input, endpoint, selector, false, 0);
+      for (const { reference, record } of page.evidence) evidence.push({ reference, record });
+      partial ||= page.partial;
+    }
+  }
+  return { evidence, partial };
+}
 
 async function readByKey(read: typeof readTraceSource, input: Window, endpoint: LokiEndpoint, keys: string[],
     stream: string, predicate: string, project: (row: Evidence) => CycleEvidence) {
@@ -29,8 +52,9 @@ async function readByKey(read: typeof readTraceSource, input: Window, endpoint: 
 export function readPullRequestThreadEvidence(read: typeof readTraceSource, input: Window, endpoint: LokiEndpoint,
     threads: string[]) {
   return readByKey(read, input, endpoint, threads,
-    '{plow_source="t3_history"}', '| json cycle_kind="kind", cycle_key="threadKey"'
-    + ' | cycle_kind=~"t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff"',
+    '{plow_source="t3_history"}', '| json cycle_kind="kind", cycle_key="threadKey", cycle_pr_thread="threadId"'
+    + ' | label_format cycle_key="{{if .cycle_key}}{{.cycle_key}}{{else}}{{.cycle_pr_thread}}{{end}}"'
+    + ' | cycle_kind=~"t3_pr_link|t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff"',
     ({ record, reference }) => ({ record, reference }));
 }
 

@@ -197,12 +197,12 @@ export function readThreadObservations(input: Window, endpoint: LokiEndpoint) {
 
 export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
   return readEvidence(input, endpoint,
-    '{plow_source="github_history"} | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
+    '{plow_source="github_history"} |= "github_pr" | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
     overviewPageLimit).then(publicEvidence);
 }
 
-export function readPullRequestLinks(input: Window, endpoint: LokiEndpoint) {
-  return readCycleLinks(readTraceSource, input, endpoint);
+export function readPullRequestLinks(input: Window, endpoint: LokiEndpoint, merges: Evidence["record"][]) {
+  return readCycleLinks(readTraceSource, input, endpoint, merges);
 }
 
 export function readPullRequestThreadEvidence(input: Window, endpoint: LokiEndpoint, threads: string[]) {
