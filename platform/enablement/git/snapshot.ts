@@ -6,18 +6,63 @@ import { git, gitFields, gitText, rulesFile, type HookRules } from "./check-bend
 
 import { verificationPlan } from "./plan.ts";
 
+const snapshotBatchBytes = 8 * 1024 * 1024;
+type SnapshotFile = { file: string; blob: string; size: number; permissions: number };
+
+function batchHeader(entry: SnapshotFile) {
+  return `${entry.blob} blob ${entry.size}\n`;
+}
+
+function writeSnapshotBatch(entries: SnapshotFile[]) {
+  if (!entries.length) return;
+  const contents = execFileSync("git", ["cat-file", "--batch"], {
+    input: entries.map(entry => `${entry.blob}\n`).join(""),
+    maxBuffer: snapshotBatchBytes, stdio: ["pipe", "pipe", "pipe"],
+  });
+  let offset = 0;
+  for (const entry of entries) {
+    const header = batchHeader(entry);
+    const start = offset + header.length;
+    const end = start + entry.size;
+    if (contents.toString("ascii", offset, start) !== header || contents[end] !== 10) {
+      throw Error(`Invalid Git blob response for ${JSON.stringify(entry.file)}`);
+    }
+    writeFileSync(entry.file, contents.subarray(start, end), { flag: "wx", mode: entry.permissions });
+    offset = end + 1;
+  }
+  if (offset !== contents.length) throw Error("Unexpected data after snapshot blob responses");
+}
+
 function snapshot(rules: HookRules, commit: string, destination: string) {
   if (!rules.valid_object_id(commit)) throw Error("Expected a Git commit ID and snapshot destination");
-  for (const entry of gitFields("ls-tree", "-rz", "--full-tree", commit)) {
+  let batch: SnapshotFile[] = [];
+  let batchBytes = 0;
+  for (const entry of gitFields("ls-tree", "-rlz", "--full-tree", commit)) {
     const separator = entry.indexOf("\t");
-    const [mode, type, blob] = entry.slice(0, separator).split(" ");
+    const [mode, type, blob, rawSize] = entry.slice(0, separator).split(/ +/);
     const path = entry.slice(separator + 1);
     const permissions = rules.snapshot_mode(mode, type, path);
-    if (!permissions) throw Error(`Cannot build a verification snapshot for ${JSON.stringify(path)}`);
+    const size = Number(rawSize);
+    if (!permissions || !Number.isSafeInteger(size) || size < 0) {
+      throw Error(`Cannot build a verification snapshot for ${JSON.stringify(path)}`);
+    }
     const file = resolve(destination, path);
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, git("cat-file", "blob", blob), { flag: "wx", mode: permissions });
+    const item = { file, blob, size, permissions };
+    const bytes = batchHeader(item).length + size + 1;
+    if (batchBytes + bytes > snapshotBatchBytes) {
+      writeSnapshotBatch(batch);
+      batch = [];
+      batchBytes = 0;
+    }
+    if (bytes > snapshotBatchBytes) {
+      writeFileSync(file, git("cat-file", "blob", blob), { flag: "wx", mode: permissions });
+    } else {
+      batch.push(item);
+      batchBytes += bytes;
+    }
   }
+  writeSnapshotBatch(batch);
 }
 
 function optionalGit(...args: string[]) {
