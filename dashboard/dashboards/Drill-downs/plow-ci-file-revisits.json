@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 42,
+  "editable": false,
+  "timezone": "utc",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "uid": "plow-ci-file-revisits",
+  "title": "File revisits in CI investigations",
+  "description": "Find paths revisited in independent threads with a linked failed Actions attempt for tryapparent/plow. Uses the latest 48-hour thread trace publication.",
+  "timepicker": {
+    "hidden": true
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Time and Tokens",
+      "url": "d/plow-time-tokens/plow",
+      "keepTime": false
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Evidence window",
+      "description": "Shows the bounds and availability of the saved 48-hour trace publication.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\n  CASE WHEN NOT coalesce(available, false) THEN 'Awaiting file revisit publication'\n       WHEN partial OR ci_partial THEN 'Partial evidence'\n       ELSE 'Available' END AS \"Evidence\",\n  to_timestamp(window_start_ms / 1000.0) AS \"Window start\",\n  to_timestamp(cutoff_ms / 1000.0) AS \"Through\"\nFROM (SELECT 1) AS anchor LEFT JOIN plow_read.repository_file_revisit_publication ON true"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Repeated reads across threads",
+      "description": "Threads have a linked failed GitHub Actions attempt for tryapparent/plow. Paths are literal command arguments. Each row has at least two threads that revisited the file within a run. Select a path to inspect the most recent example and its surrounding calls.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "File"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open example run",
+                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-thread=${__data.fields[\"Thread key\"]:percentencode}&var-run=${__data.fields[\"Run selection\"]:percentencode}&from=${__data.fields[\"From\"]}&to=${__data.fields[\"To\"]}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Threads"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 104
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Runs"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 104
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rereads"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 104
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Thread key"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Run selection"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "From"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "To"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT path AS \"File\", thread_count AS \"Threads\", run_count AS \"Runs\",\n       reread_count AS \"Rereads\", thread_key AS \"Thread key\",\n       thread_key || '|' || run_key AS \"Run selection\",\n       greatest(1, read_start_ms - 300000) AS \"From\", read_end_ms + 300000 AS \"To\"\nFROM plow_read.repository_file_revisits\nWHERE repository = 'tryapparent/plow'\nORDER BY thread_count DESC, reread_count DESC, path COLLATE \"C\"\nLIMIT 50"
+        }
+      ]
+    }
+  ]
+}
