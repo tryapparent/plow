@@ -167,7 +167,7 @@ def targets(rows: List<&2,C.Cycle>, +threads: Map<&2,Link.Link>, +from: Nat, +en
     case []: []
     case C.Cycle{repo,number,_,+merged,Some{+thread},Some{at},_,_,_,"measured",_} <> rest:
       +tail = targets(rest,threads,from,end)
-      Bool.pick(List<&2,Spend.Target>,inside(merged,from,end),
+      Bool.pick(List<&2,Spend.Target>,C.inside(merged,from,end),
         Spend.Target{W.key(repo,number),thread,at,merged,shared(Map.get(Link.Link,Link.Unlinked{},threads,thread))} <> tail,tail)
     case _ <> rest: targets(rest,threads,from,end)
 
