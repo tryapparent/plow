@@ -81,7 +81,7 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
     }
     for (const pr of array(head.pullRequests ?? [], 100)) {
       const link = policy.pr_link(scope, thread, text(pr.host), text(pr.repository), String(pr.number ?? ""),
-        text(pr.source), ms(head.updatedAt), receipt);
+        text(pr.source), ms(head.updatedAt), receipt, ms(head.createdAt));
       if (link) lines.push(link);
     }
     items = array(projection.turnItems, 4096).map(item => ({ item, owner: text(item.threadId), visibility: "local" }));

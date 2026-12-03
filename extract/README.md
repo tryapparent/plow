@@ -129,4 +129,6 @@ The legacy Platform stack assembles the Extract-owned [Alloy service](enablement
 
 `readPullRequestMerges` reads a half-open Loki range of merged `github_pr` receipts for cycle time. The collector anchors these receipts at merge time. Extract returns the standard evidence envelopes with a partial flag when its bounded scan could not return the whole range.
 
+`readPullRequestThreadEvidence` reads the explicit T3 PR links, run clocks and trigger receipts in bounded ranges. `readPullRequestUsage` reads token usage for only the Codex session IDs selected by Transform. Each reader reports whether its own scan was partial so missing thread or usage evidence stays visible separately from merge coverage.
+
 `readCodexUsage` and `readCodexActions` project the receipt fields used for spend reconciliation, pricing, and action attribution. Their envelopes retain the original Loki reference, including its line digest and labels, and report when a bounded scan returns partial evidence.
