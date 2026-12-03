@@ -14,3 +14,28 @@ export function fileReadsFixture(t3, codex, criticalThread, codexCall, command) 
     ...command('file-single', 20_000, 21_000, 'tail README.md', 'file-reads'),
     ...command('file-other-run', 42_000, 43_000, 'cat build/Dockerfile', 'other-file-run'));
 }
+
+export function repositoryRevisitFixture(start, t3, github, codex, criticalThread, command) {
+  const repository = 'tryapparent/plow';
+  const linkAttempt = (thread, repo, number) => {
+    const id = 'revisit-ci-' + number;
+    t3.push({kind:'t3_pr_link', eventId:'link-' + id, threadKey:'fixture:' + thread,
+      repository:repo, prNumber:String(number), timestampMs:start + 30_000});
+    github.push({kind:'github_actions_attempt', eventId:id, repository:repo,
+      prNumber:String(number), runId:String(number + 100), attempt:'1', headSha:'d'.repeat(40),
+      conclusion:'failure', createdMs:start + 3000, executionStartedMs:start + 4000,
+      executionCompletedMs:start + 30_000, timestampMs:start + 30_000});
+  };
+  linkAttempt('file-reads', repository, 301);
+  for (const [thread, repo, number] of [
+    ['file-revisit-independent', repository, 302],
+    ['file-revisit-other-repo', 'fixture/other', 303],
+    ['file-revisit-ambiguous', repository, 304],
+  ]) {
+    t3.push(criticalThread(thread, 'completed', 4_000, 5_000, 36_000));
+    linkAttempt(thread, repo, number);
+    codex.push(...command(thread + '-first', 23_000, 24_000, 'cat build/Dockerfile', thread),
+      ...command(thread + '-latest', 26_000, 27_000, "nl -ba build/Dockerfile | sed -n '8,40p'", thread));
+  }
+  linkAttempt('file-revisit-ambiguous', 'fixture/other', 305);
+}

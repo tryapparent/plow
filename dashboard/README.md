@@ -304,6 +304,10 @@ Open the latest run from its Time and Tokens thread card, then scroll below the 
 
 Open an exact run from Time and Tokens. Below the waterfall, **Repeated file reads** ranks up to 50 literal paths named in at least two supported Codex read calls in that run. Select a path to zoom the waterfall to its latest inferred read and inspect the original command, including an explicit line selector, in Span attributes. Counts cover the run's retained trace evidence even when the waterfall is zoomed in. The thread picker keeps that run’s thread selected even when the zoomed interval contains no title observation. An empty table can indicate an unselected run, missing evidence, or no repeated reads in the supported commands.
 
+### File revisits in CI investigations
+
+Open **File revisits in CI investigations** from the **Wait & runtime anomalies** panel links on Time and Tokens. The saved 48-hour trace publication ranks literal paths named in at least two supported reads within a run, in at least two independent threads linked to a failed Actions attempt for `tryapparent/plow`. **Runs** counts runs with a reread and **Rereads** counts inferred calls after the first in each of those runs. Select a path to inspect the most recent example with up to five minutes of surrounding calls on either side. Read the original command and any line selector in Span attributes. A repository link establishes the CI context for the thread. Working directories and file identity across different checkouts remain unverified.
+
 ## PR cycle time
 
 Time and Tokens shows hourly PR open-to-merge percentiles and confirmed merges over the latest 24 hours of the hourly publication. Run `bash dashboard/enablement/thread-trace-proof.sh` to verify both saved hourly queries with synthetic GitHub receipts and the provisioned dashboard.
