@@ -1,6 +1,8 @@
 import Base
+import ../activity-spans.bend as S
 import ../runtime/classify.bend as C
 import ../runtime/json.bend as W
+import ../runtime/pair.bend as P
 import ../thread-command-links.bend as Link
 
 type WaitTarget is Data:
@@ -44,11 +46,24 @@ def simple_script(parts: List<&2,String>) -> String:
       Bool.pick(String,Bool.and(literal_path(path),String.ends_with(path,".sh")),last(String.split(path,'/')),"")
     case _: ""
 
+def build_payload(parts: List<&2,String>, runner: Bool) -> String:
+  match parts runner:
+    case [] _: ""
+    case "--" <> +command <> rest True{}:
+      Bool.pick(String,literal_path(command),String.concat([last(String.split(command,'/')),arguments(rest)]),"")
+    case _ <> rest _: build_payload(rest,runner)
+
+def arguments(parts: List<&2,String>) -> String:
+  match parts:
+    case []: ""
+    case word <> rest: String.concat([" ",word,arguments(rest)])
+
 def script(+input: String) -> String:
   +parts = words(String.split(last(String.split(input,'&')),' '))
   +safe = Bool.not(Bool.or(String.contains(input,"\""),Bool.or(String.contains(input,"'"),String.contains(input,"\\"))))
-  Bool.pick(String,safe,
-    String.append(simple_script(words(String.split(input,' '))),build_script(List.reverse(&2,String,parts))),"")
+  +script = String.append(simple_script(words(String.split(input,' '))),build_script(List.reverse(&2,String,parts)))
+  +runner = String.eq(last(String.split(C.first(parts),'/')),"t3-build")
+  Bool.pick(String,safe,W.prefer(script,build_payload(parts,runner)),"")
 
 def title(+preview: String) -> String:
   +arguments = Bool.pick(String,String.starts_with(preview,"exec_command: "),String.drop(preview,14n),preview)
@@ -71,3 +86,65 @@ def target_parts(parts: List<&2,String>, id: String, +preview: String) -> WaitTa
       +known = W.named(command)
       WaitTarget{id,Bool.pick(String,known,String.append("Wait for ",command),"Waiting for process output"),"","",
         Bool.pick(String,known,String.append("Poll · ",command),"Wait for process output"),preview}
+
+def parallel_pairs(handles: List<&2,String>, previews: List<&2,String>, +out: List<&2,String & String>) -> List<&2,String & String>:
+  match handles previews:
+    case [] _: Bool.pick(List<&2,String & String>,Nat.is_eq(S.count(~String,previews,0n),0n),out,[])
+    case "-" <> rest _ <> tail: parallel_pairs(rest,tail,out)
+    case handle <> rest command <> tail: parallel_pairs(rest,tail,(handle,command) <> out)
+    case _ _: []
+
+def parallel_preview(lines: List<&2,String>, +count: String, +handles: List<&2,String>) -> List<&2,String & String>:
+  match lines:
+    case "exec_commands:" <> commands:
+      +width = Nat.show(S.count(~String,handles,0n))
+      Bool.pick(List<&2,String & String>,String.eq(count,width),parallel_pairs(handles,commands,[]),[])
+    case _: []
+
+def parallel_slots(request: List<&2,String>, result: List<&2,String>, preview: String) -> List<&2,String & String>:
+  match request result:
+    case "parallel" <> count <> [] "parallel" <> handles <> []:
+      parallel_preview(String.split(preview,'\n'),count,String.split(handles,','))
+    case _ _: []
+
+def parallel(request: String, result: String, preview: String) -> List<&2,String & String>:
+  parallel_slots(String.split(request,'|'),String.split(result,'|'),preview)
+
+type WaitFact is Data:
+  WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String, preview: String}
+
+def scope_parts(parts: List<&2,String>, session: String, value: String) -> String:
+  match parts:
+    case +kind <> handle <> []:
+      +scoped = Bool.or(String.eq(kind,"cell"),String.eq(kind,"process"))
+      Bool.pick(String,scoped,String.concat([kind,"|",W.key(session,handle)]),value)
+    case _: value
+
+def scope(session: String, +value: String) -> String:
+  scope_parts(String.split(value,'|'),session,value)
+
+def parallel_facts(pairs: List<&2,String & String>, +session: String, +id: String, +a: Nat, +b: Nat,
+    +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
+  match pairs:
+    case []: out
+    case Tuple{+handle,preview} <> rest:
+      +key = String.append(id,String.append(":process:",handle))
+      +result = scope(session,String.append("process|",handle))
+      parallel_facts(rest,session,id,a,b,WaitFact{key,a,b,"command",result,"",preview} <> out)
+
+def facts(calls: List<&2,P.Call>, +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
+  match calls:
+    case []: out
+    case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,tool,input,_,request,result,phase} <> rest:
+      +declared = P.text_value(request)
+      +res = P.text_value(result)
+      +preview = P.preview_value(input)
+      +producer = Bool.and(String.starts_with(res,"process|"),Link.shell(P.text_value(tool),preview))
+      +req = W.prefer(declared,Bool.pick(String,producer,"command",""))
+      +event = P.text_value(phase)
+      +id = String.append("codex:",W.key(session,invocation))
+      +keep = Bool.and(S.valid(a,b),Bool.or(W.named(req),Bool.or(W.named(res),W.named(event))))
+      +parallel = parallel_facts(Bool.pick(List<&2,String & String>,S.valid(a,b),parallel(req,res,preview),[]),session,id,a,b,out)
+      facts(rest,Bool.pick(List<&2,WaitFact>,keep,WaitFact{id,a,b,
+        scope(session,req),scope(session,res),event,Bool.pick(String,producer,preview,"")} <> parallel,parallel))
+    case _ <> rest: facts(rest,out)
