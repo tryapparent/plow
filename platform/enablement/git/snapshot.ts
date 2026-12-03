@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { hookCompilerDirectory, withHookPolicy } from "./bend/policy.ts";
-import { git, gitFields, gitText, rulesFile, type HookRules } from "./check-bend-paths.ts";
+import { checkRepository, repositoryPolicyFile, rulesFile, type HookRules, type RepositoryPolicy } from "./check-bend-paths.ts";
+import { git, gitFields, gitText } from "./tree.ts";
 
 import { verificationPlan } from "./plan.ts";
 
@@ -105,7 +106,7 @@ function verifySnapshot(rules: HookRules, head: string, scopes: string[], bundle
   }
 }
 
-function push(rules: HookRules, remote: string) {
+async function push(rules: RepositoryPolicy, remote: string) {
   const main = optionalGit("rev-parse", "--verify", "--quiet", `refs/remotes/${remote}/main^{commit}`);
   const bundle = hookCompilerDirectory();
   for (const line of readFileSync(0, "utf8").split("\n").filter(Boolean)) {
@@ -116,19 +117,28 @@ function push(rules: HookRules, remote: string) {
     const target = route === "main" ? main : route === "remote" ? remoteOid : "";
     const base = target && optionalGit("merge-base", head, target);
     if (!base) throw Error("Cannot identify the integration base. Fetch the remote main branch and retry.");
-    execFileSync("sh", ["platform/enablement/git/check.sh", base, head], { stdio: "inherit" });
+    if (!await checkRepository(rules, [base, head])) {
+      process.exitCode = 1;
+      return;
+    }
     const scopes = verificationPlan(rules, base, head);
     if (scopes.length) verifySnapshot(rules, head, scopes, bundle);
   }
 }
 
 const [mode, argument, head] = process.argv.slice(2);
-await withHookPolicy<HookRules>(rulesFile, (rules) => {
-  if (mode === "--push" && argument) push(rules, argument);
-  else if (mode === "--plan" && argument && head) console.log(JSON.stringify(verificationPlan(rules, argument, head)));
-  else if (mode && argument) snapshot(rules, mode, argument);
-  else throw Error("Expected a Git commit ID and snapshot destination");
-}).catch((error: Error & { status?: number }) => {
-  if (typeof error.status !== "number") console.error(`pre-push: ${error.message}`);
-  process.exitCode = error.status ?? 1;
-});
+try {
+  if (mode === "--push" && argument) {
+    await withHookPolicy<RepositoryPolicy>(repositoryPolicyFile, (rules) => push(rules, argument));
+  } else {
+    await withHookPolicy<HookRules>(rulesFile, (rules) => {
+      if (mode === "--plan" && argument && head) console.log(JSON.stringify(verificationPlan(rules, argument, head)));
+      else if (mode && argument) snapshot(rules, mode, argument);
+      else throw Error("Expected a Git commit ID and snapshot destination");
+    });
+  }
+} catch (error) {
+  const { status, message } = error as Error & { status?: number };
+  if (typeof status !== "number") console.error(`pre-push: ${message}`);
+  process.exitCode = status ?? 1;
+}

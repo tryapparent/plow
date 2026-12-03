@@ -102,12 +102,12 @@
     {
       "name": "Repository checks and affected stream verification",
       "command": "npm ci --ignore-scripts && npm run hooks:install && npm run test:hooks",
-      "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push accepts comments in the outgoing commit and rejects an overwide outgoing tree", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit with exact binary contents and executable mode and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
+      "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push compiles the repository policy once per invocation, accepts comments in the outgoing commit, and rejects an overwide outgoing tree", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit with exact binary contents and executable mode and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
     },
     {
       "name": "Bounded worker thread-trace compilation",
       "command": "out=$(mktemp -d /tmp/apparent-dev-plow-thread-trace-XXXXXX) && NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace \"$out\" && test -s \"$out/thread-trace.mjs\" && node --check \"$out/thread-trace.mjs\" && node transform/enablement/time-anomaly-proof.mjs \"$out/thread-trace.mjs\"",
-      "checks": ["the generated module parses and runs through the compiled stream entry point", "under controlled delay a real compiler child can finish after 90 seconds and before 180 seconds with the same artifact", "a child stalled at 180 seconds is killed, names the policy and deadline, exits nonzero and leaves no scratch or partial artifact", "a cold worker image finishes the thread trace policy before starting the native compiler and produces both artifacts"]
+      "checks": ["the generated module parses and runs through the compiled stream entry point", "under controlled delay a real compiler child can finish after 90 seconds and before 180 seconds with the same artifact", "a child stalled at 180 seconds is killed, names the policy and deadline, exits nonzero and leaves no scratch or partial artifact", "a cold worker build generates native C first and then links the native policy while compiling the thread trace module", "the policy artifact and runtime image contain the same four compiled payloads as a serial build"]
     },
     {
       "name": "Standalone self-host installation",
@@ -154,7 +154,7 @@
     {
       "name": "Grafana on the assembled loopback stack",
       "command": "bash platform/enablement/grafana.sh",
-      "checks": ["protected Viewer and read-only MCP socket", "collector health and PostgreSQL queries", "dashboard retirement and Compose reapply", "Thread Details trace replay and native Tempo readback"]
+      "checks": ["protected Viewer and read-only MCP socket", "collector health and PostgreSQL queries", "dashboard retirement and Compose reapply", "Thread Details trace replay and native Tempo readback", "prepared-image verification runs the access and Thread Details proofs in separate concurrent Compose projects", "a child failure or interruption leaves both fixtures cleaned up and makes the verifier exit nonzero"]
     },
     {
       "name": "Private Restate dashboard",

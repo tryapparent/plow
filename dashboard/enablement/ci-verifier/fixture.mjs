@@ -73,6 +73,12 @@ const compileLog = (timeMs, result) => [
   time(timeMs) + " #20 [native-transform 1/1] " + compileStep,
   time(timeMs + 300) + " #20 " + result,
 ].join("\n");
+const splitCompileLog = (timeMs, source, link) => [
+  time(timeMs) + " #21 [native-source 1/1] RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=12288 node transform/cli/main.ts --compile-native-source policy",
+  time(timeMs + 300) + " #21 " + source,
+  time(timeMs + 400) + " #22 [native-transform 1/1] RUN node transform/cli/main.ts --link-native policy",
+  ...(link ? [time(timeMs + 700) + " #22 " + link] : []),
+].join("\n");
 const stepClock = samples[0].created + 17000;
 const compileArchive = execFileSync("python3", ["-c", [
   "import io, json, sys, zipfile",
@@ -82,16 +88,17 @@ const compileArchive = execFileSync("python3", ["-c", [
   "        z.writestr(filename, contents)",
   "sys.stdout.buffer.write(target.getvalue())",
 ].join("\n")], {input:JSON.stringify([
-  ["0_platform _ platform.txt", compileLog(stepClock, "DONE 2.5s")],
-  ["1_platform _ grafana-integration.txt", compileLog(stepClock, "CACHED")],
-  ["2_platform _ worker-policies.txt", compileLog(samples[0].created + 4000, "DONE 3.2s")],
+  ["0_platform _ platform.txt", compileLog(stepClock, "DONE 2.5s") + "\n" +
+    splitCompileLog(samples[1].created + 17000, "DONE 1.2s")],
+  ["1_platform _ grafana-integration.txt", splitCompileLog(stepClock, "CACHED", "CACHED")],
+  ["2_platform _ worker-policies.txt", splitCompileLog(samples[0].created + 4000, "DONE 1.2s", "DONE 2.0s")],
 ])});
 
 const server = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   const path = url.pathname.replace("/repos/tryapparent/plow/", "");
   if (url.pathname === "/ci-verifier-fixture.zip") return response.end(compileArchive);
-  if (path === "actions/runs/101/attempts/1/logs") {
+  if (/^actions\/runs\/10[12]\/attempts\/1\/logs$/.test(path)) {
     return response.writeHead(302, { location: "/ci-verifier-fixture.zip" }).end();
   }
   if (path === "pulls") return response.end("[]");
@@ -167,7 +174,10 @@ assert.equal(first.record.jobs["10121"].steps["2"].nativeCompileElapsedMs,3200);
 assert.equal(first.record.jobs["10101"].steps["5"].nativeCompileElapsedMs,2500);
 assert.equal(first.record.jobs["10111"].steps["5"].nativeCompileOutcome,"cached");
 assert.deepEqual(Object.keys(first.record.jobs["10101"].steps),["5"]);
-assert.equal(receipts.find(({record}) => record.runId === "102").record.jobs["10211"].name,"Other jobs");
+const second = receipts.find(({record}) => record.runId === "102");
+assert.equal(second.record.jobs["10211"].name,"Other jobs");
+assert.equal(second.record.jobs["10201"].steps["5"].nativeCompileOutcome,null);
+assert.equal(second.record.jobs["10201"].steps["5"].nativeCompileElapsedMs,null);
 assert(!receipts.some(({line}) => line.includes("custom private label") || line.includes("private argument")));
 const older = { ...first.record, observedMs: first.record.observedMs - 1000, eventId: "older-fixture-revision",
   stepCompletedMs: first.record.stepStartedMs + 900000 };

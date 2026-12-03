@@ -208,9 +208,16 @@ async function withPolicy(mode: CompileMode, configured: string | undefined, run
 
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
-  if (mode === "--compile-native" && directory && !extra.length) {
+  if ((mode === "--compile-native" || mode === "--compile-native-source") && directory && !extra.length) {
     const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
-    await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), "transform"]], undefined, true);
+    const sourceOnly = mode === "--compile-native-source";
+    await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), sourceOnly ? "policy.c" : "transform"]],
+      undefined, sourceOnly ? "source" : true);
+    return;
+  }
+  if (mode === "--link-native" && directory && !extra.length) {
+    const { linkNativePolicy } = await import("../../platform/enablement/bend/compiler.ts");
+    linkNativePolicy(directory, "policy.c", "transform");
     return;
   }
   if ((mode === "--compile-thread-metadata" || mode === "--compile-ci-verifier" || mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
