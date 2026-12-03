@@ -102,7 +102,7 @@
     {
       "name": "Repository checks and affected stream verification",
       "command": "npm ci --ignore-scripts && npm run hooks:install && npm run test:hooks",
-      "checks": ["real commits enforce directory width, comment and source token rules", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
+      "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push accepts comments in the outgoing commit and rejects an overwide outgoing tree", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
     },
     {
       "name": "Bounded worker thread-trace compilation",

@@ -80,9 +80,9 @@ Write Bend2 as pure, typed transformations, with I/O at the edges and ownership 
 
 Keep at most ten immediate files and ten immediate subdirectories in each affected first-party directory. The [hook documentation](platform/enablement/git/README.md#commit-hook) defines the limited exclusions and root allowances.
 
-## Comments
+## Architectural rationale
 
-Put explanations in visible Markdown documentation. Staged code and configuration may retain or remove existing lexical comments. Adding, editing, or duplicating a comment is rejected by the [commit hook](platform/enablement/git/README.md#commit-hook).
+Document architectural decisions and their rationale in visible Markdown alongside the affected code. Check this convention during review.
 
 ## Definition of Done
 
