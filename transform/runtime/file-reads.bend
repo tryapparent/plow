@@ -97,7 +97,7 @@ def attach(thread: String, reads: List<&2,ReadTotal>, tail: List<&2,ThreadReads>
 def threads(items: List<&2,Trace.PublishedThread>) -> List<&2,ThreadReads>:
   match items:
     case []: []
-    case Trace.PublishedThread{thread,spans,_,_} <> rest: attach(thread,rank(spans),threads(rest))
+    case Trace.PublishedThread{thread,spans,_,_,_} <> rest: attach(thread,rank(spans),threads(rest))
 
 def publication(value: Trace.Publication) -> List<&2,ThreadReads>:
   match value:

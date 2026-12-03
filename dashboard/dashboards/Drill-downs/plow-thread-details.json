@@ -1,7 +1,7 @@
 {
   "uid": "plow-thread-details",
   "title": "Plow Thread Details",
-  "description": "Inspect published T3 agent runs and commands, Codex tool calls, and linked GitHub Actions attempts, jobs and steps in Tempo. For an exact run, Run spend (panel 4) and Request receipts (panel 5) expose the matched subtotal and coverage. Replay the saved PostgreSQL targets with the SQL-quoted thread key and threadKey|runKey selection as a Viewer. Verified Plow CI verifier spans expose a bounded Loki request in plow.evidence.query. Replay it through the same Viewer query API.",
+  "description": "Inspect published T3 agent runs and commands, Codex tool calls, and linked GitHub Actions attempts, jobs and steps in Tempo. For an exact run, Run spend (panel 4) and Request receipts (panel 5) expose the matched subtotal and coverage. Replay the saved PostgreSQL targets with the SQL-quoted thread key and threadKey|runKey selection as a Viewer. Verified Plow CI verifier spans expose a bounded Loki request in plow.evidence.query. Replay it through the same Viewer query API. Timing gaps (panel 7) explains the whole published thread at the displayed source cutoff, including when the waterfall has no measured spans. Replay the saved target with the SQL-quoted thread key as a Viewer.",
   "schemaVersion": 41,
   "version": 3,
   "editable": false,
@@ -16,6 +16,13 @@
       "title": "Time and Tokens",
       "url": "d/plow-time-tokens/plow",
       "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Timing gaps",
+      "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-7",
+      "keepTime": true,
+      "includeVars": true
     },
     {
       "type": "link",
@@ -122,7 +129,7 @@
     {
       "id": 1,
       "title": "Thread waterfall",
-      "description": "Select a span and expand Span attributes to inspect its source, evidence ID and available GitHub URL. GitHub Actions durations include the whole step. Verifier action steps include image preparation. Time inside the action or script is unknown. Compare reviewed Bash scripts across GitHub Actions and Codex using plow.command.classification. Codex shows tool request to result. Agent run shows the enclosing run clock. See plow.timing.basis for how Model call time is credited. The root shows publication coverage flags. Its plow.evidence.unknown_timing count covers the whole selected thread in that publication, even when you narrow the time range or open one run. See Plow health for the publication-wide count of unlinked Codex records. For a Codex tool call, process wait or verified Plow CI verifier step, copy plow.evidence.query when available. Run it as a Viewer through Grafana MCP or POST /api/ds/query. Compare the receipt clocks with the span start and end. A verifier receipt gives the numbered step and normalized command. Process waits measure request to result and leave process runtime unknown. If the receipt is missing, check Thread traces and the relevant source in Plow health.",
+      "description": "Select a span and expand Span attributes to inspect its source, evidence ID and available GitHub URL. GitHub Actions durations include the whole step. Verifier action steps include image preparation. Time inside the action or script is unknown. Compare reviewed Bash scripts across GitHub Actions and Codex using plow.command.classification. Codex shows tool request to result. Agent run shows the enclosing run clock. See plow.timing.basis for how Model call time is credited. The root shows publication coverage flags. Its plow.evidence.unknown_timing count covers the whole selected thread in that publication, even when you narrow the time range or open one run. See Plow health for the publication-wide count of unlinked Codex records. For a Codex tool call, process wait or verified Plow CI verifier step, copy plow.evidence.query when available. Run it as a Viewer through Grafana MCP or POST /api/ds/query. Compare the receipt clocks with the span start and end. A verifier receipt gives the numbered step and normalized command. Process waits measure request to result and leave process runtime unknown. If the receipt is missing, check Thread traces and the relevant source in Plow health. See Timing gaps for the breakdown at its displayed source cutoff.",
       "type": "traces",
       "gridPos": {
         "x": 0,
@@ -432,6 +439,90 @@
           "format": "table",
           "rawQuery": true,
           "rawSql": "SELECT to_char(to_timestamp(timestamp_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS \"Usage time (UTC)\",\n       event_id AS \"Usage receipt\",\n       CASE WHEN estimated_usd_nano IS NOT NULL THEN '$' || round(estimated_usd_nano / 1000000000.0, 9)::text\n            ELSE 'Unknown' END AS \"Estimated cost\",\n       CASE WHEN status = 'ambiguous' THEN 'Ambiguous' WHEN estimated_usd_nano IS NULL THEN 'Unpriced'\n            ELSE 'Estimated' END AS \"Status\",\n       session_id AS \"Session ID\", reference::text AS \"Usage locator\",\n       source_action::text AS \"Action receipt\", status AS \"Price reason\", usage_gap AS \"Usage gap\"\nFROM plow_read.thread_run_spend_receipts\nWHERE thread_key = ${thread:sqlstring} AND thread_key || '|' || run_key = ${run:sqlstring}\nORDER BY timestamp_ms NULLS LAST, session_id, event_id"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Timing gaps",
+      "description": "Counts cover the selected thread in the published 48-hour window. Zoom and exact-run selection affect the waterfall only. Clock availability is evaluated at the source cutoff. An older publication can have a total without a reason breakdown. See Plow health for source coverage and unlinked Codex calls.",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reason"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Records"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source cutoff (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selection AS (\n    SELECT p.cutoff_ms, t.unknown, to_jsonb(t)->'timing_gaps' AS gaps\n    FROM (SELECT 1) anchor\n    LEFT JOIN plow_read.thread_trace_publication p ON true\n    LEFT JOIN plow_read.thread_trace_threads t ON p.cutoff_ms IS NOT NULL AND t.thread_key = ${thread:sqlstring}\n), reasons AS (\n    SELECT item.reason, item.count\n    FROM selection\n    CROSS JOIN LATERAL jsonb_to_recordset(nullif(gaps, 'null'::jsonb)) AS item(reason text, count bigint)\n), display AS (\n    SELECT 0 AS sort, CASE\n        WHEN ${thread:sqlstring} = '' THEN 'Select a thread to see timing gaps'\n        WHEN cutoff_ms IS NULL THEN 'Thread trace publication pending'\n        WHEN unknown IS NULL THEN 'Thread unavailable in this publication'\n        WHEN gaps IS NULL OR gaps = 'null'::jsonb THEN 'Reason breakdown unavailable for this publication'\n        WHEN unknown = 0 THEN 'No records with unknown timing'\n        ELSE 'Total across published thread'\n    END AS label, unknown AS records FROM selection\n    UNION ALL\n    SELECT 1, CASE reason\n        WHEN 'codex_conflicting_receipts' THEN 'Codex calls · conflicting receipts'\n        WHEN 'codex_conflicting_clocks' THEN 'Codex calls · conflicting endpoint clocks'\n        WHEN 'codex_missing_clocks' THEN 'Codex calls · request and result clocks unavailable'\n        WHEN 'codex_missing_request' THEN 'Codex calls · request clock unavailable'\n        WHEN 'codex_missing_result' THEN 'Codex calls · result clock unavailable'\n        WHEN 'codex_reversed_clocks' THEN 'Codex calls · result clock before request'\n        ELSE\n            CASE regexp_replace(reason, '_(missing_clock|reversed_clocks)$', '')\n                WHEN 'run' THEN 'T3 runs'\n                WHEN 'operation' THEN 'T3 operations'\n                WHEN 'github_actions_attempt' THEN 'GitHub Actions attempts'\n                WHEN 'github_actions_job' THEN 'GitHub Actions jobs'\n                WHEN 'github_actions_step' THEN 'GitHub Actions steps'\n            END ||\n            CASE WHEN reason LIKE '%reversed_clocks'\n                THEN ' · end clock before start'\n                ELSE ' · start or end clock unavailable'\n            END\n    END, count FROM reasons\n)\nSELECT label AS \"Reason\", records AS \"Records\",\n       to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS \"Source cutoff (UTC)\"\nFROM display CROSS JOIN selection\nORDER BY sort, label"
         }
       ]
     }

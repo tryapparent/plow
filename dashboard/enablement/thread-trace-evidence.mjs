@@ -93,6 +93,7 @@ const codex = [legacyLocalCall, ...localCall, shortLocalCall,
   codexCall('call-no-start-clock', 60_000, 60_500)[1],
   codexCall('call-no-result-clock', 62_000, 62_500, { toolName: 'exec', commandMatch: digest })[0],
   { ...codexCall('call-no-result-clock', 62_000, 62_500)[1], timestampMs: null, indexedMs: start + 62_500 },
+  ...codexCall('call-before-window', -49 * 3_600_000, -49 * 3_600_000 + 500),
   ...codexCall('call-unlinked', 12_000, 30_000, {}, 'different-session'),
 ];
 const criticalThread = (id, status, requested, started, completed, owner = id) => ({
