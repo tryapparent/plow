@@ -77,7 +77,8 @@ Open a tile to see the individual spans for that operation. The
 the contributing-spans table, including a keyboard path to the waterfall.
 The table shows full duration alongside credited time, plus any exactly
 matched estimated API cost. Opening the operation links to the matching
-span in its thread waterfall. The waterfall panel also has a link to browse
+span in its thread waterfall. The link bounds span at least a full second so
+Tempo can retrieve subsecond spans. The selected span still uses its exact ID. The waterfall panel also has a link to browse
 spans scoped to its selected thread or exact run.
 
 The queries in the treemaps and drill-down use the prepared path and receipt

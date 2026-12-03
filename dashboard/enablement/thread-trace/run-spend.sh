@@ -122,4 +122,25 @@ api --max-time 5 --json @"$job/operation-spans-scale-query.json" "$origin/api/ds
 jq -e '.results.A | select(.status == 200) | .frames[0] |
   ([.schema.fields[].name] | index("Estimated API cost")) as $cost |
   any(.data.values[$cost][]; . == 0.00031)' "$job/operation-spans-scale.json" > /dev/null
+jq '.queries[0].rawSql |= gsub("Rust test"; "exec")' "$job/operation-spans-scale-query.json" > "$job/short-span-query.json"
+api --json @"$job/short-span-query.json" "$origin/api/ds/query" > "$job/short-span-response.json"
+jq -e --argjson start "$((start+3000))" '
+  .results.A.frames[0] |
+  ([.schema.fields[].name]) as $names |
+  first(.data.values | transpose[] |
+    . as $row | [$names, $row] | transpose | map({key:.[0],value:.[1]}) | from_entries |
+    select(._thread == "scale:thread-1" and .["Full duration"] == 1 and .["Estimated API cost"] == 0.00031 and ._from == $start and ._to == ($start+1000)))
+' "$job/short-span-response.json" > "$job/short-span-selection.json"
+jq -c '{from:(._from|tostring),to:(._to|tostring),queries:[{
+  refId:"A",view:"threadTrace",threadId:._thread,
+  datasource:{type:"plow-thread-trace-datasource",uid:"plow-thread-trace"}
+}]}' "$job/short-span-selection.json" > "$job/short-span-lookup.json"
+trace=$(api --json @"$job/short-span-lookup.json" "$origin/api/ds/query" | jq -er '.results.A.frames[0].data.values[0][0]')
+jq --arg trace "$trace" '.queries = [{refId:"A",queryType:"traceId",query:$trace,
+  datasource:{type:"tempo",uid:"plow-tempo"}}]' "$job/short-span-lookup.json" > "$job/short-span-tempo-query.json"
+api --json @"$job/short-span-tempo-query.json" "$origin/api/ds/query" |
+  jq -e --slurpfile selection "$job/short-span-selection.json" '
+    .results.A.frames[0] | ([.schema.fields[].name] | index("spanID")) as $i |
+    [.data.values[$i][] | select(. == $selection[0]._span)] | length == 1
+  ' > /dev/null
 printf 'Verified exact-run estimates, scoped deduplication, ambiguous and unpriced receipts, and both publication cutoffs as a Viewer.\n'
