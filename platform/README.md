@@ -123,13 +123,16 @@ installed release. Query `plow_read.spend_latest`,
 cutoffs and coverage. The retained Codex worker resumes from its persisted
 checkpoints and revisits sessions that predate the usage capture format.
 
-Hosted Platform and Grafana integration build the ETL worker and Grafana in
-sequence and load both images into their own runner. BuildKit checks the actual
-Dockerfile inputs before reusing layers from the GitHub Actions cache. The
-Platform job seeds the caches on main. The worker cache has a scope per set of
-compiler inputs and runner architecture so overlapping main runs can retain
-different compiled revisions. The previous shared worker scope can still
-provide compatible layers. Pull requests and the Grafana
-integration lane read compatible layers. Missing layers build from source, and
-an export failure does not invalidate a passing build. The local verification
-commands build their images as before.
+Hosted Platform CI compiles the three ETL worker policies once per workflow.
+The preparation job exports the policy files from the same Dockerfile that
+builds the worker. Platform and Grafana integration download the artifact for
+their exact checkout in the same workflow run and build separate worker and
+Grafana images on their own runners. The two suites run in parallel after
+preparation, and telemetry runs independently.
+
+The preparation job seeds the compiler layer cache on main. BuildKit checks
+input compatibility, and the cache scope includes the compiler inputs and
+runner architecture. The previous shared worker scope can still provide
+compatible layers. The artifact expires after one day. A later rerun with no
+available artifact builds from source through the ordinary Dockerfile path.
+Local and production builds use that same source path.
