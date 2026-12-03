@@ -1099,7 +1099,7 @@
         "editor": {
           "format": "html"
         },
-        "styles": "\n.plow-status { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; }\n.plow-status article { padding:8px; color:#1A130D; border-radius:4px; }\n.plow-status span { display:block; font-size:13px; margin-top:2px; }\n.plow-status article { padding:6px 8px; }.plow-status span { font-size:12px; }\n.plow-status a,.plow-status a:hover {color:inherit;text-decoration:underline;text-underline-offset:2px}.plow-status a:focus-visible {outline:2px solid currentColor;outline-offset:2px}\n.plow-status strong span {display:inline;margin:0;font:inherit}.plow-status article {background:#A3B395}",
+        "styles": "\n.plow-status { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); gap:8px; }\n.plow-status article { padding:8px; color:#1A130D; border-radius:4px; }\n.plow-status span { display:block; font-size:13px; margin-top:2px; }\n.plow-status article { padding:6px 8px; }.plow-status span { font-size:12px; }\n.plow-status a,.plow-status a:hover {color:inherit;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}.plow-status a:focus-visible {outline:2px solid currentColor;outline-offset:2px}\n.plow-status strong span {display:inline;margin:0;font:inherit}.plow-status article {background:#A3B395}",
         "renderMode": "data",
         "content": "<div class=\"plow-status\"></div>"
       },
@@ -1124,7 +1124,13 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "One row per thread in the latest two-hour publication. Gaps separate observed activity. A ‘Last seen running’ band ends at the latest published observation. Open a band for the thread waterfall, or use its Threads card for the latest exact run. If a trace is unavailable, check the Thread traces window in Plow health.",
+      "description": "One row per thread in the latest two-hour publication. Use the panel link to read full thread titles and open the latest exact run from its Threads card. Open a band for the thread waterfall. Gaps separate observed activity. A Grouped wait combines related waits. A Last seen running band ends at the latest published observation. If a trace is unavailable, check the Thread traces window in Plow health.",
+      "links": [
+        {
+          "title": "Read full thread titles",
+          "url": "d/plow-time-tokens/plow?viewPanel=panel-17&from=${__from}&to=${__to}"
+        }
+      ],
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1264,6 +1270,11 @@
                   "index": 22,
                   "color": "#69C4B4",
                   "text": "Last seen running"
+                },
+                "wait_group": {
+                  "index": 23,
+                  "color": "#A3B395",
+                  "text": "Grouped wait"
                 }
               },
               "type": "value"
