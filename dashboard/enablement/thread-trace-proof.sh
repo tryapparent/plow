@@ -83,6 +83,17 @@ api --json @"$job/reads-thread-picker-query.json" "$origin/api/ds/query" > "$job
 jq -e '.results.A.frames[0].data.values == [["fixture:file-reads"], ["fixture:file-reads"]]' \
   "$job/reads-thread-picker.json" > /dev/null
 
+api "$origin/api/dashboards/uid/plow-ci-file-revisits" > "$job/revisit-dashboard.json"
+jq -e --arg from "$start" --arg to "$cutoff" '
+  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id == 2) | .targets[0]]}
+' "$job/revisit-dashboard.json" > "$job/revisit-query.json"
+api --json @"$job/revisit-query.json" "$origin/api/ds/query" > "$job/revisit-result.json"
+jq -e --argjson start "$start" '
+  .results.A.frames[0].data.values ==
+  [["build/Dockerfile"], [2], [2], [3], ["fixture:file-revisit-independent"],
+   ["fixture:file-revisit-independent|run:file-revisit-independent"], [$start - 274000], [$start + 327000]]
+' "$job/revisit-result.json" > /dev/null
+
 db() {
   compose exec -T postgres sh -ec '
     export PGPASSWORD=$(cat /run/secrets/plow_pg_reader)
