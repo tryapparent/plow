@@ -43,7 +43,7 @@ export async function fixturePolicy(scratch: string) {
 }
 
 const patchProjectionRevision = 1;
-const projectionRevision = 4;
+const projectionRevision = 5;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
