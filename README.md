@@ -26,7 +26,7 @@
 - **Time and Tokens.** See where measured time went, browse activity by thread, and inspect its waterfall.
 - **Plow health.** Check collector reports and the freshness and coverage of published snapshots.
 
-If you already have a Plow Grafana Viewer connection, [get a first decision for a repository](dashboard/access/repository-readout/README.md#get-a-first-decision) from its GitHub `owner/repo`.
+If you already have a Plow Grafana Viewer connection, [get a first decision from observed agent sessions](dashboard/access/repository-readout/README.md#get-a-first-decision). Use GitHub `owner/repo` to look up linked delivery evidence.
 
 [Dashboard guide](dashboard/README.md) · [Set up extraction for your own runs](extract/agent-setup.md)
 
