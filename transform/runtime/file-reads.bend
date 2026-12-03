@@ -96,7 +96,7 @@ type CIRepository is Data:
 
 def attempt_repository(parts: List<&2,String>) -> String:
   match parts:
-    case ["https:","","github.com",owner,repo,"actions","runs",run,"attempts",attempt]:
+    case ["https:","","github.com",+owner,+repo,"actions","runs",run,"attempts",attempt]:
       Bool.pick(String,Bool.and(Bool.and(W.named(owner),W.named(repo)),Bool.and(numeric(run),numeric(attempt))),
         String.concat([owner,"/",repo]),"")
     case _: ""
@@ -113,13 +113,13 @@ def ci_repository(spans: List<&2,Link.Span>, +state: CIRepository) -> String:
       ci_repository(rest,note_attempt(attempt_repository(String.split(url,'/')),status,state))
     case _ <> rest _: ci_repository(rest,state)
 
-def attach(thread: String, +spans: List<&2,Link.Span>, tail: List<&2,ThreadReads>) -> List<&2,ThreadReads>:
-  attach_reads(thread,rank(spans),ci_repository(spans,CIRepository{Pair.Absent{},False{}}),tail)
-
 def attach_reads(thread: String, reads: List<&2,ReadTotal>, repository: String, tail: List<&2,ThreadReads>) -> List<&2,ThreadReads>:
   match reads:
     case []: tail
     case _: ThreadReads{thread,repository,reads} <> tail
+
+def attach(thread: String, +spans: List<&2,Link.Span>, tail: List<&2,ThreadReads>) -> List<&2,ThreadReads>:
+  attach_reads(thread,rank(spans),ci_repository(spans,CIRepository{Pair.Absent{},False{}}),tail)
 
 def threads(items: List<&2,Trace.PublishedThread>) -> List<&2,ThreadReads>:
   match items:
