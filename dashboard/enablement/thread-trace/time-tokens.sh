@@ -5,18 +5,18 @@ jq -nc --argjson start "$start" '
     timed($at; {kind:"github_actions_attempt",eventId:("tt-ci-"+$id+"-"+$attempt),
       repository:"fixture/plow",workflowId:"11",headSha:("a"*40),runId:$id,attempt:$attempt,
       status:"completed",conclusion:$outcome,jobsComplete:true,lastJobCompletedMs:($start+$at)});
-  def usage($id; $total):
-    {kind:"token_count",eventId:$id,sessionId:"time-tokens-usage",model:"gpt-6.2-sol",provider:"openai",
+  def usage($id; $session; $total):
+    {kind:"token_count",eventId:$id,sessionId:$session,model:"gpt-6.2-sol",provider:"openai",
      lastIncludesReasoning:true,cumulative:{total_tokens:$total},
      last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
            output_tokens:25,reasoning_output_tokens:18,total_tokens:150}};
   {streams:[{stream:{plow_source:"codex_history", fixture:"time-tokens"}, values:[
-    timed(4000; usage("tt-first";150)),
-    timed(4500; {kind:"function_call",eventId:"tt-edit",sessionId:"time-tokens-usage",toolName:"functions.apply_patch"}),
-    timed(5000; usage("tt-second";300)),
-    timed(5250; {kind:"function_call",eventId:"tt-inspect",sessionId:"time-tokens-usage",toolName:"exec_command",toolInput:"git status"}),
-    timed(5500; usage("tt-third";450)),
-    timed(5750; usage("tt-unknown";600)+{model:"unsupported",provider:null})
+    timed(4000; usage("tt-first";"time-tokens-unattributed";150)),
+    timed(4500; {kind:"function_call",eventId:"tt-edit",sessionId:"time-tokens-implement",toolName:"functions.apply_patch"}),
+    timed(5000; usage("tt-second";"time-tokens-implement";150)),
+    timed(5250; {kind:"function_call",eventId:"tt-inspect",sessionId:"time-tokens-investigate",toolName:"exec_command",toolInput:"git status"}),
+    timed(5500; usage("tt-third";"time-tokens-investigate";150)),
+    timed(5750; usage("tt-unknown";"time-tokens-unattributed";300)+{model:"unsupported",provider:null})
   ]},{stream:{plow_source:"github_history",fixture:"time-tokens"},values:[
     timed(6000; {kind:"github_pr",eventId:"tt-merge",repository:"fixture/plow",prNumber:"15",status:"merged",
       openedMs:($start-114000),mergedMs:($start+6000)}),
