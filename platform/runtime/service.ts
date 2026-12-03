@@ -1,5 +1,5 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readPullRequestThreadEvidence, readPullRequestUsage, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestLinks, readPullRequestMerges, readPullRequestThreadEvidence, readPullRequestUsage, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
 import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
@@ -96,19 +96,24 @@ const cycleTime = restate.service({
           const from = start + days * dayMs;
           return range(ns(from), ns(Math.min(from + 7 * dayMs, cutoff)));
         });
-        const [merges, threads] = await Promise.all([
+        const [merges, links] = await Promise.all([
           Promise.all(windows.map(window => readPullRequestMerges(window, endpoint))),
-          Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint)
+          Promise.all(windows.map(window => readPullRequestLinks(window, endpoint)
             .catch(() => ({ evidence: [], partial: true })))),
         ]);
-        const time = await transformPullRequestCycleTime(start, cutoff, merges, threads) as {
+        const threadKeys = [...new Set(links.flatMap(slice => slice.evidence.flatMap(({ record }) =>
+          typeof record.threadId === "string" ? [record.threadId] : [])))];
+        const threads = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys)
+          .catch(() => ({ evidence: [], partial: true }))));
+        const lifecycle = [...links, ...threads];
+        const time = await transformPullRequestCycleTime(start, cutoff, merges, lifecycle) as {
           deliveryCycle?: { usageSessions?: string[] } | null;
         };
         const sessions = time.deliveryCycle?.usageSessions ?? [];
         if (!sessions.length) return time;
         const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
           .catch(() => ({ evidence: [], partial: true }))));
-        return transformPullRequestCycleTime(start, cutoff, merges, threads, usage);
+        return transformPullRequestCycleTime(start, cutoff, merges, lifecycle, usage);
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       const verifierStart = Math.floor(cutoff / dayMs) * dayMs - 6 * dayMs;
