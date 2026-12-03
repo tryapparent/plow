@@ -133,6 +133,13 @@
       "entryPoint": "Publish a thread waterfall with a literal parallel Codex launch and its process waits.",
       "expectedResult": "Each process handle links to the command at its result position. A request and result with incompatible shapes leave the target unresolved.",
       "verification": "transform/enablement/verification.json"
+    },
+    {
+      "id": "session-plow-or-plant",
+      "name": "Evidence policy for Plow or Plant",
+      "entryPoint": "Read a selected session cohort and time window through the Viewer MCP session decision.",
+      "expectedResult": "Use clipped credited history and coverage to recommend a bounded work block. Require usable selected sessions, distinguish linked PR waits from generic process waits, and give both options or reasons to abstain.",
+      "verification": "dashboard/enablement/verification.json#session-plow-or-plant"
     }
   ]
 }

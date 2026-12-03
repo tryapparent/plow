@@ -233,6 +233,10 @@ Use the [Access gateway](access/README.md) for the protected deployment.
 
 ## Grafana MCP
 
+Use [Plow or Plant for observed sessions](access/session-decision/README.md)
+for a next-working-day decision from selected coding-agent sessions and an
+evidence window.
+
 Use the [repository decision readout](access/repository-readout/README.md)
 to compare repository health, recurring CI recoveries and recent runtime
 leads in one Viewer call.

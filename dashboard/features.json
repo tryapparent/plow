@@ -2,6 +2,13 @@
   "stream": "Dashboard",
   "features": [
     {
+      "id": "session-plow-or-plant",
+      "name": "Plow or Plant from observed agent sessions",
+      "entryPoint": "Use the Plow Viewer MCP to GET /api/plow/session-decision with scoped thread keys and an evidence window.",
+      "expectedResult": "See a next-working-day choice, next action, cases for both options and source links. An optional repository narrows linked sessions. Unobserved, incomplete or conflicting history produces an actionable abstention.",
+      "verification": "dashboard/enablement/verification.json#session-plow-or-plant"
+    },
+    {
       "id": "repository-decision-readout",
       "name": "Repository decision readout through Grafana MCP",
       "entryPoint": "Call grafana_api_request with GET /api/plow/repository-readout?repository=owner%2Frepo through the Plow Viewer MCP.",

@@ -19,6 +19,13 @@
   ],
   "recipes": [
     {
+      "id": "session-plow-or-plant",
+      "name": "Plow or Plant from observed agent sessions",
+      "command": "bash dashboard/enablement/verify.sh --session-decision",
+      "fixture": "dashboard/access/session-decision/README.md",
+      "evidence": "Read five synthetic cohorts through fresh Viewer MCP sessions. Confirm repeated exact PR waits support Plow, two quiet sessions with linked merges support Plant, and unknown sessions for the same repository, a clipped window and a conflicting repository link produce abstentions. After rollout repeat with real covered, unobserved and partial cohorts and have a fresh reader trace the decisive source."
+    },
+    {
       "id": "repository-decision-readout",
       "name": "Repository decision readout through Grafana MCP",
       "command": "bash dashboard/enablement/verify.sh --repository-readout",
