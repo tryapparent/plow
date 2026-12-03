@@ -157,3 +157,56 @@ const disputed = { ...later.observations[1], timing_gaps: [{ reason: "codex_conf
 assert.equal(JSON.parse(sessionScore(earlier, trace(2_000_000, [disputed, later.observations[2]]))).status,
   "insufficient_session_history");
 console.log("Native session scorecard verified separate sessions, exact actions, a miss, and missing history");
+
+const envelopeBinary = process.argv[4];
+const envelopeTrial = {
+  id: "synthetic-git-envelope",
+  metric: "standalone-git-status-tool-envelope-ms",
+  estimator: "median",
+  registrationMs: clock + 10,
+  baselineCutoffMs: clock + 9,
+  outcomeFromMs: clock + 11,
+  outcomeToMs: clock + 1000,
+  maximumMedianMs: 250,
+  minSessions: 2,
+};
+
+function gitAction(session, start, duration) {
+  return {
+    session_key: session,
+    run_span_id: `run-${session}`,
+    action_span_id: `codex:${session}:${start}`,
+    evidence_id: `call-${session}-${start}`,
+    start_ms: clock + start,
+    end_ms: clock + start + duration,
+  };
+}
+
+function gitSnapshot(cutoff, actions, partial = false) {
+  return { publication: { cutoff_ms: clock + cutoff, window_start_ms: clock, partial }, actions };
+}
+
+const gitBaseline = gitSnapshot(9, [gitAction("a", 1, 2), gitAction("b", 2, 4)]);
+
+function gitReplay(outcome, baseline = gitBaseline) {
+  return JSON.parse(execFileSync(envelopeBinary, {
+    input: JSON.stringify({ trial: envelopeTrial, baseline, outcome }),
+    encoding: "utf8",
+  }));
+}
+
+const gitLater = [gitAction("a", 15, 400), gitAction("c", 30, 300),
+  gitAction("c", 20, 200), gitAction("d", 21, 300), gitAction("e", 900, 200)];
+const gitMet = gitReplay(gitSnapshot(1000, gitLater));
+assert.equal(gitMet.status, "met");
+assert.equal(gitMet.outcome.medianTwiceMs, 500);
+assert.deepEqual(gitMet.outcome.sessions.map(row => row.evidenceId), ["call-c-20", "call-d-21"]);
+assert.deepEqual(gitReplay(gitSnapshot(1000, [...gitLater].reverse())), gitMet);
+assert.equal(gitReplay(gitSnapshot(1000, [gitAction("c", 20, 250), gitAction("d", 21, 251)])).status, "missed");
+assert.equal(gitReplay(gitSnapshot(999, gitLater)).status, "pending");
+assert.equal(gitReplay(gitSnapshot(1000, gitLater, true)).status, "insufficient_session_history");
+assert.equal(gitReplay(gitSnapshot(1000, gitLater), gitSnapshot(10, gitBaseline.actions)).status,
+  "insufficient_session_history");
+assert.equal(gitReplay(gitSnapshot(1000, Array.from({ length: 81 }, (_, i) =>
+  gitAction(`later-${i}`, 20 + i, 50)))).status, "insufficient_session_history");
+console.log("Native Git envelope scorecard verified earliest observations, exact threshold, miss, and coverage");

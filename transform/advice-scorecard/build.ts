@@ -7,4 +7,5 @@ if (!directory || process.argv.length !== 3) {
 await buildPolicies(directory, [
   [new URL("./main.bend", import.meta.url), "advice-scorecard"],
   [new URL("./session-report.bend", import.meta.url), "session-advice-scorecard"],
+  [new URL("./git-envelope.bend", import.meta.url), "git-envelope-scorecard"],
 ], undefined, true);

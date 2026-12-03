@@ -37,6 +37,25 @@ does not need a commit. Observational arms can differ in workload and harness
 configuration. The outcome counts agent calls in a fixed observation window
 and does not establish wall-clock delivery gains or token savings.
 
+## Standalone Git status envelope
+
+Export [the Git status capture](queries/git-status.sql) through the Viewer.
+It retains exact `git status --short --branch` actions with request and result
+clocks inside completed coding-agent runs. Only session, run and action locators
+and interval clocks leave the datasource. Each replay keeps the earliest eligible
+action per session. The later cohort excludes baseline sessions and each entire
+tool envelope must fit inside the forecast window.
+
+Run `git-envelope-scorecard` using the request format below. Set the trial
+`metric` to `standalone-git-status-tool-envelope-ms` and `estimator` to
+`median`. The remaining fields are `id`, `registrationMs`,
+`baselineCutoffMs`, `outcomeFromMs`, `outcomeToMs`, `maximumMedianMs`
+and `minSessions`. Freeze the complete baseline with the trial before the
+outcome window begins. Both cohorts require covered, uncapped exports and the
+minimum number of distinct sessions. `medianTwiceMs` preserves fractional
+millisecond medians. The score concerns the observed request-to-result
+envelope, which includes tool and harness time.
+
 ## CI verifier component replay
 
 Replay one prediction about the elapsed Platform verifier step on Plow's
