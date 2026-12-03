@@ -19,30 +19,38 @@ reported request and marks a gap. Conflicts and decreases yield no estimate.
 A fork needs a preceding cumulative observation before an estimate can be
 assigned to the child. No cumulative total is summed as request usage.
 
-Codex tool requests between usage receipts supply activity evidence. The
-classifier groups reviewed file edits, inspection, verification and delivery
-actions. An explicit wait for a tool result or an empty process-output poll
-provides evidence for Wait. A write to process input with redacted content
-provides no evidence of the underlying task. Unrecognized or mixed actions,
-missing actions and cumulative gaps leave activity unassigned. A classified
-row carries a matching action locator.
-When retained records agree on the action identity and source clock, a
-clock-only copy or an omitted preview can coexist with the richer observed
-record. When the tool and preview agree, the copy carrying the observed turn
-supplies the exact locator. Conflicting observed tool names, previews or
-explicit turns are unresolved.
-The redacted preview for a directly wrapped patch request supplies file
-editing evidence and retains the wrapper request's source locator.
-When usage supplies a turn and the latest pending actions name another
-turn, the estimate stays priced and records a turn mismatch. A matching
-turn uses that turn's latest action group. If several turns are present
-and usage supplies no turn, its activity is ambiguous. Session cumulative
-counters still reconcile independently of turn boundaries.
-The activity and daily views are summarized from the same priced requests.
-The scheduled rolling window is 24 hours. Hourly buckets align to UTC and
-cumulative points cover the clipped publication window. The last point is at
-the exact published cutoff, with Implement cost and total estimated cost
-available as distinct amounts.
+Codex tool requests between reconciled usage receipts supply purpose
+evidence. The scheduled input includes bounded command heads and known
+tool operations, including literal calls inside a functions.exec wrapper.
+Arguments and tool results do not vote. Repeated usage receipts do not
+close another request or add a vote. An explicit tool-result wait, an
+empty process-output poll, or an observed blocking CI watch supplies
+Wait evidence. Registering a PR watch or writing redacted process input
+leaves purpose unknown. Each paid poll remains a distinct request.
+The classifier uses the strict majority of recognized operations within
+a request, with Mixed for recognized evidence lacking a majority.
+
+The `codex-scoped-five-minute-v1` attribution revision groups reconciled
+requests by scoped Codex session and the UTC five-minute bucket containing
+their usage receipt clock. Each request contributes one vote, including an
+unpriced request with sufficient evidence. Cumulative gaps and requests
+without classifiable evidence contribute to the denominator only. A window
+with fewer than one third classifiable requests is Unattributed. Otherwise
+a label needs more than half of the classifiable votes and a window without
+a winner is Mixed. If Wait and one identifiable non-Wait intent each hold exactly half of the classifiable votes, the window uses the non-Wait intent. All priced requests in the bucket contribute to its
+winning label. The rolling 24-hour publication clips its first and last
+buckets to the included receipts. The last cumulative point uses the
+exact publication cutoff. Hourly and daily points use each receipt's
+original UTC clock.
+
+Exact receipt evidence uses the original request interval and explicit
+turn checks. A window label cannot supply an invocation ID, action locator
+or CI match. Compatible action revisions preserve the observed turn and
+richest safe evidence. Contradictory action clocks, tool names, previews,
+call IDs or explicit turns count toward unresolved coverage and withhold
+action evidence from the affected request. The receipt and anomaly views
+retain request-level evidence, while activity tiles and the Implement
+share use the new window policy.
 
 Daily reported tokens sum the last-request totals of reconciled usage
 receipts, including requests that could not be priced. Provider share uses

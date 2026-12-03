@@ -58,7 +58,7 @@ def action_evidence(invocation: Maybe<&2,String>, locator: Maybe<&2,E.Reference>
 
 def sample(value: S.Sample) -> V.Json:
   match value:
-    case S.Sample{session,at,event,ref,result,+activity,+action_ref,_,single}:
+    case S.Sample{session,at,event,ref,result,+activity,+action_ref,_,single,_}:
       J.obj(("sessionId",J.str(session)) <> ("timestampMs",O.number(at)) <> ("eventId",J.str(event)) <>
         ("reference",Evidence.reference(ref)) <> ("activity",category(activity)) <>
         ("activityStatus",activity_status(activity)) <> ("activityReference",activity_reference(activity,action_ref)) <>

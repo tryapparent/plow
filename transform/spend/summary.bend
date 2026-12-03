@@ -4,6 +4,8 @@ import ./reconcile.bend as R
 import ./pricing.bend as P
 import ./attribution.bend as A
 import ../overview/anomalies.bend as Anomaly
+import ../runtime/json.bend as W
+import ./votes.bend as V
 
 type Totals is Data:
   Totals{estimatedUsdNano: Nat, implementationUsdNano: Nat, priced: Nat, unpriced: Nat, unattributed: Nat,
@@ -29,11 +31,6 @@ def add(a: Totals, b: Totals) -> Totals:
     case Totals{cost,implementation,priced,unknown,unattributed,requests,tokens} Totals{c,i,p,u,v,r,t}:
       Totals{Nat.add(cost,c),Nat.add(implementation,i),Nat.add(priced,p),Nat.add(unknown,u),Nat.add(unattributed,v),
         Nat.add(requests,r),Nat.add(tokens,t)}
-
-def activity_name(activity: A.Activity) -> String:
-  match activity:
-    case A.Observed{label,_}: label
-    case _: "Unattributed"
 
 def amount(estimate: P.Estimate, +name: String, tokens: Nat) -> Totals:
   match estimate:
@@ -67,18 +64,40 @@ def add_sample(buckets: Buckets, +at: Nat, +name: String, provider: Maybe<&2,Str
         add_provider(provider,providers,delta),add_bucket(Map.get(Totals,zero(),days,day),day,delta),
         add_bucket(Map.get(Totals,zero(),hours,hour),hour,delta)}
 
-def accumulate(buckets: Buckets, at: Nat, activity: A.Activity, outcome: R.Decision, usage: S.Usage) -> Buckets:
+def accumulate(buckets: Buckets, at: Nat, +label: String, outcome: R.Decision, usage: S.Usage) -> Buckets:
   match outcome usage:
     case R.Count{estimated,_} S.Usage{provider,tokens}:
-      +name = activity_name(activity)
+      +name = W.prefer(label,"Unattributed")
       add_sample(buckets,at,name,Some{provider},amount(estimated,name,tokens))
     case R.Repeated{} _: buckets
     case R.Uncertain{_} _: add_sample(buckets,at,"Unattributed",None{},Totals{0n,0n,0n,1n,0n,0n,0n})
 
-def group(samples: List<&2,S.Sample>, buckets: Buckets) -> Buckets:
+def update_vote(key: String, label: String, found: Map<&2,V.Votes> & V.Votes) -> Map<&2,V.Votes>:
+  match found:
+    case (windows,votes): Map.set(&2,V.Votes,windows,key,V.add(label,votes))
+
+def window_votes(samples: List<&2,S.Sample>, windows: Map<&2,V.Votes>) -> Map<&2,V.Votes>:
+  match samples:
+    case []: windows
+    case S.Sample{session,at,_,_,R.Count{_,_},_,_,_,_,purpose} <> rest:
+      +key = V.key(session,at)
+      window_votes(rest,update_vote(key,purpose,Map.get(V.Votes,V.empty(),windows,key)))
+    case _ <> rest: window_votes(rest,windows)
+
+def window_label(found: Map<&2,V.Votes> & V.Votes) -> Map<&2,V.Votes> & String:
+  match found:
+    case (windows,votes): (windows,V.winner(votes,True{}))
+
+def group(samples: List<&2,S.Sample>, windows: Map<&2,V.Votes>, buckets: Buckets) -> Buckets:
   match samples:
     case []: buckets
-    case S.Sample{_,at,_,_,result,activity,_,usage,_} <> rest: group(rest,accumulate(buckets,at,activity,result,usage))
+    case S.Sample{session,+at,_,_,result,_,_,usage,_,_} <> rest:
+      group_window(window_label(Map.get(V.Votes,V.empty(),windows,V.key(session,at))),at,result,usage,rest,buckets)
+
+def group_window(found: Map<&2,V.Votes> & String, at: Nat, result: R.Decision, usage: S.Usage,
+    rest: List<&2,S.Sample>, buckets: Buckets) -> Buckets:
+  match found:
+    case (windows,label): group(rest,windows,accumulate(buckets,at,label,result,usage))
 
 def category_before(first: Category, second: Category) -> Bool:
   match first second:
@@ -106,13 +125,13 @@ def summarize(buckets: Buckets, +from: Nat, +cutoff: Nat) -> Summary:
       Summary{total,ordered(categories),ordered(providers),
         series(days,from,cutoff,86400000n),series(hours,from,cutoff,3600000n)}
 
-def summary(samples: List<&2,S.Sample>, from: Nat, cutoff: Nat) -> Summary:
-  summarize(group(samples,Buckets{zero(),Map.new(&2,Category),Map.new(&2,Category),
+def summary(+samples: List<&2,S.Sample>, from: Nat, cutoff: Nat) -> Summary:
+  summarize(group(samples,window_votes(samples,Map.new(&2,V.Votes)),Buckets{zero(),Map.new(&2,Category),Map.new(&2,Category),
     Map.new(&2,Totals),Map.new(&2,Totals)}),from,cutoff)
 
 def observations(samples: List<&2,S.Sample>) -> List<&2,Anomaly.Observation>:
   match samples:
     case []: []
-    case S.Sample{_,at,_,ref,R.Count{P.Estimated{amount},False{}},A.Observed{category,activity},Some{_},_,_} <> rest:
+    case S.Sample{_,at,_,ref,R.Count{P.Estimated{amount},False{}},A.Observed{category,activity},Some{_},_,_,_} <> rest:
       Anomaly.Observation{"estimated_usd_nano",category,activity,at,amount,ref} <> observations(rest)
     case _ <> rest: observations(rest)

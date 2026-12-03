@@ -19,7 +19,7 @@ def track_request(found: Map<&2,RequestSlot> & RequestSlot, key: String, ambiguo
 def index_requests(rows: List<&2,S.Sample>, index: RequestIndex) -> RequestIndex:
   match rows index:
     case [] index: index
-    case S.Sample{session,_,event,_,_,_,_,_,_} <> rest RequestIndex{slots,ambiguous}:
+    case S.Sample{session,_,event,_,_,_,_,_,_,_} <> rest RequestIndex{slots,ambiguous}:
       +key = W.key(session,event)
       index_requests(rest,track_request(Map.get(RequestSlot,MissingRequest{},slots,key),key,ambiguous))
 

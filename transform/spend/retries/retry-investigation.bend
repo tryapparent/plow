@@ -7,6 +7,7 @@ import ../ci-retries.bend as CI
 import ../pricing.bend as P
 import ../reconcile.bend as R
 import ../report.bend as S
+import ../report/claims.bend as Claims
 import ./request-identity.bend as Request
 
 type Witness is Data:
@@ -39,7 +40,7 @@ def keep_lookup(lookup: Lookup, session: String, call: String, ref: E.Reference,
     case UnknownLookup{}: table
     case value: Map.set(&2,Lookup,table,source_key(session,call,ref),value)
 
-def lookup_index(claims: List<&2,S.Slot>, table: Map<&2,Lookup>) -> Map<&2,Lookup>:
+def lookup_index(claims: List<&2,Claims.Slot>, table: Map<&2,Lookup>) -> Map<&2,Lookup>:
   match claims:
     case []: table
     case S.Observed{S.Claim{session,at,_,"function_call",_,ref,+record}} <> rest:
@@ -231,11 +232,11 @@ def price(price: P.Estimate) -> Maybe<&2,Nat>:
 
 def receipt(sample: S.Sample, lookups: Map<&2,Lookup>, runs: Map<&2,PreparedRun>) -> Receipt:
   match sample:
-    case S.Sample{+session,_,event,_,R.Count{+estimate,False{}},_,Some{ref},_,Some{call}}:
+    case S.Sample{+session,_,event,_,R.Count{+estimate,False{}},_,Some{ref},_,Some{call},_}:
       Receipt{session,event,Some{P.priced(estimate)},action(Map.get(Lookup,UnknownLookup{},lookups,source_key(session,call,ref)),runs,price(estimate))}
-    case S.Sample{session,_,event,_,R.Count{estimate,gap},_,_,_,_}:
+    case S.Sample{session,_,event,_,R.Count{estimate,gap},_,_,_,_,_}:
       Receipt{session,event,Some{P.priced(estimate)},Unlinked{Bool.pick(String,gap,"no_reconciled_request","no_exact_action")}}
-    case S.Sample{session,_,event,_,_,_,_,_,_}: Receipt{session,event,None{},Unlinked{"no_reconciled_request"}}
+    case S.Sample{session,_,event,_,_,_,_,_,_,_}: Receipt{session,event,None{},Unlinked{"no_reconciled_request"}}
 
 def unique_receipt(row: S.Sample, found: Map<&2,Request.RequestSlot> & Request.RequestSlot, lookups: Map<&2,Lookup>,
     runs: Map<&2,PreparedRun>, result: List<&2,Receipt>) -> List<&2,Receipt>:
@@ -246,8 +247,8 @@ def unique_receipt(row: S.Sample, found: Map<&2,Request.RequestSlot> & Request.R
 def links(rows: List<&2,S.Sample>, +lookups: Map<&2,Lookup>, +runs: Map<&2,PreparedRun>, +slots: Map<&2,Request.RequestSlot>, result: List<&2,Receipt>) -> List<&2,Receipt>:
   match rows:
     case []: List.reverse(&2,Receipt,result)
-    case S.Sample{+session,at,+event,ref,decision,activity,action_ref,usage,single} <> rest:
-      links(rest,lookups,runs,slots,unique_receipt(S.Sample{session,at,event,ref,decision,activity,action_ref,usage,single},
+    case S.Sample{+session,at,+event,ref,decision,activity,action_ref,usage,single,purpose} <> rest:
+      links(rest,lookups,runs,slots,unique_receipt(S.Sample{session,at,event,ref,decision,activity,action_ref,usage,single,purpose},
         Map.get(Request.RequestSlot,Request.MissingRequest{},slots,W.key(session,event)),lookups,runs,result))
 
 def linked_report(report: S.Report, lookups: Map<&2,Lookup>, +runs: Map<&2,PreparedRun>, index: Request.RequestIndex) -> Analysis:
@@ -261,15 +262,15 @@ def evaluate(+report: S.Report, lookups: Map<&2,Lookup>, runs: Map<&2,PreparedRu
       linked_report(S.Report{from,cutoff,partial,source_partial,unknown,samples},lookups,runs,
         Request.build(samples))
 
-def evaluate_index(indexed: S.Index, runs: Map<&2,PreparedRun>, from: Nat, cutoff: Nat, partial: Bool) -> Analysis:
+def evaluate_index(indexed: Claims.Index, runs: Map<&2,PreparedRun>, from: Nat, cutoff: Nat, partial: Bool) -> Analysis:
   match indexed:
-    case S.Index{+slots,unknown}:
-      evaluate(S.report_index(S.Index{slots,unknown},from,cutoff,partial),
-        lookup_index(Map.values(&2,S.Slot,slots),Map.new(&2,Lookup)),runs)
+    case Claims.Index{+slots,unknown}:
+      evaluate(S.report_index(Claims.Index{slots,unknown},from,cutoff,partial),
+        lookup_index(Map.values(&2,Claims.Slot,slots),Map.new(&2,Lookup)),runs)
 
 def prepare_ci(ci: List<&2,W.Value>, from: Nat, cutoff: Nat) -> Map<&2,PreparedRun>:
   index_runs(Map.values(&2,List<&2,W.Value>,ci_index(ci,Map.new(&2,List<&2,W.Value>))),
     from,cutoff,Map.new(&2,PreparedRun))
 
 def analyze(+from: Nat, +cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>, ci: List<&2,W.Value>) -> Analysis:
-  evaluate_index(S.index(rows,S.Index{Map.new(&2,S.Slot),0n}),prepare_ci(ci,from,cutoff),from,cutoff,partial)
+  evaluate_index(Claims.index(rows,Claims.Index{Map.new(&2,Claims.Slot),0n}),prepare_ci(ci,from,cutoff),from,cutoff,partial)
