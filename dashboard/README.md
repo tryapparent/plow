@@ -23,6 +23,13 @@ do not change that publication.
 The saved cost target in panel 32 reports its own publication window,
 coverage, priced request count, unresolved receipts, and pricing and
 attribution revisions alongside the estimated cost trend and ranking.
+Panel 31 uses this saved frame for its activity tiles.
+The `codex-scoped-five-minute-v1` revision assigns each scoped Codex
+session’s fixed UTC five-minute window to one activity by request votes.
+An exact tie between Wait and one identifiable intent goes to that intent.
+Other windows with sufficient evidence and no majority are Mixed.
+Unattributed has fewer than one third classifiable requests. The treemap and trend use
+the latest 24-hour publication regardless of the dashboard time picker.
 Compare its cutoff with the time target's cutoff before relating cost to
 elapsed time.
 

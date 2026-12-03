@@ -51,12 +51,12 @@ function literal(node: Node | null): string | undefined {
   return valid ? decoded : undefined;
 }
 
-function shellCall(node: Node) {
+function toolCall(node: Node) {
   if (node.type !== "call_expression") return "";
   const callee = node.childForFieldName("function");
   if (callee?.type !== "member_expression" || callee.childForFieldName("object")?.text !== "tools") return "";
   const name = callee.childForFieldName("property")?.text;
-  return name === "exec_command" || name === "write_stdin" ? name : "";
+  return name && /^[a-zA-Z0-9_]{1,128}$/.test(name) ? name : "";
 }
 
 function argumentsOf(node: Node): Fields | undefined {
@@ -108,22 +108,27 @@ export async function loadNestedCalls() {
       if (wrappedPatch(tree.rootNode)) return { name: "apply_patch", values: {} };
       let found: { name: string; values: Fields } | undefined;
       const commands: string[] = [];
+      const operations: string[] = [];
       let count = 0;
+      let shellCount = 0;
       let scanned = 0;
       const pending = [tree.rootNode];
       while (pending.length > 0) {
         const node = pending.pop()!;
         if (++scanned > 4_096) return undefined;
-        const name = shellCall(node);
+        const name = toolCall(node);
         if (name) {
           if (++count > 8) return undefined;
           const values = argumentsOf(node);
-          if (count === 1 && values) found = { name, values };
+          if ((name === "exec_command" || name === "write_stdin") && ++shellCount === 1 && values) found = { name, values };
           if (name === "exec_command" && typeof values?.cmd === "string") commands.push(values.cmd);
+          if (name === "write_stdin" && values?.chars === "" &&
+              typeof values.session_id === "number" && values.session_id > 0) operations.push("empty_process_poll");
+          if (name !== "exec_command" && name !== "write_stdin") operations.push(name);
         }
         pending.push(...node.namedChildren.reverse());
       }
-      return count > 1 ? { name: "", values: {}, commands } : found;
+      return { ...(shellCount === 1 && found ? found : { name: "", values: {}, commands }), operations };
     } finally {
       tree.delete();
     }

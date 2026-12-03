@@ -4,7 +4,7 @@ import { count } from "../wire.ts";
 import { waitOutput } from "./results/input.ts";
 
 type Fields = Record<string, unknown>;
-type NestedCall = { name: string; values: Fields; commands?: string[] };
+type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[] };
 type NestedCalls = (input: unknown) => NestedCall | undefined;
 
 type ShellDetails = {
@@ -18,6 +18,7 @@ export type ToolDetails = {
   $: "ToolDetails";
   name: string;
   nested: string;
+  operations: string;
   shell: WireList<ShellDetails>;
   stdin: string;
   commandMatch: string;
@@ -37,7 +38,7 @@ export function decode(line: string) {
   }
 }
 
-export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", shell: wireList([]), stdin: "", commandMatch: "", waitRequest: "", waitResult: "", waitPhase: "" };
+export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", operations: "", shell: wireList([]), stdin: "", commandMatch: "", waitRequest: "", waitResult: "", waitPhase: "" };
 
 export type UsageContext = {
   provider: string;
@@ -90,6 +91,7 @@ export function toolDetails(payload: Fields, match: (command?: string) => string
   if (payload.type === "function_call_output" || payload.type === "custom_tool_call_output") {
     return { ...noToolDetails, ...waitOutput(payload.output) };
   }
+  if (payload.type === "web_search_call") return { ...noToolDetails, name: "web_search" };
   if (payload.type !== "function_call" && payload.type !== "custom_tool_call") return noToolDetails;
   return codexToolInput(payload, match, calls);
 }
@@ -191,7 +193,7 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
     calls?: NestedCalls): ToolDetails {
   const name = typeof payload.name === "string" && payload.name.length <= 128 ? payload.name : "";
   const wrapper = name === "exec" || name === "functions.exec";
-  const nested = payload.type === "custom_tool_call" ? (calls ?? nestedCall)(payload.input) : undefined;
+  const nested = wrapper && payload.type === "custom_tool_call" ? (calls ?? nestedCall)(payload.input) : undefined;
   const values = nested?.values ?? argumentsOf(payload.arguments);
   const chars = values?.chars;
   const command = values?.cmd ?? values?.command;
@@ -201,6 +203,7 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
     $: "ToolDetails",
     name,
     nested: nested?.name ?? "",
+    operations: nested?.operations?.join(",") ?? "",
     shell: wireList(commands.map(shellDetails)),
     stdin: typeof chars !== "string" ? "" : chars.length === 0 ? "empty" : "nonempty",
     commandMatch: [...new Set(commands.map(match).filter(Boolean))].sort().join(","),

@@ -561,6 +561,7 @@
           "withTransforms": false
         }
       ],
+      "description": "Estimated API spend in the latest published 24 hours, independent of the dashboard time picker. Each Codex session’s five-minute UTC window assigns its spend to one activity. A majority wins. An exact tie between Wait and one other identifiable intent goes to that intent. Other splits are Mixed. Windows with too little evidence are Unattributed.",
       "title": "Token spend by activity · 24h",
       "type": "marcusolsson-treemap-panel",
       "transformations": [

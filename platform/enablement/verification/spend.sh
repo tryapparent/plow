@@ -1,5 +1,5 @@
 spend_cutoff=$(( $(date +%s%3N) + 60000 ))
-spend_base=$((spend_cutoff - 120000))
+spend_base=$(( (spend_cutoff / 300000 - 1) * 300000 + 1000 ))
 jq -nc --argjson base "$spend_base" --argjson cutoff "$spend_cutoff" '
   def entry: [(.timestampMs|tostring)+"000000",tojson];
   def usage($id; $session; $at; $total; $model):
@@ -149,4 +149,4 @@ jq -nc --arg sql "$spend_query" '{
     format:"table",rawQuery:true,rawSql:$sql}]
 }' > "$job/spend-query.json"
 grafana_api ds/query --json @"$job/spend-query.json" > "$job/spend-grafana.json"
-jq -e '.results.A.frames[0].data.values == [[2170000],[310000],[true]]' "$job/spend-grafana.json"
+jq -e '.results.A.frames[0].data.values == [[2170000],[1550000],[true]]' "$job/spend-grafana.json"

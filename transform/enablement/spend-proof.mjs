@@ -160,7 +160,8 @@ assert.equal(attributed.summary.days.at(-1).pointMs, attributed.cutoffMs);
 assert.deepEqual(attributed.summary.days.at(-1).cumulative, attributed.summary.totals);
 assert.equal(attributed.summary.categories.reduce((sum,row)=>sum+row.totals.estimatedUsdNano,0),
   attributed.summary.totals.estimatedUsdNano);
-assert.equal(mixed.summary.totals.unattributedRequests, 1);
+assert.equal(mixed.summary.totals.unattributedRequests, 0);
+assert.equal(mixed.summary.categories.find(row => row.activity === "Mixed").totals.estimatedUsdNano, 310000);
 const otherProvider = observation("20", 50, 600);
 otherProvider.record.provider = "fixture-provider";
 const unknownProvider = observation("21", 60, 750);

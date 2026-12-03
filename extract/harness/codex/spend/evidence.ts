@@ -93,7 +93,7 @@ async function githubRunLookup(tool: unknown, preview: unknown) {
 }
 
 const spendFields = ["kind", "sessionId", "eventId", "timestampMs", "callId", "turnId", "toolName", "toolInput",
-  "provider", "model", "lastIncludesReasoning", "forkedFromSessionId", "last"];
+  "nestedOperations", "provider", "model", "lastIncludesReasoning", "forkedFromSessionId", "last"];
 
 export function codexSpendRecord(record: Record<string, unknown>) {
   const cumulative = record.cumulative;
@@ -107,10 +107,59 @@ export function codexSpendRecord(record: Record<string, unknown>) {
 export async function codexSpendRecordWithRunTarget(record: Record<string, unknown>) {
   const projected = codexSpendRecord(record);
   if (record.kind !== "function_call") return projected;
+  const commands = await spendCommands(record.toolName, record.toolInput).catch(() => []);
   try {
     const lookup = await githubRunLookup(record.toolName, record.toolInput);
-    return lookup ? { ...projected, githubRunLookup: lookup } : projected;
+    return { ...projected, spendCommands: commands, ...(lookup && { githubRunLookup: lookup }) };
   } catch {
-    return { ...projected, retryTargetPartial: true };
+    return { ...projected, spendCommands: commands, retryTargetPartial: true };
   }
+}
+
+const commandWords = new Set([
+  "rg", "grep", "git", "gh", "docker", "journalctl", "sed", "cat", "ls", "tail", "head", "readlink", "stat", "find", "nl",
+  "cargo", "npm", "node", "go", "bun", "pytest", "bash", "t3-build", "apply_patch",
+  "diff", "show", "log", "status", "ls-files", "rev-parse", "push", "commit", "inspect", "ps", "logs",
+  "pr", "run", "view", "watch", "list", "checks", "create", "merge",
+  "build", "check", "test", "clippy", "--test",
+]);
+
+function commandHeads(syntax: BashSyntax) {
+  const { nodes } = syntax;
+  const children = new Map<number, Node[]>();
+  for (const node of nodes) {
+    if (!node.named) continue;
+    const siblings = children.get(node.parent);
+    if (siblings) siblings.push(node);
+    else children.set(node.parent, [node]);
+  }
+  const commands: string[][] = [];
+  for (const [index, node] of nodes.entries()) {
+    if (node.type !== "command") continue;
+    let parent = node.parent;
+    while (["list", "pipeline", "redirected_statement"].includes(nodes[parent]?.type)) parent = nodes[parent].parent;
+    if (parent !== 0 || commands.length === 16) return [];
+    const [name, ...args] = children.get(index) ?? [];
+    const executable = name?.type === "command_name" ? children.get(nodes.indexOf(name))?.[0] : undefined;
+    if (executable?.type !== "word") continue;
+    const program = executable.text?.split("/").at(-1) ?? "";
+    if (!commandWords.has(program)) continue;
+    const words = args.slice(0, 3).map(arg => {
+      if (arg.type !== "word") return "";
+      const value = arg.text ?? "";
+      if (program === "bash" && /^(?:[\w.-]+\/)*verify\.sh$/.test(value)) return "verify.sh";
+      return commandWords.has(value) ? value : "";
+    });
+    commands.push([program, ...words]);
+  }
+  return commands;
+}
+
+async function spendCommands(tool: unknown, preview: unknown) {
+  if (typeof tool !== "string" || typeof preview !== "string" || preview.length > 1_038) return [];
+  const input = directShell.has(tool) ? preview :
+    /^(?:functions\.)?exec$/.test(tool) ? /^exec_command(?:s:\n|: )([\s\S]*)$/.exec(preview)?.[1] : undefined;
+  if (!input) return [];
+  const syntax = await reviewedCommandSyntax(input.replace(/ \[arguments omitted\]/g, ""));
+  return syntax && !syntax.hasError ? commandHeads(syntax) : [];
 }
