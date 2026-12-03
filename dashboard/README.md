@@ -290,6 +290,10 @@ Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise all three inpu
 
 Open the latest run from its Time and Tokens thread card, then scroll below the waterfall to **Run spend**. The subtotal is the estimated API cost of matched requests. **Shared window** shows where the latest spend and trace publications overlap in UTC. **Covered run** shows the part of the selected run within that window. The subtotal follows the exact run when you zoom the waterfall. An estimate can be partial even with complete source scans because some usage receipts have no exact action or run link. If exact requests are unpriced or ownership is ambiguous, their costs remain unknown. For Viewer replay, discover the saved Run spend and Request receipts targets from **Thread Details** (UID `plow-thread-details`, panels 4 and 5). Replace `${thread:sqlstring}` with the SQL-quoted scoped thread key and `${run:sqlstring}` with the SQL-quoted `threadKey|runKey` selection from the dashboard URL. Submit the targets to `POST /api/ds/query` with their saved PostgreSQL datasource. The receipt response includes the original usage locator and, when available, the exact action locator.
 
+### Repeated file reads
+
+Open an exact run from Time and Tokens. Below the waterfall, **Repeated file reads** ranks up to 50 literal paths named in at least two supported Codex read calls in that run. Select a path to zoom the waterfall to its latest inferred read and inspect the original command, including an explicit line selector, in Span attributes. Counts cover the run's retained trace evidence even when the waterfall is zoomed in. An empty table can indicate an unselected run, missing evidence, or no repeated reads in the supported commands.
+
 ## PR cycle time
 
 Time and Tokens shows hourly PR open-to-merge percentiles and confirmed merges over the latest 24 hours of the hourly publication. Run `bash dashboard/enablement/thread-trace-proof.sh` to verify both saved hourly queries with synthetic GitHub receipts and the provisioned dashboard.

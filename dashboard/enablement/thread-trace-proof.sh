@@ -57,6 +57,23 @@ for publication in published republished; do
   curl -fsS --max-time 80 --json @"$job/roll.json"     "http://$restate/PlowThreadTraces/roll" > "$job/$publication.json"
 done
 diff -u "$job/published.json" "$job/republished.json"
+api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
+for read_run in file-reads other-file-run; do
+  jq --arg run "fixture:file-reads|run:$read_run" --arg from "$start" --arg to "$cutoff" '
+    (.dashboard.panels[] | select(.id == 6) | .targets[0]) as $target |
+    {from:$from,to:$to,queries:[$target | .rawSql |= (
+      split("${thread:sqlstring}") | join("\u0027fixture:file-reads\u0027")
+      | split("${run:sqlstring}") | join("\u0027" + $run + "\u0027"))]}
+  ' "$job/dashboard.json" > "$job/reads-$read_run-query.json"
+  api --json @"$job/reads-$read_run-query.json" "$origin/api/ds/query" > "$job/reads-$read_run.json"
+done
+jq -e --argjson start "$start" '
+  .results.A.frames[0].data.values == [["build/Dockerfile"], [3], [$start + 9999], [$start + 11001]]
+' "$job/reads-file-reads.json" > /dev/null
+jq -e '
+  .results.A.status == 200 and ((.results.A.frames // []) | all(.data.values | all(length == 0)))
+' "$job/reads-other-file-run.json" > /dev/null
+
 curl -fsS --max-time 40 --json @"$job/roll.json" "http://$restate/PlowOverview/roll" > "$job/overview.json"
 db() {
   compose exec -T postgres sh -ec '
@@ -123,7 +140,6 @@ source "$trace_checks/codex-receipts.sh"
 compose stop loki
 source "$trace_checks/model-clock.sh"
 
-api "$origin/api/dashboards/uid/plow-thread-details" > "$job/dashboard.json"
 jq -e '.meta.provisioned and any(.dashboard.panels[]; .type == "traces" and .datasource.uid == "plow-tempo")' "$job/dashboard.json" > /dev/null
 jq -n --arg from "$start" --arg to "$((start+110000))" '{
   from:$from,to:$to,queries:[{refId:"A",view:"threadTrace",threadId:"fixture:thread-selected",

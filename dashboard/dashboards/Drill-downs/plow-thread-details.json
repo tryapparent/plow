@@ -144,6 +144,105 @@
       ]
     },
     {
+      "id": 6,
+      "type": "table",
+      "title": "Repeated file reads",
+      "description": "Inferred from simple Codex command previews for an exact run. Includes files named in at least two read calls. Select a path to zoom the waterfall to its latest matching call. Open a run from Time and Tokens to see its file reads.",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "File"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open latest read in waterfall",
+                    "url": "?viewPanel=1&${thread:queryparam}&${run:queryparam}&from=${__data.fields[\"From\"]}&to=${__data.fields[\"To\"]}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Inferred reads"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 124
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "From"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "To"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT path AS \"File\", read_count AS \"Inferred reads\", read_start_ms - 1 AS \"From\", read_end_ms + 1 AS \"To\"\nFROM plow_read.thread_file_reads\nWHERE thread_key = ${thread:sqlstring}\n  AND thread_key || '|' || run_key = ${run:sqlstring}\nORDER BY read_count DESC, path COLLATE \"C\"\nLIMIT 50"
+        }
+      ]
+    },
+    {
       "id": 4,
       "title": "Run spend",
       "description": "Estimated API cost for requests with an exact action receipt in the selected run. The covered run is the intersection of its bounds and the 24-hour spend and 48-hour trace publications. The subtotal covers that interval regardless of waterfall zoom. Requests without exact ownership are outside the subtotal.",
@@ -154,7 +253,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 29,
         "w": 24,
         "h": 11
       },
@@ -207,7 +306,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 40,
         "w": 24,
         "h": 8
       },
