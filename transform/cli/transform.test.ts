@@ -92,7 +92,17 @@ test("compiled Transform publishes a replay-stable runtime snapshot", () => {
     const github = reference("github_history", "step", { kind: "github_actions_step", eventId: "step",
       repository: "fixture/repo", runId: "7", attempt: "1", headSha: "a".repeat(40), jobId: "733", stepNumber: 2,
       program: "cargo", action: "build", timestampMs: from + 2900, startedMs: from + 100, completedMs: from + 2900 });
-    const evidence = [...normalized, ...native, github];
+    const verifierStep = (jobId: string, repository: string, action: string, end: number | null) =>
+      reference("github_history", jobId, {
+        kind: "github_actions_step", eventId: jobId, repository, runId: "7", attempt: "1",
+        headSha: "a".repeat(40), jobId, stepNumber: 4, program: "bash", action,
+        timestampMs: from + 426100, startedMs: from + 100, completedMs: end,
+      });
+    const evidence = [...normalized, ...native, github,
+      verifierStep("734", "tryapparent/plow", "platform/enablement/grafana.sh", from + 426100),
+      verifierStep("735", "tryapparent/plow", "platform/enablement/verify.sh", null),
+      verifierStep("736", "fixture/repo", "platform/enablement/grafana.sh", from + 426100),
+    ];
     const output = transform(evidence);
     const report = JSON.parse(output);
     assert.equal(report.version, 1);
@@ -129,9 +139,18 @@ test("compiled Transform publishes a replay-stable runtime snapshot", () => {
     assert.equal(execution("missing").category, "File inspection");
     assert.equal(execution("wrapper").clockKind, "tool_envelope");
     assert.equal(execution("envelope").clockKind, "tool_envelope");
-    const step = report.executions.find((row: { clockKind: string }) => row.clockKind === "ci_step");
+    const step = report.executions.find((row: { clockKind: string, category: string }) => row.clockKind === "ci_step" && row.category === "Rust build");
     assert.equal(step.durationMs, 2800);
     assert.equal(step.category, "Rust build");
+    const steps = report.executions.filter((row: { clockKind: string }) => row.clockKind === "ci_step");
+    const measuredVerifier = steps.find((row: { category: string }) => row.category === "Grafana integration");
+    assert.equal(measuredVerifier.durationMs, 426000);
+    assert.deepEqual(measuredVerifier.estimates, []);
+    const untimedVerifier = steps.find((row: { category: string }) => row.category === "Platform verification");
+    assert.equal(untimedVerifier.durationMs, null);
+    assert.equal(untimedVerifier.endMs, null);
+    assert.equal(steps.length, 4);
+    assert.equal(steps.filter((row: { category: string }) => row.category === "Grafana integration").length, 1);
     assert.equal(execution("wrapper").threadId, "canonical-thread");
     assert.equal(execution("push").threadId, "canonical-thread");
     assert.equal(transform([...evidence, ...evidence].reverse()), output);

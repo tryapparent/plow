@@ -1,6 +1,6 @@
 import { platformVerifier, type Verifier, type VerifierJob } from "./verifier/input.ts";
 import { bashSyntax } from "../../syntax.ts";
-import { archiveSteps, jobShellBlocks, shellBlock } from "./logs/archive.ts";
+import { archiveSteps, jobShellBlocks, numberedAction, shellBlock, type ActionLog } from "./logs/archive.ts";
 import { clock, count, id, object, rows, seconds, SourceError, text, u32 } from "./http.ts";
 import type { Reply, Row } from "./http.ts";
 
@@ -19,7 +19,8 @@ export type StepPolicy = {
   step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
     conclusion: string, start: number, end: number, log: string, script: string): Projection;
   detailed_step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
-    conclusion: string, start: number, end: number, log: string, script: string, name: string, syntax: string): Projection;
+    conclusion: string, start: number, end: number, log: string, script: string, name: string, syntax: string, workflow: string, path: string,
+    jobName: string, bash: boolean, composite: { $: "Some"; value: ActionLog } | { $: "None" }): Projection;
 };
 type Job = { steps: Row[]; stepsComplete: boolean; id: string; name: string; status: string; conclusion: string; created: number; start: number; end: number };
 
@@ -130,7 +131,7 @@ function attemptMetadata(row: Row, expected: Run, evidence: Evidence, repo: stri
   const pr = evidence.pull_link(id(object(row.repository ?? {}).id), list(links.map(link => ({
     $: "Link", number: id(link.number), base: id(object(object(link.base ?? {}).repo ?? {}).id),
   }))));
-  return { platformVerifier: platformVerifier(repo, row, verifier), workflow: id(row.workflow_id), status: text(row.status), conclusion: text(row.conclusion),
+  return { platformVerifier: platformVerifier(repo, row, verifier), workflow: id(row.workflow_id), path: text(row.path), status: text(row.status), conclusion: text(row.conclusion),
     pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
 }
 
@@ -143,7 +144,7 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
   if (metadata.platformVerifier !== confirmed.platformVerifier ||
       (run.platformVerifier === true && !metadata.platformVerifier) || metadata.status !== confirmed.status || metadata.updated !== confirmed.updated ||
       metadata.conclusion !== confirmed.conclusion || metadata.created !== confirmed.created ||
-      metadata.started !== confirmed.started || metadata.workflow !== confirmed.workflow || metadata.pr !== confirmed.pr) mismatch();
+      metadata.started !== confirmed.started || metadata.workflow !== confirmed.workflow || metadata.path !== confirmed.path || metadata.pr !== confirmed.pr) mismatch();
   const first = jobs.reduce((old, job) => progress.job_first(old, job.start), 0);
   const last = jobs.reduce((old, job) => progress.job_last(old, job.end), 0);
   const attempt = evidence.attempt_record(repo, run.run, run.attempt, run.head, metadata.workflow, metadata.status,
@@ -152,7 +153,7 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     job.status, job.conclusion, job.created, job.start, job.end));
   const terminal = evidence.terminal(metadata.status);
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
-  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps, detailed) :
+  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps, detailed, metadata) :
     { records: [], pending: false };
   const verifierRecords = verifier && metadata.platformVerifier && terminal && jobsTerminal && complete
     ? [verifier.verifier_record(repo, run.run, run.attempt, run.head, run.created * 1000, metadata.created, metadata.started, metadata.updated,
@@ -182,7 +183,8 @@ function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
   return matched;
 }
 
-async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>, detailed: boolean) {
+async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>, detailed: boolean,
+    metadata: { workflow: string; path: string; platformVerifier: boolean }) {
   if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
   let entries: ReturnType<typeof archiveSteps> | undefined;
   let absent = "unavailable";
@@ -231,11 +233,12 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
     for (const row of job.steps) {
       const number = u32(row.number);
       if (repeated.has(number)) continue;
+      const label = text(row.name);
       const unique = names.get(job.name) === 1;
       const entry = unique ? entries?.get(job.name + "/" + number) : undefined;
       let block: ReturnType<typeof shellBlock>;
       let coverage = entries ? (unique ? "unmatched" : "ambiguous") : absent;
-      if (entry && entry.name === text(row.name)) {
+      if (entry && entry.name === label) {
         try {
           block = shellBlock(entry.raw);
           coverage = "available";
@@ -250,10 +253,14 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
         block = matched?.get(number) ?? undefined;
         if (block) coverage = "available";
       }
+      const action = detailed && !block && metadata.platformVerifier && job.stepsComplete && combinedNames.get(name) === 1
+        ? numberedAction(entries, job.name, number, label) : undefined;
       const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
         clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;
       const syntax = detailed && block?.bash ? await bashSyntax(block.script, true) : undefined;
-      const step = detailed ? policy.detailed_step(...args, text(row.name), JSON.stringify(syntax ?? {})) : policy.step(...args);
+      const step = detailed ? policy.detailed_step(...args, label, JSON.stringify(syntax ?? {}),
+        metadata.workflow, metadata.path, job.stepsComplete ? job.name : "", block?.bash ?? false,
+        action ? { $: "Some", value: action } : { $: "None" }) : policy.step(...args);
       if (step.$ === "Projected") result.push(step);
     }
   }
