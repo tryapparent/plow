@@ -78,12 +78,19 @@ baseline=$(postgres "SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_lat
 baseline_unknown=$(postgres "SELECT totals->>'unattributedRequests' FROM plow_read.spend_latest")
 baseline_wait=$(postgres "SELECT coalesce(sum((a.totals->>'estimatedUsdNano')::bigint),0)
   FROM plow_read.spend_by_activity a JOIN plow_read.spend_latest s USING(cutoff_ms) WHERE a.activity='Wait'")
+baseline_implement=$(postgres "SELECT totals->>'implementationUsdNano' FROM plow_read.spend_latest")
+hour_cost() {
+  postgres "SELECT hourly->>'estimatedUsdNano' FROM plow_read.spend_by_hour h JOIN plow_read.spend_latest s USING(cutoff_ms)
+    WHERE hour_ms=$((window_at+300000))"
+}
+baseline_hour=$(hour_cost)
 invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$window_cutoff" '{cutoffMs:$cutoff}')" spend-windows > "$job/spend-windows.json"
 [[ $(postgres "SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest") == $((baseline + 45 * 310000)) ]]
 [[ $(postgres "SELECT totals->>'unattributedRequests' FROM plow_read.spend_latest") == $((baseline_unknown + 6)) ]]
 [[ $(postgres "SELECT count(*) FROM plow_read.spend_receipts WHERE session_id='window-a' AND status='repeated' AND source_action IS NULL") == 1 ]]
 [[ $(postgres "SELECT count(*) FROM plow_read.spend_receipts WHERE session_id='window-a' AND timestamp_ms=$((window_at+120)) AND source_action IS NULL") == 1 ]]
-[[ $(postgres "SELECT hourly->>'estimatedUsdNano' FROM plow_read.spend_by_hour h JOIN plow_read.spend_latest s USING(cutoff_ms) WHERE hour_ms=$((window_at+300000))") == 8370000 ]]
+[[ $(hour_cost) == $((baseline_hour + 8370000)) ]]
+[[ $(postgres "SELECT totals->>'implementationUsdNano' FROM plow_read.spend_latest") == $((baseline_implement + 930000)) ]]
 
 viewer_api dashboards/uid/plow-time-tokens > "$job/window-dashboard.json"
 jq '{from:"1796241697000",to:"1796244062000",queries:[
