@@ -9,7 +9,7 @@ scorecard() (
   job="$(mktemp -d /tmp/apparent-dev-plow-scorecard-XXXXXX)"
   trap 'rm -rf -- "$job"' EXIT
   node transform/advice-scorecard/build.ts "$job"
-  node transform/enablement/advice-scorecard-proof.mjs "$job/advice-scorecard" "$job/session-advice-scorecard"
+  node transform/enablement/advice-scorecard-proof.mjs "$job/advice-scorecard" "$job/session-advice-scorecard" "$job/git-envelope-scorecard"
 )
 
 if [[ ${1:-} == --advice-scorecard ]]; then

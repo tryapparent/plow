@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "git-envelope-scorecard",
+      "name": "Replay a Git status latency prediction across agent sessions",
+      "entryPoint": "Run git-envelope-scorecard with a frozen forecast and prepared Git status invocation envelopes.",
+      "expectedResult": "Preserve exact session, run, action and evidence IDs. Score the earliest standalone Git status envelope per eligible later session against a fixed median threshold and retain insufficient history, pending windows and misses.",
+      "verification": "transform/enablement/verification.json#git-envelope-scorecard"
+    },
+    {
       "id": "session-advice-scorecard",
       "name": "Replay a guarded-push observation prediction for agent sessions",
       "entryPoint": "Run session-advice-scorecard with a frozen trial and prepared guarded-push session spans.",

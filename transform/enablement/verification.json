@@ -8,6 +8,12 @@
   ],
   "recipes": [
     {
+      "id": "git-envelope-scorecard",
+      "name": "Standalone Git status tool-envelope prediction",
+      "command": "bash transform/enablement/verify.sh --advice-scorecard",
+      "expectedResult": "Retain exact Git status invocation evidence. Exclude baseline sessions, retain the earliest eligible action per later session, and exclude an envelope that crosses the observation boundary. A threshold equality is met and a fractional median above it is missed. Reject partial coverage, a capped export, and a mismatched baseline cutoff."
+    },
+    {
       "id": "session-advice-scorecard",
       "name": "Guarded push observation prediction across agent sessions",
       "command": "bash transform/enablement/verify.sh --advice-scorecard",
