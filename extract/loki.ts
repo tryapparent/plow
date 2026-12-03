@@ -190,6 +190,10 @@ export function readOverview(input: Window & { threadObservationStartNs: string 
   return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit, ciJobSelection).then(publicEvidence);
 }
 
+export function readThreadObservations(input: Window, endpoint: LokiEndpoint) {
+  return readEvidence(input, endpoint, observationSelection).then(publicEvidence);
+}
+
 export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
   return readEvidence(input, endpoint,
     '{plow_source="github_history"} | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',

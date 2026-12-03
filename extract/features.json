@@ -33,7 +33,7 @@
       "id": "t3-thread-observations",
       "name": "Current T3 thread observations",
       "entryPoint": "Run the T3 live reader or enable the standalone Compose t3 profile, then check thread observations in Extract readback.",
-      "expectedResult": "Stock T3 shell polls publish bounded run observations with native identities and clocks, plus a coverage receipt that reports omitted candidates.",
+      "expectedResult": "Stock T3 shell polls publish bounded run observations with native identities and clocks, plus a coverage receipt that reports omitted candidates. An observation-only Loki read loads a five-minute slice for current thread titles without a history or job scan.",
       "verification": "extract/enablement/verification.json"
     },
     {
