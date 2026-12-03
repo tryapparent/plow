@@ -16,7 +16,7 @@
         "Replay preserves the original receipt, while a conflicting publication or a read-only writer attempt fails.",
         "An empty newer publication replaces the prior rows, and its partial flag is visible through the read interface.",
         "The seven-day critical-path total, model-call activity duration and final series point reconcile at the same cutoff, with partial coverage, replay and reader permissions.",
-        "Spend and runtime anomalies retain their numeric comparison and evidence locator at their associated publication cutoff. The reader also gets the evaluation status and group counts, along with priced, unpriced and unattributed spend coverage. A previous partial snapshot reports incomplete coverage without inventing group counts. Time rows from older publications have a null increase_ms. A newer hourly-total publication exposes the added time and the same policy revision on the summary and anomaly rows.",
+        "Spend and runtime anomalies retain their numeric comparison and evidence locator at their associated publication cutoff. The reader also gets the evaluation status and group counts, along with priced, unpriced and unattributed spend coverage. A previous partial snapshot reports incomplete coverage without inventing group counts. Time rows from older publications have a null increase_ms. A newer hourly-total publication exposes the added time and the same policy revision on the summary and anomaly rows. Reader queries verify nullable recent sample counts, per-observation means and the observed commit.",
         "Read the two-hour cutoff and the same scoped run and category through the timeline run and block views."
       ]
     },

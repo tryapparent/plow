@@ -72,6 +72,8 @@ Read `plow_read.thread_file_reads` for repeated paths, inferred read counts and 
 
 The same trace transaction stores the prepared repository file revisit report. `plow_read.repository_file_revisits` exposes its counts and example coordinates. `plow_read.repository_file_revisit_publication` exposes the window and availability, including earlier trace publications without this report.
 
+The time and spend anomaly views expose recent observation counts and prior and recent means per observation. Time values use milliseconds and spend values use billionths of a US dollar. `time_anomalies.observed_commit` identifies the GitHub repository, run, attempt and head of a representative receipt when known. This provides a lead for investigating the regression. Older publications leave these fields null.
+
 ## Estimated spend publication
 
 The `publish-spend` writer stores one prepared window at a time. Readers can
