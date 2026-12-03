@@ -96,6 +96,28 @@ function wrappedPatch(root: Node): boolean {
   return literal(argument) !== undefined;
 }
 
+function parallelCommands(root: Node): string[] {
+  const expression = onlyChild(onlyChild(root) ?? null);
+  const wrapped = expression?.type === "call_expression" &&
+    expression.childForFieldName("function")?.text === "text"
+    ? onlyChild(expression.childForFieldName("arguments")) : undefined;
+  const call = wrapped?.type === "await_expression" ? onlyChild(wrapped) : undefined;
+  const callee = call?.childForFieldName("function")?.text;
+  if (call?.type !== "call_expression" || (callee !== "Promise.allSettled" && callee !== "Promise.all")) return [];
+  const array = onlyChild(call.childForFieldName("arguments"));
+  if (array?.type !== "array") return [];
+  const commands = [];
+  for (const child of array.children) {
+    if (["[", "]", ",", "comment"].includes(child.type)) continue;
+    const cmd = toolCall(child) === "exec_command" ? argumentsOf(child)?.cmd : undefined;
+    if (typeof cmd !== "string" || !cmd.trim() || /[\r\n\0]/.test(cmd) || commands.length === 8) return [];
+    commands.push(cmd);
+  }
+  const commas = array.children.filter(child => child.type === ",").length;
+  return commands.length >= 2 && (commas === commands.length - 1 ||
+    (commas === commands.length && array.children.filter(child => child.type !== "comment").at(-2)?.type === ",")) ? commands : [];
+}
+
 export async function loadNestedCalls() {
   javascript ??= load();
   const parser = await javascript;
@@ -106,6 +128,8 @@ export async function loadNestedCalls() {
     try {
       if (tree.rootNode.hasError) return undefined;
       if (wrappedPatch(tree.rootNode)) return { name: "apply_patch", values: {} };
+      const parallel = parallelCommands(tree.rootNode);
+      if (parallel.length > 0) return { name: "", values: {}, commands: parallel, parallel: parallel.length };
       let found: { name: string; values: Fields } | undefined;
       const commands: string[] = [];
       const operations: string[] = [];
