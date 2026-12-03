@@ -101,19 +101,18 @@ const cycleTime = restate.service({
           Promise.all(windows.map(window => readPullRequestLinks(window, endpoint)
             .catch(() => ({ evidence: [], partial: true })))),
         ]);
-        const threadKeys = [...new Set(links.flatMap(slice => slice.evidence.flatMap(({ record }) =>
+        const threadKeys = [...new Set(links.toReversed().flatMap(slice => slice.evidence.flatMap(({ record }) =>
           typeof record.threadId === "string" ? [record.threadId] : [])))];
         const threads = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys)
           .catch(() => ({ evidence: [], partial: true }))));
-        const lifecycle = [...links, ...threads];
-        const time = await transformPullRequestCycleTime(start, cutoff, merges, lifecycle) as {
+        const time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as {
           deliveryCycle?: { usageSessions?: string[] } | null;
         };
         const sessions = time.deliveryCycle?.usageSessions ?? [];
         if (!sessions.length) return time;
         const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
           .catch(() => ({ evidence: [], partial: true }))));
-        return transformPullRequestCycleTime(start, cutoff, merges, lifecycle, usage);
+        return transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage);
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       const verifierStart = Math.floor(cutoff / dayMs) * dayMs - 6 * dayMs;

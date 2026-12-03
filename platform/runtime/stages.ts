@@ -89,13 +89,14 @@ function cycleInput(slices: CycleSlice[]): CycleSlice {
 }
 
 export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: number,
-    merges: CycleSlice[], threads: CycleSlice[], usage?: CycleSlice[]) {
+    merges: CycleSlice[], links: CycleSlice[], threads: CycleSlice[], usage?: CycleSlice[]) {
   const merged = cycleInput(merges);
+  const associations = cycleInput(links.toReversed());
   const lifecycle = cycleInput(threads);
   const spend = usage && cycleInput(usage);
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
-    evidence: merged.evidence.concat(lifecycle.evidence), partial: merged.partial,
-    t3WindowStartMs: windowStartMs, t3Partial: lifecycle.partial,
+    evidence: merged.evidence.concat(associations.evidence, lifecycle.evidence), partial: merged.partial,
+    t3WindowStartMs: windowStartMs, t3Partial: associations.partial || lifecycle.partial,
     ...(spend && { usageWindowStartMs: windowStartMs, usagePartial: spend.partial, usageEvidence: spend.evidence }) });
 }
 
