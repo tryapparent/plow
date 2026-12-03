@@ -42,7 +42,7 @@ Open <http://localhost:3000> and sign in as `admin`. Read the generated initial 
 docker compose exec grafana cat /credentials/grafana-admin/password
 ```
 
-The first start builds the Plow images, initializes PostgreSQL, and starts the ranking and overview schedules. Connect a source to populate the dashboards. See the [self-hosting guide](platform/self-host/README.md) for Codex setup and persistence.
+The first start builds the Plow images, initializes PostgreSQL, and starts the time, spend, thread trace, and PR cycle time schedules. Connect a source to populate the dashboards. See the [self-hosting guide](platform/self-host/README.md) for Codex setup and persistence.
 
 ## Try the local demo
 
