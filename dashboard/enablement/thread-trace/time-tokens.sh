@@ -29,7 +29,7 @@ for publication in PlowSpend/roll PlowCycleTime/cycleTime; do
 done
 
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens-dashboard.json"
-jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
+jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]?; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
 jq -e '.dashboard |
     .time == {from:"now-24h",to:"now"}
     and (.description | contains("24-hour time target (panel 11)") and contains("anomaly target (panel 16)"))
@@ -38,7 +38,7 @@ jq -e '.dashboard |
       .id == "partitionByValues" and .options.fields == ["Thread key","Thread"]))
   ' "$job/time-tokens-dashboard.json" > /dev/null
 jq -c --arg from "$((cutoff-86400000))" --arg to "$cutoff" --arg repo "'fixture/plow'" '
-  {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]
+  {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]?
     | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))
     | .rawSql |= gsub("\\$\\{repository:sqlstring\\}"; $repo)]}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
