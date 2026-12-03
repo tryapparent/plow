@@ -1,4 +1,4 @@
-export function processWaitFixture(codexCall, criticalThread) {
+export function processWaitFixture(start, codexCall, criticalThread) {
   const observer = 'process-observer';
   const observerHead = 'f'.repeat(40);
   const observerCall = (id, from, to, request, result, phase, toolName = 'wait') => {
@@ -7,7 +7,21 @@ export function processWaitFixture(codexCall, criticalThread) {
   };
   const previous = criticalThread('process-observer-prior', 'completed', 1_000, 1_000, 7_000, observer);
   previous.run.sessionId = observer;
-  return { t3: [previous, criticalThread(observer, 'completed', 7_000, 8_000, 38_000)], codex: [
+  const github = (kind, id, fields = {}) => ({ repository: 'fixture/repo', runId: '310',
+    attempt: '1', headSha: observerHead, eventId: id, kind, timestampMs: start + 23_000, ...fields });
+  const job = { jobId: '311', jobName: 'Verify main', createdMs: start + 10_000,
+    startedMs: start + 12_000, completedMs: start + 23_000, conclusion: 'success' };
+  const receipts = [
+    github('github_actions_attempt', 'observer-workflow', { createdMs: start + 10_000 }),
+    github('github_actions_job', 'observer-workflow-job', job),
+    github('github_actions_step', 'observer-workflow-step', {
+      ...job, stepName: 'Verify source', stepNumber: 1, startedMs: start + 13_000, completedMs: start + 22_000,
+    }),
+    github('github_actions_attempt', 'observer-wrong-attempt', { attempt: '2', createdMs: start + 10_000 }),
+    github('github_actions_job', 'observer-wrong-attempt-job', { ...job, attempt: '2' }),
+    github('github_actions_job', 'observer-wrong-head-job', { ...job, jobId: '312', headSha: 'e'.repeat(40) }),
+  ];
+  return { github: receipts, t3: [previous, criticalThread(observer, 'completed', 7_000, 8_000, 38_000)], codex: [
     ...observerCall('observer-prior-command', 2_000, 3_000, 'command', 'process|17', '', 'exec'),
     ...observerCall('observer-prior-cell', 4_000, 5_000, 'process|17', 'cell|g1:2', '', 'exec'),
     ...observerCall('observer-command', 9_000, 10_000, 'post-merge|fixture/repo|' + observerHead, 'process|17', '', 'exec'),
