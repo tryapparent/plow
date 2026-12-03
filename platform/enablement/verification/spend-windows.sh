@@ -101,9 +101,8 @@ invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$window_cutoff" '{cutoffMs:$cu
 
 viewer_api dashboards/uid/plow-time-tokens > "$job/window-dashboard.json"
 jq '{from:"1796241697000",to:"1796244062000",queries:[
-  .dashboard.panels as $panels | ($panels[] | select(.id==31) | .targets[0].panelId) as $shared |
-  $panels[] | select(.id==$shared) | .targets[0]
-]}' "$job/window-dashboard.json" > "$job/window-query.json"
+  .dashboard.panels[] | select(.id==32) | .targets[0]
+]} | select(.queries | length == 1)' "$job/window-dashboard.json" > "$job/window-query.json"
 viewer_api ds/query --json @"$job/window-query.json" > "$job/window-grafana.json"
 jq -e --argjson wait "$((baseline_wait + 3720000))" --argjson mixed 3100000 --argjson verify 3410000 '
   .results.A.frames[0] |

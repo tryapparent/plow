@@ -1,0 +1,525 @@
+{
+  "uid": "plow-operation-spans",
+  "title": "Operation spans",
+  "schemaVersion": 41,
+  "description": "Inspect the spans behind the operation treemaps. Select an operation or open a thread or run from Thread Details.",
+  "editable": false,
+  "timezone": "utc",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "title": "Time and Tokens",
+      "url": "d/plow-time-tokens/plow",
+      "type": "link"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "operation",
+        "label": "Operation",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "query": "SELECT label AS \"__text\", operation AS \"__value\"\nFROM (\n  SELECT 'All operations' AS label, 'plow:all' AS operation, 0 AS position\n  UNION ALL\n  SELECT operation, operation, 1 FROM (\n    SELECT operation FROM plow_read.span_operation_time WHERE operation IS NOT NULL\n    UNION\n    SELECT operation FROM plow_read.span_operation_spend WHERE operation IS NOT NULL\n    UNION\n    SELECT 'Time without a span' WHERE EXISTS (SELECT FROM plow_read.span_operation_time WHERE span_id IS NULL)\n    UNION\n    SELECT 'Unmatched to a span' WHERE EXISTS (SELECT FROM plow_read.span_operation_spend WHERE span_id IS NULL)\n  ) names\n) options ORDER BY position, label",
+        "definition": "SELECT label AS \"__text\", operation AS \"__value\"\nFROM (\n  SELECT 'All operations' AS label, 'plow:all' AS operation, 0 AS position\n  UNION ALL\n  SELECT operation, operation, 1 FROM (\n    SELECT operation FROM plow_read.span_operation_time WHERE operation IS NOT NULL\n    UNION\n    SELECT operation FROM plow_read.span_operation_spend WHERE operation IS NOT NULL\n    UNION\n    SELECT 'Time without a span' WHERE EXISTS (SELECT FROM plow_read.span_operation_time WHERE span_id IS NULL)\n    UNION\n    SELECT 'Unmatched to a span' WHERE EXISTS (SELECT FROM plow_read.span_operation_spend WHERE span_id IS NULL)\n  ) names\n) options ORDER BY position, label",
+        "refresh": 1,
+        "allowCustomValue": true,
+        "options": [],
+        "current": {
+          "text": "All operations",
+          "value": "plow:all"
+        }
+      },
+      {
+        "name": "thread",
+        "type": "textbox",
+        "hide": 2,
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      },
+      {
+        "name": "run",
+        "type": "textbox",
+        "hide": 2,
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 4,
+      "title": "Publication window and coverage",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Choose a range inside the published window. Totals with no matching span stay in the overview and have no waterfall link.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Time without a span"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unmatched API cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 4
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH bounds AS (\n  SELECT greatest(window_start_ms, ${__from}::bigint) AS window_start_ms,\n         least(cutoff_ms, ${__to}::bigint) AS cutoff_ms, time_partial, spend_partial\n  FROM plow_read.span_operation_window\n  WHERE cutoff_ms > ${__from}::bigint AND window_start_ms < ${__to}::bigint\n    AND ${__to}::bigint > ${__from}::bigint\n)\nSELECT to_timestamp(b.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(b.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       CASE WHEN b.cutoff_ms IS NULL THEN 'Range unavailable'\n            WHEN b.time_partial IS NULL THEN 'Unavailable' WHEN b.time_partial THEN 'Partial' ELSE 'Complete' END AS \"Time coverage\",\n       CASE WHEN b.spend_partial IS NULL THEN 'Unavailable' WHEN b.spend_partial THEN 'Partial' ELSE 'Complete' END AS \"Spend coverage\",\n       (SELECT sum(least(t.end_ms,b.cutoff_ms)-greatest(t.start_ms,b.window_start_ms))::bigint\n        FROM plow_read.span_operation_time t WHERE t.span_id IS NULL\n          AND t.end_ms > b.window_start_ms AND t.start_ms < b.cutoff_ms\n          AND (${thread:sqlstring} = '' OR t.thread_key = ${thread:sqlstring})\n          AND ${run:sqlstring} = '') AS \"Time without a span\",\n       (SELECT sum(s.estimated_usd_nano)::double precision / 1000000000\n        FROM plow_read.span_operation_spend s WHERE s.span_id IS NULL\n          AND s.timestamp_ms >= b.window_start_ms AND s.timestamp_ms < b.cutoff_ms\n          AND ${thread:sqlstring} = '' AND ${run:sqlstring} = '') AS \"Unmatched API cost\"\nFROM (VALUES (1)) AS seed(n) LEFT JOIN bounds b ON true",
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "marcusolsson-treemap-panel",
+      "title": "Critical-path time by span",
+      "description": "Each tile is one span. Open the tile to find it in the waterfall.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "textField": "Span",
+        "sizeField": "Credited time",
+        "colorByField": "_color",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Full duration"
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Credited time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open span in waterfall",
+                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-thread=${__data.fields[\"_thread\"]:percentencode}&var-span=${__data.fields[\"_span\"]}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Full duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Credited time",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "marcusolsson-treemap-panel",
+      "title": "Estimated API spend by span",
+      "description": "Each tile is one span. Open the tile to find it in the waterfall.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "textField": "Span",
+        "sizeField": "Estimated API cost",
+        "colorByField": "_color",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Full duration"
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estimated API cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open span in waterfall",
+                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-thread=${__data.fields[\"_thread\"]:percentencode}&var-span=${__data.fields[\"_span\"]}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 4
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Full duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 1,
+          "withTransforms": false
+        }
+      ],
+      "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Estimated API cost",
+                "config": {
+                  "id": "isNotNull",
+                  "options": {}
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "title": "Contributing spans",
+      "type": "table",
+      "description": "Open a span to see it in the thread waterfall. Blank values indicate no credited time or no matched price in the selected window. Unlinked values are listed in Publication window and coverage.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH RECURSIVE bounds AS (\n  SELECT greatest(window_start_ms, ${__from}::bigint) AS window_start_ms,\n         least(cutoff_ms, ${__to}::bigint) AS cutoff_ms\n  FROM plow_read.span_operation_window\n  WHERE least(cutoff_ms, ${__to}::bigint) > greatest(window_start_ms, ${__from}::bigint)\n), owned(id) AS (\n  SELECT id FROM plow_read.thread_trace_spans\n  WHERE thread_key = ${thread:sqlstring} AND id = split_part(${run:sqlstring}, '|', 2) AND parent = '' AND source = 't3_history'\n  UNION\n  SELECT child.id FROM plow_read.thread_trace_spans child JOIN owned parent ON child.parent = parent.id\n  WHERE child.thread_key = ${thread:sqlstring}\n), contributions AS (\nSELECT coalesce(t.operation, 'Time without a span') AS operation,\n       t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms,\n       sum(least(t.end_ms, b.cutoff_ms) - greatest(t.start_ms, b.window_start_ms))::bigint AS credited_ms\nFROM plow_read.span_operation_time t JOIN bounds b\n  ON t.end_ms > b.window_start_ms AND t.start_ms < b.cutoff_ms\nWHERE (${thread:sqlstring} = '' OR t.thread_key = ${thread:sqlstring})\n  AND (${run:sqlstring} = '' OR t.span_id IN (SELECT id FROM owned))\nGROUP BY t.operation, t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms\n), receipts AS (\nSELECT s.*\nFROM plow_read.span_operation_spend s JOIN bounds b\n  ON s.timestamp_ms >= b.window_start_ms AND s.timestamp_ms < b.cutoff_ms\nWHERE (${thread:sqlstring} = '' OR s.thread_key = ${thread:sqlstring})\n  AND (${run:sqlstring} = '' OR s.run_key = split_part(${run:sqlstring}, '|', 2))\n), span_spend AS (\n  SELECT thread_key, span_id, operation, span_start_ms, span_end_ms,\n         sum(estimated_usd_nano)::double precision / 1000000000 AS estimated_usd\n  FROM receipts WHERE span_id IS NOT NULL\n  GROUP BY thread_key, span_id, operation, span_start_ms, span_end_ms\n), spans AS (\n  SELECT coalesce(t.operation, s.operation) AS operation, coalesce(t.thread_key, s.thread_key) AS thread_key,\n         coalesce(t.span_id, s.span_id) AS span_id, coalesce(t.span_start_ms, s.span_start_ms) AS span_start_ms,\n         coalesce(t.span_end_ms, s.span_end_ms) AS span_end_ms, t.credited_ms, s.estimated_usd\n  FROM contributions t FULL JOIN span_spend s USING (thread_key, span_id)\n  WHERE coalesce(t.span_id, s.span_id) IS NOT NULL\n), selected AS (\n  SELECT *, encode(substring(sha256(convert_to(span_id, 'UTF8')) FOR 8), 'hex') AS fingerprint\n  FROM spans WHERE (${operation:sqlstring}) = 'plow:all' OR operation = ${operation:sqlstring}\n)\nSELECT operation AS \"Operation\", to_timestamp(span_start_ms / 1000.0) AS \"Started (UTC)\",\n       credited_ms AS \"Credited time\", span_end_ms - span_start_ms AS \"Full duration\",\n       estimated_usd AS \"Estimated API cost\",\n       operation || ' · ' || to_char(to_timestamp(span_start_ms / 1000.0) AT TIME ZONE 'UTC', 'HH24:MI:SS')\n         || CASE WHEN count(*) OVER same_second > 1 THEN ' · ' ||\n              row_number() OVER (same_second ORDER BY span_start_ms, thread_key, span_id)\n            ELSE '' END AS \"Span\",\n       thread_key AS \"_thread\", span_start_ms AS \"_from\", span_end_ms AS \"_to\", fingerprint AS \"_span\", 0 AS \"_color\"\nFROM selected\nWINDOW same_second AS (PARTITION BY operation, span_start_ms / 1000)\nORDER BY span_start_ms DESC, thread_key, span_id",
+          "editorMode": "code"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Operation"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open span in waterfall",
+                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-thread=${__data.fields[\"_thread\"]:percentencode}&var-span=${__data.fields[\"_span\"]}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Credited time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Full duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estimated API cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 4
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Span"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_thread"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_from"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_to"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_span"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_color"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

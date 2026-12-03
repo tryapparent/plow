@@ -1,3 +1,36 @@
+[[ $(db "WITH ordered AS (
+  SELECT thread_key, classification, start_ms, end_ms, span_id,
+         lag(end_ms) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_end,
+         lag(classification) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_class,
+         lag(span_id) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_span
+  FROM plow_read.thread_critical_path
+), bounds AS (
+  SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms FROM plow_read.thread_trace_spans
+  WHERE activity_classification <> 'running'
+    AND (source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%')
+  GROUP BY thread_key HAVING min(start_ms) < max(end_ms)
+), path AS (
+  SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms
+  FROM ordered GROUP BY thread_key
+)
+SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
+  AND EXISTS (SELECT FROM ordered WHERE classification <> 'unlabeled')
+  AND NOT EXISTS (SELECT FROM ordered WHERE classification IN ('File inspection', 'Rust test', 'Rust build'))
+  AND NOT EXISTS (SELECT FROM ordered WHERE prior_end IS NOT NULL
+                  AND (prior_end <> start_ms OR (prior_class = classification AND prior_span IS NOT DISTINCT FROM span_id)))
+  AND NOT EXISTS (SELECT FROM bounds FULL JOIN path USING (thread_key, start_ms, end_ms) WHERE bounds.thread_key IS NULL OR path.thread_key IS NULL)") == t ]]
+[[ $(db "SELECT classification, min(start_ms) - $start, max(end_ms) - $start FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:critical-a' GROUP BY classification ORDER BY min(start_ms)") == $'command_execution|8000|30000\nmodel_call|30000|38000' ]]
+[[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:critical-b' ORDER BY start_ms") == $'unlabeled|8000|12000\ncommand_execution|12000|29000' ]]
+[[ $(db "SELECT classification, sum(least(end_ms, $((start+27000))) - greatest(start_ms, $((start+11000))))
+         FROM plow_read.thread_critical_path
+         WHERE thread_key IN ('fixture:critical-a','fixture:critical-b')
+           AND end_ms > $((start+11000)) AND start_ms < $((start+27000))
+         GROUP BY classification ORDER BY classification") == $'command_execution|31000\nunlabeled|1000' ]]
+[[ $(db "SELECT count(DISTINCT span_id) = 4 AND sum(end_ms-start_ms) = 22000
+        FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:critical-a' AND classification = 'command_execution'") == t ]]
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:critical-overlap' AND start_ms >= $((start+3000)) ORDER BY start_ms") == \
   $'model_call|4000|23000\ncommand_execution|23000|24000\nmodel_call|24000|24250\nunlabeled|24250|25000\nmodel_call|25000|32000\nscheduled_wait|32000|49000\nunlabeled|49000|50000\nmodel_call|50000|60000\nagent_handoff_wait|60000|80000\nunlabeled|80000|81000\nmodel_call|81000|90000' ]]
@@ -18,9 +51,10 @@ jq -e '.results.A.frames[0].data.values[0] |
   index("Between scheduled runs") == null and index("Waiting for agent handoff") != null and index("Admission wait") == null
 ' "$job/overview-panel.json" > /dev/null
 
-[[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
+[[ $(db "SELECT classification, start_ms - $start, end_ms - $start, span_id
+        FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_wait', 'process_wait')
-        ORDER BY start_ms") == $'process_wait|4000|5000\nci_wait|11000|12000\nci_wait|13000|18000\nci_wait|20000|24000\nprocess_wait|26000|30000' ]]
+        ORDER BY start_ms") == $'process_wait|4000|5000|codex:16:process-observerobserver-prior-cell\nci_wait|11000|12000|codex:16:process-observerobserver-cell\nci_wait|13000|15000|codex:16:process-observerobserver-wait-a\nci_wait|15000|18000|codex:16:process-observerobserver-wait-b\nci_wait|20000|24000|codex:16:process-observerobserver-wait-ci\nprocess_wait|26000|30000|codex:16:process-observerobserver-wait-rollout' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:process-observer' AND name = 'Wait · target unknown'
           AND parent = 'run:process-observer'") == 2 ]]
