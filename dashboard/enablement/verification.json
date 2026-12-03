@@ -19,6 +19,13 @@
   ],
   "recipes": [
     {
+      "id": "repository-decision-readout",
+      "name": "Repository decision readout through Grafana MCP",
+      "command": "bash dashboard/enablement/verify.sh --repository-readout",
+      "fixture": "dashboard/access/repository-readout/README.md",
+      "evidence": "Call the one-argument GET endpoint through a fresh Viewer MCP session. Compare three separate cutoffs, partial cycle and spend observations, null prices, a recurring workflow below the fleet top three, and a runtime lead with a receipt and prior per-occurrence baseline. Confirm the absent publication and lookalike repository return valid empty observations."
+    },
+    {
       "id": "repository-file-revisits",
       "name": "File revisits in CI investigations",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
