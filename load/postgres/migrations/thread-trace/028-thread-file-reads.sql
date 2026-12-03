@@ -21,10 +21,10 @@ BEGIN
     receipt := plow_load.store_thread_traces_with_diagnostics(batch);
     IF receipt->>'cutoffMs' = batch->>'cutoffMs' THEN
         UPDATE plow_load.thread_trace_threads AS thread
-        SET file_reads = source.value->'fileReads'
-        FROM jsonb_array_elements(batch->'threads') AS source(value)
+        SET file_reads = source.value->'reads'
+        FROM jsonb_array_elements(batch->'fileReads') AS source(value)
         WHERE thread.thread_key = source.value->>'threadKey'
-          AND thread.file_reads IS DISTINCT FROM source.value->'fileReads';
+          AND thread.file_reads IS DISTINCT FROM source.value->'reads';
     END IF;
     RETURN receipt;
 END
