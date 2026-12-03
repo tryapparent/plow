@@ -42,6 +42,7 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
   }
   const policy = await loadSteps();
   if (failure && policy.retry_log(failure.status, failure.invalid)) return { records: [], pending: true, builds };
+  const readAction = detailed && policy.verifier_scope(repo, metadata.workflow, metadata.path);
   const names = new Map<string, number>();
   const combinedNames = new Map<string, number>();
   for (const job of jobs) {
@@ -98,7 +99,7 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
         const build = source && decodeNativeCompile(source.raw, clock(row.started_at), clock(row.completed_at));
         if (build) builds.set(job.id + "/" + number, build);
       }
-      const action = detailed && !block && metadata.platformVerifier && job.stepsComplete && combinedNames.get(name) === 1
+      const action = readAction && !block && job.stepsComplete && combinedNames.get(name) === 1
         ? numberedAction(entries, job.name, number, label) : undefined;
       const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
         clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;

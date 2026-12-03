@@ -113,7 +113,7 @@ test("collector joins one archive download to step clocks without spooling raw o
   ["platform _ telemetry/5_Run bash platform_enablement_verification_telemetry.sh.txt", "\uFEFF" + shell(14_000, telemetry).join("\n")]]);
   const run = { id: 7, run_attempt: 1, head_sha: sha, created_at: at(0), run_started_at: at(1000),
     updated_at: at(520_000), workflow_id: 434142952, path: ".github/workflows/repository-policy.yml",
-    event: "push", head_branch: "main", status: "completed", conclusion: "success" };
+    event: "pull_request", head_branch: "feature", status: "completed", conclusion: "success" };
   const job = { id: 733, run_id: 7, run_attempt: 1, head_sha: sha, runner_id: 2, name: "build",
     status: "completed", conclusion: "success", created_at: at(1000), started_at: at(2000), completed_at: at(10_000),
     steps: [

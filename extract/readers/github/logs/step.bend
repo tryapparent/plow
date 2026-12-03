@@ -128,10 +128,12 @@ def verifier_script(job: String, name: String, script: String) -> String:
         String.eq(script,"bash platform/enablement/verify.sh --etl")),"platform/enablement/verify.sh")
     case _: ""
 
-def verifier_action(repo: String, workflow: String, path: String, bash: Bool, job: String, name: String, script: String) -> String:
-  +scope = Bool.and(String.eq(repo,"tryapparent/plow"),
+def verifier_scope(repo: String, workflow: String, path: String) -> Bool:
+  Bool.and(String.eq(repo,"tryapparent/plow"),
     Bool.and(String.eq(workflow,"434142952"),String.eq(path,".github/workflows/repository-policy.yml")))
-  E.choose(Bool.and(scope,bash),verifier_script(job,name,script))
+
+def verifier_action(repo: String, workflow: String, path: String, bash: Bool, job: String, name: String, script: String) -> String:
+  E.choose(Bool.and(verifier_scope(repo,workflow,path),bash),verifier_script(job,name,script))
 
 def dispatches(blocks: List<&2,Dispatch>) -> List<&2,Dispatch>:
   match blocks:
