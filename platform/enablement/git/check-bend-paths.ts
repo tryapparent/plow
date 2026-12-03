@@ -6,9 +6,6 @@ type BendList = { $: "Nil" } | { $: "Con"; head: string; tail: BendList };
 export type HookRules = {
   valid_object_id(value: string): boolean;
   valid_tree_pair(from: string, to: string): boolean;
-  comment_action(oldMode: string, newMode: string, oldOid: string, newOid: string, oldPath: string,
-    path: string, status: string): "skip" | "unsupported" | "compare" | "fresh";
-  comments_allowed(before: BendList, after: BendList): boolean;
   push_base(localOid: string, remoteRef: string, remoteOid: string): "skip" | "missing" | "main" | "remote";
   verification_required(scope: string, paths: BendList, inputs: BendList): boolean;
   snapshot_mode(mode: string, kind: string, path: string): number;

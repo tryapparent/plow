@@ -18,37 +18,6 @@ def excluded_component(part: String) -> Bool:
   List.contains(~String, ~String.eq,
     [".git", "target", "node_modules", "vendor", "third_party", "third-party", "__pycache__"], part)
 
-def comment_action(+before: String, +after: String, old_oid: String, new_oid: String, old_path: String,
-  path: String, status: String) -> String:
-  +old_file = String.starts_with(before, "100")
-  Bool.pick(String, String.eq(after, "000000"), "skip",
-    Bool.pick(String, Bool.not(String.starts_with(after, "100")), "unsupported",
-      Bool.pick(String, Bool.and(old_file, Bool.and(String.eq(old_path, path), String.eq(old_oid, new_oid))), "skip",
-        Bool.pick(String, Bool.and(old_file, Bool.not(String.starts_with(status, "C"))), "compare", "fresh"))))
-
-def increment_comment(+comment: String, found: Map<&2, Nat> & Nat) -> Map<&2, Nat>:
-  match found:
-    case Tuple{allowance, count}: Map.set(&2, Nat, allowance, comment, Nat.add(count, 1n))
-
-def count_comment(allowance: Map<&2, Nat>, +comment: String) -> Map<&2, Nat>:
-  increment_comment(comment, Map.get(Nat, 0n, allowance, comment))
-
-def allowed_count(count: Nat, found: Map<&2, Nat> & Nat) -> Bool:
-  match found:
-    case Tuple{map, allowed}: Nat.is_le(count, allowed)
-
-def counts_allowed(added: Map<&2, Nat>, +allowance: Map<&2, Nat>) -> Bool:
-  match added:
-    case MTip{}: True{}
-    case MLeaf{comment, count}: allowed_count(count, Map.get(Nat, 0n, allowance, comment))
-    case MNode{offset, lo, hi}: Bool.and(counts_allowed(lo, allowance), counts_allowed(hi, allowance))
-
-def comment_counts(comments: List<&2, String>) -> Map<&2, Nat>:
-  List.foldl(~&2, ~String, ~Map<&2, Nat>, ~(allowance => comment => count_comment(allowance, comment)), comments, Map.new(&2, Nat))
-
-def comments_allowed(before: List<&2, String>, after: List<&2, String>) -> Bool:
-  counts_allowed(comment_counts(after), comment_counts(before))
-
 def all_zero(digits: List<&2, Char>) -> Bool:
   match digits:
     case []: True{}

@@ -101,6 +101,10 @@ to open **Threads**, then open a title to inspect its latest exact run and
 retained source clocks. The saved target returns the complete title and
 the raw classification `wait_group`.
 
+Opening a focused Thread activity bookmark starts at the rolling last two
+hours, even if the bookmark contains fixed dates. The Grafana startup script
+uses the browser History API to set the range before Grafana reads the URL.
+
 ### Find timeline evidence through Grafana MCP
 
 1. Use `GET /api/search?type=dash-db` and open the dashboard description
