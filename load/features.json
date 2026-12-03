@@ -98,6 +98,13 @@
       "entryPoint": "Publish a prepared PR cycle time snapshot with the Load CLI.",
       "expectedResult": "Read the latest coherent daily and hourly percentiles, confirmed merge counts and duration sample counts through plow_read, with source cutoff and partial evidence. Replays and older cutoffs leave newer data intact.",
       "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "thread-metadata",
+      "name": "Prepared thread title observations",
+      "entryPoint": "Query plow_read.thread_metadata as a Dashboard Viewer.",
+      "expectedResult": "Read screened titles and scoped thread keys at their observation clocks. Existing Overview observations seed the view. Replaying a receipt preserves one row per thread and clock.",
+      "verification": "platform/enablement/verification.json"
     }
   ]
 }
