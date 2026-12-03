@@ -47,15 +47,19 @@ def valid_registration(mode: String, +registered: Nat, baseline_end: Nat, outcom
     case "prospective": Bool.and(Nat.is_le(baseline_end,registered),Nat.is_lt(registered,outcome_start))
     case _: False{}
 
-def valid(trial: Trial) -> Bool:
+def valid_design(trial: Trial) -> Bool:
   match trial:
-    case Trial{id,mode,intervention,registered,+base,+out,+minimum,ratio}:
+    case Trial{id,mode,_,registered,+base,+out,+minimum,ratio}:
       match base out:
         case TrialWindow{_,+before} TrialWindow{+after,_}:
-          all([Bool.not(String.is_empty(id)),Nat.is_eq(String.length(intervention),40n),
-            valid_window(base),valid_window(out),Nat.is_le(before,after),
+          all([Bool.not(String.is_empty(id)),valid_window(base),valid_window(out),Nat.is_le(before,after),
             valid_registration(mode,registered,before,after),
             Nat.is_gt(minimum,0n),Nat.is_le(minimum,80n),Nat.is_gt(ratio,0n)])
+
+def valid(+trial: Trial) -> Bool:
+  match trial:
+    case Trial{_,_,intervention,_,_,_,_,_}:
+      Bool.and(Nat.is_eq(String.length(intervention),40n),valid_design(trial))
 
 def key(row: Receipt) -> String:
   match row:

@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "session-advice-scorecard",
+      "name": "Replay a guarded-push observation prediction for agent sessions",
+      "entryPoint": "Run session-advice-scorecard with a frozen trial and prepared guarded-push session spans.",
+      "expectedResult": "Compare observed Codex wait and poll action counts in equal session observation windows. Preserve session, run, action and source identifiers. Score a threshold against eligible later sessions and distinguish a miss, pending window and insufficient session history.",
+      "verification": "transform/enablement/verification.json#session-advice-scorecard"
+    },
+    {
       "id": "ci-verifier-advice-scorecard",
       "name": "Replay a CI verifier runtime prediction",
       "entryPoint": "Run the native advice scorecard with a trial definition and prepared CI verifier evidence for the baseline and outcome windows.",

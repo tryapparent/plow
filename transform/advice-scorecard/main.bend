@@ -5,27 +5,14 @@ import ../runtime/json.bend as W
 import ../native/input.bend as In
 import ../native/output.bend as Out
 import ./score.bend as S
+import ./trial-input.bend as Dec
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "../native/stdin.c"
 
-def zero(value: Maybe<&2,Nat>) -> Nat:
-  match value:
-    case Some{n}: n
-    case None{}: 0n
-
-def nat(doc: W.Value, key: String) -> Nat:
-  zero(W.clock(doc,key))
-
-def trial(+doc: W.Value) -> S.Trial:
-  S.Trial{W.field(doc,"id"),W.field(doc,"mode"),W.field(doc,"intervention"),nat(doc,"registeredMs"),
-    S.TrialWindow{nat(doc,"baselineFromMs"),nat(doc,"baselineToMs")},
-    S.TrialWindow{nat(doc,"outcomeFromMs"),nat(doc,"outcomeToMs")},
-    nat(doc,"minSamples"),nat(doc,"maxRatioBps")}
-
 def receipt(+doc: W.Value) -> S.Receipt:
-  S.Receipt{nat(doc,"runCreatedMs"),W.field(doc,"runId"),nat(doc,"attempt"),W.field(doc,"headSha"),
-    W.field(doc,"jobId"),nat(doc,"stepNumber"),W.field(doc,"sourceDigest"),W.field(doc,"sourceClock"),
+  S.Receipt{Dec.nat(doc,"runCreatedMs"),W.field(doc,"runId"),Dec.nat(doc,"attempt"),W.field(doc,"headSha"),
+    W.field(doc,"jobId"),Dec.nat(doc,"stepNumber"),W.field(doc,"sourceDigest"),W.field(doc,"sourceClock"),
     W.field(doc,"sourceHour"),W.clock(doc,"sampleMs")}
 
 def receipt_rows(rows: List<&2,W.Value>) -> List<&2,S.Receipt>:
@@ -41,8 +28,8 @@ def publication_complete(partial: W.Value, conflicts: Maybe<&2,Nat>, rejected: M
 def snapshot_rows(+pub: W.Value, receipts: W.Value) -> S.Snapshot:
   match receipts:
     case W.ArrayValue{rows}:
-      +start = nat(pub,"window_start_ms")
-      S.Snapshot{nat(pub,"cutoff_ms"),start,
+      +start = Dec.nat(pub,"window_start_ms")
+      S.Snapshot{Dec.nat(pub,"cutoff_ms"),start,
         Bool.or(Nat.is_eq(start,0n),Bool.not(publication_complete(
           W.at(pub,"read_partial"),W.clock(pub,"conflicts"),W.clock(pub,"rejected")))),
         receipt_rows(rows)}
@@ -70,7 +57,8 @@ def report(prediction: S.Trial, result: S.Score) -> V.Json:
   match prediction result:
     case S.Trial{id,mode,intervention,registered,S.TrialWindow{a,b},S.TrialWindow{c,d},minimum,ratio} S.Score{status,baseline,outcome}:
       J.obj([("schema",J.str("plow-advice-scorecard-v1")),("trialId",J.str(id)),("mode",J.str(mode)),
-        ("repository",J.str("tryapparent/plow")),("metric",J.str("platform-verifier-step-runtime-ms")),
+        ("scope",J.str("ci_component")),("repository",J.str("tryapparent/plow")),
+        ("metric",J.str("platform-verifier-step-runtime-ms")),
         ("interventionCommit",J.str(intervention)),("registeredMs",Out.number(registered)),
         ("maxRatioBps",Out.number(ratio)),("minSamples",Out.number(minimum)),("status",J.str(status)),
         ("baseline",cohort_report(baseline,a,b)),("outcome",cohort_report(outcome,c,d))])
@@ -86,7 +74,7 @@ def evaluate(valid: Bool, +prediction: S.Trial, +request: V.Json) -> IO(Unit):
 def run(parsed: Maybe<&2,V.Json>) -> IO(Unit):
   match parsed:
     case Some{+doc}:
-      +prediction = trial(In.wire(4n,J.get(doc,"trial")))
+      +prediction = Dec.trial(In.wire(4n,J.get(doc,"trial")))
       evaluate(S.valid(prediction),prediction,doc)
     case None{}: IO.die(Unit,1,"Expected a JSON scorecard request")
 

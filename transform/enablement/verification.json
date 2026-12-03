@@ -8,6 +8,13 @@
   ],
   "recipes": [
     {
+      "id": "session-advice-scorecard",
+      "name": "Guarded push observation prediction across agent sessions",
+      "command": "bash transform/enablement/verify.sh --advice-scorecard",
+      "requires": ["Clang", "Node 22.18 or later", "pinned Bend2 compiler bundle or its download endpoints"],
+      "expectedResult": "Replay the compiled session metric with an equal five-minute observation window. Reordering source groups and actions keeps the score unchanged. Keep one qualifying measurement per session and exclude baseline sessions from a prospective outcome. Preserve exact run and Codex action identifiers, half-poll medians, misses, pending windows, and insufficient or disputed session history."
+    },
+    {
       "id": "ci-verifier-advice-scorecard",
       "name": "CI verifier advice scorecard replay",
       "command": "bash transform/enablement/verify.sh --advice-scorecard",
