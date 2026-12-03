@@ -61,7 +61,7 @@
       "id": "github-ci-step-timing",
       "name": "GitHub Actions step timing",
       "entryPoint": "Query a Transform v1 snapshot with GitHub step evidence.",
-      "expectedResult": "CI steps retain their source clocks and recognized command categories. Agent invocation totals remain separate. The Plow CI verifier publication includes first-attempt elapsed time through last observed job completion and reviewed job and step intervals when clocks are available.",
+      "expectedResult": "CI steps retain their source clocks and recognized command categories. Agent invocation totals remain separate. The Plow CI verifier publication includes first-attempt elapsed time through last observed job completion and reviewed job and step intervals when clocks are available. Native policy cache hits retain no duration, compiled outcomes retain measured duration, and unsupported log evidence stays unknown.",
       "verification": "transform/enablement/verification.json"
     },
     {
