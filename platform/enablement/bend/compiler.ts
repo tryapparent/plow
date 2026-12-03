@@ -213,7 +213,7 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
       }
       if (native) {
         execFileSync("clang", ["-std=c11", "-O3", artifact, "-pthread", "-lm", "-o", output], {
-          timeout: 120_000, stdio: "inherit",
+          timeout: 300_000, stdio: "inherit",
         });
       } else if (threadTrace) {
         if (!statSync(artifact, { throwIfNoEntry: false })?.size) {
