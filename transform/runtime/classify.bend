@@ -60,19 +60,24 @@ def verifier_category(+action: String) -> String:
   Bool.pick(String,String.eq(action,"platform/enablement/grafana.sh"),"Grafana integration",
     Bool.pick(String,String.eq(action,"platform/enablement/verify.sh"),"Platform verification",""))
 
+def script_lookup(+path: String, candidates: List<&2,String & String>) -> String:
+  match candidates:
+    case []: verifier_category(path)
+    case Tuple{candidate,label} <> rest:
+      Bool.pick(String,String.eq(path,candidate),label,script_lookup(path,rest))
+
 def script_category(path: String) -> String:
-  match path:
-    case "platform/enablement/verification/telemetry.sh": "Telemetry verification"
-    case "dashboard/enablement/verify.sh": "Dashboard verification"
-    case "extract/enablement/verify.sh": "Extract verification"
-    case "load/enablement/verify.sh": "Load verification"
-    case "public/enablement/verify.sh": "Public verification"
-    case "transform/enablement/verify.sh": "Transform verification"
-    case other: verifier_category(other)
+  script_lookup(path,[
+    ("platform/enablement/verification/telemetry.sh","Telemetry verification"),
+    ("dashboard/enablement/verify.sh","Dashboard verification"),
+    ("extract/enablement/verify.sh","Extract verification"),
+    ("load/enablement/verify.sh","Load verification"),
+    ("public/enablement/verify.sh","Public verification"),
+    ("transform/enablement/verify.sh","Transform verification")])
 
 def script_command(words: List<&2,String>) -> String:
   match words:
-    case "bash" <> "platform/enablement/verify.sh" <> "--etl" <> []: "platform/enablement/verify.sh"
+    case "bash" <> +path <> "--etl" <> []: Bool.pick(String,String.eq(path,"platform/enablement/verify.sh"),path,"")
     case "bash" <> +path <> []: Bool.pick(String,Wire.named(script_category(path)),path,"")
     case _: ""
 
