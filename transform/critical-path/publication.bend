@@ -15,11 +15,12 @@ import ../overview/anomalies.bend as Anomaly
 import ./timeline.bend as Timeline
 import ../spend/report.bend as Spend
 import ../runtime/pair.bend as Pair
+import ./trace-diagnostics.bend as Diagnostics
 
 def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence>,
-    partial: Bool, t3_partial: Bool, +ci_partial: Bool) -> Trace.PreparedRows:
+    partial: Bool, t3_partial: Bool, +ci_partial: Bool) -> Trace.PreparedRows & Nat:
   match indexed:
-    case A.Indexed{+rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed}:
+    case A.Indexed{+rows,+conflicts,lifecycle_disputed,ci_disputed,ownership_disputed}:
       +incomplete = Bool.or(partial,Nat.is_gt(conflicts,0n))
       +ci_gap = Bool.or(ci_partial,ci_disputed)
       +ownership_gap = Bool.or(ci_partial,ownership_disputed)
@@ -36,10 +37,10 @@ def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence
       +gaps = Waits.gaps(Life.intervals(runs,triggers,t3_gap),
         Waits.index(A.classifiers(rows,"t3_pr_watch_result"),Map.new(&2,Waits.Receipt)),[])
       +local = S.concat(~S.Evidence,[runs,A.classifiers(rows,"operation"),triggers,gaps])
-      Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,Waits.attach(ci,gaps)]),incomplete,ci_gap,context}
+      (Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,Waits.attach(ci,gaps)]),incomplete,ci_gap,context},conflicts)
 
 def prepare_local(table: Map<&2,A.Receipt>, partial: Bool,
-    t3_partial: Bool, ci_partial: Bool) -> Trace.PreparedRows:
+    t3_partial: Bool, ci_partial: Bool) -> Trace.PreparedRows & Nat:
   +receipts = Map.values(&2,A.Receipt,table)
   +indexed = A.selected(receipts,[],0n,False{},False{},False{})
   prepare_trace_rows(indexed,A.witnesses(receipts,[]),partial,t3_partial,ci_partial)
@@ -58,11 +59,43 @@ def trace_accept(state: TraceState, records: List<&2,S.Evidence>, native: List<&
       local calls = A.index(records,to,observed,receipts) V.index_rows(native,from,to,codex)
       TraceState{from,to,observed,local,calls,Bool.or(prior,partial),Bool.or(prior_t3,t3_partial),Bool.or(prior_ci,ci_partial)}
 
-def trace_finish(state: TraceState) -> Trace.Publication:
+def publish_trace(prepared: Trace.PreparedRows & Nat, calls: List<&2,Pair.Call>, from: Nat, to: Nat) -> Trace.Publication & Nat:
+  match prepared:
+    case (local,conflicts): (Trace.publication(local,calls,from,to),conflicts)
+
+def finish_trace(state: TraceState) -> Trace.Publication & Nat:
   match state:
     case TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial}:
       local calls = prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
-      Trace.publication(local,calls,from,to)
+      publish_trace(local,calls,from,to)
+
+def published_trace(result: Trace.Publication & Nat) -> Trace.Publication:
+  match result:
+    case (publication,_): publication
+
+def trace_finish(state: TraceState) -> Trace.Publication:
+  published_trace(finish_trace(state))
+
+type TraceReportState is Data:
+  TraceReportState{trace: TraceState, diagnostics: Diagnostics.State}
+
+def trace_report_start(from: Nat, to: Nat, observed: Nat) -> TraceReportState:
+  TraceReportState{trace_start(from,to,observed),Diagnostics.start()}
+
+def trace_report_accept(state: TraceReportState, records: List<&2,S.Evidence>, native: List<&2,W.InputRow>,
+    partial: Bool, t3_partial: Bool, ci_partial: Bool, gaps: Maybe<&2,List<&2,Diagnostics.Gap>>) -> TraceReportState:
+  match state:
+    case TraceReportState{trace,diagnostics}:
+      TraceReportState{trace_accept(trace,records,native,partial,t3_partial,ci_partial),Diagnostics.accept(diagnostics,gaps)}
+
+def trace_report(result: Trace.Publication & Nat, diagnostics: Diagnostics.State) -> Diagnostics.Report:
+  match result:
+    case (publication,conflicts): Diagnostics.finish(publication,diagnostics,conflicts)
+
+def trace_report_finish(state: TraceReportState) -> Diagnostics.Report:
+  match state:
+    case TraceReportState{trace,diagnostics}:
+      trace_report(finish_trace(trace),diagnostics)
 
 type RankedSummary is Data:
   RankedSummary{total: Time.Total, categories: List<&2,Time.Category>, points: List<&2,Time.Point>,
@@ -123,11 +156,15 @@ def finish_time(+local: Trace.PreparedRows, +calls: List<&2,Pair.Call>, +from: N
       summarize(Trace.publication(local,calls,from,to),origins,
         matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs),calls)
 
+def trace_rows(prepared: Trace.PreparedRows & Nat) -> Trace.PreparedRows:
+  match prepared:
+    case (local,_): local
+
 def time_finish(state: TimeState) -> TimePublication:
   match state:
     case TimeState{TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial},origins,spending,spend_partial,seen}:
       local calls = prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
-      finish_time(local,calls,from,to,origins,spending,Bool.or(spend_partial,Bool.not(seen)))
+      finish_time(trace_rows(local),calls,from,to,origins,spending,Bool.or(spend_partial,Bool.not(seen)))
 
 def thread_traces(records: List<&2,S.Evidence>, native: List<&2,W.InputRow>, from: Nat, to: Nat, observed: Nat,
     partial: Bool, t3_partial: Bool, ci_partial: Bool) -> Trace.Publication:

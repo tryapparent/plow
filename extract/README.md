@@ -27,6 +27,8 @@ For the Grafana overview, `readOverview({ ...window, threadObservationStartNs },
 
 For Thread Details, `readThreadTraceHours(window, endpoint)` yields one batch per UTC hour, clipped to the supplied half-open window. Each batch reads T3 runs, operations and lifecycle triggers, T3 CI and PR links, GitHub Actions records, and Codex tool receipts in separate scans. The scans run one at a time to bound Loki load. A scan that times out or leaves an unread suffix after reaching its budget retries over two half-open slices, with at most six rounds of subdivision. If a resulting slice still leaves evidence unread, the batch retains partial coverage. Each batch carries overall, lifecycle, and CI coverage flags. T3 history capture records web and mobile user input and T3 notifications using scoped IDs, run IDs and source clocks. The event records omit message bodies and attachments. Backfill revisits recent threads once to collect their trigger metadata.
 
+Partial Thread Details reads also emit safe diagnostics for each affected UTC-hour scan. A diagnostic contains the input lane, the half-open millisecond interval and a fixed reason code. Recovered splits do not report the abandoned read, and a hard error still fails the read for Restate to retry. The scan interval bounds the affected query. The receipt carries no original log line, labels, or warning text.
+
 Codex spend reads retain the rollout turn ID on usage and tool requests when
 the source supplies it. Requests also retain the native call ID so callers
 can resolve the corresponding tool result. Capture keeps existing event IDs

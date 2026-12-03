@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readThreadTraceSlice, type ReadIssue, type TraceRead } from "./loki-trace.ts";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
 import { bashSyntax, reviewedCommandPreview, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
 
@@ -17,8 +18,6 @@ const observationSelection = '{plow_source="' + threadObservations + '"}';
 const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
 const activitySelection = '{plow_source="t3_history"} | json overview_kind="kind" | overview_kind=~"t3_activity_run|operation" or __error__!=""';
 const ciJobSelection = '{plow_source="github_history"} | json overview_kind="kind" | overview_kind="github_actions_job" or __error__!=""';
-const t3Trace = '{plow_source="t3_history"} | json trace_kind="kind" | ';
-const traceActivitySelection = `${t3Trace}trace_kind=~"t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff|t3_pr_watch_result" or __error__!=""`;
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const overviewPageLimit = 512;
@@ -100,16 +99,17 @@ async function fetchPage(endpoint: LokiEndpoint, selector: string, start: bigint
   }
   const entries: Entry[] = [];
   let count = 0;
-  let partial = Array.isArray(wire.warnings) && wire.warnings.length > 0;
+  const issues = new Set<ReadIssue>();
+  if (Array.isArray(wire.warnings) && wire.warnings.length > 0) issues.add("loki_warning");
   for (const stream of wire.data.result) {
     if (!Array.isArray(stream?.values)) {
-      partial = true;
+      issues.add("invalid_loki_entry");
       continue;
     }
     for (const tuple of stream.values) {
       count++;
       if (!labels(stream.stream) || !Array.isArray(tuple) || !timestamp(tuple[0]) || typeof tuple[1] !== "string") {
-        partial = true;
+        issues.add("invalid_loki_entry");
         continue;
       }
       const [at, line, categories] = tuple;
@@ -119,20 +119,20 @@ async function fetchPage(endpoint: LokiEndpoint, selector: string, start: bigint
       entries.push({ reference: { version: 1, labels: stream.stream, timestampNs: at, lineSha256: sha256(line) }, line, metadata });
     }
   }
-  return { entries, count, bytes, partial };
+  return { entries, count, bytes, issues };
 }
 
 async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector = selection, batchSize = pageLimit) {
   const entries = new Map<string, Entry>();
   let from = start;
   let bytes = 0;
-  let partial = false;
+  const issues = new Set<ReadIssue>();
   const deadline = AbortSignal.timeout(30_000);
   for (let queries = 0; from < end && queries < scanBudget && bytes < maxScanBytes; queries++) {
     const limit = end - from === 1n ? exactLimit : batchSize;
     let page = await fetchPage(endpoint, selector, from, end, limit, deadline);
     bytes += page.bytes;
-    partial ||= page.partial;
+    for (const issue of page.issues) issues.add(issue);
     let next = end;
     if (page.count >= limit) {
       const latest = page.entries.reduce((max, entry) => {
@@ -147,9 +147,10 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
           page = await fetchPage(endpoint, selector, from, next, exactLimit, deadline);
           queries++;
           bytes += page.bytes;
-          partial ||= page.partial || page.count >= exactLimit;
+          for (const issue of page.issues) issues.add(issue);
+          if (page.count >= exactLimit) issues.add("timestamp_limit");
         } else {
-          partial = true;
+          issues.add(limit === exactLimit ? "timestamp_limit" : "scan_budget");
         }
       }
     }
@@ -161,7 +162,8 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
     from = next;
   }
   const unread = from < end;
-  return { entries, partial: partial || unread, unread };
+  if (unread) issues.add("scan_budget");
+  return { entries, partial: issues.size > 0, unread, issues };
 }
 
 export async function discover(input: Window, endpoint: LokiEndpoint) {
@@ -176,18 +178,22 @@ type EvidenceWindow = Window & {
   threadObservationStartNs?: string;
 };
 
+function publicEvidence({ evidence, partial, referenceFound, unread }: Awaited<ReturnType<typeof readEvidence>>) {
+  return { evidence, partial, referenceFound, unread };
+}
+
 export function read(input: EvidenceWindow, endpoint: LokiEndpoint) {
-  return readEvidence(input, endpoint, selection);
+  return readEvidence(input, endpoint, selection).then(publicEvidence);
 }
 
 export function readOverview(input: Window & { threadObservationStartNs: string }, endpoint: LokiEndpoint) {
-  return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit, ciJobSelection);
+  return readEvidence({ ...input, includeThreadObservations: true }, endpoint, activitySelection, overviewPageLimit, ciJobSelection).then(publicEvidence);
 }
 
 export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
   return readEvidence(input, endpoint,
     '{plow_source="github_history"} | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
-    overviewPageLimit);
+    overviewPageLimit).then(publicEvidence);
 }
 
 async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
@@ -213,13 +219,19 @@ export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoin
   for (let from = start; from < end;) {
     const boundary = (from / hour + 1n) * hour;
     const to = boundary < end ? boundary : end;
-    yield await readThreadTraceSlice({ startNs: String(from), endNs: String(to) }, endpoint, options.codexCommandSyntax === true);
+    yield await readThreadTraceSlice({ startNs: String(from), endNs: String(to) }, endpoint, readTraceSourceWithIssues,
+      options.codexCommandSyntax === true);
     from = to;
   }
 }
 
-export async function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 6):
+export function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 6):
     Promise<{ evidence: Evidence[]; partial: boolean }> {
+  return readTraceSourceWithIssues(input, endpoint, selector, commandSyntax, splits).then(({ evidence, partial }) => ({ evidence, partial }));
+}
+
+async function readTraceSourceWithIssues(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax: boolean, splits = 6):
+    Promise<TraceRead> {
   const [start, end] = interval(input);
   const canSplit = splits > 0 && end - start > 1n;
   try {
@@ -229,29 +241,10 @@ export async function readTraceSource(input: Window, endpoint: LokiEndpoint, sel
     if (!canSplit || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
   }
   const middle = String(start + (end - start) / 2n);
-  const first = await readTraceSource({ startNs: input.startNs, endNs: middle }, endpoint, selector, commandSyntax, splits - 1);
-  const second = await readTraceSource({ startNs: middle, endNs: input.endNs }, endpoint, selector, commandSyntax, splits - 1);
-  return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial };
-}
-
-async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint, codexCommandSyntax: boolean) {
-  const activity = await readTraceSource(input, endpoint, traceActivitySelection);
-  const commands = await readTraceSource(input, endpoint,
-    `${t3Trace}trace_kind="operation" or __error__!=""`, true);
-  const links = await readTraceSource(input, endpoint,
-    `${t3Trace}trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""`);
-  const github = await readTraceSource(input, endpoint,
-    '{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""', true);
-  const codex = await readTraceSource(input, endpoint,
-    '{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""', codexCommandSyntax);
-  const ciPartial = links.partial || github.partial;
-  return {
-    evidence: [activity, commands, links, github, codex].flatMap(({ evidence }) =>
-      evidence.map(({ reference, record, syntax }) => ({ reference, record, syntax }))),
-    partial: activity.partial || commands.partial || ciPartial || codex.partial,
-    t3Partial: activity.partial,
-    ciPartial,
-  };
+  const first = await readTraceSourceWithIssues({ startNs: input.startNs, endNs: middle }, endpoint, selector, commandSyntax, splits - 1);
+  const second = await readTraceSourceWithIssues({ startNs: middle, endNs: input.endNs }, endpoint, selector, commandSyntax, splits - 1);
+  return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial,
+    issues: new Set([...first.issues, ...second.issues]) };
 }
 
 async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, historySelection: string,
@@ -302,10 +295,12 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
       record = JSON.parse(line);
     } catch {
       result.partial = true;
+      result.issues.add("invalid_record");
       continue;
     }
     if (!object(record)) {
       result.partial = true;
+      result.issues.add("invalid_record");
       continue;
     }
     if (reference.labels.plow_source === threadObservations && record.kind === "t3_thread_observation_coverage" &&
@@ -330,5 +325,6 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
     }
     evidence.push(row);
   }
-  return { evidence, partial: result.partial || syntaxPartial, referenceFound, unread: result.unread, syntaxPartial };
+  if (syntaxPartial) result.issues.add("syntax_budget");
+  return { evidence, partial: result.partial || syntaxPartial, referenceFound, unread: result.unread, syntaxPartial, issues: result.issues };
 }

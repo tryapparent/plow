@@ -52,6 +52,7 @@ const path = `SELECT coalesce(json_agg(json_build_array(classification, start_ms
   FROM plow_read.thread_critical_path`;
 const previous = batch(cutoff, [timing]);
 const previousReceipt = receipt(previous);
+const storedDiagnostics = "SELECT diagnostics FROM plow_read.thread_trace_publication";
 for (let attempt = 0; attempt < 2; attempt++) {
   execFileSync("bash", [migrate, "--schema-only", "-f", process.env.PLOW_LOAD_COMPOSE!], {
     stdio: "inherit",
@@ -59,11 +60,16 @@ for (let attempt = 0; attempt < 2; attempt++) {
   assert.deepEqual(JSON.parse(read(metadata)), [["old", "", "", "", ""]]);
   assert.deepEqual(receipt(previous), previousReceipt);
   assert.deepEqual(JSON.parse(read(path)), []);
+  assert.equal(read(storedDiagnostics), "");
 }
 
 const interval = { classification: "command_execution", start: mixed.start, end: mixed.end };
-const update = batch(cutoff + 1, [timing, mixed], [interval]);
+const diagnostics = { inputAvailable: true, inputGaps: [
+  { source: "codex_calls", reason: "invalid_record", fromMs: cutoff - 3600000, toMs: cutoff },
+], revisionConflicts: 0 };
+const update = { ...batch(cutoff + 1, [timing, mixed], [interval]), partial: true, diagnostics };
 const current = receipt(update);
+assert.deepEqual(JSON.parse(read(storedDiagnostics)), diagnostics);
 const currentPath = [[interval.classification, interval.start, interval.end]];
 assert.deepEqual(JSON.parse(read(path)), currentPath);
 const currentDetails = [["new", "exec_command", "cargo test", "Rust test", "command_execution"], ["old", "", "", "", ""]];
@@ -79,6 +85,9 @@ for (const [invalid, state] of [
   [batch(cutoff + 2, [{ ...mixed, classification: [] }]), /23502/],
   [batch(cutoff + 2, [{ ...mixed, activityClassification: [] }]), /23502/],
   [batch(cutoff + 2, [{ ...mixed, classification: "x".repeat(129) }]), /23514/],
+  [{ ...batch(cutoff + 2, [mixed]), diagnostics: {
+    ...diagnostics, inputGaps: [{ ...diagnostics.inputGaps[0], unexpected: "private fixture" }],
+  } }, /22023/],
 ] as const) {
   const result = publish(invalid);
   assert.equal(result.status, 1);
@@ -86,8 +95,10 @@ for (const [invalid, state] of [
   assert.deepEqual(JSON.parse(read(metadata)), currentDetails);
   assert.deepEqual(receipt(update), current);
   assert.deepEqual(JSON.parse(read(path)), currentPath);
+  assert.deepEqual(JSON.parse(read(storedDiagnostics)), diagnostics);
 }
 const replacement = batch(cutoff + 2, [timing], [{ ...interval, classification: "unlabeled" }]);
 assert.deepEqual(receipt(replacement), receipt(replacement));
 assert.deepEqual(JSON.parse(read(path)), [["unlabeled", interval.start, interval.end]]);
+assert.equal(read(storedDiagnostics), "");
 console.log("Verified thread trace metadata, critical-path replacement, and replay");

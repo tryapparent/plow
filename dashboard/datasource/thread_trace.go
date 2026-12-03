@@ -36,6 +36,8 @@ type threadTrace struct {
 	Partial, CIPartial  bool
 	WindowStart, Cutoff int64
 	RunKey              string
+	Published           time.Time
+	Diagnostics         *string
 }
 
 var codexReceiptID = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,256}$`)
@@ -132,7 +134,10 @@ func (ds *datasource) threadDetail(ctx context.Context, window backend.TimeRange
 	}
 	return backend.DataResponse{Frames: data.Frames{data.NewFrame("Thread trace",
 		data.NewField("Trace ID", nil, []string{id}),
-		data.NewField("Coverage", nil, []string{coverage}))}}
+		data.NewField("Coverage", nil, []string{coverage}),
+		data.NewField("Source cutoff", nil, []time.Time{time.UnixMilli(report.Cutoff).UTC()}),
+		data.NewField("Coverage diagnostics", nil, []*string{report.Diagnostics}),
+		data.NewField("Published", nil, []time.Time{report.Published}))}}
 }
 
 func traceAttribute(key, value string) *common.KeyValue {

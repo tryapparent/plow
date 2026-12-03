@@ -8,6 +8,7 @@
     "extract/readers/github/enablement/legacy.compose.yaml",
     "extract/handoff.ts",
     "extract/loki.ts",
+    "extract/loki-trace.ts",
     "extract/syntax.ts",
     "extract/shell.ts",
     "extract/harness/",

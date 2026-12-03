@@ -81,8 +81,12 @@ function traceBatch(request: Record<string, unknown>) {
 
 async function threadTrace(module: string, request?: Record<string, unknown>, summary = false) {
   const { default: policy } = await import(pathToFileURL(module).href);
-  const finish = summary ? policy.time_finish : policy.trace_finish;
-  const start = summary ? policy.time_start : policy.trace_start;
+  const finish = (state: unknown) => {
+    if (summary) return policy.time_finish(state);
+    const { publication, diagnostics } = policy.trace_report_finish(state);
+    return { ...publication, diagnostics };
+  };
+  const start = summary ? policy.time_start : policy.trace_report_start;
   const accept = (state: unknown, frame: Record<string, unknown>) => {
     if (summary && Array.isArray(frame.spendEvidence)) {
       return policy.time_usage(state, bendList(frame.spendEvidence.map(row =>
@@ -101,7 +105,13 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
       });
       return policy.time_accept(state, rows, codex, ...coverage, bendList(source));
     }
-    return policy.trace_accept(state, rows, codex, ...coverage);
+    const diagnostics = Array.isArray(frame.diagnostics)
+      ? { $: "Some", value: bendList(frame.diagnostics.map(value => {
+        const row = object(value, "trace read diagnostic");
+        return { $: "Gap", source: field(row.source), reason: field(row.reason), fromMs: nat(row.fromMs), toMs: nat(row.toMs) };
+      })) }
+      : { $: "None" };
+    return policy.trace_report_accept(state, rows, codex, ...coverage, diagnostics);
   };
   if (request) {
     const state = accept(start(...traceWindow(request)), request);
