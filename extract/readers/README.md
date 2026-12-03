@@ -147,6 +147,24 @@ A bounded Loki read can select this kind and keep the returned exact line
 reference alongside the rollout locator. Loki indexes clockless receipts by
 ingestion time while the receipt clock remains absent.
 
+The same bounded result reader emits `codex_fixture_result` for two Dashboard
+fixture diagnostics. `docker_address_pool_exhausted` identifies the observed
+default-bridge allocation failure. `dashboard_fixture_cleanup_failed`
+identifies the verifier's terminal teardown diagnostic. The retained
+observation includes only the kind, disposable Compose project and source
+position. For a tool wrapper with a structured command result, the line
+number is relative to that result's output. No cleanup path or raw output
+is retained. Silence leaves the outcome unobserved.
+
+Use a bounded UTC range around the run when querying the
+`plow-source-evidence` Loki datasource as a Grafana Viewer or through Grafana
+MCP. Start with the receipt kind and check the matching project, call, and
+rollout coordinates before linking the observation to a task.
+
+```logql
+{plow_source="codex_history"} | json receipt_kind="kind" | receipt_kind="codex_fixture_result"
+```
+
 `verification_scope_start` gives the allowlisted scope and full Git head.
 `ssh_closed_by_remote_host` records the literal GitHub host diagnostic.
 The optional `timestampMs` comes from the rollout response envelope. It

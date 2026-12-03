@@ -29,8 +29,14 @@ test("Codex reader replays only the allowlisted push-result observations at exac
     const metadata = JSON.stringify({ type: "session_meta", payload: { id: "fixture-push" } });
     const directResult = row("function_call_output", "direct", direct(privateText + "\n" + marker), timestamp);
     const wrapperResult = row("custom_tool_call_output", "wrapper", wrapped);
+    const pool = " Network plow-runtime-55zih4_default Error Error response from daemon: all predefined address pools have been fully subnetted";
+    const teardown = "Dashboard fixture cleanup failed for plow-runtime-55zih4. See /tmp/apparent-dev-plow-runtime-55Zih4/cleanup.log";
+    const wrong = teardown.replace("55Zih4/", "notown/");
+    const fixture = row("custom_tool_call_output", "fixture", [wrapped[0], {
+      type: "input_text", text: JSON.stringify({chunk_id:"abcd",output:[privateText,pool,teardown,wrong].join("\n")}),
+    }], timestamp);
     const rollout = [
-      metadata, directResult, wrapperResult,
+      metadata, directResult, wrapperResult, fixture,
       row("custom_tool_call_output", "unsupported", [wrapped[1]], timestamp),
       row("function_call_output", "unknown-scope", direct(`pre-push: verifying ignored at ${head}`), timestamp),
       row("function_call_output", "quoted-marker", direct(`quoted: ${marker}`), timestamp),
@@ -72,8 +78,20 @@ test("Codex reader replays only the allowlisted push-result observations at exac
       { kind: "ssh_closed_by_remote_host", block: 1, line: 4, host: "github.com" },
     ]);
 
+    const readFixture = () => readdirSync(join(spool, "codex")).flatMap(file =>
+      readFileSync(join(spool, "codex", file),"utf8").trim().split("\n"))
+      .map(line => JSON.parse(line)).filter(row => row.kind === "codex_fixture_result");
+    const fixtures = readFixture();
+    assert.equal(fixtures.length,1);
+    assert.equal(fixtures[0].timestampMs,Date.parse(timestamp));
+    assert.deepEqual(fixtures[0].observations,[
+      {kind:"docker_address_pool_exhausted",block:1,line:2,project:"plow-runtime-55zih4"},
+      {kind:"dashboard_fixture_cleanup_failed",block:1,line:3,project:"plow-runtime-55zih4"},
+    ]);
+    assert(!JSON.stringify(fixtures).includes("/tmp/"));
     capture("fixture-plain");
     assert.deepEqual(read("fixture-plain"), receipts);
+    assert.equal(readFixture().length,1);
     rmSync(file);
     writeFileSync(file + ".gz", gzipSync(rollout));
     capture("fixture-compressed");

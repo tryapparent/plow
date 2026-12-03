@@ -92,3 +92,6 @@ def codex_usage(session: String, clock: String, provider: String, model: String,
 
 def codex_push_result(session: String, call: String, clock: String, offset: String, exit: String, lines: List<&2,R.ResultLine>) -> String:
   R.push_result(session,call,clock,offset,exit,lines)
+
+def codex_fixture_result(session: String, call: String, clock: String, offset: String, exit: String, lines: List<&2,R.ResultLine>) -> String:
+  R.fixture_result(session,call,clock,offset,exit,lines)
