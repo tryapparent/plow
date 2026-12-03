@@ -2,7 +2,7 @@ import Base
 import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as Json
 import ./input.bend as Input
-import ../critical-path/publication.bend as A
+import ../thread-trace/evidence.bend as A
 import ../activity-spans.bend as S
 import ../runtime/json.bend as W
 import ../thread-trace.bend as T

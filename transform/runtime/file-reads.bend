@@ -46,6 +46,7 @@ def words(args: List<&2,String>) -> String:
     case ["head","-n",count,file]: Bool.pick(String,numeric(count),path(file),"")
     case ["tail","-n",count,file]: Bool.pick(String,numeric(count),path(file),"")
     case ["sed","-n",selector,file]: Bool.pick(String,line_selector(selector),path(file),"")
+    case ["nl","-ba",file,"|","sed","-n",selector]: Bool.pick(String,line_selector(selector),path(file),"")
     case _: ""
 
 def read_path(tool: String, +preview: String) -> String:

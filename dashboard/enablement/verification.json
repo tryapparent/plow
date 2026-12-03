@@ -19,6 +19,13 @@
   ],
   "recipes": [
     {
+      "id": "repository-file-revisits",
+      "name": "File revisits in CI investigations",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh",
+      "fixture": "dashboard/README.md#file-revisits-in-ci-investigations",
+      "evidence": "Publish and replay the compiled fixture. The saved Viewer target ranks build/Dockerfile with two independent Plow CI threads, two runs and three rereads. A supported nl and sed pipeline contributes. Threads with ambiguous or other repositories and a run with one read contribute no rows. In Plow and Dark at 1440 and 1024 pixels wide, check the evidence window, the row and its numeric columns. Tab to the path and open its exact run in the native waterfall. Check that the selected time range includes the example and earlier calls. Review the empty and partial evidence states."
+    },
+    {
       "name": "CI verifier history",
       "command": "bash dashboard/enablement/verify.sh --ci-verifier",
       "evidence": "Find CI verifier execution as a Viewer. Compare observed daily sample counts and 450 and 275 second medians. Open a run and check its exact clock evidence, missing attempt state, and pinned source receipt. Verify the same saved targets through Grafana MCP. Query the investigation view through Viewer and MCP and verify a 440-second first attempt, named jobs and measured step clocks without arbitrary labels. Read the cached and compiled native policy outcomes from the synthetic exact attempt inventory and confirm that cached has no compile duration. Review the Dashboard in Plow and Dark at 1440 and 1024 pixels with keyboard navigation.",

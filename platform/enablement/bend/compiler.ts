@@ -212,9 +212,16 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
         throw error;
       }
       if (native) {
-        execFileSync("clang", ["-std=c11", "-O3", artifact, "-pthread", "-lm", "-o", output], {
-          timeout: 120_000, stdio: "inherit",
-        });
+        try {
+          execFileSync("clang", ["-std=c11", "-O3", artifact, "-pthread", "-lm", "-o", output], {
+            timeout: 300_000, killSignal: "SIGKILL", stdio: "inherit",
+          });
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
+            throw Error(`Clang timed out after 300s building ${filename} from generated Bend2 C`, { cause: error });
+          }
+          throw error;
+        }
       } else if (threadTrace) {
         if (!statSync(artifact, { throwIfNoEntry: false })?.size) {
           throw Error(`Bend2 compiler produced no output for ${filename}`);
