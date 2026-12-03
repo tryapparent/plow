@@ -2,20 +2,31 @@
 
 ## Get a first decision
 
-Start a fresh agent session with the existing Plow Grafana Viewer MCP
-connection. Replace `tryapparent/plow` in this prompt with the full GitHub
-`owner/repo` from the URL or your remote. If you have only the short name,
-confirm the owner before querying.
+Start with a coding-agent session or a group of sessions from a defined
+agent or team and time window. Plow needs their observed history to assess
+how the agents worked. In the existing Plow Viewer, use
+[Thread Details](../../README.md#thread-details) to find a thread or run
+and check its evidence window and coverage. If no matching history is
+available, check the trace publication and collector status in
+[Plow health](../../README.md#plow-health). If the source has never been
+connected, use the [agent setup guide](../../../extract/agent-setup.md)
+for histories you are authorized to collect.
 
-> Give me a first Plow decision for `tryapparent/plow`. Use the repository
-> decision readout through Grafana MCP. If the key contains uppercase
-> letters and returns no repository evidence, retry with lowercase.
-> Return one next action, the repository evidence and cutoff that support
-> it, and the most important coverage gap. If evidence is insufficient,
-> tell me what to check first.
+Give a fresh agent with Grafana Viewer MCP access the observed thread or
+run link, or identify the sessions and time window you want it to assess.
 
-The agent calls `grafana_api_request` with the URL-encoded key. The readout
-matches keys by case. GitHub collection uses lowercase keys.
+> Review the observed agent sessions I supplied. Give me one next action
+> supported by a specific session observation. Include its evidence link,
+> the publication cutoff and the biggest gap that could change the decision.
+> If usable session evidence is missing, tell me what history or linkage
+> to check first.
+
+When a session has linked GitHub evidence, use the full `owner/repo` to look
+up repository context. The readout uses its own published windows. Check
+that a result links to the sessions before using it to explain their
+behavior. Call `grafana_api_request` with the URL-encoded key. The readout
+matches keys by case. GitHub collection uses lowercase keys, so retry an
+empty mixed-case lookup with lowercase.
 
 ```json
 {"method":"GET","endpoint":"/api/plow/repository-readout?repository=tryapparent%2Fplow"}
@@ -64,14 +75,19 @@ gaps to qualify any decision to ship.
 
 ## Time an onboarding trial
 
-Use authorized repository keys, including one with sparse evidence, and a
-synthetic unknown key. Give a fresh agent one key at a time without repository
-background or the expected result. Start the clock when you give it the key
-and stop at the first next action supported by the returned evidence or its
-absence. Record lookup time separately. For any proposed change, also record
-whether its supporting receipt was verified. An unknown key can pass the
-missing-evidence check. Count it separately from repositories with a usable
-investigation or health decision.
+Sample authorized session histories across unfamiliar repositories. Include
+usable and partial histories and a control with no observed sessions in
+the requested window. Give a fresh agent one session or group at a time
+with its time window and any known repository link. With the history
+available in Plow, start the clock when you give the agent that scope and
+stop at its first defensible decision. Record lookup time and, for newly
+connected histories, time to the first usable publication separately.
+
+For each trial, record the supporting session receipt, cutoff and coverage.
+Count a recommendation only when its session evidence supports it. Record
+missing history or insufficient linkage as a coverage outcome, with the
+next check the agent named. A coverage outcome does not count toward
+repositories with useful advice.
 
 ## Implementation and verification
 
