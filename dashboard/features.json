@@ -5,7 +5,7 @@
       "id": "ci-verifier-history",
       "name": "CI verifier execution and exact clock evidence",
       "entryPoint": "Search Grafana for CI verifier execution or open it from Time and Tokens.",
-      "expectedResult": "Read daily medians, sample counts, observed bounds and coverage. Open a CI run to see its attempt, job, verifier step and pinned source receipt. The saved targets return the same evidence through Grafana MCP. The Viewer investigation query returns exact main push cohorts with coverage, end-to-last-job timing and reviewed job and step inventories.",
+      "expectedResult": "Read daily medians, sample counts, observed bounds and coverage. Open a CI run to see its attempt, job, verifier step and pinned source receipt. The saved targets return the same evidence through Grafana MCP. The Viewer investigation query returns exact main push cohorts with coverage, end-to-last-job timing and reviewed job and step inventories, including exact native policy compile outcomes when source logs support them.",
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
