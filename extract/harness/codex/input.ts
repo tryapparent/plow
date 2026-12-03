@@ -4,7 +4,7 @@ import { count } from "../wire.ts";
 import { waitOutput } from "./results/input.ts";
 
 type Fields = Record<string, unknown>;
-type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[]; parallel?: number };
+type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[]; parallel?: number; polls?: string[] };
 type NestedCalls = (input: unknown) => NestedCall | undefined;
 
 type ShellDetails = {
@@ -170,9 +170,24 @@ function processId(value: unknown): string {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : "";
 }
 
+function literalCiObserver(command: string) {
+  // These launchers invoke only the observer and optionally prepare its private log.
+  const lines = command.trim().split("\n");
+  const invocation = lines.pop() ?? "";
+  const prelude = /^(?:job=\$\(mktemp -d \/tmp\/apparent-dev-[a-zA-Z0-9-]+\) \|\| exit|job=\/tmp\/apparent-dev-[a-zA-Z0-9-]+)(?:\nprintf '%s\\n' "\$job")?$/;
+  if (lines.length > 0 && !prelude.test(lines.join("\n"))) return "";
+  const launcher = /^python3 (?:[A-Za-z0-9_.\/-]+\/)?gh_owned_wait\.py ([1-9][0-9]{0,19}) --repo ([A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9_.-]{1,100}) --head ([a-f0-9]{40}) --attempt ([1-9][0-9]{0,3}) --timeout [1-9][0-9]{0,5} --interval [1-9][0-9]{0,5}(?: >"\$job\/ci(?:-attempt-[1-9][0-9]{0,3})?\.log" 2>&1)?$/;
+  const match = launcher.exec(invocation);
+  if (!match) return "";
+  const [, run, repo, head, attempt] = match;
+  if (/\/\.{1,2}$/.test(repo)) return "";
+  return ["ci-observer", repo.toLowerCase(), run, attempt, head].join("|");
+}
+
 function waitInput(name: string, values: Fields | undefined, nested: NestedCall | undefined, command: unknown) {
   if (/^(?:functions\.)?wait$/.test(name) && typeof values?.cell_id === "string" &&
       /^(?:g[0-9]{1,9}:)?[0-9]{1,15}$/.test(values.cell_id)) return "cell|" + values.cell_id;
+  if (nested?.polls?.length) return "processes|" + nested.polls.join("|");
   if ((nested?.name === "write_stdin" || /^(?:(?:functions|unified_exec)\.)?write_stdin$/.test(name)) &&
       values?.chars === "" && processId(values.session_id)) return "process|" + processId(values.session_id);
   if (typeof command !== "string") return "";
@@ -186,7 +201,7 @@ function waitInput(name: string, values: Fields | undefined, nested: NestedCall 
   if (/^.*\/t3-build [^\r\n]* -- bash "\$proof\/(?:dashboard-)?verify\.sh"(?= |$)/m.test(command)) {
     return "command|dashboard/enablement/verify.sh";
   }
-  return "";
+  return literalCiObserver(command);
 }
 
 function codexToolInput(payload: Fields, match: (command?: string) => string,
