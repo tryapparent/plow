@@ -23,6 +23,13 @@
       "verification": "platform/enablement/verification.json"
     },
     {
+      "id": "pr-cycle-evidence-read",
+      "name": "Bounded repository PR-cycle evidence",
+      "entryPoint": "Run the scheduled PR cycle and spend publication against retained Loki evidence.",
+      "expectedResult": "Exact PR, thread and session reads use UTC day slices, retain the original locators for distinct T3 claims and flag partial coverage when a scan cannot finish.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "source-collection",
       "name": "Codex, T3 and GitHub evidence",
       "entryPoint": "Configure extract/readers and run the Alloy stack, or use the standalone Compose github profile for GitHub.",
