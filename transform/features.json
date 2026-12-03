@@ -98,6 +98,13 @@
       "entryPoint": "Submit transform-pr-cycle-time-v1 with the observed merge receipts for the requested window.",
       "expectedResult": "See UTC-day and UTC-hour summaries with nearest-rank p50, p90, p95 and p99. Repeated PR evidence counts once. Merges with confirmed clocks count even when the start time is unknown. The percentile sample count covers merges with a usable duration.",
       "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "parallel-command-waits",
+      "name": "Parallel command wait attribution",
+      "entryPoint": "Publish a thread waterfall with a literal parallel Codex launch and its process waits.",
+      "expectedResult": "Each process handle links to the command at its result position. A request and result with incompatible shapes leave the target unresolved.",
+      "verification": "transform/enablement/verification.json"
     }
   ]
 }

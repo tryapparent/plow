@@ -279,7 +279,7 @@ directory, retain the authorized source alias in `PLOW_CAPTURE_SCOPE`, and
 set `PLOW_CAPTURE_SPOOL` to an isolated candidate spool. Run
 `node extract/harness/codex/read.ts backfill --once`. Each invocation
 normally processes up to 8 MiB of that file and resumes from its dedicated checkpoint. When the next record crosses that window, it can process one record up to 64 MiB before checkpointing and continuing with the following records. A record beyond that bound reports `record_limit`.
-Use the same replay checkpoint for any remaining chunks. Replay preserves
+Use the same replay checkpoint for any remaining chunks. A direct literal Promise.all or Promise.allSettled launched through Codex functions.exec can preserve ordered process handles if its result is a corresponding array of command receipts. Rejected or completed entries retain their position. Wait correlation requires equal request and result widths. Replay preserves
 the existing event and call identities and clocks while adding the optional
 request metadata. The production collector checkpoint is independent.
 
