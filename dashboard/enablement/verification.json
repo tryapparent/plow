@@ -167,6 +167,12 @@
       "name": "Failed attempt receipts and exact Viewer replay",
       "command": "bash platform/enablement/verify.sh",
       "evidence": "Open CI recovery evidence with the synthetic pinned workflow in Plow and Dark at 1440 and 1024 pixels. The child table reports partial coverage for one failed attempt and missing children for the other. The later attempt, wrong head and conflicting parent have no child link. Tab to Verify receipt or use the table’s keyboard navigation. Open the clockless numbered step. GitHub completion is Unknown in the table and the receipt page labels the exact Loki clock. Copy Viewer query, replay through the Viewer or Grafana MCP endpoint and compare the digest and event ID. Change one digest character and verify the mismatch. Open an unselected or expired cutoff to check the empty state."
+    },
+    {
+      "id": "dashboard-fixture-teardown",
+      "name": "Dashboard fixture teardown under Docker interruption",
+      "command": "bash dashboard/enablement/verify.sh --ci-verifier",
+      "evidence": "Use a disposable Compose fixture and inject a failure into its first down invocation after the fixture network is allocated. Verify a later down removes only that project's bridge and the script clears the fixture credentials. Inject failures into all three down attempts and expect a cleanup diagnostic with a retained log. An original nonzero verification result stays unchanged, and an otherwise successful verifier reports persistent teardown failure."
     }
   ]
 }

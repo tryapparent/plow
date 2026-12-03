@@ -59,26 +59,47 @@ secrets:
     file: "$job/postgres-password"
 YAML
 
-compose() { docker compose -p "$project" -f "$job/compose.yaml" "$@"; }
+compose_command=(docker compose -p "$project" -f "$job/compose.yaml")
+compose() { "${compose_command[@]}" "$@"; }
 compose config -q
 if [[ ${1:-} == --push ]]; then
   bash dashboard/enablement/demo/verify.sh --push
   exec node --check dashboard/enablement/grafana-mcp.ts
 fi
 
+cleanup() {
+  local status=$1 teardown_status=0 delay
+  trap '' INT TERM
+  if (( status != 0 )); then
+    timeout -k 5s 10s "${compose_command[@]}" logs > "$job/compose.log" 2>&1 || true
+  fi
+  : > "$job/cleanup.log"
+  for delay in 0 1 2; do
+    sleep "$delay"
+    if timeout -k 5s 30s "${compose_command[@]}" down --volumes >> "$job/cleanup.log" 2>&1; then
+      teardown_status=0
+      break
+    else
+      teardown_status=$?
+    fi
+  done
+  rm -f "$job/reader-password" "$job/grafana-password" "$job/postgres-password" "$PLOW_MCP_TOKEN_FILE" ||
+    teardown_status=$?
+  printf 'Dashboard verification evidence: %s\n' "$job"
+  if (( teardown_status != 0 )); then
+    printf 'Dashboard fixture cleanup failed for %s. See %s\n' "$project" "$job/cleanup.log" >&2
+  fi
+  if (( status != 0 )); then return "$status"; fi
+  return "$teardown_status"
+}
+trap 'cleanup "$?" || exit "$?"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 openssl rand -hex 24 > "$PLOW_PG_READER_FILE"
 openssl rand -hex 24 > "$PLOW_ETL_GRAFANA_PASSWORD_FILE"
 openssl rand -hex 24 > "$job/postgres-password"
 chmod 444 "$PLOW_PG_READER_FILE" "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/postgres-password"
 
-cleanup() {
-  local status=$?
-  if (( status != 0 )); then compose logs > "$job/compose.log" 2>&1 || true; fi
-  compose down --volumes > "$job/cleanup.log" 2>&1 || true
-  rm -f "$job/reader-password" "$job/grafana-password" "$job/postgres-password" "$PLOW_MCP_TOKEN_FILE"
-  printf 'Dashboard verification evidence: %s\n' "$job"
-}
-trap cleanup EXIT
 sql() { compose exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d plow "$@"; }
 
 compose up -d --wait --wait-timeout 90 postgres
@@ -203,6 +224,7 @@ PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID=plow-over
   --ignore-query-stats -p "$project" -f "$job/compose.yaml"
 
 source dashboard/enablement/overview/coverage.sh
-cleanup
 trap - EXIT
+cleanup 0
+trap - INT TERM
 PLOW_DEMO_GRAFANA_IMAGE="$PLOW_ETL_GRAFANA_IMAGE" bash dashboard/enablement/demo/verify.sh
