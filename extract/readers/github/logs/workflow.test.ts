@@ -55,6 +55,7 @@ test("collector joins one archive download to step clocks without spooling raw o
   const secret = "ghp_private_fixture";
   const grafana = "bash platform/enablement/grafana.sh";
   const platform = "bash platform/enablement/verify.sh";
+  const telemetry = "bash platform/enablement/verification/telemetry.sh";
   const shell = (offset: number, script: string) => [
     at(offset) + " ##[group]Run " + script.split("\n")[0],
     ...script.split("\n").map(line => at(offset) + " " + line),
@@ -108,10 +109,11 @@ test("collector joins one archive download to step clocks without spooling raw o
   ["platform _ grafana-integration/13_Run bash platform_enablement_grafana.sh.txt", wrapped(480_000, "grafana", [])],
   ["platform _ grafana-integration/14_Run bash platform_enablement_grafana.sh.txt", wrapped(490_000, "grafana", dispatch("grafana").map(line => line === "esac" ? "esac; echo " + secret : line))],
   ["platform _ grafana-integration/15_Run bash platform_enablement_grafana.sh.txt", wrapped(500_000, "etl")],
-  ["platform _ platform/5_Run bash platform_enablement_verify.sh.txt", wrapped(20_000, "etl")]]);
+  ["platform _ platform/5_Run bash platform_enablement_verify.sh.txt", wrapped(20_000, "etl")],
+  ["platform _ telemetry/5_Run bash platform_enablement_verification_telemetry.sh.txt", "\uFEFF" + shell(14_000, telemetry).join("\n")]]);
   const run = { id: 7, run_attempt: 1, head_sha: sha, created_at: at(0), run_started_at: at(1000),
     updated_at: at(520_000), workflow_id: 434142952, path: ".github/workflows/repository-policy.yml",
-    event: "push", head_branch: "main", status: "completed", conclusion: "success" };
+    event: "pull_request", head_branch: "feature", status: "completed", conclusion: "success" };
   const job = { id: 733, run_id: 7, run_attempt: 1, head_sha: sha, runner_id: 2, name: "build",
     status: "completed", conclusion: "success", created_at: at(1000), started_at: at(2000), completed_at: at(10_000),
     steps: [
@@ -138,6 +140,8 @@ test("collector joins one archive download to step clocks without spooling raw o
     ] },
     { ...job, id: 735, name: "platform / platform", completed_at: at(50_000),
       steps: [metadata(4, platform, 12_000, 14_000), metadata(5, platform, 20_000, 48_000)] },
+    { ...job, id: 736, name: "platform / telemetry", completed_at: at(30_000),
+      steps: [metadata(5, telemetry, 14_000, 28_000)] },
   ];
   const paths = new Set<string>();
   let requests = 0;
@@ -184,7 +188,7 @@ test("collector joins one archive download to step clocks without spooling raw o
   const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
   assert.equal(requests, 1, JSON.stringify({ paths: [...paths], checkpoint: JSON.parse(readFileSync(join(root,"state","checkpoint.json"),"utf8")) }));
   assert.equal(downloads, 1);
-  assert.equal(steps.length, 17);
+  assert.equal(steps.length, 18);
   assert.equal(steps.find(row => row.stepNumber === 2).stepName, "Run cargo build");
   const compound = steps.find(row => row.jobId === "733" && row.stepNumber === 4);
   assert.equal(compound.stepName, "Build and test");
@@ -213,6 +217,10 @@ test("collector joins one archive download to step clocks without spooling raw o
   const verifier = steps.find(row => row.jobId === "735" && row.stepNumber === 4);
   assert.deepEqual([verifier.program, verifier.action, verifier.stepName, verifier.toolInput],
     ["bash", "platform/enablement/verify.sh", "Platform verification", platform + " --etl"]);
+  const telemetryStep = steps.find(row => row.jobId === "736" && row.stepNumber === 5);
+  assert.deepEqual([telemetryStep.program, telemetryStep.action, telemetryStep.stepName, telemetryStep.toolInput,
+    telemetryStep.startedMs, telemetryStep.completedMs], ["bash", telemetry.slice(5), "Run " + telemetry,
+    telemetry, created + 14_000, created + 28_000]);
   const actionSteps = steps.filter(row => row.stepName?.endsWith(" (action)"));
   assert.deepEqual(actionSteps.map(row => [row.jobId, row.stepNumber, row.stepName, row.toolInput, row.startedMs, row.completedMs, row.logCoverage]), [
     ["734", 10, "Grafana integration (action)", grafana, created + 450_000, created + 458_000, "available"],

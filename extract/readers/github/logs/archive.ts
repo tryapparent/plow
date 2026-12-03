@@ -81,6 +81,14 @@ export function shellBlock(raw: Buffer) {
 type Dispatch = { $: "Dispatch"; at: number; script: string; shell: string; prepared: string; suite: string };
 export type ActionLog = { $: "ActionLog"; at: number; action: string; inputs: string; dispatches: List<Dispatch> };
 
+export function numberedEntry(entries: ReturnType<typeof archiveSteps> | undefined, job: string, number: number, detailed: boolean) {
+  const original = entries?.get(job + "/" + number);
+  const name = job.replaceAll("/", "_");
+  if (!detailed || name === job) return original;
+  const normalized = entries?.get(name + "/" + number);
+  return original === undefined ? normalized : normalized === undefined ? original : null;
+}
+
 export function numberedAction(entries: ReturnType<typeof archiveSteps> | undefined, job: string, number: number, label: string) {
   const name = job.replaceAll("/", "_");
   if (name !== job && entries?.has(job + "/" + number)) return;

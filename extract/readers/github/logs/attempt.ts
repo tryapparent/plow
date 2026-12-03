@@ -3,7 +3,7 @@ import type { Job, Projected, Read, Run, StepPolicy } from "../attempts.ts";
 import { clock, SourceError, text, u32 } from "../http.ts";
 import { decodeNativeCompile, type NativeCompile } from "../verifier/buildkit.ts";
 import type { Verifier } from "../verifier/input.ts";
-import { archiveSteps, jobShellBlocks, numberedAction, shellBlock } from "./archive.ts";
+import { archiveSteps, jobShellBlocks, numberedAction, numberedEntry, shellBlock } from "./archive.ts";
 
 function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
   const matched = new Map<number, ReturnType<typeof shellBlock> | null>();
@@ -42,6 +42,7 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
   }
   const policy = await loadSteps();
   if (failure && policy.retry_log(failure.status, failure.invalid)) return { records: [], pending: true, builds };
+  const readAction = detailed && policy.verifier_scope(repo, metadata.workflow, metadata.path);
   const names = new Map<string, number>();
   const combinedNames = new Map<string, number>();
   for (const job of jobs) {
@@ -74,13 +75,14 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
       if (repeated.has(number)) continue;
       const label = text(row.name);
       const unique = names.get(job.name) === 1;
-      const entry = unique ? entries?.get(job.name + "/" + number) : undefined;
+      const entry = unique && (!detailed || combinedNames.get(name) === 1)
+        ? numberedEntry(entries, job.name, number, detailed) : undefined;
       let block: ReturnType<typeof shellBlock>;
       let coverage = entries ? (unique ? "unmatched" : "ambiguous") : absent;
-      if (entry && entry.name === label) {
+      if (entry && (entry.name === label || (detailed && entry.name === label.replaceAll("/", "_")))) {
         try {
           block = shellBlock(entry.raw);
-          coverage = "available";
+          if (block || entry.name === label) coverage = "available";
         } catch {
           coverage = "invalid";
         }
@@ -97,7 +99,7 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
         const build = source && decodeNativeCompile(source.raw, clock(row.started_at), clock(row.completed_at));
         if (build) builds.set(job.id + "/" + number, build);
       }
-      const action = detailed && !block && metadata.platformVerifier && job.stepsComplete && combinedNames.get(name) === 1
+      const action = readAction && !block && job.stepsComplete && combinedNames.get(name) === 1
         ? numberedAction(entries, job.name, number, label) : undefined;
       const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
         clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;

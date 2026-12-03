@@ -15,6 +15,7 @@ type Bounds = { lo: number; hi: number };
 type Link = { $: "Link"; number: string; base: string };
 export type StepPolicy = {
   retry_log(status: number, invalid: boolean): boolean;
+  verifier_scope(repo: string, workflow: string, path: string): boolean;
   matches_header(start: number, end: number, at: number, exact: boolean): boolean;
   step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
     conclusion: string, start: number, end: number, log: string, script: string): Projection;

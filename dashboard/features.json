@@ -2,6 +2,13 @@
   "stream": "Dashboard",
   "features": [
     {
+      "id": "bash-entry-point-attribution",
+      "name": "Bash entry points in Thread Details",
+      "entryPoint": "Open a thread waterfall and expand Span attributes for a reviewed Bash command.",
+      "expectedResult": "A linked Plow GitHub Actions step and a matching single Codex call share a command classification. Each span shows its source, command preview and elapsed time.",
+      "verification": "dashboard/enablement/verification.json"
+    },
+    {
       "id": "ci-verifier-history",
       "name": "CI verifier execution and exact clock evidence",
       "entryPoint": "Search Grafana for CI verifier execution or open it from Time and Tokens.",

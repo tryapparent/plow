@@ -280,6 +280,8 @@ The Thread Details heading uses its Business Text after-render hook to add a tab
 
 The datasource selects waterfall rows from PostgreSQL before resolving ancestors and applying its span limit. It excludes T3 operation rows and their estimated command parts by source and ID. The prepared command rows continue to feed Runtime breakdown. The read boundary also applies to publications from earlier workers.
 
+For a reviewed single Bash command, compare the CI step and Codex call using `plow.command.classification`. For example, `time bash platform/enablement/grafana.sh` and the prepared-image action both show **Grafana integration** in Span attributes. The path is available in `plow.tool.input` and the GitHub step log opens from `plow.source.url`. The match describes a shared command, with the whole GitHub step and the local tool envelope timed independently.
+
 Supported compound commands have **estimated** child spans under the measured execution. For a simple sequence, Transform divides its measured interval evenly among the listed commands. Each stage of a simple pipeline uses the pipeline's full interval to show the overlap. Open a child span to see its command and timing basis.
 
 Lifecycle markers show the end of a T3 run and recorded human input or T3 notifications. An interval between two runs is labeled by the next trigger when its timestamp matches the run request. With complete T3 evidence, unattributed gaps show that the trigger is unknown. With partial T3 evidence, a matched trigger shows the time since the observed run end. The gap measures time before the trigger and leaves admission wait as its own interval.

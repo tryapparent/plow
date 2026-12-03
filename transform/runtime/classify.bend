@@ -60,9 +60,38 @@ def verifier_category(+action: String) -> String:
   Bool.pick(String,String.eq(action,"platform/enablement/grafana.sh"),"Grafana integration",
     Bool.pick(String,String.eq(action,"platform/enablement/verify.sh"),"Platform verification",""))
 
+type ReviewedScript is Data:
+  ReviewedScript{path: String, label: String}
+
+def script_lookup(+path: String, candidates: List<&2,ReviewedScript>) -> String:
+  match candidates:
+    case []: verifier_category(path)
+    case ReviewedScript{candidate,label} <> rest:
+      Bool.pick(String,String.eq(path,candidate),label,script_lookup(path,rest))
+
+def script_category(path: String) -> String:
+  script_lookup(path,[
+    ReviewedScript{"platform/enablement/verification/telemetry.sh","Telemetry verification"},
+    ReviewedScript{"dashboard/enablement/verify.sh","Dashboard verification"},
+    ReviewedScript{"extract/enablement/verify.sh","Extract verification"},
+    ReviewedScript{"load/enablement/verify.sh","Load verification"},
+    ReviewedScript{"public/enablement/verify.sh","Public verification"},
+    ReviewedScript{"transform/enablement/verify.sh","Transform verification"}])
+
+def script_command(words: List<&2,String>) -> String:
+  match words:
+    case "bash" <> +path <> "--etl" <> []: Bool.pick(String,String.eq(path,"platform/enablement/verify.sh"),path,"")
+    case "bash" <> +path <> []: Bool.pick(String,Wire.named(script_category(path)),path,"")
+    case _: ""
+
+def timed_script(words: List<&2,String>) -> String:
+  match words:
+    case "time" <> rest: script_command(rest)
+    case _: script_command(words)
+
 def ci_category(repo: String, +program: String, +action: String) -> String:
   +scoped = Bool.and(String.eq(repo,"tryapparent/plow"),String.eq(program,"bash"))
-  Bool.pick(String,scoped,verifier_category(action),category(program,action))
+  Bool.pick(String,scoped,script_category(action),category(program,action))
 
 def first(args: List<&2, String>) -> String:
   match args:

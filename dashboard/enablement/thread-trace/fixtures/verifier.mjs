@@ -15,6 +15,19 @@ const platformStep = { ...step, eventId: 'platform-verifier', jobId: platformJob
   toolInput: 'bash platform/enablement/verify.sh --etl' };
 const link = { kind: 't3_pr_link', eventId: 'verifier-link', repository: ci.repository, prNumber: attempt.prNumber,
   threadId: 'fixture:verifier', timestampMs: start + 8_000 };
+const sessionId = 'fixture-verifier-session';
+const local = { kind: 't3_activity_run', eventId: 'verifier-local-run', threadKey: link.threadId, timestampMs: start + 20_000,
+  run: { id: 'verifier-local-run', sessionId, status: 'completed', startedMs: start + 1000, completedMs: start + 20_000 } };
+const codex = ['time bash platform/enablement/grafana.sh', 'bash platform/enablement/grafana.sh && echo done']
+  .flatMap((toolInput, index) => {
+    const callId = 'local-grafana-' + index;
+    return [
+      { kind: 'function_call', eventId: callId + '-request', sessionId, callId, toolName: 'exec_command',
+        toolInput, timestampMs: start + 2000 + index * 6000 },
+      { kind: 'function_call_output', eventId: callId + '-result', sessionId, callId,
+        timestampMs: start + 6000 + index * 6000 },
+    ];
+  });
 const rows = [
   { ...step, eventId: 'earlier-grafana-verifier', stepName: 'Run bash', program: null, action: null,
     toolInput: 'bash', observedMs: start + 501_000 },
@@ -27,4 +40,4 @@ const rows = [
 ];
 const stream = (source, records) => ({ stream: { plow_source: source },
   values: records.map(row => [String(BigInt(row.timestampMs) * 1_000_000n), JSON.stringify(row)]) });
-console.log(JSON.stringify({ streams: [stream('t3_history', [link]), stream('github_history', rows)] }));
+console.log(JSON.stringify({ streams: [stream('t3_history', [local, link]), stream('github_history', rows), stream('codex_history', codex)] }));

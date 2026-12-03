@@ -128,10 +128,12 @@ def verifier_script(job: String, name: String, script: String) -> String:
         String.eq(script,"bash platform/enablement/verify.sh --etl")),"platform/enablement/verify.sh")
     case _: ""
 
-def verifier_action(repo: String, workflow: String, path: String, bash: Bool, job: String, name: String, script: String) -> String:
-  +scope = Bool.and(String.eq(repo,"tryapparent/plow"),
+def verifier_scope(repo: String, workflow: String, path: String) -> Bool:
+  Bool.and(String.eq(repo,"tryapparent/plow"),
     Bool.and(String.eq(workflow,"434142952"),String.eq(path,".github/workflows/repository-policy.yml")))
-  E.choose(Bool.and(scope,bash),verifier_script(job,name,script))
+
+def verifier_action(repo: String, workflow: String, path: String, bash: Bool, job: String, name: String, script: String) -> String:
+  E.choose(Bool.and(verifier_scope(repo,workflow,path),bash),verifier_script(job,name,script))
 
 def dispatches(blocks: List<&2,Dispatch>) -> List<&2,Dispatch>:
   match blocks:
@@ -174,23 +176,31 @@ def step_detail(+repo: String, +name: String, +script: String, syntax: String, v
     case +action:
       (("bash",action),[E.string("stepName",C.ci_category(repo,"bash",action)),E.string("toolInput",script)])
 
-def action_detail(repo: String, name: String, script: String, syntax: String, direct: String, confirmed: String, wrapped: String) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+def direct_detail(+repo: String, name: String, +script: String, syntax: String, +verifier: String, bash: Bool) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  +path = C.script_command(String.split(script,' '))
+  +known = Bool.and(bash,Bool.and(String.eq(repo,"tryapparent/plow"),Bool.not(String.is_empty(path))))
+  +ordinary = Bool.and(known,String.is_empty(C.verifier_category(path)))
+  Bool.pick((String & String) & List<&1,Bytes.Bytes & Json.Val>,ordinary,
+    (("bash",path),[E.string("stepName",String.append("Run ",script)),E.string("toolInput",script)]),
+    step_detail(repo,name,script,syntax,verifier))
+
+def action_detail(repo: String, name: String, script: String, syntax: String, direct: String, confirmed: String, wrapped: String, bash: Bool) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
   match confirmed:
-    case "": step_detail(repo,name,script,syntax,direct)
+    case "": direct_detail(repo,name,script,syntax,direct,bash)
     case +action:
       +label = String.append(C.ci_category(repo,"bash",action)," (action)")
       (("bash",action),[E.string("stepName",label),E.string("toolInput",wrapped)])
 
 def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
     status: String, +conclusion: String, +start: Nat, +end: Nat, log: String, +script: String, +name: String,
-    syntax: String, +workflow: String, +path: String, +job_name: String, bash: Bool, composite: Maybe<&2,ActionLog>) -> E.Projection:
+    syntax: String, +workflow: String, +path: String, +job_name: String, +bash: Bool, composite: Maybe<&2,ActionLog>) -> E.Projection:
   +eligible = Bool.not(String.eq(conclusion,"skipped"))
   +direct = verifier_action(repo,workflow,path,Bool.and(bash,eligible),job_name,name,script)
   +wrapped = wrapped_script(composite,start,end)
   +action = verifier_action(repo,workflow,path,eligible,job_name,name,wrapped)
   +coverage = Bool.pick(String,String.is_empty(action),log,"available")
   step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,coverage,
-    action_detail(repo,name,script,syntax,direct,action,wrapped))
+    action_detail(repo,name,script,syntax,direct,action,wrapped,Bool.and(bash,eligible)))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)
