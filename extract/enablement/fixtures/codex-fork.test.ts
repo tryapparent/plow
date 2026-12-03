@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
+import { buildPolicies } from "../../../platform/enablement/bend/compiler.ts";
+import { forkRollouts, rolloutLines } from "./codex-fork.mjs";
+
+test("Codex capture preserves fork ownership through checkpoint recovery and archive replay", async (t) => {
+  const workdir = mkdtempSync("/tmp/apparent-dev-plow-fork-capture-");
+  t.after(() => rmSync(workdir, { recursive: true, force: true }));
+  const root = join(workdir, "rollouts");
+  const spool = join(workdir, "spool");
+  const state = join(workdir, "state");
+  mkdirSync(root);
+  await buildPolicies(workdir, [
+    [new URL("../../harness/codex/rollout.bend", import.meta.url), "collect.mjs"],
+    [new URL("../../harness/codex/receipt.bend", import.meta.url), "codex.mjs"],
+    [new URL("../../readers/capture.bend", import.meta.url), "capture.mjs"],
+  ]);
+  const env = { ...process.env, PLOW_CODEX_ROOTS: root, PLOW_CAPTURE_SCOPE: "fixture",
+    PLOW_CAPTURE_STATE: state, PLOW_CAPTURE_SPOOL: spool,
+    PLOW_CODEX_MODULE: join(workdir, "codex.mjs"), PLOW_CAPTURE_MODULE: join(workdir, "capture.mjs"),
+    PLOW_COLLECT_MODULE: join(workdir, "collect.mjs") };
+  function capture(lane: string) {
+    execFileSync(process.execPath, [fileURLToPath(new URL("../../harness/codex/read.ts", import.meta.url)), lane, "--once"],
+      { env, timeout: 15_000 });
+  }
+  const codexSpool = join(spool, "codex");
+  const rows = () => readdirSync(codexSpool).flatMap(file =>
+    readFileSync(join(codexSpool, file), "utf8").trim().split("\n").map(line => JSON.parse(line)));
+
+  const fork = forkRollouts(Date.now());
+  const parent = join(root, "rollout-fork-parent.jsonl");
+  const child = join(root, "rollout-fork-child.jsonl");
+  writeFileSync(parent, rolloutLines(fork.parentRecords));
+  writeFileSync(child, rolloutLines(fork.prefix));
+  capture("backfill");
+  const forkRows = () => rows().filter(row => [fork.parent, fork.child].includes(row.sessionId));
+  assert.deepEqual(forkRows().map(row => row.sessionId), [fork.parent]);
+  const checkpointPath = join(state, "codex-fixture-backfill.json");
+  const forkState = JSON.parse(readFileSync(checkpointPath, "utf8"));
+  const oldMark = forkState.paths[child];
+  assert.equal(oldMark.ownerMode, "fork_prefix");
+  delete oldMark.ownerMode;
+  oldMark.session = fork.parent;
+  oldMark.usage = { provider: "copied-provider", model: "gpt-6.2-sol", turn: "copied-turn", forkedFrom: "" };
+  writeFileSync(checkpointPath, JSON.stringify(forkState));
+  appendFileSync(child, rolloutLines(fork.local.slice(0, 3)));
+  capture("backfill");
+  assert.equal(forkRows().filter(row => row.sessionId === fork.child).length, 1);
+  appendFileSync(child, rolloutLines(fork.local.slice(3)));
+  capture("backfill");
+  const owned = forkRows().filter(row => row.sessionId === fork.child).sort((a, b) => a.timestampMs - b.timestampMs);
+  assert.deepEqual(owned.map(row => [row.kind, row.turnId, row.forkedFromSessionId]), [
+    ["token_count", "child-turn", fork.parent], ["function_call", "child-turn", undefined],
+    ["token_count", "child-turn", fork.parent], ["token_count", "child-turn", fork.parent],
+  ]);
+  assert.ok(owned.filter(row => row.kind === "token_count").every(row => row.provider === "openai"));
+  const distinct = forkRows().map(({ chunkId, ...row }) => row).sort((a, b) => a.eventId.localeCompare(b.eventId));
+  assert.equal(new Set(distinct.map(row => row.eventId)).size, 5);
+  writeFileSync(join(root, "rollout-fork-gzip.jsonl.gz"), gzipSync(rolloutLines([...fork.prefix, ...fork.local])));
+  writeFileSync(join(root, "rollout-fork-ambiguous.jsonl"), rolloutLines(fork.ambiguous));
+  capture("backfill");
+  const replayed = forkRows().map(({ chunkId, ...row }) => row).sort((a, b) => a.eventId.localeCompare(b.eventId));
+  assert.deepEqual(replayed, [...distinct, ...distinct.filter(row => row.sessionId === fork.child)]
+    .sort((a, b) => a.eventId.localeCompare(b.eventId)));
+  assert.ok(!rows().some(row => row.sessionId === "fixture-fork-unbound" || row.callId === "copied-action"));
+});

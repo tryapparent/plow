@@ -6,8 +6,8 @@ import { gzipSync, zstdCompressSync } from "node:zlib";
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { after, test } from "node:test";
 import { buildPolicy } from "../../../platform/enablement/bend/compiler.ts";
-import { fixturePolicy, projectRollout } from "../../harness/codex/read.ts";
-import { fixtureRunPolicy, projectRun } from "./fixture.ts";
+import { fixturePolicy } from "../../harness/codex/read.ts";
+import { fixtureRunPolicy, projectRollout, projectRun } from "./fixture.ts";
 import { capturePolicy, publish } from "../../readers/spool.ts";
 
 const workdir = mkdtempSync("/tmp/apparent-dev-plow-collect-");
@@ -89,7 +89,7 @@ test("T3 versioned-only reads require exact counterparts for every legacy chunk"
   assert.equal(audit(), 1);
 });
 
-test("Codex capture restarts, admits new arrivals beside backfill and preserves fork replay identities", async () => {
+test("Codex capture restarts, admits new arrivals beside backfill and preserves replay identities", async () => {
   const root = join(workdir, "retained");
   const spool = join(workdir, "spool");
   const state = join(workdir, "state");
@@ -220,7 +220,7 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   const usage = usageRows().find(row => row.sessionId === "fixture-usage-session");
   assert.ok(usage);
   assert.deepEqual([usage.provider, usage.model, usage.turnId, usage.forkedFromSessionId, usage.lastIncludesReasoning],
-    ["openai", "gpt-5.2", "fixture-turn", "fixture-parent-session", true]);
+    ["openai", "gpt-5.2", "fixture-turn", null, true]);
   assert.deepEqual(usage.last, { input_tokens: 125, cached_input_tokens: 100, cache_write_input_tokens: 0,
     output_tokens: 25, reasoning_output_tokens: 18, total_tokens: 150 });
   assert.equal(usage.cumulative.total_tokens, 425);
@@ -240,4 +240,5 @@ test("Codex capture restarts, admits new arrivals beside backfill and preserves 
   capture("backfill");
   assert.equal(new Set(usageRows().map(row => row.eventId)).size, 2);
   assert.ok(JSON.parse(readFileSync(checkpointPath, "utf8")).paths[usageRollout].usage);
+
 });
