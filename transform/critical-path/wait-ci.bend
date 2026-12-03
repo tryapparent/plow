@@ -6,7 +6,10 @@ import ../runtime/json.bend as W
 import ../thread-command-links.bend as Link
 
 def association(kind: String) -> Bool:
-  Bool.or(String.eq(kind,"ci-success"),String.eq(kind,"ci-observer"))
+  match kind:
+    case "ci-success": True{}
+    case "ci-observer": True{}
+    case _: False{}
 
 def receipt_url(parts: List<&2,String>) -> String:
   match parts:
@@ -24,6 +27,13 @@ def url(receipt: String) -> String:
 
 def key(receipt: String) -> String:
   receipt_key(String.split(receipt,'|'))
+
+def phase_id(id: String, phase: String) -> String:
+  String.concat(["wait-phase:",phase,":",id])
+
+def phase_span(+id: String, phase: String, name: String, +lo: Nat, +hi: Nat, +receipt: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+  Bool.pick(List<&2,Link.Span>,Nat.is_lt(lo,hi),
+    Link.Span{phase_id(id,phase),id,name,"transform","","",lo,hi,url(receipt),"","",key(receipt),"","wait_group"} <> out,out)
 
 def record_key(row: S.Evidence) -> String:
   match row:

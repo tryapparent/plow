@@ -97,13 +97,6 @@ def path_slice(+id: String, parent: String, +lo: Nat, +hi: Nat, url: String, +ac
   Bool.pick(List<&2,Link.Span>,Nat.is_lt(lo,hi),
     Link.Span{String.concat(["credited-wait:",activity,":",id]),parent,"","transform",id,"",lo,hi,url,"","","","",activity} <> out,out)
 
-def phase_id(id: String, phase: String) -> String:
-  String.concat(["wait-phase:",phase,":",id])
-
-def phase_span(+id: String, phase: String, name: String, +lo: Nat, +hi: Nat, +receipt: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
-  Bool.pick(List<&2,Link.Span>,Nat.is_lt(lo,hi),
-    Link.Span{phase_id(id,phase),id,name,"transform","","",lo,hi,CI.url(receipt),"","",CI.key(receipt),"","wait_group"} <> out,out)
-
 def handles(rows: List<&2,Command.WaitFact>, +out: Map<&2,List<&2,Command.WaitFact>>) -> Map<&2,List<&2,Command.WaitFact>>:
   match rows:
     case []: out
@@ -124,19 +117,25 @@ def target(found: Maybe<&2,Command.WaitFact>) -> Maybe<&2,Command.WaitTarget>:
 def process_target(request: String, index: Map<&2,List<&2,Command.WaitFact>>, at: Nat, lo: Nat) -> Maybe<&2,Command.WaitTarget>:
   target(before(Map.get(List<&2,Command.WaitFact>,[],index,request),at,lo))
 
-def batch_target(handles: List<&2,String>, +index: Map<&2,List<&2,Command.WaitFact>>, +at: Nat, +lo: Nat,
-    +prior: Maybe<&2,Command.WaitTarget>) -> Maybe<&2,Command.WaitTarget>:
+def process_targets(handles: List<&2,String>, +index: Map<&2,List<&2,Command.WaitFact>>, +at: Nat, +lo: Nat) -> List<&2,Maybe<&2,Command.WaitTarget>>:
   match handles:
-    case []: prior
+    case []: []
     case handle <> rest:
-      match process_target(String.append("process|",handle),index,at,lo) prior:
-        case Some{Command.WaitTarget{_,_,_,_,_,_,""}} _: batch_target(rest,index,at,lo,prior)
-        case Some{observer} None{}: batch_target(rest,index,at,lo,Some{observer})
-        case _ _: None{}
+      process_target(String.append("process|",handle),index,at,lo) <> process_targets(rest,index,at,lo)
+
+def one_observer(targets: List<&2,Maybe<&2,Command.WaitTarget>>, +prior: Maybe<&2,Command.WaitTarget>) -> Maybe<&2,Command.WaitTarget>:
+  match targets prior:
+    case [] _: prior
+    case Some{Command.WaitTarget{_,_,_,_,_,_,""}} <> rest _: one_observer(rest,prior)
+    case Some{observer} <> rest None{}: one_observer(rest,Some{observer})
+    case _ _: None{}
+
+def batch_target(handles: List<&2,String>, index: Map<&2,List<&2,Command.WaitFact>>, at: Nat, lo: Nat) -> Maybe<&2,Command.WaitTarget>:
+  one_observer(process_targets(handles,index,at,lo),None{})
 
 def requested(parts: List<&2,String>, request: String, index: Map<&2,List<&2,Command.WaitFact>>, at: Nat, lo: Nat) -> Maybe<&2,Command.WaitTarget>:
   match parts:
-    case "processes" <> handles: batch_target(handles,index,at,lo,None{})
+    case "processes" <> handles: batch_target(handles,index,at,lo)
     case _: process_target(request,index,at,lo)
 
 def process_for(found: Maybe<&2,Command.WaitFact>, index: Map<&2,List<&2,Command.WaitFact>>, lo: Nat) -> Maybe<&2,Command.WaitTarget>:
@@ -169,8 +168,8 @@ def emit_polls(polls: List<&2,WaitPoll>, +group: String, +parent: String, +ci: W
          WaitProgress{+url,+at} WaitProjection{trace,path}:
       +confirmed = W.named(url)
       +split = Bool.pick(Nat,confirmed,Nat.max(a,Nat.min(at,b)),a)
-      +phase_parent = Bool.pick(String,Nat.is_le(b,at),phase_id(group,"main-ci"),
-        Bool.pick(String,Nat.is_le(at,a),phase_id(group,"rollout"),group))
+      +phase_parent = Bool.pick(String,Nat.is_le(b,at),CI.phase_id(group,"main-ci"),
+        Bool.pick(String,Nat.is_le(at,a),CI.phase_id(group,"rollout"),group))
       +visible_parent = Bool.pick(String,confirmed,phase_parent,group)
       +row : Link.Span = Link.Span{id,visible_parent,name,source,evidence,status,a,b,source_url,tool,input,fp,classification,activity}
       +next = path_slice(id,parent,a,split,CI.url(url),"ci_wait",path_slice(id,parent,split,b,"","process_wait",path))
@@ -182,15 +181,15 @@ def emit_group(+id: String, +parent: String, title: String, target: String, prev
     case WaitProgress{+url,at} WaitProjection{+trace,path}:
       +group : Link.Span = Link.Span{id,parent,title,"transform",target,"",lo,hi,CI.url(W.prefer(observer,url)),"",preview,CI.key(observer),"","wait_group"}
       +phases = Bool.pick(List<&2,Link.Span>,W.named(url),
-        phase_span(id,"rollout","Dashboard rollout and Viewer verification",at,hi,"",
-          phase_span(id,"main-ci","Main CI",lo,at,url,trace)),trace)
+        CI.phase_span(id,"rollout","Dashboard rollout and Viewer verification",at,hi,"",
+          CI.phase_span(id,"main-ci","Main CI",lo,at,url,trace)),trace)
       emit_polls(polls,id,parent,ci,WaitProjection{group <> phases,path})
 
 def group_request(parts: List<&2,String>, +request: String, span: Link.Span, fact: Command.WaitFact,
     +index: Map<&2,List<&2,Command.WaitFact>>, +at: Nat, +lo: Nat, is_wait: Bool, state: WaitGrouping) -> WaitGrouping:
   match parts:
     case "processes" <> handles:
-      retain_poll(span,fact,batch_target(handles,index,at,lo,None{}),state)
+      retain_poll(span,fact,batch_target(handles,index,at,lo),state)
     case _:
       group_known(span,fact,before(Map.get(List<&2,Command.WaitFact>,[],index,request),at,lo),index,lo,
         String.starts_with(request,"process|"),is_wait,state)
