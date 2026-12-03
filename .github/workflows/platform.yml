@@ -13,7 +13,9 @@ jobs:
         with:
           node-version: '22'
       - name: Run bash platform/enablement/verify.sh
-        run: bash platform/enablement/verify.sh --etl
+        uses: ./platform/enablement/verification/images
+        with:
+          suite: etl
   telemetry:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -33,4 +35,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: bash platform/enablement/grafana.sh
+      - name: Run bash platform/enablement/grafana.sh
+        uses: ./platform/enablement/verification/images
+        with:
+          suite: grafana

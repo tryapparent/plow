@@ -124,7 +124,12 @@ VALUES (date_trunc('day', now(), 'UTC'), jsonb_build_array(jsonb_build_object(
 SQL
 sql -c "ALTER ROLE plow_dashboard PASSWORD '$(cat "$PLOW_PG_READER_FILE")'" > /dev/null
 compose build grafana-mcp
-compose -f "$PLOW_LGTM_WORKDIR/retiring.yaml" up -d --build --wait --wait-timeout 120 loki grafana
+build=(--build)
+if [[ ${PLOW_VERIFY_PREPARED_IMAGES:-} == 1 ]]; then
+  export PLOW_ACCESS_IMAGE=plow-ci-grafana:local
+  build=(--no-build)
+fi
+compose -f "$PLOW_LGTM_WORKDIR/retiring.yaml" up -d "${build[@]}" --wait --wait-timeout 120 loki grafana
 for uid in "${retired[@]}" "${retired_runtime[@]}" plow-thread-details; do
   grafana_admin "$api/dashboards/uid/$uid" | jq -e '.meta.provisioned' > /dev/null
 done

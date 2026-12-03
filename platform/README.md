@@ -122,3 +122,11 @@ installed release. Query `plow_read.spend_latest`,
 `plow_read.pr_cycle_time` as the Grafana Viewer to verify the published
 cutoffs and coverage. The retained Codex worker resumes from its persisted
 checkpoints and revisits sessions that predate the usage capture format.
+
+Hosted Platform and Grafana integration build the ETL worker and Grafana in
+sequence and load both images into their own runner. BuildKit checks the actual
+Dockerfile inputs before reusing layers from the GitHub Actions cache. The
+Platform job seeds both cache scopes on main. Pull requests and the Grafana
+integration lane read compatible layers. Missing layers build from source, and
+an export failure does not invalidate a passing build. The local verification
+commands build their images as before.

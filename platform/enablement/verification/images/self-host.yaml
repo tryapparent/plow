@@ -1,0 +1,9 @@
+services:
+  plow-etl:
+    image: plow-ci-etl:local
+    pull_policy: never
+  plow-etl-register:
+    image: plow-ci-etl:local
+  grafana:
+    image: plow-ci-grafana:local
+    pull_policy: never
