@@ -13,12 +13,13 @@ import ./runtime/evidence.bend as E
 import ./runtime/json.bend as W
 import ./runtime/pair.bend as P
 import ./runtime/transform-v1.bend as V
+import ./thread-trace/timing-gaps.bend as Gaps
 
 type ThreadTrace is Data:
-  ThreadTrace{threadKey: String, spans: List<&2, Link.Span>, unknown: Nat}
+  ThreadTrace{threadKey: String, spans: List<&2, Link.Span>, gaps: Gaps.TimingGaps}
 
 type PublishedThread is Data:
-  PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>}
+  PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>, timingGaps: List<&2,Gaps.TimingGap>}
 
 type PreparedRows is Data:
   PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool, context: Map<&2,List<&2,S.Evidence>>}
@@ -115,20 +116,10 @@ def project(row: S.Evidence, lo: Nat, +hi: Nat, tail: List<&2,Link.Span>) -> Lis
     case S.Evidence{source,kind,id,_,run,session,group,status,_,_,_,first,s,e,repo,attempt,sha,job,input,command}:
       project_kind(kind,source,id,run,session,group,status,first,s,e,repo,attempt,sha,job,input,command,lo,hi,tail)
 
-def missing(kind: String, a: Nat, +b: Nat) -> Bool:
-  +timed = List.contains(~String,~String.eq,
-    ["run","operation","github_actions_attempt","github_actions_job","github_actions_step"],kind)
-  Bool.and(timed,Bool.not(within(a,b,0n,b)))
-
-def timing_gap(row: S.Evidence, lo: Nat) -> Bool:
-  match row:
-    case S.Evidence{_,kind,_,_,_,_,_,_,stamp,_,_,_,a,b,_,_,_,_,_,_}:
-      Bool.and(Nat.is_le(lo,stamp),missing(kind,a,b))
-
 def record_row(entry: Map<&2,ThreadTrace> & ThreadTrace, +row: S.Evidence, +lo: Nat, hi: Nat) -> Map<&2,ThreadTrace>:
   match entry:
-    case (table, ThreadTrace{+key,spans,unknown}):
-      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,project(row,lo,hi,spans),V.increment(unknown,timing_gap(row,lo))})
+    case (table, ThreadTrace{+key,spans,gaps}):
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,project(row,lo,hi,spans),Gaps.count(gaps,Gaps.row(row,lo))})
 
 def collect(rows: List<&2,S.Evidence>, +lo: Nat, +hi: Nat, +table: Map<&2,ThreadTrace>) -> Map<&2,ThreadTrace>:
   match rows:
@@ -137,7 +128,7 @@ def collect(rows: List<&2,S.Evidence>, +lo: Nat, +hi: Nat, +table: Map<&2,Thread
       match row:
         case S.Evidence{_,_,_,+key,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
           collect(rest,lo,hi,Bool.pick(Map<&2,ThreadTrace>,named(key),
-            record_row(Map.get(ThreadTrace,ThreadTrace{key,[],0n},table,key),row,lo,hi),table))
+            record_row(Map.get(ThreadTrace,ThreadTrace{key,[],Gaps.empty()},table,key),row,lo,hi),table))
 
 def record_session(found: Map<&2,Session> & Session, +session: String, thread: String, row: S.Evidence) -> Map<&2,Session>:
   match found:
@@ -164,21 +155,21 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
     name_claim: P.TextClaim, input_claim: P.Preview, match_claim: P.TextClaim,
     rows: List<&2,S.Evidence>, from: Nat, to: Nat, entry: Map<&2,ThreadTrace> & ThreadTrace) -> Map<&2,ThreadTrace>:
   match start end conflict entry:
-    case P.Known{+a} P.Known{+b} False{} Tuple{table, ThreadTrace{_,spans,unknown}}:
+    case P.Known{+a} P.Known{+b} False{} Tuple{table, ThreadTrace{_,spans,gaps}}:
       +id = String.concat(["codex:",W.key(session,invocation)])
       +tool = P.text_value(name_claim)
       +input = Bool.pick(String,named(tool),P.preview_value(input_claim),"")
       +placed = add(Link.codex_row(Link.script_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
         P.fingerprint_value(match_claim)),from,to,spans)
-      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,V.increment(unknown,Nat.is_gt(a,b))})
-    case _ _ _ Tuple{table, ThreadTrace{_,spans,unknown}}:
-      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Nat.add(unknown,1n)})
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,Gaps.count(gaps,Gaps.codex(False{},P.Known{a},P.Known{b}))})
+    case _ _ _ Tuple{table, ThreadTrace{_,spans,gaps}}:
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Gaps.count(gaps,Gaps.codex(conflict,start,end))})
 
 def codex_bound(found: Map<&2,Session> & Session, call: P.Call, from: Nat, to: Nat, out: Timelines) -> Timelines:
   match found call out:
     case Tuple{_, Session{P.AssertedText{+key},runs}} P.Call{P.Identity{_,session,invocation},_,_,_,_,a,b,_,conflict,_,_,name,input,match_claim,_,_,_} Timelines{table,unlinked}:
       Timelines{codex_span(key,session,invocation,a,b,conflict,name,input,match_claim,runs,from,to,
-        Map.get(ThreadTrace,ThreadTrace{key,[],0n},table,key)),unlinked}
+        Map.get(ThreadTrace,ThreadTrace{key,[],Gaps.empty()},table,key)),unlinked}
     case _ _ Timelines{table,unlinked}: Timelines{table,Nat.add(unlinked,1n)}
 
 def codex_call(+call: P.Call, owners: Map<&2,Session>, +from: Nat, +to: Nat, +out: Timelines) -> Timelines:
@@ -202,19 +193,20 @@ def empty_codex() -> V.Input:
 def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   project(row,from,to,out)
 
-def finish_thread(key: String, unknown: Nat, value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, from: Nat, to: Nat) -> PublishedThread:
+def finish_thread(key: String, unknown: Nat, reasons: Map<&2,Gaps.TimingGap>, value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, from: Nat, to: Nat) -> PublishedThread:
   match value:
     case Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
-      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible]))}
+      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible])),
+        Map.values(&2,Gaps.TimingGap,reasons)}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
     case []: List.reverse(&2,PublishedThread,out)
-    case ThreadTrace{_,[],0n} <> rest: finalize(rest,facts,context,from,to,out)
-    case ThreadTrace{key,spans,unknown} <> rest:
-      finalize(rest,facts,context,from,to,finish_thread(key,unknown,Targets.project(Link.link(spans),facts),context,from,to) <> out)
+    case ThreadTrace{_,[],Gaps.TimingGaps{0n,_}} <> rest: finalize(rest,facts,context,from,to,out)
+    case ThreadTrace{key,spans,Gaps.TimingGaps{unknown,reasons}} <> rest:
+      finalize(rest,facts,context,from,to,finish_thread(key,unknown,reasons,Targets.project(Link.link(spans),facts),context,from,to) <> out)
 
 def report(result: Timelines, facts: Targets.WaitIndex, +from: Nat, +to: Nat, partial: Bool, ci_partial: Bool, context: Map<&2,List<&2,S.Evidence>>) -> Publication:
   match result:

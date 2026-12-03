@@ -3,6 +3,7 @@ import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
 import ../thread-trace.bend as T
+import ../thread-trace/timing-gaps.bend as Gaps
 import ../thread-command-links.bend as Link
 import ../critical-path/main.bend as Critical
 import ../runtime/file-reads.bend as Reads
@@ -40,15 +41,20 @@ def thread_reads(value: Reads.ThreadReads) -> V.Json:
   match value:
     case Reads.ThreadReads{thread,reads}:
       J.obj([("threadKey",J.str(thread)),("reads",O.array(~Reads.ReadTotal,~file_read,reads))])
+def timing_gap(value: Gaps.TimingGap) -> V.Json:
+  match value:
+    case Gaps.TimingGap{reason,count}:
+      J.obj([("reason",J.str(reason)),("count",O.number(count))])
 
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
-    case T.PublishedThread{threadKey,spans,unknown,critical_path}:
+    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps}:
       J.obj([
         ("threadKey",J.str(threadKey)),
         ("spans",O.array(~Link.Span,~span,spans)),
         ("unknown",O.number(unknown)),
-        ("criticalPath",O.array(~Critical.Interval,~interval,critical_path))])
+        ("criticalPath",O.array(~Critical.Interval,~interval,critical_path)),
+        ("timingGaps",O.array(~Gaps.TimingGap,~timing_gap,gaps))])
 
 def publication(value: T.Publication) -> V.Json:
   match value:
