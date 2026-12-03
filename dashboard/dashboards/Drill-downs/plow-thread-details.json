@@ -152,7 +152,7 @@
         "x": 0,
         "y": 22,
         "w": 24,
-        "h": 7
+        "h": 5
       },
       "datasource": {
         "type": "postgres",
@@ -174,7 +174,7 @@
                 "value": [
                   {
                     "title": "Open latest read in waterfall",
-                    "url": "?viewPanel=1&${thread:queryparam}&${run:queryparam}&from=${__data.fields[\"From\"]}&to=${__data.fields[\"To\"]}"
+                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&${thread:queryparam}&${run:queryparam}&from=${__data.fields[\"From\"]}&to=${__data.fields[\"To\"]}"
                   }
                 ]
               }
@@ -253,7 +253,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 27,
         "w": 24,
         "h": 11
       },
@@ -306,7 +306,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 38,
         "w": 24,
         "h": 8
       },
