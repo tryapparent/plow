@@ -35,7 +35,7 @@ Run `bash platform/enablement/verify.sh` from a checkout containing the stage en
 
 On GitHub Actions, the Platform job runs `verify.sh --etl` so standalone startup and the loopback ETL proof can reuse the same local image layers. The telemetry job runs the standalone GitHub and T3 collector proofs and the legacy loopback proof while the ETL and Grafana jobs run.
 
-The worker image builds the native Transform executable and the thread-trace JavaScript module in independent BuildKit stages. Both stages consume the same compiler and source inputs. On a cold build, the build log should show both compile commands starting before either finishes. The later worker build in the same verification run should reuse both compile results.
+The worker image builds the thread-trace JavaScript module before the native Transform executable. The native compiler has a 12 GiB JavaScript heap and an eight-minute deadline. Sequencing the stages keeps their peak memory use from overlapping. The later worker build in the same verification run should reuse both compile results.
 
 The Node subprocess that builds `thread-trace.mjs` has 180 seconds to compile. The combined worker build on main exceeded the previous 90-second deadline after the expanded spend and wait policies landed. Node applies the limit to the compiler subprocess after the pinned inputs are prepared. On timeout it kills the child and reports the deadline, artifact name and Bend2 entry point. The module is staged in compiler scratch space and moved into place only after a successful compile produces a non-empty artifact. Bend2 emits the policy, while the Node host owns the subprocess deadline and artifact publication.
 
