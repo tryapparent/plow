@@ -11,7 +11,7 @@ def literal_repository_path(+path: String) -> String:
   +contained = Bool.not(List.contains(~String,~String.eq,String.split(path,'/'),".."))
   Bool.pick(String,Bool.and(relative,contained),path,"")
 
-def before(+start: Nat, +end: Nat, +thread: String, run: String, +other_start: Nat, other_end: Nat,
+def before(+start: Nat, +end: Nat, +thread: String, run: String, +other_start: Nat, +other_end: Nat,
     other_thread: String, other_run: String) -> Bool:
   +tie = Bool.and(Nat.is_eq(start,other_start),Nat.is_eq(end,other_end))
   Bool.or(Nat.is_lt(start,other_start),Bool.or(Bool.and(Nat.is_eq(start,other_start),Nat.is_lt(end,other_end)),
