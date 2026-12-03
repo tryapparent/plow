@@ -125,7 +125,7 @@ def time_usage(state: TimeState, rows: List<&2,W.InputRow>, partial: Bool) -> Ti
 def paths(threads: List<&2,Trace.PublishedThread>, out: List<&2,List<&2,Critical.Interval>>) -> List<&2,List<&2,Critical.Interval>>:
   match threads:
     case []: List.reverse(&2,List<&2,Critical.Interval>,out)
-    case Trace.PublishedThread{_,_,_,path} <> rest: paths(rest,path <> out)
+    case Trace.PublishedThread{_,_,_,path,_} <> rest: paths(rest,path <> out)
 
 def ranked(summary: Time.Summary, evaluation: Anomaly.Evaluation, timeline: List<&2,Timeline.Lane>, partial: Bool) -> RankedSummary:
   match summary evaluation:

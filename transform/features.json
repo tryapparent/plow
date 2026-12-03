@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "repeated-file-reads",
+      "name": "Repeated file reads per run",
+      "entryPoint": "Publish Thread Details from paired Codex tool receipts.",
+      "expectedResult": "Count one inferred read per supported literal Codex call with a unique run owner. Publish only paths read at least twice in an exact run, with the most recent matching call clocks.",
+      "verification": "dashboard/enablement/verification.json#repeated-file-reads"
+    },
+    {
       "id": "ci-verifier-trend",
       "name": "Daily Platform verifier execution",
       "entryPoint": "Submit seven UTC days of retained verifier receipts to Transform.",

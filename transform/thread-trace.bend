@@ -7,6 +7,7 @@ import ./critical-path/wait-targets.bend as Targets
 import ./critical-path/wait-ci.bend as WaitCI
 import ./thread-lifecycle.bend as Life
 import ./thread-command-links.bend as Link
+import ./runtime/file-reads.bend as Reads
 import ./thread-command-spans.bend as Command
 import ./runtime/classify.bend as C
 import ./runtime/evidence.bend as E
@@ -18,7 +19,7 @@ type ThreadTrace is Data:
   ThreadTrace{threadKey: String, spans: List<&2, Link.Span>, unknown: Nat}
 
 type PublishedThread is Data:
-  PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>}
+  PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>, fileReads: List<&2,Reads.ReadTotal>}
 
 type PreparedRows is Data:
   PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool, context: Map<&2,List<&2,S.Evidence>>}
@@ -199,15 +200,12 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
 def empty_codex() -> V.Input:
   V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
 
-def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
-  project(row,from,to,out)
-
 def finish_thread(key: String, unknown: Nat, value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, from: Nat, to: Nat) -> PublishedThread:
   match value:
     case Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
-      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible]))}
+      PublishedThread{key,WaitCI.context_spans(~project,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible])),Reads.rank(trace)}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:

@@ -5,6 +5,7 @@ import ./output.bend as O
 import ../thread-trace.bend as T
 import ../thread-command-links.bend as Link
 import ../critical-path/main.bend as Critical
+import ../runtime/file-reads.bend as Reads
 
 def span(value: Link.Span) -> V.Json:
   match value:
@@ -29,13 +30,20 @@ def interval(value: Critical.Interval) -> V.Json:
     case Critical.Interval{classification,start,end}:
       J.obj([("classification",J.str(classification)),("start",O.number(start)),("end",O.number(end))])
 
+def file_read(value: Reads.ReadTotal) -> V.Json:
+  match value:
+    case Reads.ReadTotal{run,path,count,from,to}:
+      J.obj([("run",J.str(run)),("path",J.str(path)),("count",O.number(count)),
+        ("from",O.number(from)),("to",O.number(to))])
+
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
-    case T.PublishedThread{threadKey,spans,unknown,critical_path}:
+    case T.PublishedThread{threadKey,spans,unknown,critical_path,reads}:
       J.obj([
         ("threadKey",J.str(threadKey)),
         ("spans",O.array(~Link.Span,~span,spans)),
         ("unknown",O.number(unknown)),
+        ("fileReads",O.array(~Reads.ReadTotal,~file_read,reads)),
         ("criticalPath",O.array(~Critical.Interval,~interval,critical_path))])
 
 def publication(value: T.Publication) -> V.Json:
