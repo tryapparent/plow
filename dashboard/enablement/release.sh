@@ -93,7 +93,7 @@ viewer http://localhost/app/api/user/orgs | jq -e 'length == 1 and .[0].role == 
 viewer http://localhost/app/api/dashboards/uid/plow-time-tokens |
   jq -e '.meta.provisioned and .dashboard.uid == "plow-time-tokens"' >/dev/null
 viewer -H 'Content-Type: application/json' --data-binary \
-  '{"from":"now-24h","to":"now","queries":[{"refId":"A","datasource":{"uid":"plow-runtime-postgres","type":"postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT EXISTS (SELECT 1 FROM plow_read.latest_overview) AS published"}]}' \
+  '{"from":"now-24h","to":"now","queries":[{"refId":"A","datasource":{"uid":"plow-runtime-postgres","type":"postgres"},"format":"table","rawQuery":true,"rawSql":"SELECT EXISTS (SELECT FROM plow_read.critical_path_summary) AND EXISTS (SELECT FROM plow_read.timeline_publication) AND EXISTS (SELECT FROM plow_read.spend_latest) AND EXISTS (SELECT FROM plow_read.thread_trace_publication) AND EXISTS (SELECT FROM plow_read.pr_cycle_time) AS published"}]}' \
   http://localhost/app/api/ds/query | jq -e '.results.A.status == 200 and .results.A.frames[0].data.values == [[true]]' >/dev/null
 
 temporary=$(mktemp "$receipt.XXXXXX")

@@ -80,7 +80,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Measured runtime by operation for the selected category. Tile area shows minutes of runtime.",
+      "description": "Measured runtime by operation for the selected category in the historical Overview snapshot. Tile area shows minutes of runtime.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -168,12 +168,12 @@
           "refId": "A"
         }
       ],
-      "title": "Operation runtime",
+      "title": "Historical runtime by category",
       "type": "marcusolsson-treemap-panel"
     },
     {
       "id": 12,
-      "title": "Measured runtime by operation",
+      "title": "Historical runtime by operation",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -198,7 +198,7 @@
           "rawSql": "SELECT category AS \"Category\", operation AS \"Operation\", runtime_ms AS \"Runtime\", execution_count AS \"Intervals\",\n       snapshot_id::text AS \"_snapshot\", encode(convert_to(category, 'UTF8'), 'hex') AS \"_category\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_operations USING (snapshot_id)\nWHERE snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview)\nEND)::bigint\n  AND (${category:sqlstring} = '' OR encode(convert_to(category, 'UTF8'), 'hex') = ${category:sqlstring})\n  AND (category, operation) <> ('Outside runs', 'Between recorded runs')\nORDER BY runtime_ms DESC NULLS LAST, category, operation"
         }
       ],
-      "description": "Measured runtime and interval counts from the selected overview publication.",
+      "description": "Measured runtime and interval counts from the selected historical Overview snapshot.",
       "options": {
         "showHeader": true
       },
@@ -280,10 +280,10 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH covered AS (\n  SELECT greatest(o.window_start_ms, t.window_start_ms) AS lo,\n         least(o.cutoff_ms, t.cutoff_ms) AS hi\n  FROM plow_read.overview_snapshots o CROSS JOIN plow_read.thread_trace_publication t\n  WHERE o.snapshot_id = (CASE\n    WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n    WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview)\n  END)::bigint\n    AND ${category:sqlstring} IN ('', '436f6d6d616e6420657865637574696f6e')\n), commands AS (\n  SELECT coalesce(nullif(to_jsonb(s)->>'classification', ''),\n           CASE WHEN s.source = 't3_history' THEN nullif(substring(s.name FROM '^Command execution · (.+)$'), '')\n                ELSE nullif(substring(s.name FROM '^(.+) · estimated$'), s.tool_name) END,\n           'Unclassified') AS classification,\n         s.source = 'transform' AS estimated,\n         least(s.end_ms, w.hi) - greatest(s.start_ms, w.lo) AS runtime_ms\n  FROM covered w JOIN plow_read.thread_trace_spans s ON s.start_ms < w.hi AND s.end_ms > w.lo\n  WHERE w.lo < w.hi AND s.end_ms > s.start_ms\n    AND ((s.source = 'transform' AND s.id LIKE 'operation:%' AND s.status IN\n      ('estimated_sequential_even_split', 'estimated_parallel', 'estimated_parallel_in_even_split'))\n      OR (s.source = 't3_history' AND s.id LIKE 'operation:%'\n        AND NOT EXISTS (SELECT 1 FROM plow_read.thread_trace_spans part\n          WHERE part.thread_key = s.thread_key AND part.parent = s.id AND part.source = 'transform'\n            AND part.status IN ('estimated_sequential_even_split', 'estimated_parallel', 'estimated_parallel_in_even_split'))))\n)\nSELECT classification AS \"Classification\",\n       sum(runtime_ms) FILTER (WHERE NOT estimated)::bigint AS \"Measured runtime\",\n       sum(runtime_ms) FILTER (WHERE estimated)::bigint AS \"Estimated runtime\",\n       count(*) FILTER (WHERE NOT estimated) AS \"Measured commands\",\n       count(*) FILTER (WHERE estimated) AS \"Estimated parts\"\nFROM commands GROUP BY classification\nORDER BY classification = 'Unclassified', sum(runtime_ms) DESC, classification"
+          "rawSql": "WITH covered AS (\n  SELECT CASE WHEN ${overview:sqlstring} = '' THEN greatest(t.window_start_ms, t.cutoff_ms - 86400000)\n              ELSE greatest(o.window_start_ms, t.window_start_ms) END AS lo,\n         CASE WHEN ${overview:sqlstring} = '' THEN t.cutoff_ms ELSE least(o.cutoff_ms, t.cutoff_ms) END AS hi\n  FROM plow_read.thread_trace_publication t\n  LEFT JOIN plow_read.overview_snapshots o\n    ON o.snapshot_id = (CASE WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring} END)::bigint\n  WHERE (${overview:sqlstring} = '' OR o.snapshot_id IS NOT NULL)\n    AND ${category:sqlstring} IN ('', '436f6d6d616e6420657865637574696f6e')\n), commands AS (\n  SELECT coalesce(nullif(to_jsonb(s)->>'classification', ''),\n           CASE WHEN s.source = 't3_history' THEN nullif(substring(s.name FROM '^Command execution · (.+)$'), '')\n                ELSE nullif(substring(s.name FROM '^(.+) · estimated$'), s.tool_name) END,\n           'Unclassified') AS classification,\n         s.source = 'transform' AS estimated,\n         least(s.end_ms, w.hi) - greatest(s.start_ms, w.lo) AS runtime_ms\n  FROM covered w JOIN plow_read.thread_trace_spans s ON s.start_ms < w.hi AND s.end_ms > w.lo\n  WHERE w.lo < w.hi AND s.end_ms > s.start_ms\n    AND ((s.source = 'transform' AND s.id LIKE 'operation:%' AND s.status IN\n      ('estimated_sequential_even_split', 'estimated_parallel', 'estimated_parallel_in_even_split'))\n      OR (s.source = 't3_history' AND s.id LIKE 'operation:%'\n        AND NOT EXISTS (SELECT 1 FROM plow_read.thread_trace_spans part\n          WHERE part.thread_key = s.thread_key AND part.parent = s.id AND part.source = 'transform'\n            AND part.status IN ('estimated_sequential_even_split', 'estimated_parallel', 'estimated_parallel_in_even_split'))))\n)\nSELECT classification AS \"Classification\",\n       sum(runtime_ms) FILTER (WHERE NOT estimated)::bigint AS \"Measured runtime\",\n       sum(runtime_ms) FILTER (WHERE estimated)::bigint AS \"Estimated runtime\",\n       count(*) FILTER (WHERE NOT estimated) AS \"Measured commands\",\n       count(*) FILTER (WHERE estimated) AS \"Estimated parts\"\nFROM commands GROUP BY classification\nORDER BY classification = 'Unclassified', sum(runtime_ms) DESC, classification"
         }
       ],
-      "description": "Command timings from the published thread traces covered by the selected Overview window. Estimated parts use the transformer’s allocation. Parallel parts overlap, so their summed runtime can exceed elapsed time. A blank runtime means no commands were recorded for that timing type.",
+      "description": "The default window covers the last 24 hours of the current thread trace publication. A pinned Overview snapshot uses the part of its window still covered by traces. Parallel parts overlap, so their summed runtime can exceed elapsed time. A blank runtime means no commands were recorded for that timing type.",
       "options": {
         "showHeader": true
       },
@@ -312,7 +312,7 @@
     },
     {
       "id": 13,
-      "title": "Thread observations",
+      "title": "Historical thread observations",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -337,7 +337,7 @@
           "rawSql": "SELECT coalesce(nullif(title, ''), thread_key) AS \"Thread\",\n       status AS \"Status at cutoff\", observed_at AS \"Observed at\", to_timestamp(cutoff_ms / 1000.0) AS \"Overview cutoff\"\nFROM plow_read.overview_snapshots JOIN plow_read.overview_active_threads USING (snapshot_id)\nWHERE snapshot_id = (CASE\n  WHEN pg_input_is_valid(${overview:sqlstring}, 'bigint') THEN ${overview:sqlstring}\n  WHEN ${overview:sqlstring} = '' THEN (SELECT snapshot_id::text FROM plow_read.latest_overview)\nEND)::bigint\nORDER BY observed_at DESC, thread_key"
         }
       ],
-      "description": "Status and observation time for threads active at the published cutoff.",
+      "description": "Status and observation time for threads active at the selected historical Overview cutoff.",
       "options": {
         "showHeader": true
       },
@@ -394,5 +394,6 @@
       },
       "links": []
     }
-  ]
+  ],
+  "description": "Operation runtime and thread observations show retained Overview snapshots. Leave Overview empty to see the latest retained snapshot and command classifications from the current trace publication. Open a pinned Overview snapshot to see command classifications for the portion still covered by thread traces."
 }
