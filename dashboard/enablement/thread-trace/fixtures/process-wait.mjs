@@ -1,5 +1,6 @@
 export function processWaitFixture(start, codexCall, criticalThread) {
   const observer = 'process-observer';
+  const render = 'render-process';
   const observerHead = 'f'.repeat(40);
   const observerCall = (id, from, to, request, result, phase, toolName = 'wait') => {
     const [call, reply] = codexCall(id, from, to, { toolName, waitRequest: request }, observer);
@@ -21,7 +22,15 @@ export function processWaitFixture(start, codexCall, criticalThread) {
     github('github_actions_job', 'observer-wrong-attempt-job', { ...job, attempt: '2' }),
     github('github_actions_job', 'observer-wrong-head-job', { ...job, jobId: '312', headSha: 'e'.repeat(40) }),
   ];
-  return { github: receipts, t3: [previous, criticalThread(observer, 'completed', 7_000, 8_000, 38_000)], codex: [
+  const renderInput = 'exec_command: kill -TERM 100 && /fixture/bin/t3-build --jobs 1 -- bash /fixture/render.sh';
+  const renderCall = (id, from, to, request, result, toolName, toolInput) => {
+    const [call, reply] = codexCall(id, from, to, { toolName, toolInput, waitRequest: request }, render);
+    return [call, { ...reply, waitResult: result }];
+  };
+  const renderPoll = renderCall('render-poll-loop', 18_000, 19_000, 'process|42', 'cell|g2:3', 'exec', 'write_stdin (empty input)');
+  const renderOutput = (id, at) => ({ ...renderPoll[1], eventId: id, timestampMs: start + at, waitResult: '' });
+  return { github: receipts, t3: [previous, criticalThread(observer, 'completed', 7_000, 8_000, 38_000),
+    criticalThread(render, 'completed', 7_000, 8_000, 60_000)], codex: [
     ...observerCall('observer-prior-command', 2_000, 3_000, 'command', 'process|17', '', 'exec'),
     ...observerCall('observer-prior-cell', 4_000, 5_000, 'process|17', 'cell|g1:2', '', 'exec'),
     ...observerCall('observer-command', 9_000, 10_000, 'post-merge|fixture/repo|' + observerHead, 'process|17', '', 'exec'),
@@ -34,5 +43,15 @@ export function processWaitFixture(start, codexCall, criticalThread) {
     ...observerCall('observer-processor-collision-b', 32_000, 33_000, 'command', 'process|25', '', 'exec'),
     ...observerCall('observer-ambiguous-cell', 33_000, 34_000, 'process|25', 'cell|g1:9', '', 'exec'),
     ...observerCall('observer-ambiguous-wait', 35_000, 36_000, 'cell|g1:9', '', ''),
-    ...observerCall('observer-legacy-wait', 36_000, 37_000, '', '', '')] };
+    ...observerCall('observer-legacy-wait', 36_000, 37_000, '', '', ''),
+    ...renderCall('render-command', 9_000, 10_000, '', 'process|42', 'exec', renderInput),
+    ...renderCall('render-first-poll', 12_000, 15_000, 'process|42', 'process|42', 'write_stdin', 'write_stdin (empty input)'),
+    ...renderPoll,
+    renderOutput('render-poll-progress', 23_000),
+    renderOutput('render-poll-final', 38_000),
+    ...renderCall('render-cell-wait', 21_000, 26_000, 'cell|g2:3', 'cell|g2:3', 'wait'),
+    ...renderCall('render-final-wait', 29_000, 38_000, 'cell|g2:3', '', 'wait'),
+    ...renderCall('render-second-command', 40_000, 41_000, '', 'process|43', 'exec_command', 'cargo build'),
+    ...renderCall('render-other-poll', 43_000, 47_000, 'process|43', '', 'write_stdin', 'write_stdin (empty input)'),
+  ] };
 }

@@ -4,12 +4,10 @@ import ../runtime/pair.bend as P
 import ../runtime/json.bend as W
 import ../thread-command-links.bend as Link
 import ./wait-ci.bend as CI
+import ./wait-command.bend as Command
 
 type WaitFact is Data:
-  WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String}
-
-type WaitTarget is Data:
-  WaitTarget{id: String, title: String, repository: String, head: String}
+  WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String, preview: String}
 
 type WaitProgress is Data:
   WaitProgress{url: String, at: Nat}
@@ -18,7 +16,7 @@ type WaitPoll is Data:
   WaitPoll{span: Link.Span, phase: String}
 
 type WaitGroup is Data:
-  WaitGroup{target: WaitTarget, parent: String, start: Nat, end: Nat, polls: List<&2,WaitPoll>}
+  WaitGroup{target: Command.WaitTarget, parent: String, start: Nat, end: Nat, polls: List<&2,WaitPoll>}
 
 type WaitProjection is Data:
   WaitProjection{trace: List<&2,Link.Span>, path: List<&2,Link.Span>}
@@ -40,14 +38,14 @@ def scope_parts(parts: List<&2,String>, session: String, value: String) -> Strin
     case _: value
 
 def empty_fact() -> WaitFact:
-  WaitFact{"",0n,0n,"","",""}
+  WaitFact{"",0n,0n,"","","",""}
 
 def by_id(rows: List<&2,WaitFact>, +out: Map<&2,WaitFact>) -> Map<&2,WaitFact>:
   match rows:
     case []: out
     case +row <> rest:
       match row:
-        case WaitFact{id,_,_,_,_,_}: by_id(rest,Map.set(&2,WaitFact,out,id,row))
+        case WaitFact{id,_,_,_,_,_,_}: by_id(rest,Map.set(&2,WaitFact,out,id,row))
 
 def get_fact(found: Map<&2,WaitFact> & WaitFact) -> WaitFact:
   match found:
@@ -65,34 +63,27 @@ def producer_result(value: WaitProducer) -> Maybe<&2,WaitFact>:
 def producers_before(rows: List<&2,WaitFact>, +at: Nat, +lo: Nat, state: WaitProducer) -> WaitProducer:
   match rows state:
     case [] _: state
-    case WaitFact{id,+start,+end,request,result,phase} <> rest WaitProducer{+count,first}:
+    case WaitFact{id,+start,+end,request,result,phase,preview} <> rest WaitProducer{+count,first}:
       +eligible = Bool.and(Nat.is_le(lo,start),Nat.is_le(end,at))
       producers_before(rest,at,lo,WaitProducer{Nat.add(count,Bool.pick(Nat,eligible,1n,0n)),
-        Bool.pick(Maybe<&2,WaitFact>,eligible,Some{WaitFact{id,start,end,request,result,phase}},first)})
+        Bool.pick(Maybe<&2,WaitFact>,eligible,Some{WaitFact{id,start,end,request,result,phase,preview}},first)})
 
 def before(found: Map<&2,List<&2,WaitFact>> & List<&2,WaitFact>, at: Nat, lo: Nat) -> Maybe<&2,WaitFact>:
   match found:
     case (_,rows): producer_result(producers_before(rows,at,lo,WaitProducer{0n,None{}}))
-
-def target_parts(parts: List<&2,String>, id: String) -> WaitTarget:
-  match parts:
-    case "post-merge" <> repository <> +head <> []: WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head}
-    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","",""}
-    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","",""}
-    case _: WaitTarget{id,"Waiting for process output","",""}
 
 def insert_group(found: Map<&2,WaitGroup> & WaitGroup, key: String, poll: WaitPoll, a: Nat, b: Nat) -> Map<&2,WaitGroup>:
   match found:
     case (table,WaitGroup{target,parent,start,end,polls}):
       Map.set(&2,WaitGroup,table,key,WaitGroup{target,parent,Nat.min(start,a),Nat.max(end,b),poll <> polls})
 
-def collect_poll(+span: Link.Span, +fact: WaitFact, resolved: Maybe<&2,WaitTarget>, state: WaitGrouping) -> WaitGrouping:
+def collect_poll(+span: Link.Span, +fact: WaitFact, resolved: Maybe<&2,Command.WaitTarget>, state: WaitGrouping) -> WaitGrouping:
   match span fact resolved state:
-    case Link.Span{id,+parent,_,source,evidence,status,+a,+b,url,tool,input,fp,classification,activity} WaitFact{_,_,_,_,_,phase}
-         Some{WaitTarget{+target,title,repo,head}} WaitGrouping{groups,trace}:
+    case Link.Span{id,+parent,_,source,evidence,status,+a,+b,url,tool,input,fp,classification,activity} WaitFact{_,_,_,_,_,phase,_}
+         Some{Command.WaitTarget{+target,title,repo,head,+poll,preview}} WaitGrouping{groups,trace}:
       +key = W.key(parent,target)
-      +inserted = insert_group(Map.get(WaitGroup,WaitGroup{WaitTarget{target,title,repo,head},parent,a,b,[]},groups,key),key,
-        WaitPoll{Link.Span{id,parent,"Wait for process output",source,evidence,status,a,b,url,tool,input,fp,classification,activity},phase},a,b)
+      +inserted = insert_group(Map.get(WaitGroup,WaitGroup{Command.WaitTarget{target,title,repo,head,poll,preview},parent,a,b,[]},groups,key),key,
+        WaitPoll{Link.Span{id,parent,poll,source,evidence,status,a,b,url,tool,input,fp,classification,activity},phase},a,b)
       WaitGrouping{inserted,trace}
     case Link.Span{id,parent,_,source,evidence,status,a,b,url,tool,input,fp,classification,activity} _ _ WaitGrouping{groups,trace}:
       WaitGrouping{groups,Link.Span{id,parent,"Wait · target unknown",source,evidence,status,a,b,url,tool,input,fp,classification,activity} <> trace}
@@ -101,7 +92,7 @@ def retain(span: Link.Span, state: WaitGrouping) -> WaitGrouping:
   match state:
     case WaitGrouping{groups,trace}: WaitGrouping{groups,span <> trace}
 
-def retain_poll(+span: Link.Span, fact: WaitFact, resolved: Maybe<&2,WaitTarget>, state: WaitGrouping) -> WaitGrouping:
+def retain_poll(+span: Link.Span, fact: WaitFact, resolved: Maybe<&2,Command.WaitTarget>, state: WaitGrouping) -> WaitGrouping:
   match resolved:
     case None{}: retain(span,state)
     case Some{_}: collect_poll(span,fact,resolved,state)
@@ -131,19 +122,19 @@ def handles(rows: List<&2,WaitFact>, +out: Map<&2,List<&2,WaitFact>>) -> Map<&2,
     case []: out
     case +row <> rest:
       match row:
-        case WaitFact{_,_,_,+request,+result,_}:
+        case WaitFact{_,_,_,+request,+result,_,_}:
           +producer = Bool.or(Bool.and(String.starts_with(result,"cell|"),String.starts_with(request,"process|")),
             Bool.and(String.starts_with(result,"process|"),Bool.or(Bool.or(String.eq(request,"command"),String.starts_with(request,"command|")),String.starts_with(request,"post-merge|"))))
           handles(rest,Bool.pick(Map<&2,List<&2,WaitFact>>,producer,insert_handle(Map.get(List<&2,WaitFact>,[],out,result),result,row),out))
 
-def target(found: Maybe<&2,WaitFact>) -> Maybe<&2,WaitTarget>:
+def target(found: Maybe<&2,WaitFact>) -> Maybe<&2,Command.WaitTarget>:
   match found:
-    case Some{WaitFact{id,_,_,request,_,_}}: Some{target_parts(String.split(request,'|'),id)}
+    case Some{WaitFact{id,_,_,request,_,_,preview}}: Some{Command.target_parts(String.split(request,'|'),id,preview)}
     case None{}: None{}
 
-def process_for(found: Maybe<&2,WaitFact>, index: Map<&2,List<&2,WaitFact>>, lo: Nat) -> Maybe<&2,WaitTarget>:
+def process_for(found: Maybe<&2,WaitFact>, index: Map<&2,List<&2,WaitFact>>, lo: Nat) -> Maybe<&2,Command.WaitTarget>:
   match found:
-    case Some{WaitFact{_,start,_,request,_,_}}: target(before(Map.get(List<&2,WaitFact>,[],index,request),start,lo))
+    case Some{WaitFact{_,start,_,request,_,_,_}}: target(before(Map.get(List<&2,WaitFact>,[],index,request),start,lo))
     case None{}: None{}
 
 def group_known(span: Link.Span, fact: WaitFact, producer: Maybe<&2,WaitFact>,
@@ -178,11 +169,11 @@ def emit_polls(polls: List<&2,WaitPoll>, +group: String, +parent: String, +ci: W
       +next = path_slice(id,parent,a,split,CI.url(url),"ci_wait",path_slice(id,parent,split,b,"","process_wait",path))
       emit_polls(rest,group,parent,WaitProgress{url,at},WaitProjection{row <> trace,next})
 
-def emit_group(+id: String, +parent: String, title: String, target: String, +lo: Nat, +hi: Nat,
+def emit_group(+id: String, +parent: String, title: String, target: String, preview: String, +lo: Nat, +hi: Nat,
     polls: List<&2,WaitPoll>, +ci: WaitProgress, out: WaitProjection) -> WaitProjection:
   match ci out:
     case WaitProgress{+url,at} WaitProjection{+trace,path}:
-      +group : Link.Span = Link.Span{id,parent,title,"transform",target,"",lo,hi,CI.url(url),"","","","","wait_group"}
+      +group : Link.Span = Link.Span{id,parent,title,"transform",target,"",lo,hi,CI.url(url),"",preview,"","","wait_group"}
       +phases = Bool.pick(List<&2,Link.Span>,W.named(url),
         phase_span(id,"rollout","Dashboard rollout and Viewer verification",at,hi,"",
           phase_span(id,"main-ci","Main CI",lo,at,url,trace)),trace)
@@ -194,28 +185,29 @@ def facts(calls: List<&2,P.Call>, +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
     case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,tool,input,_,request,result,phase} <> rest:
       +declared = P.text_value(request)
       +res = P.text_value(result)
-      +producer = Bool.and(String.starts_with(res,"process|"),Link.shell(P.text_value(tool),P.preview_value(input)))
+      +preview = P.preview_value(input)
+      +producer = Bool.and(String.starts_with(res,"process|"),Link.shell(P.text_value(tool),preview))
       +req = W.prefer(declared,Bool.pick(String,producer,"command",""))
       +event = P.text_value(phase)
       +id = W.key(session,invocation)
       +keep = Bool.and(S.valid(a,b),Bool.or(W.named(req),Bool.or(W.named(res),W.named(event))))
       facts(rest,Bool.pick(List<&2,WaitFact>,keep,WaitFact{String.append("codex:",id),a,b,
-        scope(session,req),scope(session,res),event} <> out,out))
+        scope(session,req),scope(session,res),event,Bool.pick(String,producer,preview,"")} <> out,out))
     case _ <> rest: facts(rest,out)
 
 def group_fact(span: Link.Span, +fact: WaitFact, +index: Map<&2,List<&2,WaitFact>>, at: Nat, +lo: Nat,
     is_wait: Bool, state: WaitGrouping) -> WaitGrouping:
   match fact:
-    case WaitFact{_,_,_,+request,_,_}:
+    case WaitFact{_,_,_,+request,_,_,_}:
       group_known(span,fact,before(Map.get(List<&2,WaitFact>,[],index,request),at,lo),index,lo,
         String.starts_with(request,"process|"),is_wait,state)
 
 def emit_groups(groups: List<&2,WaitGroup>, +out: WaitProjection) -> WaitProjection:
   match groups out:
     case [] _: out
-    case WaitGroup{WaitTarget{+target,title,repo,head},+parent,a,b,+polls} <> rest WaitProjection{trace,path}:
+    case WaitGroup{Command.WaitTarget{+target,title,repo,head,_,preview},+parent,a,b,+polls} <> rest WaitProjection{trace,path}:
       +id = String.append("wait-group:",W.key(parent,target))
-      emit_groups(rest,emit_group(id,parent,title,target,a,b,polls,progress(polls,repo,head,P.Absent{},0n),WaitProjection{trace,path}))
+      emit_groups(rest,emit_group(id,parent,title,target,preview,a,b,polls,progress(polls,repo,head,P.Absent{},0n),WaitProjection{trace,path}))
 
 def index(+calls: List<&2,P.Call>) -> WaitIndex:
   +all = facts(calls,[])

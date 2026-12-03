@@ -27,6 +27,13 @@ jq -e '.results.A.frames[0].data.values[0] |
 [[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
         FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
           ON child.thread_key = parent.thread_key AND child.parent = parent.id
+        WHERE child.thread_key = 'fixture:render-process' AND parent.activity_classification = 'wait_group'
+        ORDER BY child.start_ms") == $'Poll · render.sh|Wait for render.sh|12000|15000\nPoll · render.sh|Wait for render.sh|18000|19000\nPoll · render.sh|Wait for render.sh|21000|26000\nPoll · render.sh|Wait for render.sh|29000|38000\nPoll · cargo build|Wait for cargo build|43000|47000' ]]
+[[ $(db "SELECT tool_input FROM plow_read.thread_trace_spans
+        WHERE thread_key = 'fixture:render-process' AND name = 'Wait for render.sh'") == 'exec_command: kill -TERM 100 && /fixture/bin/t3-build --jobs 1 -- bash /fixture/render.sh' ]]
+[[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
+        FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
+          ON child.thread_key = parent.thread_key AND child.parent = parent.id
         WHERE child.thread_key = 'fixture:process-observer' AND child.source = 'github_history'
         ORDER BY child.start_ms") == $'CI job queue|Main CI|10000|12000\nCI job · Verify main #311|Main CI|12000|23000\nVerify source|CI job · Verify main #311|13000|22000' ]]
 jq --argjson from "$((start+14000))" --argjson to "$((start+14500))" -n '{
