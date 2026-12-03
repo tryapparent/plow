@@ -27,18 +27,10 @@
   "templating": {
     "list": [
       {
-        "name": "thread",
-        "label": "Thread",
-        "type": "query",
-        "description": "Search titles observed in the selected time range.",
-        "datasource": {
-          "type": "postgres",
-          "uid": "plow-runtime-postgres"
-        },
-        "refresh": 2,
-        "allowCustomValue": true,
-        "query": "WITH recent AS (\n  SELECT DISTINCT ON (thread_key) thread_key, nullif(btrim(title), '') AS title, observed_at\n  FROM plow_read.overview_active_threads\n  WHERE $__timeFilter(observed_at)\n  ORDER BY thread_key, observed_at DESC, snapshot_id DESC\n)\nSELECT CASE WHEN title IS NULL THEN thread_key\n            WHEN count(*) OVER (PARTITION BY title) > 1 THEN title || ' · ' || thread_key\n            ELSE title END AS \"__text\",\n       thread_key AS \"__value\"\nFROM recent\nORDER BY observed_at DESC, thread_key\nLIMIT 500",
-        "definition": "WITH recent AS (\n  SELECT DISTINCT ON (thread_key) thread_key, nullif(btrim(title), '') AS title, observed_at\n  FROM plow_read.overview_active_threads\n  WHERE $__timeFilter(observed_at)\n  ORDER BY thread_key, observed_at DESC, snapshot_id DESC\n)\nSELECT CASE WHEN title IS NULL THEN thread_key\n            WHEN count(*) OVER (PARTITION BY title) > 1 THEN title || ' · ' || thread_key\n            ELSE title END AS \"__text\",\n       thread_key AS \"__value\"\nFROM recent\nORDER BY observed_at DESC, thread_key\nLIMIT 500",
+        "name": "run",
+        "type": "textbox",
+        "hide": 2,
+        "query": "",
         "current": {
           "text": "",
           "value": ""
@@ -46,11 +38,22 @@
         "options": []
       },
       {
-        "name": "run",
-        "type": "textbox",
-        "hide": 2,
-        "query": "",
-        "current": {"text": "", "value": ""},
+        "name": "thread",
+        "label": "Thread",
+        "type": "query",
+        "description": "Search titles observed in the selected time range. The selected run’s thread remains available when you zoom.",
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "refresh": 2,
+        "allowCustomValue": true,
+        "query": "WITH selected_run AS (\n  SELECT thread_key FROM plow_read.thread_trace_spans\n  WHERE thread_key = split_part(${run:sqlstring}, '|', 1)\n    AND id = split_part(${run:sqlstring}, '|', 2)\n    AND source = 't3_history' AND id LIKE 'run:%'\n), recent AS (\n  SELECT DISTINCT ON (thread_key) thread_key, nullif(btrim(title), '') AS title, observed_at\n  FROM plow_read.overview_active_threads\n  WHERE $__timeFilter(observed_at) OR thread_key IN (SELECT thread_key FROM selected_run)\n  ORDER BY thread_key, observed_at DESC, snapshot_id DESC\n), options AS (\n  SELECT thread_key, title, observed_at FROM recent\n  UNION ALL\n  SELECT thread_key, NULL, NULL FROM selected_run\n  WHERE thread_key NOT IN (SELECT thread_key FROM recent)\n)\nSELECT CASE WHEN title IS NULL THEN thread_key\n            WHEN count(*) OVER (PARTITION BY title) > 1 THEN title || ' · ' || thread_key\n            ELSE title END AS \"__text\",\n       thread_key AS \"__value\"\nFROM options\nORDER BY thread_key IN (SELECT thread_key FROM selected_run) DESC, observed_at DESC NULLS LAST, thread_key\nLIMIT 500",
+        "definition": "WITH selected_run AS (\n  SELECT thread_key FROM plow_read.thread_trace_spans\n  WHERE thread_key = split_part(${run:sqlstring}, '|', 1)\n    AND id = split_part(${run:sqlstring}, '|', 2)\n    AND source = 't3_history' AND id LIKE 'run:%'\n), recent AS (\n  SELECT DISTINCT ON (thread_key) thread_key, nullif(btrim(title), '') AS title, observed_at\n  FROM plow_read.overview_active_threads\n  WHERE $__timeFilter(observed_at) OR thread_key IN (SELECT thread_key FROM selected_run)\n  ORDER BY thread_key, observed_at DESC, snapshot_id DESC\n), options AS (\n  SELECT thread_key, title, observed_at FROM recent\n  UNION ALL\n  SELECT thread_key, NULL, NULL FROM selected_run\n  WHERE thread_key NOT IN (SELECT thread_key FROM recent)\n)\nSELECT CASE WHEN title IS NULL THEN thread_key\n            WHEN count(*) OVER (PARTITION BY title) > 1 THEN title || ' · ' || thread_key\n            ELSE title END AS \"__text\",\n       thread_key AS \"__value\"\nFROM options\nORDER BY thread_key IN (SELECT thread_key FROM selected_run) DESC, observed_at DESC NULLS LAST, thread_key\nLIMIT 500",
+        "current": {
+          "text": "",
+          "value": ""
+        },
         "options": []
       },
       {

@@ -292,7 +292,7 @@ Open the latest run from its Time and Tokens thread card, then scroll below the 
 
 ### Repeated file reads
 
-Open an exact run from Time and Tokens. Below the waterfall, **Repeated file reads** ranks up to 50 literal paths named in at least two supported Codex read calls in that run. Select a path to zoom the waterfall to its latest inferred read and inspect the original command, including an explicit line selector, in Span attributes. Counts cover the run's retained trace evidence even when the waterfall is zoomed in. An empty table can indicate an unselected run, missing evidence, or no repeated reads in the supported commands.
+Open an exact run from Time and Tokens. Below the waterfall, **Repeated file reads** ranks up to 50 literal paths named in at least two supported Codex read calls in that run. Select a path to zoom the waterfall to its latest inferred read and inspect the original command, including an explicit line selector, in Span attributes. Counts cover the run's retained trace evidence even when the waterfall is zoomed in. The thread picker keeps that run’s thread selected even when the zoomed interval contains no title observation. An empty table can indicate an unselected run, missing evidence, or no repeated reads in the supported commands.
 
 ## PR cycle time
 

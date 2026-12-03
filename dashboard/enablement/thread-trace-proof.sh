@@ -74,6 +74,15 @@ jq -e '
   .results.A.status == 200 and ((.results.A.frames // []) | all(.data.values | all(length == 0)))
 ' "$job/reads-other-file-run.json" > /dev/null
 
+jq --arg from "$((start+9999))" --arg to "$((start+11001))" '
+  (.dashboard.templating.list[] | select(.name == "thread")) as $picker |
+  {from:$from,to:$to,queries:[{refId:"A",datasource:$picker.datasource,format:"table",rawQuery:true,
+    rawSql:($picker.query | split("${run:sqlstring}") | join("\u0027fixture:file-reads|run:file-reads\u0027"))}]}
+' "$job/dashboard.json" > "$job/reads-thread-picker-query.json"
+api --json @"$job/reads-thread-picker-query.json" "$origin/api/ds/query" > "$job/reads-thread-picker.json"
+jq -e '.results.A.frames[0].data.values == [["fixture:file-reads"], ["fixture:file-reads"]]' \
+  "$job/reads-thread-picker.json" > /dev/null
+
 curl -fsS --max-time 40 --json @"$job/roll.json" "http://$restate/PlowOverview/roll" > "$job/overview.json"
 db() {
   compose exec -T postgres sh -ec '
