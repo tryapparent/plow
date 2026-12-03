@@ -13,7 +13,9 @@ type Lane = typeof lanes[number];
 type Inventory = Exclude<Lane, "attempts">;
 type Action = "actions_live" | "actions_backfill";
 type Pending = { run: Run; lanes: Action[]; due: number; failures: number; gap: string };
-type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number; stepDetailSince?: number; investigationSince?: number; investigationRefresh?: boolean; nativeCompileReceipts?: boolean };
+type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number;
+  stepDetailSince?: number; investigationSince?: number; investigationRefresh?: boolean; nativeCompileReceipts?: boolean;
+  scriptSince?: number; scriptRefresh?: boolean };
 export type State = { version: number; floor: number; turn: number; throttle: number; repositories: Record<string, Repository> };
 export type Target = { repository: string; scope: string };
 const history = (lane: Inventory) => lane.endsWith("_backfill");
@@ -122,8 +124,9 @@ async function actionPage(context: Context, lane: Action, current: Cursor) {
 async function attemptStep(context: Context, run: Run, requested?: Action) {
   const { progress, evidence, repo, now, state } = context;
   const key = evidence.attempt_key(run.run, run.attempt);
-  const detailed = Boolean(context.steps && state.stepDetailSince && run.created >= state.stepDetailSince);
-  const logRevision = detailed ? ":logs-v3" : context.steps ? ":logs-v1" : "";
+  const scriptRevision = Boolean(context.steps && state.scriptSince && run.created >= state.scriptSince);
+  const detailed = scriptRevision || Boolean(context.steps && state.stepDetailSince && run.created >= state.stepDetailSince);
+  const logRevision = scriptRevision ? ":logs-v4" : detailed ? ":logs-v3" : context.steps ? ":logs-v1" : "";
   const legacyReceipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
   const refresh = run.platformVerifier && state.investigationSince && run.created >= state.investigationSince;
   const receipt = refresh ? legacyReceipt + (context.steps ? "-platform-verifier-v3" : "-platform-verifier-v2") : legacyReceipt;
@@ -191,9 +194,11 @@ export async function step(context: Context, lane: Lane) {
   if (!progress.ready(now, current.due) || (lane === "pulls_backfill" && current.done)) return false;
   if (!current.hi) {
     const investigationRefresh = lane === "actions_live" && state.investigationRefresh;
-    const lookback = investigationRefresh ? 7 * 86400 : actions(lane) ? 86400 : 120;
+    const scriptRefresh = lane === "actions_live" && state.scriptRefresh;
+    const lookback = investigationRefresh ? 7 * 86_400 : scriptRefresh ? 172_800 : actions(lane) ? 86_400 : 120;
     state.cursors[lane] = begin(current, progress, actions(lane) ? context.floor : 1, now, history(lane), lookback);
     if (investigationRefresh) state.investigationRefresh = false;
+    if (scriptRefresh) state.scriptRefresh = false;
   }
   const next = state.cursors[lane];
   if (!actions(lane)) {
