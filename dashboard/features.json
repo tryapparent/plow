@@ -84,6 +84,13 @@
       "entryPoint": "Start the isolated loopback Compose project and open Delivery demo.",
       "expectedResult": "Open the synthetic Overview for seven-day trends and bottleneck rankings alongside 24-hour thread activity. Inspect a critical-path tile’s contributors, including detailed command categories and the outcome-based Bottlenecks ranking, then open Export reports in the native thread waterfall.",
       "verification": "dashboard/enablement/verification.json"
+    },
+    {
+      "id": "dashboard-fixture-teardown",
+      "name": "Dashboard verification fixture teardown",
+      "entryPoint": "Run bash dashboard/enablement/verify.sh with its disposable Compose project.",
+      "expectedResult": "Retry teardown for the same project after a transient Docker failure. Report persistent cleanup errors, preserve the original verification failure, and clear the fixture credentials.",
+      "verification": "dashboard/enablement/verification.json#dashboard-fixture-teardown"
     }
   ]
 }
