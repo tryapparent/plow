@@ -10,7 +10,7 @@ type Activity is Data:
   Mixed{}
 
 def revision() -> String:
-  "codex-scoped-five-minute-v1"
+  "codex-scoped-five-minute-v2"
 
 def command(label: String) -> Activity:
   match label:
