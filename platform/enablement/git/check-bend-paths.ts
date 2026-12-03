@@ -1,8 +1,9 @@
-import { execFileSync } from "node:child_process";
+import { statSync } from "node:fs";
 import type { Tiktoken } from "js-tiktoken/lite";
 import { withHookPolicy } from "./bend/policy.ts";
+import { checkDirectoryWidth, type WidthPolicy } from "./check-directory-width.ts";
+import { candidateTrees, git, gitFields, gitText, list, type BendList } from "./tree.ts";
 
-type BendList = { $: "Nil" } | { $: "Con"; head: string; tail: BendList };
 export type HookRules = {
   valid_object_id(value: string): boolean;
   valid_tree_pair(from: string, to: string): boolean;
@@ -11,7 +12,7 @@ export type HookRules = {
   snapshot_mode(mode: string, kind: string, path: string): number;
 };
 
-type PathPolicy = Pick<HookRules, "valid_tree_pair"> & {
+type PathPolicy = {
   commit_scopes(paths: BendList): BendList;
   non_bend_path(path: string): boolean;
   source_budget_candidate(mode: string, path: string): boolean;
@@ -19,38 +20,15 @@ type PathPolicy = Pick<HookRules, "valid_tree_pair"> & {
   source_budget_inherits(status: string, oldMode: string, mode: string, oldOid: string, oid: string): boolean;
   source_budget_violation(count: number, previous: number): number;
 };
+export type RepositoryPolicy = PathPolicy & HookRules & WidthPolicy;
 
 export const rulesFile = new URL("./policy/rules.bend", import.meta.url);
-export const git = (...args: string[]) => execFileSync("git", args, {
-  maxBuffer: 64 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"],
-});
-export const gitText = (...args: string[]) => git(...args).toString("utf8").trim();
-export const gitFields = (...args: string[]) =>
-  new TextDecoder("utf-8", { fatal: true }).decode(git(...args)).split("\0").filter(Boolean);
+export const repositoryPolicyFile = new URL("./policy/paths.bend", import.meta.url);
 
-export function list(values: readonly string[]): BendList {
-  return values.reduceRight<BendList>((tail, head) => ({ $: "Con", head, tail }), { $: "Nil" });
-}
-
-export function values(list: BendList) {
+function values(list: BendList) {
   const result: string[] = [];
   for (let node = list; node.$ === "Con"; node = node.tail) result.push(node.head);
   return result;
-}
-
-export function candidateTrees(rules: Pick<HookRules, "valid_tree_pair">, args: string[]) {
-  const [from, to] = args;
-  if ((args.length !== 0 && args.length !== 2) || !rules.valid_tree_pair(from ?? "", to ?? "")) {
-    throw Error("Expected two Git object IDs, or no arguments to check the index");
-  }
-  if (from && to) return { base: from, staged: to, fromIndex: false };
-  const staged = gitText("write-tree");
-  try {
-    return { base: gitText("rev-parse", "--verify", "--quiet", "HEAD^{tree}"), staged, fromIndex: true };
-  } catch (error) {
-    if ((error as { status?: number }).status !== 1) throw error;
-    return { base: gitText("hash-object", "-t", "tree", "-w", "--stdin"), staged, fromIndex: true };
-  }
 }
 
 async function checkSourceBudgets(policy: PathPolicy, base: string, candidate: string) {
@@ -86,11 +64,15 @@ async function checkSourceBudgets(policy: PathPolicy, base: string, candidate: s
   return passed;
 }
 
-async function check(policy: PathPolicy) {
-  const { base, staged, fromIndex } = candidateTrees(policy, process.argv.slice(2));
+export async function checkRepository(policy: RepositoryPolicy, args: string[]) {
+  if (!statSync("node_modules/js-tiktoken", { throwIfNoEntry: false })?.isDirectory()) {
+    throw Error("Install Node 22.18+ and run npm ci --ignore-scripts.");
+  }
+  const { base, staged, fromIndex } = candidateTrees(policy, args);
+  const changedPaths = list(gitFields("diff", "--name-only", "--no-renames", "-z", base, staged, "--"));
+  if (!checkDirectoryWidth(policy, base, staged, changedPaths)) return false;
   if (fromIndex) {
-    const changed = gitFields("diff", "--name-only", "--no-renames", "-z", base, staged, "--");
-    const scopes = values(policy.commit_scopes(list(changed))).sort();
+    const scopes = values(policy.commit_scopes(changedPaths)).sort();
     if (scopes.length > 1) {
       throw Error(`Commit changes must stay in one top-level directory. Found ${scopes.map((scope) => JSON.stringify(scope)).join(", ")}. Split the staged changes into separate commits.`);
     }
@@ -101,12 +83,14 @@ async function check(policy: PathPolicy) {
   }
   const budgetsPassed = await checkSourceBudgets(policy, base, staged);
   if (fromIndex && gitText("write-tree") !== staged) throw Error("Git index changed during the Bend2 path and token checks");
-  if (!budgetsPassed) process.exitCode = 1;
+  return budgetsPassed;
 }
 
 if (import.meta.main) {
-  await withHookPolicy<PathPolicy>(new URL("./policy/paths.bend", import.meta.url), check).catch((error: unknown) => {
-    console.error(`Bend2 path check: ${error instanceof Error ? error.message : error}`);
+  await withHookPolicy<RepositoryPolicy>(repositoryPolicyFile, async (policy) => {
+    if (!await checkRepository(policy, process.argv.slice(2))) process.exitCode = 1;
+  }).catch((error: unknown) => {
+    console.error(`repository check: ${error instanceof Error ? error.message : error}`);
     process.exitCode = 1;
   });
 }

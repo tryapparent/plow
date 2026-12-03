@@ -6,5 +6,4 @@ if ! command -v node >/dev/null || [ ! -d "$root/node_modules/js-tiktoken" ]; th
   exit 1
 fi
 cd "$root"
-node "$root/platform/enablement/git/check-directory-width.ts" "$@"
 exec node "$root/platform/enablement/git/check-bend-paths.ts" "$@"

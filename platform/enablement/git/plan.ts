@@ -1,4 +1,5 @@
-import { git, gitFields, list, type HookRules } from "./check-bend-paths.ts";
+import type { HookRules } from "./check-bend-paths.ts";
+import { git, gitFields, list } from "./tree.ts";
 
 const streams = ["extract", "transform", "load", "dashboard", "platform", "public"];
 const manifests = streams.map(stream => `${stream}/enablement/verification.json`);

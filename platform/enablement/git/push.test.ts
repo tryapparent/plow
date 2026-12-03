@@ -50,7 +50,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     for (const directory of ["bend", "policy", "verification"]) mkdirSync(join(cwd, tooling, directory), { recursive: true });
     for (const file of ["bend/install.ts", "bend/policy.ts", "check-directory-width.ts", "check.sh",
       "verification/verify.ts", "verification/check-boundaries.ts", "verification/verification.bend",
-      "snapshot.ts", "plan.ts", "check-bend-paths.ts", "policy/paths.bend", "policy/rules.bend", "policy/width.bend"]) {
+      "snapshot.ts", "plan.ts", "tree.ts", "check-bend-paths.ts", "policy/paths.bend", "policy/rules.bend", "policy/width.bend"]) {
       copyFileSync(new URL(file, import.meta.url), join(cwd, tooling, file));
     }
     copyFileSync(new URL("../../../.githooks/pre-push", import.meta.url), join(cwd, ".githooks/pre-push"));

@@ -1,5 +1,25 @@
 import Base
 import ./rules.bend as Rules
+import ./width.bend as Width
+
+def valid_object_id(value: String) -> Bool:
+  Rules.valid_object_id(value)
+
+def push_base(local_oid: String, remote_ref: String, remote_oid: String) -> String:
+  Rules.push_base(local_oid, remote_ref, remote_oid)
+
+def verification_required(scope: String, paths: List<&2, String>, inputs: List<&2, String>) -> Bool:
+  Rules.verification_required(scope, paths, inputs)
+
+def snapshot_mode(mode: String, kind: String, path: String) -> Nat:
+  Rules.snapshot_mode(mode, kind, path)
+
+def has_first_party_changes(paths: List<&2, String>) -> Bool:
+  Width.has_first_party_changes(paths)
+
+def check_width(before: List<&2, Width.TreeEntry>, after: List<&2, Width.TreeEntry>,
+  changed: List<&2, String>) -> List<&2, Width.Violation>:
+  Width.check_width(before, after, changed)
 
 def first_component(parts: List<&2, String>) -> String:
   match parts:
