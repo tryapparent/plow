@@ -37,6 +37,13 @@ def shell(+tool: String, input: String) -> Bool:
   Bool.or(Bool.or(String.eq(tool,"exec_command"),String.eq(tool,"shell_command")),
     Bool.and(String.eq(tool,"exec"),String.starts_with(input,"exec_command: ")))
 
+def script_call(+tool: String, +input: String) -> C.CodexLabel:
+  +leaf = C.tool_leaf(tool)
+  +arguments = Bool.pick(String,String.eq(leaf,"exec"),String.drop(input,14n),input)
+  +path = C.timed_script(String.split(command(arguments),' '))
+  +known = Bool.and(shell(leaf,input),W.named(path))
+  Bool.pick(C.CodexLabel,known,C.CodexLabel{String.append("bash ",path),C.script_category(path)},C.codex_call(tool,input))
+
 def opaque(+tool: String, +input: String) -> Bool:
   Bool.or(String.is_empty(tool),Bool.and(String.eq(tool,"exec"),String.is_empty(input)))
 

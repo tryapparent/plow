@@ -168,7 +168,7 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +id = String.concat(["codex:",W.key(session,invocation)])
       +tool = P.text_value(name_claim)
       +input = Bool.pick(String,named(tool),P.preview_value(input_claim),"")
-      +placed = add(Link.codex_row(C.codex_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
+      +placed = add(Link.codex_row(Link.script_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
         P.fingerprint_value(match_claim)),from,to,spans)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,V.increment(unknown,Nat.is_gt(a,b))})
     case _ _ _ Tuple{table, ThreadTrace{_,spans,unknown}}:
