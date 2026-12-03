@@ -8,6 +8,7 @@ import type { Evidence, Progress, StepPolicy } from "./attempts.ts";
 import { emptyRepo, errorResult, healthLines, initial, lanes, stage, step } from "./cycle.ts";
 import type { Context, State, Target } from "./cycle.ts";
 import { Budget, credential, github, nowSeconds, seconds, SourceError } from "./http.ts";
+import { cursor } from "./inventory.ts";
 import { atomic, directory, evidenceSpool, publishHealth, readState } from "./store.ts";
 
 function value(name: string, fallback: string) {
@@ -107,6 +108,11 @@ async function main() {
       }
       const repoState = state.repositories[repository] ??= emptyRepo();
       repoState.floor = configuredFloor;
+      if (evidence.github_job_names(repository) && !repoState.githubJobNames) {
+        const { success, newest, oldest } = repoState.cursors.actions_backfill;
+        repoState.cursors.actions_backfill = { ...cursor(), success, newest, oldest };
+        repoState.githubJobNames = true;
+      }
       if (collectSteps && !repoState.stepDetailSince) {
         repoState.stepDetailSince = progress.live_floor(configuredFloor, nowSeconds(), nowSeconds(), 86_400);
       }

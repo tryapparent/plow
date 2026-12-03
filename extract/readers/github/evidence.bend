@@ -1,6 +1,7 @@
 import Base
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as Json
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
+import ../project.bend as P
 
 type Projection is Data:
   Rejected{}
@@ -146,8 +147,27 @@ def attempt_record(repo: String, +run: String, +attempt: U32, head: String, +wor
 def safe_job_name(value: String) -> Bool:
   safe_atom(value, 120n, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-()/,+[]")
 
-def job_name(+value: String, allowed: List<&2, String>) -> String:
-  Bool.pick(String, Bool.and(safe_job_name(value), one_of(value, allowed)), value, "Other jobs")
+def github_job_names(repo: String) -> Bool:
+  one_of(repo, ["tryapparent/plow", "tryapparent/apparent"])
+
+def display_chars(value: String) -> Bool:
+  match value:
+    case SNil{}: True{}
+    case SCon{head, tail}:
+      +code = Char.to_u32(head)
+      +printable = Bool.or(Bool.and(U32.is_ge(code, 32), U32.is_lt(code, 127)), U32.is_ge(code, 160))
+      Bool.and(printable, display_chars(tail))
+
+def github_job_name(+value: String) -> Bool:
+  +blocked = P.has_marker(String.to_lower(value), ["bearer ", "authorization:", "password=", "passwd=",
+    "token=", "secret=", "api_key=", "api-key=", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_",
+    "sk-proj-", "sk-ant-", "xoxb-", "xoxp-", "private key-----"])
+  Bool.and(bounded(value, 256n), Bool.and(display_chars(value), Bool.not(blocked)))
+
+def job_name(repo: String, +value: String, allowed: List<&2, String>) -> String:
+  +retain = Bool.pick(Bool, github_job_names(repo), github_job_name(value),
+    Bool.and(safe_job_name(value), one_of(value, allowed)))
+  Bool.pick(String, retain, value, "Other jobs")
 
 def exact_job(+id: String, run: String, actual_run: String, attempt: U32, actual_attempt: U32,
     head: String, actual_head: String, absent_attempt: Bool) -> Bool:
@@ -162,11 +182,11 @@ def job_start(+created: Nat, +started: Nat, assigned: Bool, +status: String, con
 def job_end(+started: Nat, +completed: Nat, status: String) -> Nat:
   known_clock(Bool.and(terminal(status), ordered(started, completed)), completed)
 
-def job_record(repo: String, +run: String, +attempt: U32, +id: String, head: String, name: String, allowed: List<&2, String>,
+def job_record(+repo: String, +run: String, +attempt: U32, +id: String, head: String, name: String, allowed: List<&2, String>,
     +status: String, conclusion: String, +created: Nat, +started: Nat, +completed: Nat) -> Projection:
   +anchor = Nat.max(completed, Nat.max(started, created))
   projection("github_actions_job", repo, String.append(attempt_key(run, attempt), String.append(":", id)), anchor, [
     string("runId", run), string("attempt", Nat.show(U32.to_nat(attempt))), string("jobId", id), string("headSha", head),
-    string("jobName", job_name(name, allowed)), optional("status", source_status(status)),
+    string("jobName", job_name(repo, name, allowed)), optional("status", source_status(status)),
     optional("conclusion", source_conclusion(conclusion, terminal(status))), clock("createdMs", created),
     clock("startedMs", started), clock("completedMs", completed)])

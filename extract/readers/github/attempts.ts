@@ -30,6 +30,7 @@ export type Evidence = {
   valid_repo(repo: string): boolean;
   valid_scope(scope: string): boolean;
   safe_job_name(name: string): boolean;
+  github_job_names(repo: string): boolean;
   valid_run(run: string, attempt: number, head: string, created: number, lo: number, hi: number): boolean;
   finish(key: string, digest: string, body: string, observed: number): string;
   pull(repo: string, base: string, number: string, state: string, head: string, merge: string,
@@ -136,24 +137,26 @@ function attemptMetadata(row: Row, expected: Run, evidence: Evidence, repo: stri
     pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
 }
 
-export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, verifier: Verifier | undefined, steps?: () => Promise<StepPolicy>, detailed = false) {
+export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, verifier: Verifier | undefined, steps?: () => Promise<StepPolicy>, detailed = false, jobsOnly = false) {
   const path = "actions/runs/" + run.run + "/attempts/" + run.attempt;
   const load = async () => attemptMetadata(object((await read(repo, path)).data), run, evidence, repo, verifier);
   const metadata = await load();
-  const { jobs, total, complete } = await jobInventory(read, repo, path, run, evidence, progress, Boolean(steps) || metadata.platformVerifier);
+  const { jobs, total, complete } = await jobInventory(read, repo, path, run, evidence, progress, !jobsOnly && (Boolean(steps) || metadata.platformVerifier));
   const confirmed = await load();
   if (metadata.platformVerifier !== confirmed.platformVerifier ||
       (run.platformVerifier === true && !metadata.platformVerifier) || metadata.status !== confirmed.status || metadata.updated !== confirmed.updated ||
       metadata.conclusion !== confirmed.conclusion || metadata.created !== confirmed.created ||
       metadata.started !== confirmed.started || metadata.workflow !== confirmed.workflow || metadata.path !== confirmed.path || metadata.pr !== confirmed.pr) mismatch();
-  const first = jobs.reduce((old, job) => progress.job_first(old, job.start), 0);
-  const last = jobs.reduce((old, job) => progress.job_last(old, job.end), 0);
-  const attempt = evidence.attempt_record(repo, run.run, run.attempt, run.head, metadata.workflow, metadata.status,
-    metadata.conclusion, metadata.pr, metadata.created, metadata.started, metadata.updated, first, last, total, complete);
   const projected = jobs.map(job => evidence.job_record(repo, run.run, run.attempt, job.id, run.head, job.name, jobNames,
     job.status, job.conclusion, job.created, job.start, job.end));
   const terminal = evidence.terminal(metadata.status);
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
+  const lifecycle = { complete, terminal: terminal && jobsTerminal, inconsistent: terminal && !jobsTerminal };
+  if (jobsOnly) return { records: projected, ...lifecycle, logsPending: false };
+  const first = jobs.reduce((old, job) => progress.job_first(old, job.start), 0);
+  const last = jobs.reduce((old, job) => progress.job_last(old, job.end), 0);
+  const attempt = evidence.attempt_record(repo, run.run, run.attempt, run.head, metadata.workflow, metadata.status,
+    metadata.conclusion, metadata.pr, metadata.created, metadata.started, metadata.updated, first, last, total, complete);
   const detail = steps && terminal && jobsTerminal && complete
     ? await stepEvidence(read, repo, path, run, jobs, steps, detailed, metadata, verifier) :
     { records: [], pending: false };
@@ -171,6 +174,5 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
           })),
         }))))]
     : [];
-  return { records: [attempt, ...projected, ...detail.records, ...verifierRecords], complete, terminal: terminal && jobsTerminal,
-    inconsistent: terminal && !jobsTerminal, logsPending: detail.pending };
+  return { records: [attempt, ...projected, ...detail.records, ...verifierRecords], ...lifecycle, logsPending: detail.pending };
 }
