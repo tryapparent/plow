@@ -4,7 +4,7 @@ api "$origin/api/dashboards/uid/plow-health" > "$job/plow-health.json"
 jq -e '.meta.provisioned and any(.dashboard.panels[]; .datasource.uid == "plow-collection-status")' "$job/plow-health.json" > /dev/null
 overview_query plow-health 16 health-recent | jq -e --argjson start "$trace_start" --argjson cutoff "$critical_cutoff" '
   .Output == ["Time and Tokens","Estimated spend","Thread traces"] and .Freshness == ["Recent","Recent","Recent"]
-  and .Coverage == ["Partial","Complete","Complete"]
+  and .Coverage == ["Partial","Complete","Complete"] and .Snapshot == [null,null,null]
   and all(.["Source cutoff"][]; type == "number") and all(.Published[]; type == "number")
   and .["Source cutoff"][2] == $cutoff and .["Trace window start (UTC)"] == [null,null,$start]
   and .["Trace source partial"] == [null,null,false] and .["CI source partial"] == [null,null,false]
