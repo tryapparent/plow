@@ -103,7 +103,7 @@
     {
       "name": "Repository checks and affected stream verification",
       "command": "npm ci --ignore-scripts && npm run hooks:install && npm run test:hooks",
-      "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push compiles the repository policy once per invocation, accepts comments in the outgoing commit, and rejects an overwide outgoing tree", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit with exact binary contents and executable mode and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
+      "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push compiles the repository policy once per invocation, accepts comments in the outgoing commit, and rejects an overwide outgoing tree", "bash platform/enablement/git/check.sh --plan BASE HEAD returns the same JSON as the standalone planner for a valid pair, and an overwide outgoing tree exits without emitting a plan", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit with exact binary contents and executable mode and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
     },
     {
       "name": "Bounded worker thread-trace compilation",
@@ -135,7 +135,7 @@
     {
       "name": "Telemetry stack on loopback",
       "command": "bash platform/enablement/legacy.sh",
-      "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo and Mimir readback"]
+      "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo and Mimir readback", "In a fresh source copy without a configured Bend2 bundle, inject one Undici connection timeout for a pinned source while running node extract/enablement/fixtures/fixture.ts WORKDIR. The fixture emits the same four synthetic records as the fault-free run. A second timeout fails within the original deadline, and a bad source digest rejects the fixture immediately."]
     },
     {
       "name": "Cached Platform verification images",
