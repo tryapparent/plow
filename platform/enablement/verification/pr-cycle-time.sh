@@ -89,8 +89,10 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
           threadKey:$sample.thread,t3RunId:($sample.thread+"-resumed")}),
         run($sample;"-first";$sample.start;$sample.start;$sample.start+60000),
         run($sample;"-resumed";$sample.start+240000;$sample.start+245000;$sample.merged-1000),
-        timed($sample.merged-80000;{kind:"t3_pr_link",eventId:($sample.thread+"-link"),
-          threadId:$sample.thread,repository:"fixture/cycles",prNumber:$sample.pr,threadCreatedMs:$sample.start})] | sort_by(.[0]))},
+        {kind:"t3_pr_link",eventId:($sample.thread+"-link"),
+          threadId:$sample.thread,repository:"fixture/cycles",prNumber:$sample.pr,threadCreatedMs:$sample.start} as $link |
+        timed($sample.merged-80000;$link),
+        (timed($sample.merged-79000;$link) | .[1] |= (fromjson | .observedMs = $cutoff+5000 | tojson))] | sort_by(.[0]))},
     {stream:{plow_source:"codex_history",fixture:"delivery-cycles"},values:
       ([$pr[] as $sample | usage($sample;30000;150), usage($sample;300000;300),
         usage($sample;$sample.merged-$sample.start+1000;450)] | sort_by(.[0]))}

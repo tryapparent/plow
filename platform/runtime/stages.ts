@@ -75,13 +75,13 @@ export function transformThreadMetadata(cutoffMs: number, result: { evidence: un
 
 type CycleSlice = { evidence: unknown[]; partial: boolean };
 
-function cycleInput(slices: CycleSlice[]): CycleSlice {
+function cycleInput(slices: CycleSlice[], maxBytes = 16 * 1024 * 1024): CycleSlice {
   const evidence: unknown[] = [];
   let bytes = 0;
   for (const slice of slices) {
     for (const row of slice.evidence) {
       bytes += Buffer.byteLength(JSON.stringify(row)) + 1;
-      if (bytes > 16 * 1024 * 1024) return { evidence, partial: true };
+      if (bytes > maxBytes) return { evidence, partial: true };
       evidence.push(row);
     }
   }
@@ -92,7 +92,8 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
     merges: CycleSlice[], links: CycleSlice[], threads: CycleSlice[], usage?: CycleSlice[]) {
   const merged = cycleInput(merges);
   const associations = cycleInput(links.toReversed());
-  const lifecycle = cycleInput(threads.toReversed());
+  // Distinct run and trigger revisions retain their clocks for reconciliation.
+  const lifecycle = cycleInput(threads.toReversed(), 64 * 1024 * 1024);
   const spend = usage && cycleInput(usage.toReversed());
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
     evidence: merged.evidence.concat(associations.evidence, lifecycle.evidence), partial: merged.partial,
