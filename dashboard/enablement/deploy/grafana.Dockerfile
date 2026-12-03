@@ -113,5 +113,23 @@ for (const entrypoint of Object.values(manifest.entrypoints)) {
 writeFileSync(build + '/' + replacement, patched);
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 unlinkSync(build + '/' + original);
+
+const indexPath = '/usr/share/grafana/public/views/index.html';
+const index = readFileSync(indexPath, 'utf8');
+const boot = '      window.grafanaBootData = {';
+if (index.split(boot).length !== 2) {
+  throw new Error('Expected one Grafana dashboard bootstrap.');
+}
+writeFileSync(indexPath, index.replace(boot, `      {
+        const url = new URL(window.location.href);
+        const dashboard = new URL('d/plow-time-tokens/plow', document.baseURI);
+        if (url.pathname === dashboard.pathname && url.searchParams.get('viewPanel') === 'panel-13' &&
+            (url.searchParams.get('from') !== 'now-2h' || url.searchParams.get('to') !== 'now')) {
+          url.searchParams.set('from', 'now-2h');
+          url.searchParams.set('to', 'now');
+          window.history.replaceState(window.history.state, '', url);
+        }
+      }
+${boot}`));
 JS
 USER 472
