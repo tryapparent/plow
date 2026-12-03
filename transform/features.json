@@ -91,6 +91,13 @@
       "entryPoint": "Submit transform-pr-cycle-time-v1 with the observed merge receipts for the requested window.",
       "expectedResult": "See UTC-day and UTC-hour summaries with nearest-rank p50, p90, p95 and p99. Repeated PR evidence counts once. Merges with confirmed clocks count even when the start time is unknown. The percentile sample count covers merges with a usable duration.",
       "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "thread-metadata",
+      "name": "Scoped thread title metadata",
+      "entryPoint": "Publish the current timeline through PlowCriticalPath/roll.",
+      "expectedResult": "Bend2 reuses the established observation identity, cutoff, conflict and eligibility rules, and projects the scoped key, screened title and observation clock.",
+      "verification": "platform/enablement/verification.json"
     }
   ]
 }
