@@ -4,7 +4,7 @@
 
 Open the **plow** dashboard at UID `plow-time-tokens`. The model-call
 and implementation cost charts each share one datasource response with
-their latest value and treemap. Their denominators are measured delivery
+their latest value. Their denominators are measured delivery
 critical-path time and priced estimated API cost in the corresponding
 24-hour publication. The cumulative trends have hourly points and the
 estimated cost panel shows hourly totals. The provider chart counts reconciled usage requests
@@ -23,17 +23,14 @@ do not change that publication.
 The saved cost target in panel 32 reports its own publication window,
 coverage, priced request count, unresolved receipts, and pricing and
 attribution revisions alongside the estimated cost trend and ranking.
-Panel 31 uses this saved frame for its activity tiles.
 The `codex-scoped-five-minute-v2` revision assigns each scoped Codex
 session’s fixed UTC five-minute window to one activity by request votes.
 An exact tie between Wait and one identifiable intent goes to that intent.
 Other windows with sufficient evidence and no majority are Mixed. Investigate
 tiles name the dominant kind of inspection when one exists. Their combined
 spend still represents Investigate.
-Unattributed has fewer than one third classifiable requests. The treemap and trend use
+Unattributed has fewer than one third classifiable requests. The trend uses
 the latest 24-hour publication regardless of the dashboard time picker.
-Compare its cutoff with the time target's cutoff before relating cost to
-elapsed time.
 
 The latest implementation share shows what fraction of estimated API cost
 has any activity label, the estimated cost without a label, and how many
@@ -42,6 +39,31 @@ the window has priced usage. The anomaly tables explain
 empty results with the published coverage status. The tables compare the last hour to the preceding 23 hours. Recent activity without
 five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.
+
+### Operation spans
+
+Panels 12 and 31 use the overlap of the trace and spend publications, up to
+24 hours ending at the earlier cutoff. If only one publication exists, its
+available data uses that publication’s window. They group repeated occurrences by
+their waterfall names. The time tile sums only credited intervals and excludes
+scheduled gaps and human waits. A credited poll slice retains the original
+poll span. Older or unlinked intervals appear as **Time without a span**.
+The spend tile groups priced receipts with a unique exact action match. Usage
+that cannot be linked remains in **Unmatched to a span**. The trend targets
+in panels 11 and 32 retain their separate publication windows and measures.
+
+Open a tile to see the individual spans for that operation. The
+**Browse operation spans** panel link also opens the operation picker and
+the contributing-spans table, including a keyboard path to the waterfall.
+The table shows full duration alongside credited time, plus any exactly
+matched estimated API cost. Opening the operation links to the matching
+span in its thread waterfall. The waterfall panel also has a link to browse
+spans scoped to its selected thread or exact run.
+
+The queries in the treemaps and drill-down use the prepared path and receipt
+matches in PostgreSQL. SQL clips and sums those published facts at read time
+because the common cutoff comes from two independent publications and the
+Viewer can narrow the span view after publication.
 
 **Spend opportunities** shows workflows with at least two observed runs
 that failed and passed on a later attempt against the same commit. Select

@@ -64,7 +64,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Cumulative share of delivery critical-path time in the latest 24-hour publication. The last point uses the same cutoff and denominator as the treemap.",
+      "description": "Cumulative share of delivery critical-path time in the latest 24-hour publication. The operation treemaps use the overlapping trace and spend publications.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -211,7 +211,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Cumulative share of estimated API spend in the latest 24-hour publication. The last point uses the same cutoff and denominator as the treemap.",
+      "description": "Cumulative share of estimated API spend in the latest 24-hour publication. The operation treemaps use the overlapping trace and spend publications.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -334,58 +334,57 @@
       "type": "marcusolsson-dynamictext-panel"
     },
     {
+      "id": 12,
+      "type": "marcusolsson-treemap-panel",
+      "title": "Critical-path time by operation",
+      "description": "Spans grouped by their waterfall names over the shared published window, up to 24 hours. Tile area is credited time. Open a tile for its contributing spans.",
       "datasource": {
-        "type": "datasource",
-        "uid": "-- Dashboard --"
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
       },
-      "description": "24-hour delivery critical path. Totals and shares exclude scheduled gaps and waits for human input.",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "options": {
+        "textField": "Operation",
+        "sizeField": "Credited time",
+        "colorByField": "_color",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Spans",
+          "Share",
+          "Coverage"
+        ]
+      },
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "#A3B395",
-            "mode": "fixed"
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
           }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "_color"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "#6A934F"
-                    },
-                    {
-                      "value": 1,
-                      "color": "#A3B395"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Elapsed time"
+              "options": "Credited time"
             },
             "properties": [
               {
                 "id": "unit",
-                "value": "dtdurationms"
+                "value": "ms"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "View contributing spans",
+                    "url": "d/plow-operation-spans/operation-spans?var-operation=${__data.fields[\"Operation\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                  }
+                ]
               }
             ]
           },
@@ -407,107 +406,61 @@
           }
         ]
       },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 9
-      },
-      "id": 12,
-      "options": {
-        "colorByField": "_color",
-        "sizeField": "Elapsed time",
-        "textField": "Activity",
-        "tiling": "treemapSquarify",
-        "labelFields": [
-          "Share"
-        ]
-      },
       "targets": [
         {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
           "refId": "A",
-          "panelId": 11,
-          "withTransforms": false
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH bounds AS (\n  SELECT * FROM plow_read.span_operation_window\n), contributions AS (\nSELECT coalesce(t.operation, 'Time without a span') AS operation,\n       t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms,\n       sum(least(t.end_ms, b.cutoff_ms) - greatest(t.start_ms, b.window_start_ms))::bigint AS credited_ms\nFROM plow_read.span_operation_time t JOIN bounds b\n  ON t.end_ms > b.window_start_ms AND t.start_ms < b.cutoff_ms\nGROUP BY t.operation, t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms\n), totals AS (\n  SELECT operation, sum(credited_ms)::bigint AS measure, count(span_id) AS spans\n  FROM contributions GROUP BY operation\n)\nSELECT operation AS \"Operation\", measure AS \"Credited time\", spans AS \"Spans\",\n       measure::double precision / nullif(sum(measure) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       to_timestamp(b.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(b.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       CASE WHEN b.time_partial THEN 'Partial' ELSE 'Complete' END AS \"Coverage\",\n       b.window_start_ms AS \"_from\", b.cutoff_ms AS \"_to\"\nFROM totals CROSS JOIN bounds b\nORDER BY measure DESC, operation",
+          "editorMode": "code"
         }
       ],
-      "title": "Delivery critical path · 24h",
-      "type": "marcusolsson-treemap-panel",
-      "transformations": [
+      "links": [
         {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Activity",
-                "config": {
-                  "id": "isNotNull",
-                  "options": {}
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Activity",
-                "Elapsed time",
-                "Share",
-                "_color"
-              ]
-            }
-          }
+          "title": "Browse operation spans",
+          "url": "d/plow-operation-spans/operation-spans"
         }
       ]
     },
     {
+      "id": 31,
+      "type": "marcusolsson-treemap-panel",
+      "title": "Estimated API spend by operation",
+      "description": "Priced Codex requests in the same published window as critical-path time. Exact matches use the waterfall span name. Other priced requests appear under Unmatched to a span.",
       "datasource": {
-        "type": "datasource",
-        "uid": "-- Dashboard --"
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
       },
-      "description": "Estimated API cost by observed activity. The denominator includes priced usage with unknown activity. Missing usage and prices are omitted from the estimate.",
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "options": {
+        "textField": "Operation",
+        "sizeField": "Estimated API cost",
+        "colorByField": "_color",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Spans",
+          "Priced requests",
+          "Share",
+          "Coverage"
+        ]
+      },
       "fieldConfig": {
         "defaults": {
           "color": {
-            "fixedColor": "#A3B395",
-            "mode": "fixed"
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
           }
         },
         "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "_color"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "thresholds"
-                }
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "value": null,
-                      "color": "#6A934F"
-                    },
-                    {
-                      "value": 1,
-                      "color": "#A3B395"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
           {
             "matcher": {
               "id": "byName",
@@ -517,6 +470,19 @@
               {
                 "id": "unit",
                 "value": "currencyUSD"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "View contributing spans",
+                    "url": "d/plow-operation-spans/operation-spans?var-operation=${__data.fields[\"Operation\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 4
               }
             ]
           },
@@ -538,61 +504,23 @@
           }
         ]
       },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 9
-      },
-      "id": 31,
-      "options": {
-        "colorByField": "_color",
-        "sizeField": "Estimated API cost",
-        "textField": "Activity",
-        "tiling": "treemapSquarify",
-        "labelFields": [
-          "Share"
-        ]
-      },
       "targets": [
         {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
           "refId": "A",
-          "panelId": 32,
-          "withTransforms": false
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH bounds AS (\n  SELECT * FROM plow_read.span_operation_window\n), receipts AS (\nSELECT s.*\nFROM plow_read.span_operation_spend s JOIN bounds b\n  ON s.timestamp_ms >= b.window_start_ms AND s.timestamp_ms < b.cutoff_ms\n), totals AS (\n  SELECT coalesce(operation, 'Unmatched to a span') AS operation,\n         sum(estimated_usd_nano) AS measure, count(DISTINCT (thread_key, span_id)) FILTER (WHERE span_id IS NOT NULL) AS spans,\n         count(*) AS requests\n  FROM receipts GROUP BY 1\n)\nSELECT operation AS \"Operation\", measure::double precision / 1000000000 AS \"Estimated API cost\",\n       spans AS \"Spans\", requests AS \"Priced requests\",\n       measure::double precision / nullif(sum(measure) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       to_timestamp(b.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(b.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       CASE WHEN b.spend_partial THEN 'Partial' ELSE 'Complete' END AS \"Coverage\",\n       b.window_start_ms AS \"_from\", b.cutoff_ms AS \"_to\"\nFROM totals CROSS JOIN bounds b\nORDER BY measure DESC, operation",
+          "editorMode": "code"
         }
       ],
-      "description": "Estimated API spend in the latest published 24 hours, independent of the dashboard time picker. Each Codex session’s five-minute UTC window assigns its spend to one activity. A majority wins. An exact tie between Wait and one other identifiable intent goes to that intent. Other splits are Mixed. Investigate tiles identify the dominant kind of inspection when one is clear. Windows with too little evidence are Unattributed.",
-      "title": "Token spend by activity · 24h",
-      "type": "marcusolsson-treemap-panel",
-      "transformations": [
+      "links": [
         {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "Activity",
-                "config": {
-                  "id": "isNotNull",
-                  "options": {}
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Activity",
-                "Estimated API cost",
-                "Share",
-                "_color"
-              ]
-            }
-          }
+          "title": "Browse operation spans",
+          "url": "d/plow-operation-spans/operation-spans"
         }
       ]
     },
