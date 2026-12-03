@@ -5,6 +5,7 @@ import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 import ../../../harness/codex/tool.bend as Codex
 import ../../../../transform/native/input.bend as Input
 import ../../../../transform/runtime/shell-plan.bend as Shell
+import ../../../../transform/runtime/classify.bend as C
 import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 
@@ -89,9 +90,9 @@ def shell(+script: String) -> String & String:
   Bool.pick(String & String,List.all(~&2,~String,~word,words),facts(words),("",""))
 
 def step_fields(+repo: String, +run: String, +attempt: U32, +job: String, +head: String,
-    +step: U32, +status: String, +conclusion: String, +start: Nat, +end: Nat, +log: String, details: List<&1, Bytes.Bytes & Json.Val>, command: String & String) -> E.Projection:
-  match command:
-    case (program,action):
+    +step: U32, +status: String, +conclusion: String, +start: Nat, +end: Nat, +log: String, detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> E.Projection:
+  match detail:
+    case ((program,action),details):
       +valid = Bool.and(E.identifier(job),U32.is_gt(step,0))
       +started = E.known_clock(Bool.not(String.eq(conclusion,"skipped")),start)
       +completed = E.known_clock(Bool.and(E.terminal(status),E.ordered(started,end)),end)
@@ -106,16 +107,44 @@ def step_fields(+repo: String, +run: String, +attempt: U32, +job: String, +head:
 
 def step(repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
     status: String, conclusion: String, start: Nat, end: Nat, log: String, script: String) -> E.Projection:
-  step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,log,[],shell(script))
+  step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,log,(shell(script),[]))
 
 def retry_log(+status: U32, invalid: Bool) -> Bool:
   Bool.and(Bool.not(invalid),Bool.or(U32.is_eq(status,0),U32.is_ge(status,500)))
 
-def detailed_step(repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
-    status: String, conclusion: String, start: Nat, end: Nat, log: String, +script: String, name: String, syntax: String) -> E.Projection:
-  +input = preview(J.parse(syntax))
-  step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,log,
-    [E.optional("stepName",safe_name(name,script,input)),E.optional("toolInput",input)],shell(script))
+def verifier_script(job: String, name: String, script: String) -> String:
+  match job:
+    case "platform / grafana-integration":
+      E.choose(Bool.and(String.eq(name,"Run bash platform/enablement/grafana.sh"),
+        String.eq(script,"bash platform/enablement/grafana.sh")),"platform/enablement/grafana.sh")
+    case "platform / platform":
+      E.choose(Bool.and(String.eq(name,"Run bash platform/enablement/verify.sh"),
+        String.eq(script,"bash platform/enablement/verify.sh --etl")),"platform/enablement/verify.sh")
+    case _: ""
+
+def verifier_action(repo: String, workflow: String, path: String, bash: Bool, job: String, name: String, script: String) -> String:
+  +scope = Bool.and(String.eq(repo,"tryapparent/plow"),
+    Bool.and(String.eq(workflow,"434142952"),String.eq(path,".github/workflows/repository-policy.yml")))
+  E.choose(Bool.and(scope,bash),verifier_script(job,name,script))
+
+def detailed_name(+name: String, script: String, +input: String) -> String:
+  +verifier = E.one_of(name,["Run bash platform/enablement/grafana.sh","Run bash platform/enablement/verify.sh"])
+  Bool.pick(String,verifier,E.choose(Bool.not(String.is_empty(input)),String.append("Run ",input)),safe_name(name,script,input))
+
+def step_detail(+repo: String, +name: String, +script: String, syntax: String, verifier: String) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  match verifier:
+    case "":
+      +input = preview(J.parse(syntax))
+      (shell(script),[E.optional("stepName",detailed_name(name,script,input)),E.optional("toolInput",input)])
+    case +action:
+      (("bash",action),[E.string("stepName",C.ci_category(repo,"bash",action)),E.string("toolInput",script)])
+
+def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
+    status: String, +conclusion: String, start: Nat, end: Nat, log: String, +script: String, +name: String,
+    syntax: String, workflow: String, path: String, job_name: String, bash: Bool) -> E.Projection:
+  +eligible = Bool.and(bash,Bool.not(String.eq(conclusion,"skipped")))
+  +action = verifier_action(repo,workflow,path,eligible,job_name,name,script)
+  step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,log,step_detail(repo,name,script,syntax,action))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)
