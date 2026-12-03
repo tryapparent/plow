@@ -43,7 +43,7 @@ def keep_lookup(lookup: Lookup, session: String, call: String, ref: E.Reference,
 def lookup_index(claims: List<&2,Claims.Slot>, table: Map<&2,Lookup>) -> Map<&2,Lookup>:
   match claims:
     case []: table
-    case S.Observed{S.Claim{session,at,_,"function_call",_,ref,+record}} <> rest:
+    case Claims.Observed{Claims.Claim{session,at,_,"function_call",_,ref,+record}} <> rest:
       +target = W.at(record,"githubRunLookup")
       +decoded = lookup(W.field(target,"host"),W.field(target,"repo"),W.field(target,"runId"),W.field(target,"attempt"),at)
       lookup_index(rest,keep_lookup(decoded,session,W.field(record,"callId"),ref,table))

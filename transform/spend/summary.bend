@@ -88,16 +88,16 @@ def window_label(found: Map<&2,V.Votes> & V.Votes) -> Map<&2,V.Votes> & String:
   match found:
     case (windows,votes): (windows,V.winner(votes,True{}))
 
-def group(samples: List<&2,S.Sample>, windows: Map<&2,V.Votes>, buckets: Buckets) -> Buckets:
-  match samples:
-    case []: buckets
-    case S.Sample{session,+at,_,_,result,_,_,usage,_,_} <> rest:
-      group_window(window_label(Map.get(V.Votes,V.empty(),windows,V.key(session,at))),at,result,usage,rest,buckets)
-
 def group_window(found: Map<&2,V.Votes> & String, at: Nat, result: R.Decision, usage: S.Usage,
-    rest: List<&2,S.Sample>, buckets: Buckets) -> Buckets:
+    buckets: Buckets) -> Map<&2,V.Votes> & Buckets:
   match found:
-    case (windows,label): group(rest,windows,accumulate(buckets,at,label,result,usage))
+    case (windows,label): (windows,accumulate(buckets,at,label,result,usage))
+
+def group(samples: List<&2,S.Sample>, state: Map<&2,V.Votes> & Buckets) -> Buckets:
+  match samples state:
+    case [] (_,buckets): buckets
+    case S.Sample{session,+at,_,_,result,_,_,usage,_,_} <> rest (windows,buckets):
+      group(rest,group_window(window_label(Map.get(V.Votes,V.empty(),windows,V.key(session,at))),at,result,usage,buckets))
 
 def category_before(first: Category, second: Category) -> Bool:
   match first second:

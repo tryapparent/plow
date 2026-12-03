@@ -52,22 +52,20 @@ def activity_label(activity: A.Activity) -> String:
     case A.Observed{label,_}: label
     case _: ""
 
+def any_name(+tool: String, candidates: List<&2,String>) -> Bool:
+  match candidates:
+    case []: False{}
+    case candidate <> rest: Bool.or(String.eq(tool,candidate),any_name(tool,rest))
+
 def native(+tool: String) -> String:
-  match tool:
-    case "wait": "Wait"
-    case "empty_process_poll": "Wait"
-    case "sleep": "Wait"
-    case "update_plan": "Plan"
-    case "request_user_input": "Plan"
-    case "request_user_input_async": "Plan"
-    case "send_message_to_user_async": "Communicate"
-    case "web__run": "Investigate"
-    case _:
-      +operation = String.ends_with(tool,"__pull_request_read")
-      +inspect = Bool.or(operation,Bool.or(String.ends_with(tool,"__grafana_api_request"),String.ends_with(tool,"__ci_logs")))
-      +deliver = Bool.or(String.ends_with(tool,"__pull_request_merge"),String.ends_with(tool,"__pull_request_create"))
-      +wait = Bool.or(String.ends_with(tool,"__t3_thread_wait"),String.ends_with(tool,"__task_wait"))
-      Bool.pick(String,inspect,"Investigate",Bool.pick(String,deliver,"Delivery",Bool.pick(String,wait,"Wait","")))
+  +wait = Bool.or(any_name(tool,["wait","empty_process_poll","sleep"]),
+    Bool.or(String.ends_with(tool,"__t3_thread_wait"),String.ends_with(tool,"__task_wait")))
+  +plan = any_name(tool,["update_plan","request_user_input","request_user_input_async"])
+  +inspect = Bool.or(String.eq(tool,"web__run"),Bool.or(String.ends_with(tool,"__pull_request_read"),
+    Bool.or(String.ends_with(tool,"__grafana_api_request"),String.ends_with(tool,"__ci_logs"))))
+  +deliver = Bool.or(String.ends_with(tool,"__pull_request_merge"),String.ends_with(tool,"__pull_request_create"))
+  Bool.pick(String,wait,"Wait",Bool.pick(String,plan,"Plan",Bool.pick(String,inspect,"Investigate",
+    Bool.pick(String,deliver,"Delivery",Bool.pick(String,String.eq(tool,"send_message_to_user_async"),"Communicate","")))))
 
 def operation(+tool: String, preview: String) -> String:
   W.prefer(native(tool),activity_label(A.observed(tool,preview)))
@@ -77,33 +75,51 @@ def operations(items: List<&2,String>, votes: Votes) -> Votes:
     case []: votes
     case name <> rest: operations(rest,add(operation(name,""),votes))
 
+def github_activity(group: String, verb: String) -> String:
+  match group verb:
+    case "run" "watch": "Wait"
+    case "run" "view": "Investigate"
+    case "run" "list": "Investigate"
+    case "pr" "view": "Investigate"
+    case "pr" "list": "Investigate"
+    case "pr" "checks": "Investigate"
+    case "pr" "create": "Delivery"
+    case "pr" "merge": "Delivery"
+    case _ _: ""
+
+def second(args: List<&2,String>) -> String:
+  match args:
+    case _ <> item <> _: item
+    case _: ""
+
+def command_head(program: String, verb: String, args: List<&2,String>, fallback: String) -> String:
+  match program:
+    case "gh": github_activity(verb,second(args))
+    case "git": Bool.pick(String,String.eq(verb,"ls-files"),"Investigate",fallback)
+    case "docker":
+      +read_only = Bool.or(String.eq(verb,"inspect"),Bool.or(String.eq(verb,"ps"),String.eq(verb,"logs")))
+      Bool.pick(String,read_only,"Investigate","")
+    case "journalctl": "Investigate"
+    case "head": "Investigate"
+    case "readlink": "Investigate"
+    case "stat": "Investigate"
+    case "find": "Investigate"
+    case "grep": "Investigate"
+    case "go": Bool.pick(String,String.eq(verb,"test"),"Verify","")
+    case "bun": Bool.pick(String,String.eq(verb,"test"),"Verify","")
+    case "pytest": "Verify"
+    case "bash": Bool.pick(String,String.eq(verb,"verify.sh"),"Verify","")
+    case "apply_patch": "Implement"
+    case _: fallback
+
+def command_activity(+program: String, +args: List<&2,String>) -> String:
+  +verb = C.first(args)
+  +fallback = activity_label(A.command(C.category(program,C.action(program,args))))
+  command_head(program,verb,args,fallback)
+
 def command(words: List<&2,String>) -> String:
   match words:
-    case "git" <> "ls-files" <> _: "Investigate"
-    case "gh" <> "run" <> "watch" <> _: "Wait"
-    case "gh" <> "pr" <> "create" <> _: "Delivery"
-    case "gh" <> "pr" <> "merge" <> _: "Delivery"
-    case "gh" <> "pr" <> "view" <> _: "Investigate"
-    case "gh" <> "pr" <> "list" <> _: "Investigate"
-    case "gh" <> "pr" <> "checks" <> _: "Investigate"
-    case "gh" <> "run" <> "view" <> _: "Investigate"
-    case "gh" <> "run" <> "list" <> _: "Investigate"
-    case "docker" <> "inspect" <> _: "Investigate"
-    case "docker" <> "ps" <> _: "Investigate"
-    case "docker" <> "logs" <> _: "Investigate"
-    case "journalctl" <> _: "Investigate"
-    case "head" <> _: "Investigate"
-    case "readlink" <> _: "Investigate"
-    case "stat" <> _: "Investigate"
-    case "find" <> _: "Investigate"
-    case "grep" <> _: "Investigate"
-    case "go" <> "test" <> _: "Verify"
-    case "bun" <> "test" <> _: "Verify"
-    case "pytest" <> _: "Verify"
-    case "bash" <> "verify.sh" <> _: "Verify"
-    case "apply_patch" <> _: "Implement"
-    case "t3-build" <> "go" <> "test" <> _: "Verify"
-    case program <> args: activity_label(A.command(C.category(program,C.action(program,args))))
+    case program <> args: command_activity(program,args)
     case []: ""
 
 def commands(items: List<&2,W.Value>, votes: Votes) -> Votes:
