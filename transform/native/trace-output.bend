@@ -28,8 +28,8 @@ def span(value: Link.Span) -> V.Json:
 
 def interval(value: Critical.Interval) -> V.Json:
   match value:
-    case Critical.Interval{classification,start,end}:
-      J.obj([("classification",J.str(classification)),("start",O.number(start)),("end",O.number(end))])
+    case Critical.Interval{classification,start,end,span}:
+      J.obj([("classification",J.str(classification)),("start",O.number(start)),("end",O.number(end)),("spanId",J.str(span))])
 
 def file_read(value: Reads.ReadTotal) -> V.Json:
   match value:
