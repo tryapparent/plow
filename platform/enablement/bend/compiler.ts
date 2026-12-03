@@ -76,7 +76,13 @@ function readCompiler(directory: string) {
 
 async function downloadCompiler() {
   return Promise.all(inputs.map(async ({ file, digest, url }) => {
-    const response = await fetch(url, { signal: AbortSignal.timeout(30_000), redirect: "error" });
+    const signal = AbortSignal.timeout(30_000);
+    const fetchSource = () => fetch(url, { signal, redirect: "error" });
+    const response = await fetchSource().catch((error: unknown) => {
+      const { cause } = error as { cause?: { code?: string } };
+      if (signal.aborted || cause?.code !== "UND_ERR_CONNECT_TIMEOUT") throw error;
+      return fetchSource();
+    });
     if (!response.ok) throw Error(`Bend2 download failed for ${file} (HTTP ${response.status})`);
     return verifiedSource(file, digest, Buffer.from(await response.arrayBuffer()));
   }));
