@@ -59,6 +59,11 @@ Read the owning stream’s `features.json` before changing or verifying a featur
 
 - Keep Grafana prototype checks on loopback.
 
+## Grafana panels
+
+- Use visualizations for human-facing Grafana panels. Use tables or lists only when the panel requirements explicitly call for them. Choose the visualization for the reader's question and use the `chart-selection` skill when available.
+- Preserve structured query results for Grafana MCP and exact evidence access. Agent-friendly rows can remain the datasource output while the panel renders a visualization for people.
+
 ## Bend2 is the implementation language
 
 Write Bend2 as pure, typed transformations, with I/O at the edges and ownership arranged so independent branches can work on their own data. Use explicit parallel calls to split heavy work into roughly balanced chunks, compile to the native backend to run those chunks across CPU cores, and combine the results deterministically. For Plow’s traces, decode compact records, resolve shared ownership and conflicts, then pair independent groups in parallel while preserving the same output.
