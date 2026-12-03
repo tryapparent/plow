@@ -4,7 +4,7 @@ import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 import ../evidence.bend as E
 
 type Step is Data:
-  Step{number: U32, label: String, status: String, conclusion: String, start: Nat, end: Nat}
+  Step{number: U32, label: String, status: String, conclusion: String, start: Nat, end: Nat, nativeOutcome: String, nativeElapsed: Nat}
 
 type Job is Data:
   Job{id: String, label: String, status: String, conclusion: String, created: Nat, start: Nat, end: Nat, steps: List<&2,Step>}
@@ -47,7 +47,14 @@ def step_label(label: String) -> String:
     case "Run npm run test:hooks": "Hook tests"
     case _: ""
 
-def step_field(known: Bool, label: String, +number: Nat, start: Nat, +finish: Nat, status: String, +outcome: String,
+def native_compile_step(job: String, step: String) -> Bool:
+  match job step:
+    case "platform / platform" "Run bash platform/enablement/verify.sh": True{}
+    case "platform / grafana-integration" "Run bash platform/enablement/grafana.sh": True{}
+    case "platform / worker-policies" "Prepare Platform worker policies": True{}
+    case _ _: False{}
+
+def step_field(known: Bool, label: String, +number: Nat, start: Nat, +finish: Nat, status: String, +outcome: String, native_outcome: String, native_elapsed: Nat,
     rest: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match known:
     case False{}: rest
@@ -56,16 +63,17 @@ def step_field(known: Bool, label: String, +number: Nat, start: Nat, +finish: Na
       +begin = E.known_clock(Bool.not(String.eq(outcome,"skipped")),start)
       (Json.utf8(Nat.show(number)),Json.Obj{[
         E.string("name",label),E.optional("conclusion",E.source_conclusion(outcome,done)),
-        E.clock("startedMs",begin),E.clock("completedMs",E.known_clock(Bool.and(done,E.ordered(begin,finish)),finish))
+        E.clock("startedMs",begin),E.clock("completedMs",E.known_clock(Bool.and(done,E.ordered(begin,finish)),finish)),
+        E.optional("nativeCompileOutcome",native_outcome),E.clock("nativeCompileElapsedMs",native_elapsed)
       ]}) <> rest
 
 def steps(items: List<&2,Step>) -> List<&1,Bytes.Bytes & Json.Val>:
   match items:
     case []: []
-    case Step{number,label,status,conclusion,start,end} <> tail:
+    case Step{number,label,status,conclusion,start,end,native_outcome,native_elapsed} <> tail:
       +reviewed = step_label(label)
       +key = U32.to_nat(number)
-      step_field(Bool.and(E.bounded(reviewed,64n),Nat.is_gt(key,0n)),reviewed,key,start,end,status,conclusion,steps(tail))
+      step_field(Bool.and(E.bounded(reviewed,64n),Nat.is_gt(key,0n)),reviewed,key,start,end,status,conclusion,native_outcome,native_elapsed,steps(tail))
 
 def jobs(items: List<&2,Job>) -> List<&1,Bytes.Bytes & Json.Val>:
   match items:

@@ -61,7 +61,7 @@
       "id": "github-workflow-steps",
       "name": "GitHub workflow step evidence",
       "entryPoint": "Run the configured GitHub collector and inspect a completed attempt with a job inventory.",
-      "expectedResult": "The spend publication reads completed failed attempts and successful reruns from a bounded source interval. One bounded archive download supplies a safe step name and Bash command preview alongside GitHub step clocks. The first upgrade revisits runs created within the preceding 24 hours. Raw runner text, arbitrary argument values and environment values stay out of Loki. Exact Plow main push receipts include a job inventory with reviewed job and verifier step labels, including the hosted worker policy preparation job and step, and validated source clocks.",
+      "expectedResult": "The spend publication reads completed failed attempts and successful reruns from a bounded source interval. One bounded archive download supplies a safe step name and Bash command preview alongside GitHub step clocks. The first upgrade revisits runs created within the preceding 24 hours. Raw runner text, arbitrary argument values and environment values stay out of Loki. Exact Plow main push receipts include a job inventory with reviewed job and verifier step labels, including the hosted worker policy preparation job and step, and validated source clocks. Report cache hits and measured native compilation only from exact bounded BuildKit step logs. Retain outcome and duration without retaining raw log text.",
       "verification": "extract/enablement/verification.json"
     },
     {

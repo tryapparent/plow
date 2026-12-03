@@ -1,4 +1,5 @@
 import { platformVerifier, type Verifier, type VerifierJob } from "./verifier/input.ts";
+import { decodeNativeCompile, type NativeCompile } from "./verifier/buildkit.ts";
 import { bashSyntax } from "../../syntax.ts";
 import { archiveSteps, jobShellBlocks, shellBlock } from "./logs/archive.ts";
 import { clock, count, id, object, rows, seconds, SourceError, text, u32 } from "./http.ts";
@@ -152,15 +153,20 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     job.status, job.conclusion, job.created, job.start, job.end));
   const terminal = evidence.terminal(metadata.status);
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
-  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps, detailed) :
+  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps, detailed, metadata.platformVerifier ? verifier : undefined) :
     { records: [], pending: false };
   const verifierRecords = verifier && metadata.platformVerifier && terminal && jobsTerminal && complete
     ? [verifier.verifier_record(repo, run.run, run.attempt, run.head, run.created * 1000, metadata.created, metadata.started, metadata.updated,
         first, last, metadata.conclusion, list(jobs.map((job): VerifierJob => ({
-          ...job, $: "Job", label: job.name, steps: list((job.stepsComplete ? job.steps : []).map(row => ({
-            $: "Step", number: u32(row.number), label: text(row.name), status: text(row.status),
-            conclusion: text(row.conclusion), start: clock(row.started_at), end: clock(row.completed_at),
-          }))),
+          ...job, $: "Job", label: job.name, steps: list((job.stepsComplete ? job.steps : []).map(row => {
+            const number = u32(row.number);
+            const build = detail.builds?.get(job.id + "/" + number);
+            return {
+              $: "Step", number, label: text(row.name), status: text(row.status),
+              conclusion: text(row.conclusion), start: clock(row.started_at), end: clock(row.completed_at),
+              nativeOutcome: build?.outcome ?? "", nativeElapsed: build?.elapsedMs ?? 0,
+            };
+          })),
         }))))]
     : [];
   return { records: [attempt, ...projected, ...detail.records, ...verifierRecords], complete, terminal: terminal && jobsTerminal,
@@ -182,8 +188,9 @@ function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
   return matched;
 }
 
-async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>, detailed: boolean) {
-  if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
+async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>, detailed: boolean, verifier?: Verifier) {
+  const builds = new Map<string, NativeCompile>();
+  if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false, builds };
   let entries: ReturnType<typeof archiveSteps> | undefined;
   let absent = "unavailable";
   let failure: SourceError | undefined;
@@ -200,7 +207,7 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
     absent = error.invalid ? "invalid" : "unavailable";
   }
   const policy = await loadSteps();
-  if (failure && policy.retry_log(failure.status, failure.invalid)) return { records: [], pending: true };
+  if (failure && policy.retry_log(failure.status, failure.invalid)) return { records: [], pending: true, builds };
   const names = new Map<string, number>();
   const combinedNames = new Map<string, number>();
   for (const job of jobs) {
@@ -250,6 +257,11 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
         block = matched?.get(number) ?? undefined;
         if (block) coverage = "available";
       }
+      if (verifier?.native_compile_step(job.name, text(row.name))) {
+        const source = entry?.name === text(row.name) ? entry : combined;
+        const build = source && decodeNativeCompile(source.raw, clock(row.started_at), clock(row.completed_at));
+        if (build) builds.set(job.id + "/" + number, build);
+      }
       const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
         clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;
       const syntax = detailed && block?.bash ? await bashSyntax(block.script, true) : undefined;
@@ -257,5 +269,5 @@ async function stepEvidence(read: Read, repo: string, path: string, run: Run, jo
       if (step.$ === "Projected") result.push(step);
     }
   }
-  return { records: result, pending: false };
+  return { records: result, pending: false, builds };
 }

@@ -114,6 +114,11 @@ async function main() {
         repoState.investigationSince = Math.max(configuredFloor, nowSeconds() - 7 * 86400);
         repoState.investigationRefresh = true;
       }
+      if (repository === "tryapparent/plow" && collectSteps && !repoState.nativeCompileReceipts) {
+        repoState.investigationSince = Math.max(configuredFloor, nowSeconds() - 7 * 86400);
+        repoState.investigationRefresh = true;
+        repoState.nativeCompileReceipts = true;
+      }
       repoState.throttle ??= layout === "legacy" ? state.throttle : 0;
     }
     const contextFor = (target: Target, read: Context["read"]): Context => ({
