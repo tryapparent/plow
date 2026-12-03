@@ -29,6 +29,7 @@ jq -e --argjson start "$verifier_start" --arg wrapped_id "$wrapped_receipt_id" '
   def row($evidence): [$spans[] | select(attribute("plow.evidence.id") == $evidence)];
   row("grafana-verifier") as $verified | row("legacy-verifier") as $old |
   row($wrapped_id) as $wrapped |
+  row("local-grafana-0") as $local | row("local-grafana-1") as $compound |
   ($verified | length == 1) and ($old | length == 1) and ($wrapped | length == 1)
   and ($verified[0] | .[3] == "Grafana integration" and .[12] == $start + 35000 and .[13] == 426000
     and attribute("plow.command.classification") == "Grafana integration"
@@ -43,6 +44,11 @@ jq -e --argjson start "$verifier_start" --arg wrapped_id "$wrapped_receipt_id" '
     and attribute("plow.tool.input") == "bash platform/enablement/grafana.sh"
     and attribute("plow.timing.method") == "github_step_clock"
     and attribute("plow.source.url") == "https://github.com/tryapparent/plow/actions/runs/94/job/733#step:6:1")
+  and ($local | length == 1) and ($compound | length == 1)
+  and ($local[0] | .[3] == "bash platform/enablement/grafana.sh" and .[12] == $start + 2000 and .[13] == 4000
+    and attribute("plow.command.classification") == ($wrapped[0] | attribute("plow.command.classification"))
+    and attribute("plow.tool.input") == "time bash platform/enablement/grafana.sh")
+  and ($compound[0] | attribute("plow.command.classification") == null)
   and all($spans[]; .[2] != $verified[0][1] and .[2] != $wrapped[0][1])
 ' "$job/verifier-result.json" > /dev/null
 
