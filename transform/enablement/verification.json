@@ -26,7 +26,7 @@
     {
       "name": "Verified CI waits in the thread trace",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "expectedResult": "A PR watch with a confirmed check result appears once as Waiting for CI. A replay without an outcome preserves the verified failed status. A GitHub job for the matching head remains nested even when the attempt has no completion clock. Another head cannot nest under the wait. The sum of CI intervals equals the elapsed watch interval."
+      "expectedResult": "A PR watch with a confirmed check result appears once as Waiting for CI. A replay without an outcome preserves the verified failed status. A GitHub job for the matching head remains nested even when the attempt has no completion clock. Another head cannot nest under the wait. The sum of CI intervals equals the elapsed watch interval. In the same thread trace proof, a direct process poll and continued cell polls resolve to render.sh and retain their clocks. Later output on the polling invocation does not change its initial tool response. A different process retains its own command label and ambiguous targets stay unknown."
     },
     {
       "name": "Transform policy and runtime ranking",

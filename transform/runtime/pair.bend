@@ -173,6 +173,9 @@ type PairEvent is Data:
 type Invocation is Data:
   Invocation{id: Identity, evidence: List<&2, PairEvent>}
 
+type CellBoundary is Data:
+  CellBoundary{firstOutput: Nat, yielded: Claim, handle: TextClaim}
+
 def add_evidence(found: Map<&2, Invocation> & Invocation, key: String, event: PairEvent) -> Map<&2, Invocation>:
   match found:
     case (table, Invocation{id, []}):
@@ -198,12 +201,42 @@ def fold_invocation(events: List<&2, PairEvent>, call: Call, +from: Nat, +to: Na
     case PairEvent{event, conflict} <> rest:
       fold_invocation(rest, observe(call, event, conflict, from, to), from, to)
 
+def cell_boundary(events: List<&2,PairEvent>, +cutoff: Nat, +boundary: CellBoundary) -> CellBoundary:
+  match events boundary:
+    case [] _: boundary
+    case PairEvent{E.InvocationEvent{_,_,_,_,_,_,_,Some{+at},_,_,_,_,E.ToolDetail{_,_,_,_,_,+handle,_}},False{}} <> rest
+         CellBoundary{first,yielded,seen}:
+      +visible = Nat.is_le(at,cutoff)
+      +cell = Bool.and(visible,String.starts_with(handle,"cell|"))
+      +next = Bool.pick(CellBoundary,visible,CellBoundary{Nat.min(first,at),
+        claim(yielded,Bool.pick(Maybe<&2,Nat>,cell,Some{at},None{})),
+        text_claim(seen,Bool.pick(String,cell,handle,""))},boundary)
+      cell_boundary(rest,cutoff,next)
+    case _ <> rest _: cell_boundary(rest,cutoff,boundary)
+
+def use_cell_boundary(+call: Call, boundary: CellBoundary) -> Call:
+  match call boundary:
+    case Call{id,thread,clock,category,facts,Known{+start},Disputed{},duration,False{},visible,receipts,name,input,match_claim,request,_,phase}
+         CellBoundary{first,Known{+at},AssertedText{handle}}:
+      +valid = Bool.and(Nat.is_le(start,at),Nat.is_eq(first,at))
+      +paired : Call = Call{id,thread,clock,category,facts,Known{start},Known{at},duration,False{},visible,receipts,name,input,match_claim,request,AssertedText{handle},phase}
+      Bool.pick(Call,valid,paired,call)
+    case _ _: call
+
+def pair_invocation(+call: Call, events: List<&2,PairEvent>, +cutoff: Nat) -> Call:
+  match call:
+    case Call{Identity{"codex_history",_,_},_,_,_,_,Known{_},Disputed{},_,False{},_,_,name,_,_,AssertedText{request},_,_}:
+      +exec = C.tool_leaf(text_value(name))
+      +observer = Bool.and(String.eq(exec,"exec"),String.starts_with(request,"process|"))
+      Bool.pick(Call,observer,use_cell_boundary(call,cell_boundary(events,cutoff,CellBoundary{cutoff,Missing{},Absent{}})),call)
+    case _: call
+
 def pair_batch(groups: List<&2, Invocation>, +from: Nat, +to: Nat, result: List<&2, Call>) -> List<&2, Call>:
   match groups:
     case []: List.reverse(&2, Call, result)
-    case Invocation{id, events} <> rest:
+    case Invocation{id, +events} <> rest:
       +call = fold_invocation(List.reverse(&2, PairEvent, events), empty(id), from, to)
-      pair_batch(rest, from, to, call <> result)
+      pair_batch(rest, from, to, pair_invocation(call,events,to) <> result)
 
 def take(groups: List<&2, Invocation>, count: Nat, taken: List<&2, Invocation>) -> List<&2, Invocation>:
   match groups count:
