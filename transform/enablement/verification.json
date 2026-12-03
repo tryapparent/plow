@@ -8,6 +8,12 @@
   ],
   "recipes": [
     {
+      "id": "prediction-portfolio",
+      "name": "Verified prediction portfolio accounting",
+      "command": "bash transform/enablement/verify.sh --advice-scorecard",
+      "expectedResult": "Aggregate compiled session and Git envelope replays. Count both met and missed prospective outcomes. Retain pending and component evidence separately. Withhold credit for duplicate trial IDs, reused outcome actions, absent receipts, and an outcome publication before the frozen window ends."
+    },
+    {
       "id": "git-envelope-scorecard",
       "name": "Standalone Git status tool-envelope prediction",
       "command": "bash transform/enablement/verify.sh --advice-scorecard",

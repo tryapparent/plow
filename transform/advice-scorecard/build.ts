@@ -8,4 +8,5 @@ await buildPolicies(directory, [
   [new URL("./main.bend", import.meta.url), "advice-scorecard"],
   [new URL("./session-report.bend", import.meta.url), "session-advice-scorecard"],
   [new URL("./git-envelope.bend", import.meta.url), "git-envelope-scorecard"],
+  [new URL("./portfolio/main.bend", import.meta.url), "prediction-portfolio"],
 ], undefined, true);
