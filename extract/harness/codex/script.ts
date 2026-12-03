@@ -118,6 +118,17 @@ function parallelCommands(root: Node): string[] {
     (commas === commands.length && array.children.filter(child => child.type !== "comment").at(-2)?.type === ",")) ? commands : [];
 }
 
+function mappedPolls(root: Node): string[] {
+  // Only decode the literal ID array of an unconditional map of empty polls.
+  const statement = onlyChild(root);
+  if (statement?.type !== "expression_statement") return [];
+  const map = /^await\s+Promise\.all(?:Settled)?\(\[([1-9][0-9]{0,14}(?:,\s*[1-9][0-9]{0,14}){1,7})\]\.map\(([\s\S]+)\)\);?$/.exec(statement.text);
+  const poll = /^async\s+(\w+)\s*=>\s*text\(\{\1,\s*\.\.\.await\s+tools\.write_stdin\(\{session_id:\s*\1,\s*chars:\s*(?:""|'')(?:,\s*yield_time_ms:\s*[0-9]{1,6})?(?:,\s*max_output_tokens:\s*[0-9]{1,6})?\}\)\}\)$/;
+  if (!map || !poll.test(map[2])) return [];
+  const ids = map[1].split(/,\s*/);
+  return new Set(ids).size === ids.length ? ids : [];
+}
+
 export async function loadNestedCalls() {
   javascript ??= load();
   const parser = await javascript;
@@ -130,6 +141,8 @@ export async function loadNestedCalls() {
       if (wrappedPatch(tree.rootNode)) return { name: "apply_patch", values: {} };
       const parallel = parallelCommands(tree.rootNode);
       if (parallel.length > 0) return { name: "", values: {}, commands: parallel, parallel: parallel.length };
+      const polls = mappedPolls(tree.rootNode);
+      if (polls.length > 0) return { name: "", values: {}, polls };
       let found: { name: string; values: Fields } | undefined;
       const commands: string[] = [];
       const operations: string[] = [];

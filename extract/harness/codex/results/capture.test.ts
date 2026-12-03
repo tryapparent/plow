@@ -43,8 +43,18 @@ test("Codex reader replays only the allowlisted push-result observations at exac
       { status: "fulfilled", value: { chunk_id: "abcd", session_id: 501, output: privateText } },
       { status: "fulfilled", value: { chunk_id: "def0", exit_code: 0, output: privateText } },
     ]) }], timestamp);
+    const request = (call_id: string, input: string) => JSON.stringify({
+      type: "response_item", timestamp, payload: { type: "custom_tool_call", name: "exec", call_id, input },
+    });
+    const launch = 'job=$(mktemp -d /tmp/apparent-dev-' + privateText.replaceAll("_", "-") + '-XXXXXX) || exit\n' +
+      `printf '%s\\n' "$job"\npython3 /fixture/gh_owned_wait.py 410 --repo fixture/repo --head ${head} --attempt 1 --timeout 1200 --interval 60 >"$job/ci.log" 2>&1`;
+    const map = 'await Promise.all([501,502].map(async id=>text({id,...await tools.write_stdin({session_id:id,chars:"",yield_time_ms:60000,max_output_tokens:1000})})))';
     const rollout = [
       metadata, directResult, wrapperResult, fixture, parallel, batch,
+      request("exact-observer", `text(await tools.exec_command(${JSON.stringify({cmd: launch})}))`),
+      request("observer-in-quote", `text(await tools.exec_command(${JSON.stringify({cmd: "cat <<'EOF'\n" + launch + "\nEOF"})}))`),
+      request("mapped-polls", map),
+      request("dynamic-polls", map.replace("502", "other")),
       row("custom_tool_call_output", "unsupported", [wrapped[1]], timestamp),
       row("function_call_output", "unknown-scope", direct(`pre-push: verifying ignored at ${head}`), timestamp),
       row("function_call_output", "quoted-marker", direct(`quoted: ${marker}`), timestamp),
@@ -69,9 +79,15 @@ test("Codex reader replays only the allowlisted push-result observations at exac
     capture("fixture-plain");
     const wait = readdirSync(join(spool, "codex")).flatMap(file =>
       readFileSync(join(spool, "codex", file), "utf8").trim().split("\n"))
-      .map(line => JSON.parse(line)).filter(row => row.callId === "parallel");
-    assert.equal(wait.find(row => row.kind === "function_call")?.waitRequest, "parallel|2");
-    assert.equal(wait.find(row => row.kind === "function_call_output")?.waitResult, "parallel|501,-");
+      .map(line => JSON.parse(line));
+    const detail = (callId: string, kind = "function_call") => wait.find(row => row.callId === callId && row.kind === kind);
+    assert.equal(detail("parallel")?.waitRequest, "parallel|2");
+    assert.equal(detail("parallel", "function_call_output")?.waitResult, "parallel|501,-");
+    assert.equal(detail("exact-observer")?.waitRequest, "ci-observer|fixture/repo|410|1|" + head);
+    assert.doesNotMatch(JSON.stringify(detail("exact-observer")), /\/tmp\/|gh_owned_wait|ci[.]log/);
+    assert.equal(detail("mapped-polls")?.waitRequest, "processes|501|502");
+    assert.equal(detail("dynamic-polls")?.waitRequest, undefined);
+    assert.equal(detail("observer-in-quote")?.waitRequest, undefined);
     const receipts = read("fixture-plain");
     assert.equal(receipts.length, 2);
     const [processResult, observation] = receipts;

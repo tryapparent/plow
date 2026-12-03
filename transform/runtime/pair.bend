@@ -227,7 +227,7 @@ def pair_invocation(+call: Call, events: List<&2,PairEvent>, +cutoff: Nat) -> Ca
   match call:
     case Call{Identity{"codex_history",_,_},_,_,_,_,Known{_},Disputed{},_,False{},_,_,name,_,_,AssertedText{request},_,_}:
       +exec = C.tool_leaf(text_value(name))
-      +observer = Bool.and(String.eq(exec,"exec"),String.starts_with(request,"process|"))
+      +observer = Bool.and(String.eq(exec,"exec"),Bool.or(String.starts_with(request,"process|"),String.starts_with(request,"processes|")))
       Bool.pick(Call,observer,use_cell_boundary(call,cell_boundary(events,cutoff,CellBoundary{cutoff,Missing{},Absent{}})),call)
     case _: call
 

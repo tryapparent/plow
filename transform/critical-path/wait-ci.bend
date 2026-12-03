@@ -5,15 +5,21 @@ import ../runtime/pair.bend as P
 import ../runtime/json.bend as W
 import ../thread-command-links.bend as Link
 
+def association(kind: String) -> Bool:
+  match kind:
+    case "ci-success": True{}
+    case "ci-observer": True{}
+    case _: False{}
+
 def receipt_url(parts: List<&2,String>) -> String:
   match parts:
-    case "ci-success" <> repo <> run <> attempt <> _ <> []:
-      String.concat(["https://github.com/",repo,"/actions/runs/",run,"/attempts/",attempt])
+    case kind <> repo <> run <> attempt <> _ <> []:
+      Bool.pick(String,association(kind),String.concat(["https://github.com/",repo,"/actions/runs/",run,"/attempts/",attempt]),"")
     case _: ""
 
 def receipt_key(parts: List<&2,String>) -> String:
   match parts:
-    case "ci-success" <> repo <> run <> attempt <> sha <> []: CI.key(repo,run,attempt,sha)
+    case kind <> repo <> run <> attempt <> sha <> []: Bool.pick(String,association(kind),CI.key(repo,run,attempt,sha),"")
     case _: ""
 
 def url(receipt: String) -> String:
@@ -21,6 +27,13 @@ def url(receipt: String) -> String:
 
 def key(receipt: String) -> String:
   receipt_key(String.split(receipt,'|'))
+
+def phase_id(id: String, phase: String) -> String:
+  String.concat(["wait-phase:",phase,":",id])
+
+def phase_span(+id: String, phase: String, name: String, +lo: Nat, +hi: Nat, +receipt: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+  Bool.pick(List<&2,Link.Span>,Nat.is_lt(lo,hi),
+    Link.Span{phase_id(id,phase),id,name,"transform","","",lo,hi,url(receipt),"","",key(receipt),"","wait_group"} <> out,out)
 
 def record_key(row: S.Evidence) -> String:
   match row:
