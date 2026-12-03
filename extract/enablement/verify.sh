@@ -62,7 +62,7 @@ cleanup() {
     compose logs alloy loki > "$PLOW_LGTM_WORKDIR/compose.log" 2>&1 || true
     printf 'Extract proof failed. Evidence: %s\n' "$PLOW_LGTM_WORKDIR" >&2
   fi
-  compose down --volumes > "$PLOW_LGTM_WORKDIR/cleanup.log" 2>&1
+  compose --profile capture-codex down --volumes > "$PLOW_LGTM_WORKDIR/cleanup.log" 2>&1
   docker image rm "$PLOW_CAPTURE_IMAGE" >> "$PLOW_LGTM_WORKDIR/cleanup.log" 2>&1 || true
 }
 trap cleanup EXIT
