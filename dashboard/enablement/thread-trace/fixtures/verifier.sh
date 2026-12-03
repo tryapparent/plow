@@ -10,6 +10,7 @@ verifier_start=$((start-520000))
 node "$trace_checks/fixtures/verifier.mjs" "$verifier_start" > "$job/verifier-evidence.json"
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' \
   --json @"$job/verifier-evidence.json" "http://$loki/loki/api/v1/push"
+compose restart plow-etl
 jq --argjson cutoff "$((coverage_cutoff+1))" '.cutoffMs=$cutoff' "$job/roll.json" > "$job/verifier-roll.json"
 for publication in verifier-published verifier-republished; do
   curl -fsS --max-time 80 --json @"$job/verifier-roll.json" \
