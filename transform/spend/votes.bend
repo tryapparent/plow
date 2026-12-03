@@ -33,33 +33,31 @@ def add(+label: String, votes: Votes) -> Votes:
     case label Votes{requests,classified,labels}:
       Votes{Nat.add(requests,1n),Nat.add(classified,1n),add_label(label,parent(label),labels)}
 
-def majority(rows: List<&2,Count>, +classified: Nat, +wait_tie: Bool) -> String:
-  match rows:
-    case []: "Mixed"
-    case Count{+label,votes} <> rest:
+type Winner is Data:
+  Winner{parent: String, detail: String}
+
+def result(selected: Winner) -> String:
+  match selected:
+    case Winner{"Investigate",detail}: detail
+    case Winner{label,_}: label
+
+def scan(rows: List<&2,Count>, +classified: Nat, +wait_tie: Bool, +total: Nat, selected: Winner) -> Winner:
+  match rows selected:
+    case [] selected: selected
+    case Count{+label,votes} <> rest Winner{parent_label,detail}:
       +doubled = Nat.mul(votes,2n)
+      +subtype = String.starts_with(label,"Investigate · ")
       +intent = Bool.not(Bool.or(String.eq(label,"Wait"),String.eq(label,"Mixed")))
       +tie_break = Bool.and(wait_tie,Bool.and(intent,Nat.is_eq(doubled,classified)))
-      +wins = Bool.and(String.eq(parent(label),label),Bool.or(Nat.is_gt(doubled,classified),tie_break))
-      Bool.pick(String,wins,label,majority(rest,classified,wait_tie))
-
-def investigation(rows: List<&2,Count>, +total: Nat) -> String:
-  match rows:
-    case []: "Investigate"
-    case Count{+label,votes} <> rest:
-      +wins = Bool.and(String.starts_with(label,"Investigate · "),Nat.is_gt(Nat.mul(votes,2n),total))
-      Bool.pick(String,wins,label,investigation(rest,total))
-
-def refine(label: String, rows: List<&2,Count>, total: Nat) -> String:
-  match label:
-    case "Investigate": investigation(rows,total)
-    case _: label
+      +wins = Bool.and(Bool.not(subtype),Bool.or(Nat.is_gt(doubled,classified),tie_break))
+      +refines = Bool.and(subtype,Nat.is_gt(doubled,total))
+      scan(rest,classified,wait_tie,total,
+        Winner{Bool.pick(String,wins,label,parent_label),Bool.pick(String,refines,label,detail)})
 
 def choose_detail(found: Map<&2,Count> & Count, classified: Nat, wait_tie: Bool) -> String:
   match found:
     case Tuple{labels,Count{_,total}}:
-      +rows = Map.values(&2,Count,labels)
-      refine(majority(rows,classified,wait_tie),rows,total)
+      result(scan(Map.values(&2,Count,labels),classified,wait_tie,total,Winner{"Mixed","Investigate"}))
 
 def choose(found: Map<&2,Count> & Count, +classified: Nat, window: Bool) -> String:
   match found:
@@ -79,10 +77,10 @@ def key(session: String, at: Nat) -> String:
 
 def activity_label(activity: A.Activity) -> String:
   match activity:
-    case A.Observed{"Investigate","Web search"}: "Investigate · Web & visual research"
-    case A.Observed{"Investigate","Image inspection"}: "Investigate · Web & visual research"
-    case A.Observed{"Investigate",_}: "Investigate · Code & repository inspection"
-    case A.Observed{label,_}: label
+    case A.Observed{+label,+name}:
+      +research = Bool.or(String.eq(name,"Web search"),String.eq(name,"Image inspection"))
+      Bool.pick(String,String.eq(label,"Investigate"),
+        Bool.pick(String,research,"Investigate · Web & visual research","Investigate · Code & repository inspection"),label)
     case _: ""
 
 def any_name(+tool: String, candidates: List<&2,String>) -> Bool:
