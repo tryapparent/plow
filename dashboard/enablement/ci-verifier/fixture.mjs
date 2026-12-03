@@ -52,6 +52,22 @@ function job(item, attempt, rival = false) {
   };
 }
 
+function workerPolicies(item) {
+  const start = item.created + 3000;
+  return {
+    ...job(item, 1),
+    id: item.id * 100 + 21,
+    name: "platform / worker-policies",
+    created_at: time(item.created + 2000),
+    started_at: time(start),
+    completed_at: time(start + 5000),
+    steps: [{
+      number: 2, name: "Prepare Platform worker policies", status: "completed", conclusion: "success",
+      started_at: time(start + 1000), completed_at: time(start + 5000),
+    }],
+  };
+}
+
 const server = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   const path = url.pathname.replace("/repos/tryapparent/plow/", "");
@@ -68,7 +84,9 @@ const server = createServer((request, response) => {
     response.writeHead(404);
     return response.end("{}");
   }
-  response.end(JSON.stringify(route[3] ? {total_count: 2, jobs: [job(item,attempt),job(item,attempt,true)]} : run(item,attempt)));
+  const jobs = [job(item, attempt), job(item, attempt, true)];
+  if (item.id === 101 && attempt === 1) jobs.push(workerPolicies(item));
+  response.end(JSON.stringify(route[3] ? {total_count: jobs.length, jobs} : run(item,attempt)));
 }).listen(0, "127.0.0.1");
 
 const execute = promisify(execFile);
@@ -117,6 +135,8 @@ assert.equal(first.record.stepNumber,5);
 assert.equal(first.record.event,"push");
 assert.equal(first.record.branch,"main");
 assert.equal(first.record.jobs["10111"].name,"grafana-integration");
+assert.equal(first.record.jobs["10121"].name,"worker-policies");
+assert.equal(first.record.jobs["10121"].steps["2"].name,"Worker policy preparation");
 assert.deepEqual(Object.keys(first.record.jobs["10101"].steps),["5"]);
 assert.equal(receipts.find(({record}) => record.runId === "102").record.jobs["10211"].name,"Other jobs");
 assert(!receipts.some(({line}) => line.includes("custom private label") || line.includes("private argument")));

@@ -2,7 +2,7 @@ name: Prepare Platform verification images
 description: Run Platform verification using images built with reusable Docker layers.
 inputs:
   suite:
-    description: Platform verification entry point, either etl or grafana.
+    description: Prepare shared worker policies or run the etl or grafana verification suite.
     required: true
 runs:
   using: composite
@@ -16,20 +16,57 @@ runs:
       run: |
         test -n "$WORKER_INPUTS"
         printf 'scope=plow-platform-worker-v2-%s-%s\n' "$RUNNER_ARCH" "$WORKER_INPUTS" >> "$GITHUB_OUTPUT"
-    - name: Build ETL worker with layer cache
+    - name: Compile worker policies with layer cache
+      if: inputs.suite == 'policies'
       uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
       env:
         DOCKER_BUILD_RECORD_UPLOAD: "false"
       with:
         context: .
         file: platform/runtime/Dockerfile
+        target: compiled-policies
+        outputs: type=local,dest=${{ runner.temp }}/plow-worker-policies
+        cache-from: |
+          type=gha,scope=${{ steps.worker.outputs.scope }},timeout=30s
+          type=gha,scope=plow-platform-worker-v1,timeout=30s
+        cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('type=gha,scope={0},mode=max,ignore-error=true,timeout=30s', steps.worker.outputs.scope) || '' }}
+    - name: Upload compiled worker policies
+      if: inputs.suite == 'policies'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: plow-worker-policies-${{ github.sha }}
+        path: ${{ runner.temp }}/plow-worker-policies
+        if-no-files-found: error
+        retention-days: 1
+        overwrite: true
+    - name: Download compiled worker policies
+      if: inputs.suite != 'policies'
+      id: policies
+      continue-on-error: true
+      uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      with:
+        name: plow-worker-policies-${{ github.sha }}
+        path: ${{ runner.temp }}/plow-worker-policies
+    - name: Restore native policy permissions
+      if: steps.policies.outcome == 'success'
+      shell: bash
+      run: chmod +x "$RUNNER_TEMP/plow-worker-policies/transform"
+    - name: Build ETL worker with layer cache
+      if: inputs.suite != 'policies'
+      uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
+      env:
+        DOCKER_BUILD_RECORD_UPLOAD: "false"
+      with:
+        context: .
+        file: platform/runtime/Dockerfile
+        build-contexts: ${{ steps.policies.outcome == 'success' && format('compiled-policies={0}/plow-worker-policies', runner.temp) || '' }}
         tags: plow-ci-etl:local
         load: true
         cache-from: |
           type=gha,scope=${{ steps.worker.outputs.scope }},timeout=30s
           type=gha,scope=plow-platform-worker-v1,timeout=30s
-        cache-to: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && format('type=gha,scope={0},mode=max,ignore-error=true,timeout=30s', steps.worker.outputs.scope) || '' }}
     - name: Build Grafana with layer cache
+      if: inputs.suite != 'policies'
       uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
       env:
         DOCKER_BUILD_RECORD_UPLOAD: "false"
@@ -41,9 +78,11 @@ runs:
         cache-from: type=gha,scope=plow-platform-grafana-v1,timeout=30s
         cache-to: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=plow-platform-grafana-v1,mode=max,ignore-error=true,timeout=30s' || '' }}
     - name: Confirm both verification images were loaded
+      if: inputs.suite != 'policies'
       shell: bash
       run: docker image inspect plow-ci-etl:local plow-ci-grafana:local > /dev/null
     - name: Run verification with the prepared images
+      if: inputs.suite != 'policies'
       shell: bash
       env:
         PLOW_VERIFY_PREPARED_IMAGES: "1"

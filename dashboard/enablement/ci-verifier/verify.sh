@@ -33,7 +33,7 @@ jq -e '
   and (.receipts[] | select(.runId == "101") | .jobs | map(select(.name == "platform")) | .[0] |
     [.id,.queueMs,.elapsedMs,.steps[0].name,.steps[0].elapsedMs]) == ["10101",5000,430000,"Platform verification",400000]
   and (.receipts[] | select(.runId == "103" and .attempt == 3) | .runToLastJobMs) == null
-  and (.receipts[] | select(.runId == "101") | .jobSummary) == {started:["grafana-integration","platform"],last:["platform"]}
+  and (.receipts[] | select(.runId == "101") | .jobSummary) == {started:["grafana-integration","platform","worker-policies"],last:["platform"]}
   and (.receipts[] | select(.runId == "104") | .jobs | map(select(.name == "platform")) | .[0].steps[0].elapsedMs) == null
   and (.receipts[] | select(.runId == "103" and .attempt == 3) | [
     .attemptQueueMs,.stepRuntimeMs,.sampleMs
@@ -99,7 +99,9 @@ api -H 'Content-Type: application/json' --data-binary @"$job/verifier-inventory-
 verifier_frames verifier-inventory A | jq -e '
   .run_id == ["101"] and (.run_to_last_job_ms[0] | tonumber) == 440000
   and (.last_jobs[0] | fromjson) == ["platform"]
-  and (.jobs[0] | fromjson | map(.name) | sort) == ["grafana-integration","platform"]
+  and (.jobs[0] | fromjson | map(.name) | sort) == ["grafana-integration","platform","worker-policies"]
+  and (.jobs[0] | fromjson | map(select(.name == "worker-policies")) | .[0] |
+    [.id,.elapsedMs,.steps[0].name,.steps[0].elapsedMs]) == ["10121",5000,"Worker policy preparation",4000]
 ' > /dev/null
 verifier_query plow-ci-verifier verifier-history 2 3 4 5
 verifier_frames verifier-history 3 | jq -e '.Samples == ["0","2","2","0","0","0","0"] or .Samples == [0,2,2,0,0,0,0]' > /dev/null

@@ -4,7 +4,17 @@ on:
 permissions:
   contents: read
 jobs:
+  worker-policies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare Platform worker policies
+        uses: ./platform/enablement/verification/images
+        with:
+          suite: policies
   platform:
+    needs: worker-policies
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -28,6 +38,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: bash platform/enablement/verification/telemetry.sh
   grafana-integration:
+    needs: worker-policies
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

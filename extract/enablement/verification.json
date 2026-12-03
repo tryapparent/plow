@@ -52,5 +52,9 @@
   "workflowSteps": {
     "command": "node --test extract/readers/github/logs/workflow.test.ts",
     "expectedResult": "One exact attempt archive supplies a named four-second cargo build step from an individual archive entry, sequential and piped command facts from a combined job log, and a skipped step with unknown timing. The evidence contains neither the synthetic environment value nor the secret CLI argument. Replay makes no second archive request."
+  },
+  "workerPolicyVerifierClocks": {
+    "command": "bash dashboard/enablement/verify.sh --ci-verifier",
+    "expectedResult": "The synthetic Plow main attempt records the worker-policies job, its reviewed preparation step and both source clocks. The original Platform verifier step remains the daily trend input. The Viewer inventory shows both jobs and the preparation step without exposing unrelated private labels."
   }
 }
