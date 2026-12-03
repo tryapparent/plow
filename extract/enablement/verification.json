@@ -57,5 +57,9 @@
   "workerPolicyVerifierClocks": {
     "command": "bash dashboard/enablement/verify.sh --ci-verifier",
     "expectedResult": "The synthetic Plow main attempt records the worker-policies job, its reviewed preparation step and both source clocks. The original Platform verifier step remains the daily trend input. The Viewer inventory shows both jobs and the preparation step without exposing unrelated private labels."
+  },
+  "extract-fixture-cleanup": {
+    "command": "bash extract/enablement/verify.sh",
+    "expectedResult": "The verification starts the profiled codex-backfill service directly. On exit, the capture-codex teardown removes that service, its fixture volumes and the project bridge. Verify the fixture project label returns no leftover resources. Unrelated projects stay in place."
   }
 }
