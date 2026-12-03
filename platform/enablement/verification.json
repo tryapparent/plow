@@ -57,6 +57,11 @@
   ],
   "recipes": [
     {
+      "name": "Protected Viewer fork receipt ownership",
+      "command": "bash platform/enablement/verify.sh --etl",
+      "evidence": "Pass a synthetic parent and copied fork through the packaged Codex reader, Loki, native Transform and the protected Grafana Viewer. The parent keeps its receipt ID and estimate when the child has a different request at the same clock. The child's first unverified cumulative baseline stays unpriced, the following request matches the child action, repeated observations contribute no second estimate, and replay leaves the prior publication intact."
+    },
+    {
       "name": "Protected Time and Tokens release",
       "command": "bash platform/enablement/deploy/time-tokens.sh --check",
       "evidence": "Under the existing protected delivery environment, verify that the landed release resolves the mounted credential files, existing Codex scope and state, and three tracked Compose definitions. Confirm the timer journal identifies the exact passing main workflow before rollout, including when the filtered GitHub workflow list omits the run. After rollout, verify cutoffs through the protected Viewer and reapply to check for unchanged worker and capture containers."

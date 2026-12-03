@@ -5,6 +5,8 @@ suffix=${job##*-}
 project=plow-etl-${suffix,,}
 export PLOW_LGTM_WORKDIR="$job" PLOW_ETL_IMAGE="$project-runtime:local"
 export PLOW_ETL_GRAFANA_IMAGE="$project-grafana:local"
+export PLOW_CAPTURE_IMAGE="$project-capture:local" PLOW_CODEX_SCOPE=fork-proof
+export PLOW_CODEX_SESSIONS="$job/rollouts"
 export PLOW_PG_ADMIN_FILE="$job/pg-admin" PLOW_PG_WRITER_FILE="$job/pg-writer" PLOW_PG_READER_FILE="$job/pg-reader"
 export PLOW_ETL_GRAFANA_PASSWORD_FILE="$job/etl-grafana-password"
 export PLOW_ETL_LOKI_TENANT=plow-fixture
@@ -21,7 +23,7 @@ for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" 
   openssl rand -hex 24 > "$file"
   chmod 444 "$file"
 done
-mkdir "$job/spool"
+mkdir "$job/spool" "$PLOW_CODEX_SESSIONS"
 
 cleanup() {
   status=$?
@@ -30,6 +32,7 @@ cleanup() {
     printf 'ETL verification failed. Evidence: %s\n' "$job" >&2
   fi
   compose down --volumes > "$job/cleanup.log" 2>&1
+  docker image rm "$PLOW_CAPTURE_IMAGE" >> "$job/cleanup.log" 2>&1 || true
   rm -f "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" \
     "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/grafana-password"
 }
@@ -190,6 +193,7 @@ done
 [[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt && -s $job/scheduled-spend.txt ]]
 source platform/enablement/verification/pr-cycle-time.sh
 source platform/enablement/verification/spend.sh
+source platform/enablement/verification/spend-fork.sh
 source platform/enablement/verification/critical-path.sh
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
 admin=$(compose port restate 9070)
