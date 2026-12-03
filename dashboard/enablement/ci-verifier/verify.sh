@@ -102,6 +102,8 @@ verifier_frames verifier-inventory A | jq -e '
   and (.jobs[0] | fromjson | map(.name) | sort) == ["grafana-integration","platform","worker-policies"]
   and (.jobs[0] | fromjson | map(select(.name == "worker-policies")) | .[0] |
     [.id,.elapsedMs,.steps[0].name,.steps[0].elapsedMs]) == ["10121",5000,"Worker policy preparation",4000]
+  and (.jobs[0] | fromjson | map(.steps[0] | [.nativeCompileOutcome,.nativeCompileElapsedMs]) | sort)
+    == [["cached",null],["compiled",2500],["compiled",3200]]
 ' > /dev/null
 verifier_query plow-ci-verifier verifier-history 2 3 4 5
 verifier_frames verifier-history 3 | jq -e '.Samples == ["0","2","2","0","0","0","0"] or .Samples == [0,2,2,0,0,0,0]' > /dev/null

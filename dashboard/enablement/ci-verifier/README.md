@@ -90,8 +90,12 @@ means the receipt predates the upgraded collector. Unreviewed job names remain
 
 The first-attempt end-to-end clock ends at the last observed job completion. It
 is a lower bound on full workflow completion. Missing or invalid clocks and rerun
-elapsed time through last job completion are null. Inner phases of a single Bash
-step, such as cold image compilation and cache restore, still require that job’s
-source log. Use the run’s pinned evidence in **CI verifier execution** to verify
-the source receipt. The source log is linked by the exact GitHub run, attempt and
+elapsed time through last job completion are null. A reviewed Platform step can report the native worker policy compile outcome
+and its BuildKit elapsed time. Inspect each entry in `jobs::text` and compare
+`steps[].nativeCompileOutcome` and `steps[].nativeCompileElapsedMs` across
+Platform and Grafana integration on the same first attempt. A cache hit has
+no compile duration. A missing, conflicting, or out-of-window log marker
+leaves both fields unknown. A duplicate cold compile requires two compiled
+outcomes on the same attempt. Use the run’s pinned evidence in **CI verifier
+execution** to verify the source receipt. The source log is linked by the exact GitHub run, attempt and
 job identity in the inventory.
