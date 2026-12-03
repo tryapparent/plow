@@ -18,8 +18,9 @@ verify_timing_gaps() {
   timing_gaps_case zero fixture:critical-a "$start" "$cutoff"
   timing_gaps_case missing fixture:missing "$start" "$cutoff"
   timing_gaps_case running fixture:observed-running "$start" "$cutoff"
-  local cutoff_utc
-  cutoff_utc=$(date -u -d "@$((coverage_cutoff / 1000)).$(printf '%03d' "$((coverage_cutoff % 1000))")" '+%F %T.%3N')
+  local cutoff_seconds cutoff_utc
+  cutoff_seconds=$(date -u -d "@$((coverage_cutoff / 1000))" '+%F %T')
+  printf -v cutoff_utc '%s.%03d' "$cutoff_seconds" "$((coverage_cutoff % 1000))"
   if ! jq -es --arg cutoff "$cutoff_utc" '
     map(.results.A.frames[0].data.values) as $values |
     $values[0] == $values[1] and
