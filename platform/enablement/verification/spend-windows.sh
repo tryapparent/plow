@@ -61,8 +61,15 @@ rollout("window-e", [[100, [tool("mcp__t3_code__pull_request_create")]]]);
 rollout("window-f", [[100, [tool("update_plan")]]]);
 rollout("window-g", [[100, [tool("send_message_to_user_async")]]]);
 rollout("window-h", [[100, [shell("cat fixture && git status")]], [200, []], [300, [], 300], [400, []]]);
+rollout("window-ci", [[100, [shell("gh run view 123")]]]);
+rollout("window-runtime", [[100, [shell("docker logs fixture")]]]);
+rollout("window-web", [[100, [tool("web__run")]]]);
+rollout("window-mixed-investigation", inWindow(100, [poll,poll,inspect,shell("docker logs fixture")]));
+rollout("window-sed-edit", [[100, [shell("sed -E -i.bak 's/before/after/' fixture")]]]);
+rollout("window-sed-read", [[100, [shell("sed -n '1p' fixture")]]]);
 JS
 compose run --rm -T --no-deps codex-backfill sh -ec '
+  node extract/harness/codex/read.ts backfill --once >&2
   node extract/harness/codex/read.ts backfill --once >&2
   exec cat /spool/codex/*.jsonl
 ' < /dev/null | jq -s '
@@ -85,12 +92,12 @@ hour_cost() {
 }
 baseline_hour=$(hour_cost)
 invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$window_cutoff" '{cutoffMs:$cutoff}')" spend-windows > "$job/spend-windows.json"
-[[ $(postgres "SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest") == $((baseline + 45 * 310000)) ]]
+[[ $(postgres "SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest") == $((baseline + 54 * 310000)) ]]
 [[ $(postgres "SELECT totals->>'unattributedRequests' FROM plow_read.spend_latest") == $((baseline_unknown + 6)) ]]
 [[ $(postgres "SELECT count(*) FROM plow_read.spend_receipts WHERE session_id='window-a' AND status='repeated' AND source_action IS NULL") == 1 ]]
 [[ $(postgres "SELECT count(*) FROM plow_read.spend_receipts WHERE session_id='window-a' AND timestamp_ms=$((window_at+120)) AND source_action IS NULL") == 1 ]]
 [[ $(hour_cost) == $((baseline_hour + 8370000)) ]]
-[[ $(postgres "SELECT totals->>'implementationUsdNano' FROM plow_read.spend_latest") == $((baseline_implement + 930000)) ]]
+[[ $(postgres "SELECT totals->>'implementationUsdNano' FROM plow_read.spend_latest") == $((baseline_implement + 1240000)) ]]
 
 viewer_api dashboards/uid/plow-time-tokens > "$job/window-dashboard.json"
 jq '{from:"1796241697000",to:"1796244062000",queries:[
@@ -103,9 +110,11 @@ jq -e --argjson wait "$((baseline_wait + 3720000))" --argjson mixed 3100000 --ar
   (.schema.fields | map(.name)) as $names |
   (.data.values[$names | index("Activity")]) as $labels |
   (.data.values[$names | index("Estimated API cost")]) as $costs |
-  all(.data.values[$names | index("Attribution revision")][]; . == "codex-scoped-five-minute-v1") and
+  all(.data.values[$names | index("Attribution revision")][]; . == "codex-scoped-five-minute-v2") and
   ($costs[$labels | index("Mixed")] * 1000000000 | round) == $mixed and
   ($costs[$labels | index("Verify")] * 1000000000 | round) == $verify and
   ($costs[$labels | index("Wait")] * 1000000000 | round) == $wait and
-  (["Implement","Delivery","Verify","Plan","Communicate","Unattributed","Investigate"] - $labels | length) == 0
+  (["Implement","Delivery","Verify","Plan","Communicate","Unattributed","Investigate",
+    "Investigate · Code & repository inspection","Investigate · GitHub & CI inspection",
+    "Investigate · Runtime & logs","Investigate · Web & visual research"] - $labels | length) == 0
 ' "$job/window-grafana.json"

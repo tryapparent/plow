@@ -16,26 +16,54 @@ def increment(found: Map<&2,Count> & Count, +label: String) -> Map<&2,Count>:
   match found:
     case (labels,Count{_,votes}): Map.set(&2,Count,labels,label,Count{label,Nat.add(votes,1n)})
 
+def parent(+label: String) -> String:
+  Bool.pick(String,String.starts_with(label,"Investigate · "),"Investigate",label)
+
+def add_detail(+label: String, same: Bool, labels: Map<&2,Count>) -> Map<&2,Count>:
+  match same:
+    case True{}: labels
+    case False{}: increment(Map.get(Count,Count{label,0n},labels,label),label)
+
+def add_label(+label: String, +group: String, labels: Map<&2,Count>) -> Map<&2,Count>:
+  add_detail(label,String.eq(label,group),increment(Map.get(Count,Count{group,0n},labels,group),group))
+
 def add(+label: String, votes: Votes) -> Votes:
   match label votes:
     case "" Votes{requests,classified,labels}: Votes{Nat.add(requests,1n),classified,labels}
     case label Votes{requests,classified,labels}:
-      Votes{Nat.add(requests,1n),Nat.add(classified,1n),increment(Map.get(Count,Count{label,0n},labels,label),label)}
+      Votes{Nat.add(requests,1n),Nat.add(classified,1n),add_label(label,parent(label),labels)}
 
-def majority(rows: List<&2,Count>, +classified: Nat, +wait_tie: Bool) -> String:
-  match rows:
-    case []: "Mixed"
-    case Count{+label,votes} <> rest:
+type Winner is Data:
+  Winner{parent: String, detail: String}
+
+def result(selected: Winner) -> String:
+  match selected:
+    case Winner{"Investigate",detail}: detail
+    case Winner{label,_}: label
+
+def scan(rows: List<&2,Count>, +classified: Nat, +wait_tie: Bool, +total: Nat, selected: Winner) -> Winner:
+  match rows selected:
+    case [] selected: selected
+    case Count{+label,votes} <> rest Winner{parent_label,detail}:
       +doubled = Nat.mul(votes,2n)
+      +subtype = String.starts_with(label,"Investigate · ")
       +intent = Bool.not(Bool.or(String.eq(label,"Wait"),String.eq(label,"Mixed")))
       +tie_break = Bool.and(wait_tie,Bool.and(intent,Nat.is_eq(doubled,classified)))
-      Bool.pick(String,Bool.or(Nat.is_gt(doubled,classified),tie_break),label,majority(rest,classified,wait_tie))
+      +wins = Bool.and(Bool.not(subtype),Bool.or(Nat.is_gt(doubled,classified),tie_break))
+      +refines = Bool.and(subtype,Nat.is_gt(doubled,total))
+      scan(rest,classified,wait_tie,total,
+        Winner{Bool.pick(String,wins,label,parent_label),Bool.pick(String,refines,label,detail)})
+
+def choose_detail(found: Map<&2,Count> & Count, classified: Nat, wait_tie: Bool) -> String:
+  match found:
+    case Tuple{labels,Count{_,total}}:
+      result(scan(Map.values(&2,Count,labels),classified,wait_tie,total,Winner{"Mixed","Investigate"}))
 
 def choose(found: Map<&2,Count> & Count, +classified: Nat, window: Bool) -> String:
   match found:
     case (labels,Count{_,wait}):
       +wait_tie = Bool.and(window,Nat.is_eq(Nat.mul(wait,2n),classified))
-      majority(Map.values(&2,Count,labels),classified,wait_tie)
+      choose_detail(Map.get(Count,Count{"Investigate",0n},labels,"Investigate"),classified,wait_tie)
 
 def winner(votes: Votes, +window: Bool) -> String:
   match votes:
@@ -49,7 +77,10 @@ def key(session: String, at: Nat) -> String:
 
 def activity_label(activity: A.Activity) -> String:
   match activity:
-    case A.Observed{label,_}: label
+    case A.Observed{+label,+name}:
+      +research = Bool.or(String.eq(name,"Web search"),String.eq(name,"Image inspection"))
+      Bool.pick(String,String.eq(label,"Investigate"),
+        Bool.pick(String,research,"Investigate · Web & visual research","Investigate · Code & repository inspection"),label)
     case _: ""
 
 def any_name(+tool: String, candidates: List<&2,String>) -> Bool:
@@ -61,11 +92,12 @@ def native(+tool: String) -> String:
   +wait = Bool.or(any_name(tool,["wait","empty_process_poll","sleep"]),
     Bool.or(String.ends_with(tool,"__t3_thread_wait"),String.ends_with(tool,"__task_wait")))
   +plan = any_name(tool,["update_plan","request_user_input","request_user_input_async"])
-  +inspect = Bool.or(String.eq(tool,"web__run"),Bool.or(String.ends_with(tool,"__pull_request_read"),
-    Bool.or(String.ends_with(tool,"__grafana_api_request"),String.ends_with(tool,"__ci_logs"))))
+  +github = Bool.or(String.ends_with(tool,"__pull_request_read"),String.ends_with(tool,"__ci_logs"))
+  +runtime = String.ends_with(tool,"__grafana_api_request")
   +deliver = Bool.or(String.ends_with(tool,"__pull_request_merge"),String.ends_with(tool,"__pull_request_create"))
-  Bool.pick(String,wait,"Wait",Bool.pick(String,plan,"Plan",Bool.pick(String,inspect,"Investigate",
-    Bool.pick(String,deliver,"Delivery",Bool.pick(String,String.eq(tool,"send_message_to_user_async"),"Communicate","")))))
+  Bool.pick(String,wait,"Wait",Bool.pick(String,plan,"Plan",Bool.pick(String,github,"Investigate · GitHub & CI inspection",
+    Bool.pick(String,runtime,"Investigate · Runtime & logs",Bool.pick(String,String.eq(tool,"web__run"),"Investigate · Web & visual research",
+      Bool.pick(String,deliver,"Delivery",Bool.pick(String,String.eq(tool,"send_message_to_user_async"),"Communicate","")))))))
 
 def operation(+tool: String, preview: String) -> String:
   W.prefer(native(tool),activity_label(A.observed(tool,preview)))
@@ -78,11 +110,11 @@ def operations(items: List<&2,String>, votes: Votes) -> Votes:
 def github_activity(group: String, verb: String) -> String:
   match group verb:
     case "run" "watch": "Wait"
-    case "run" "view": "Investigate"
-    case "run" "list": "Investigate"
-    case "pr" "view": "Investigate"
-    case "pr" "list": "Investigate"
-    case "pr" "checks": "Investigate"
+    case "run" "view": "Investigate · GitHub & CI inspection"
+    case "run" "list": "Investigate · GitHub & CI inspection"
+    case "pr" "view": "Investigate · GitHub & CI inspection"
+    case "pr" "list": "Investigate · GitHub & CI inspection"
+    case "pr" "checks": "Investigate · GitHub & CI inspection"
     case "pr" "create": "Delivery"
     case "pr" "merge": "Delivery"
     case _ _: ""
@@ -95,16 +127,16 @@ def second(args: List<&2,String>) -> String:
 def command_head(program: String, +verb: String, args: List<&2,String>, fallback: String) -> String:
   match program:
     case "gh": github_activity(verb,second(args))
-    case "git": Bool.pick(String,String.eq(verb,"ls-files"),"Investigate",fallback)
+    case "git": Bool.pick(String,String.eq(verb,"ls-files"),"Investigate · Code & repository inspection",fallback)
     case "docker":
       +read_only = Bool.or(String.eq(verb,"inspect"),Bool.or(String.eq(verb,"ps"),String.eq(verb,"logs")))
-      Bool.pick(String,read_only,"Investigate","")
-    case "journalctl": "Investigate"
-    case "head": "Investigate"
-    case "readlink": "Investigate"
-    case "stat": "Investigate"
-    case "find": "Investigate"
-    case "grep": "Investigate"
+      Bool.pick(String,read_only,"Investigate · Runtime & logs","")
+    case "journalctl": "Investigate · Runtime & logs"
+    case "head": "Investigate · Code & repository inspection"
+    case "readlink": "Investigate · Code & repository inspection"
+    case "stat": "Investigate · Code & repository inspection"
+    case "find": "Investigate · Code & repository inspection"
+    case "grep": "Investigate · Code & repository inspection"
     case "go": Bool.pick(String,String.eq(verb,"test"),"Verify","")
     case "bun": Bool.pick(String,String.eq(verb,"test"),"Verify","")
     case "pytest": "Verify"

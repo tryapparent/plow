@@ -30,7 +30,7 @@ leaves purpose unknown. Each paid poll remains a distinct request.
 The classifier uses the strict majority of recognized operations within
 a request, with Mixed for recognized evidence lacking a majority.
 
-The `codex-scoped-five-minute-v1` attribution revision groups reconciled
+The `codex-scoped-five-minute-v2` attribution revision groups reconciled
 requests by scoped Codex session and the UTC five-minute bucket containing
 their usage receipt clock. Each request contributes one vote, including an
 unpriced request with sufficient evidence. Cumulative gaps and requests
@@ -38,7 +38,12 @@ without classifiable evidence contribute to the denominator only. A window
 with fewer than one third classifiable requests is Unattributed. Otherwise
 a label needs more than half of the classifiable votes and a window without
 a winner is Mixed. If Wait and one identifiable non-Wait intent each hold exactly half of the classifiable votes, the window uses the non-Wait intent. All priced requests in the bucket contribute to its
-winning label. The rolling 24-hour publication clips its first and last
+winning label. Investigation types count together for the parent vote. A majority
+of the Investigate votes can refine the window label to code and repository
+inspection, GitHub and CI inspection, runtime and logs, or web and visual
+research. A window with no dominant investigation type retains Investigate.
+Literal in-place sed flags supply Implement evidence while read-only sed
+supplies code inspection. The rolling 24-hour publication clips its first and last
 buckets to the included receipts. The last cumulative point uses the
 exact publication cutoff. Hourly and daily points use each receipt's
 original UTC clock.

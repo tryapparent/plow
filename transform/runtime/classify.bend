@@ -30,6 +30,9 @@ def git_category(action: String) -> String:
     case "rev-parse": "Git inspection"
     case _: "Other Git command"
 
+def sed_edit(+flag: String) -> Bool:
+  Bool.or(String.starts_with(flag,"-i"),Bool.or(String.eq(flag,"--in-place"),String.starts_with(flag,"--in-place=")))
+
 def category(program: String, +action: String) -> String:
   match program:
     case "cargo": rust_category(action)
@@ -53,7 +56,7 @@ def category(program: String, +action: String) -> String:
     case "nl": "File inspection"
     case "ls": "File inspection"
     case "tail": "File inspection"
-    case "sed": "File inspection"
+    case "sed": Bool.pick(String,sed_edit(action),"File editing","File inspection")
     case _: ""
 
 def verifier_category(+action: String) -> String:
@@ -106,6 +109,10 @@ def action(program: String, +words: List<&2, String>) -> String:
     case "git" "--git-dir" <> _ <> rest: action("git", rest)
     case "git" "--work-tree" <> _ <> rest: action("git", rest)
     case "npm" "run" <> "test" <> _: "run test"
+    case "sed" "-E" <> rest: action("sed",rest)
+    case "sed" "-r" <> rest: action("sed",rest)
+    case "sed" "-n" <> rest: action("sed",rest)
+    case "sed" "-s" <> rest: action("sed",rest)
     case _ _: first(words)
 
 def words(items: List<&2, Wire.Value>, +output: List<&2, String>) -> List<&2, String>:
