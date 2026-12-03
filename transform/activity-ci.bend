@@ -42,6 +42,12 @@ def component(+value: String) -> String:
 def key(repo: String,run: String,attempt: String,sha: String) -> String:
   String.concat([component(repo),component(run),component(attempt),sha])
 
+def span_key(repo: String, run: String, attempt: String, sha: String) -> String:
+  String.append("ci:",key(repo,run,attempt,sha))
+
+def run_url(repo: String, run: String) -> String:
+  String.concat(["https://github.com/",repo,"/actions/runs/",run])
+
 def resolve_attempt(valid: Bool, links: List<&2,S.Evidence>, repo: String, run: String, attempt: String,
     sha: String, pr: String) -> Link:
   match valid:
