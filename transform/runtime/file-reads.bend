@@ -59,10 +59,13 @@ def bump(prior: ReadTotal, +from: Nat, +to: Nat) -> ReadTotal:
       +later = Bool.or(Nat.is_gt(from,last_from),Bool.and(Nat.is_eq(from,last_from),Nat.is_gt(to,last_to)))
       ReadTotal{run,path,Nat.add(count,1n),Bool.pick(Nat,later,from,last_from),Bool.pick(Nat,later,to,last_to)}
 
-def add(+totals: Map<&2,ReadTotal>, +run: String, +file: String, from: Nat, to: Nat) -> Map<&2,ReadTotal>:
-  +key = W.key(run,file)
-  match Map.get(ReadTotal,ReadTotal{run,file,0n,0n,0n},totals,key):
+def update(found: Map<&2,ReadTotal> & ReadTotal, key: String, from: Nat, to: Nat) -> Map<&2,ReadTotal>:
+  match found:
     case (next,prior): Map.set(&2,ReadTotal,next,key,bump(prior,from,to))
+
+def add(totals: Map<&2,ReadTotal>, +run: String, +file: String, from: Nat, to: Nat) -> Map<&2,ReadTotal>:
+  +key = W.key(run,file)
+  update(Map.get(ReadTotal,ReadTotal{run,file,0n,0n,0n},totals,key),key,from,to)
 
 def scan(spans: List<&2,Link.Span>, +totals: Map<&2,ReadTotal>) -> Map<&2,ReadTotal>:
   match spans:
