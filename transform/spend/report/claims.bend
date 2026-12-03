@@ -161,4 +161,3 @@ def claim_before(a: Claim, b: Claim) -> Bool:
     case Claim{+s,+t,+e,+k,_,_,_} Claim{+u,+v,+f,+l,_,_,_}:
       +same_time = Bool.pick(Bool,String.eq(k,l),String.is_lt(e,f),String.is_lt(k,l))
       Bool.pick(Bool,String.eq(s,u),Bool.pick(Bool,Nat.is_eq(t,v),same_time,Nat.is_lt(t,v)),String.is_lt(s,u))
-
