@@ -192,10 +192,12 @@ async function start() {
   })
 }
 
-function startMcp() {
+async function startMcp() {
   const token = readFileSync('/run/plow-mcp-token', 'utf8').trim()
   if (!/^[A-Za-z0-9_=-]+$/.test(token)) throw Error('Invalid Grafana Viewer token')
   const readoutSql = readFileSync(new URL('./repository-readout/query.sql', import.meta.url), 'utf8')
+  const { sessionQuery, sessionReadout } = await import('./session-decision/readout.mjs')
+  const decisionPolicy = (await import('./session-decision/decision.mjs')).default
   const socketPath = process.env.PLOW_MCP_GRAFANA_SOCKET
   const hostname = process.env.PLOW_MCP_GRAFANA_ETL === '1' ? 'grafana-etl' : 'grafana'
   const grafana = socketPath ? { socketPath } : { hostname, port: 3000 }
@@ -205,25 +207,33 @@ function startMcp() {
     const query = incoming.method === 'POST' && path === '/api/ds/query'
     const read = incoming.method === 'GET' && (path === '/api/search' ||
       /^\/api\/dashboards\/uid\/[a-zA-Z0-9_-]+$/.test(path))
-    const readout = incoming.method === 'GET' && path === '/api/plow/repository-readout'
+    const repositoryReadout = incoming.method === 'GET' && path === '/api/plow/repository-readout'
+    const sessionDecision = incoming.method === 'GET' && path === '/api/plow/session-decision'
+    const readout = repositoryReadout || sessionDecision
     if (!query && !read && !readout) return send(403)
 
-    let payload
-    if (readout) {
+    let target, session
+    if (sessionDecision) {
+      session = sessionQuery(new URL(incoming.url, 'http://localhost').searchParams)
+      if (!session) return send(400)
+      target = session.sql
+    }
+    if (repositoryReadout) {
       const params = new URL(incoming.url, 'http://localhost').searchParams
       const repository = params.get('repository')
       if (params.size !== 1 || !repository || repository.length > 140 ||
           !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repository)) return send(400)
       // Grafana's native PostgreSQL target takes raw SQL. The allowlist above
       // excludes SQL quoting and Grafana interpolation characters.
-      payload = JSON.stringify({
-        from: 'now-24h', to: 'now',
-        queries: [{
-          refId: 'A', datasource: { uid: 'plow-runtime-postgres', type: 'postgres' },
-          format: 'table', rawQuery: true, rawSql: readoutSql.replace('__REPOSITORY__', "'" + repository + "'"),
-        }],
-      })
+      target = readoutSql.replace('__REPOSITORY__', "'" + repository + "'")
     }
+    const payload = target && JSON.stringify({
+      from: 'now-24h', to: 'now',
+      queries: [{
+        refId: 'A', datasource: { uid: 'plow-runtime-postgres', type: 'postgres' },
+        format: 'table', rawQuery: true, rawSql: target,
+      }],
+    })
 
     const headers = { authorization: 'Bearer ' + token }
     if (query || readout) headers['content-type'] = 'application/json'
@@ -242,7 +252,10 @@ function startMcp() {
           const frame = JSON.parse(Buffer.concat(chunks).toString('utf8')).results.A
           const readout = frame.frames?.[0]?.data.values?.[0]?.[0]
           if (frame.status !== 200 || typeof readout !== 'string') return send(502)
-          response.writeHead(200, { 'content-type': 'application/json' }).end(readout)
+          const body = session
+            ? JSON.stringify(sessionReadout(decisionPolicy, session, JSON.parse(readout)))
+            : readout
+          response.writeHead(200, { 'content-type': 'application/json' }).end(body)
         } catch {
           send(502)
         }

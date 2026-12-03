@@ -10,6 +10,10 @@ case ${1:-} in
     shift
     exec node dashboard/enablement/grafana-mcp.ts --status "$@"
     ;;
+  --mcp-session-decision)
+    shift
+    exec node dashboard/enablement/grafana-mcp.ts --session-decision "$@"
+    ;;
   --mcp-readout)
     shift
     exec node dashboard/enablement/grafana-mcp.ts --readout "$@"
@@ -129,7 +133,7 @@ compose build grafana-etl-mcp
 
 if [[ ${1:-} != --ci-verifier ]]; then
   source dashboard/enablement/overview/repository-readout.sh
-  if [[ ${1:-} == --repository-readout ]]; then exit; fi
+  if [[ ${1:-} == --repository-readout || ${1:-} == --session-decision ]]; then exit; fi
 fi
 sql < dashboard/fixtures/overview.sql >> "$job/seed.log"
 

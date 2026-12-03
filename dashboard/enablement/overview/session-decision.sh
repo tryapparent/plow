@@ -1,0 +1,67 @@
+for migration in 005-thread-traces 006-thread-tool-metadata 007-thread-span-classification 008-thread-critical-path \
+  thread/010-thread-trace-diagnostics thread-trace/024-thread-run-spend \
+  thread-trace/029-thread-timing-gaps thread-trace/031-span-operations; do
+  sql < "load/postgres/migrations/$migration.sql" >> "$job/seed.log"
+done
+
+sql >> "$job/seed.log" <<'SQL'
+INSERT INTO plow_load.thread_trace_publication
+  (window_start_ms, cutoff_ms, partial, ci_partial, unlinked_codex, digest, diagnostics)
+VALUES
+  (1796162400000,1796335200000,false,false,0,'synthetic',
+   '{"inputAvailable":true,"revisionConflicts":0,"inputGaps":[]}');
+INSERT INTO plow_load.thread_trace_threads (thread_key, unknown) VALUES
+  ('fixture:wait-a',0),('fixture:wait-b',0),('fixture:quiet-a',0),('fixture:quiet-b',0),('fixture:gap',2);
+INSERT INTO plow_load.thread_trace_spans
+  (thread_key,id,parent,name,source,evidence_id,status,start_ms,end_ms,url)
+SELECT thread_key,'run:test','','Agent run','t3_history','','completed',1796331600000,1796333200000,''
+FROM plow_load.thread_trace_threads;
+INSERT INTO plow_load.thread_trace_spans
+  (thread_key,id,parent,name,source,evidence_id,status,start_ms,end_ms,url)
+VALUES
+  ('fixture:wait-a','wait:a','run:test','Waiting for CI','t3_history','','completed',1796331700000,1796332060000,'https://github.com/example/app/pull/1'),
+  ('fixture:wait-b','wait:b','run:test','Waiting for CI','t3_history','','completed',1796331700000,1796332060000,'https://github.com/example/app/pull/2');
+INSERT INTO plow_load.thread_critical_path (thread_key,classification,start_ms,end_ms)
+SELECT thread_key,'tool_call',1796331600000,1796331700000 FROM plow_load.thread_trace_threads;
+INSERT INTO plow_load.thread_critical_path (thread_key,classification,start_ms,end_ms,span_id)
+SELECT thread_key,'ci_wait',start_ms,end_ms,id FROM plow_load.thread_trace_spans WHERE id LIKE 'wait:%';
+UPDATE plow_load.pr_cycle_time SET delivery_cycle = delivery_cycle || '{
+  "samples":[
+    {"repository":"example/app","threadKey":"fixture:quiet-a","prNumber":"3","mergedMs":1796333100000},
+    {"repository":"example/app","threadKey":"fixture:quiet-b","prNumber":"4","mergedMs":1796333100000},
+    {"repository":"example/other","threadKey":"fixture:gap","prNumber":"5","mergedMs":1796333100000}
+  ]}'::jsonb;
+SQL
+
+decision() {
+  PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp bash dashboard/enablement/verify.sh --mcp-session-decision \
+    "/api/plow/session-decision?from=${SESSION_START:-1796331500000}&to=1796335200000&repository=example%2Fapp&$1" \
+    -p "$project" -f "$job/compose.yaml" | tee "$job/session-decision-$2.json"
+}
+
+decision 'thread=fixture%3Await-a&thread=fixture%3Await-b' plow | jq -e '
+  .choice == "plow" and .usable == 2 and .ci_wait_ms == 720000 and .wait_sessions == 2
+  and .pr_wait_receipts == ["https://github.com/example/app/pull/2","https://github.com/example/app/pull/1"]
+  and (.sessions | all(.waterfall_url and .spend[0].estimated_usd_nano == null))
+' > /dev/null
+
+decision 'thread=fixture%3Aquiet-a&thread=fixture%3Aquiet-b' plant | jq -e '
+  .choice == "plant" and .usable == 2 and .delivered == 2 and .ci_wait_ms == 0
+  and .sessions[0].merges[0].url == "https://github.com/example/app/pull/3"
+' > /dev/null
+
+decision 'thread=fixture%3Ano-history' empty | jq -e '
+  .choice == "abstain" and .observed == 0 and .repository == "example/app"
+  and .sessions[0].scope_status == "no_matching_run"
+' > /dev/null
+
+SESSION_START=1796331650000 decision 'thread=fixture%3Await-a&thread=fixture%3Await-b' partial | jq -e '
+  .choice == "abstain" and .observed == 2 and .usable == 0 and .ci_wait_ms == 720000
+' > /dev/null
+
+decision 'thread=fixture%3Agap&thread=fixture%3Await-a' scope | jq -e '
+  .choice == "abstain" and .observed == 1 and
+  (.sessions[0] | .scope_status == "repository_scope_conflict" and .runs == null and .merges == [])
+' > /dev/null
+
+printf 'Grafana MCP session decision verified Plow, Plant, missing history, partial history and scope conflict.\n'

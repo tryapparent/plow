@@ -6,12 +6,13 @@ import { createInterface } from "node:readline";
 const args = process.argv.slice(2);
 const statusMode = args[0] === "--status";
 const readoutMode = args[0] === "--readout";
+const decisionMode = args[0] === "--session-decision";
 if (statusMode && ["--help", "-h"].includes(args[1])) {
   console.log("Usage: bash dashboard/enablement/verify.sh --mcp-status [COMPOSE_ARGS...]\n\nOpen a fresh read-only Grafana Viewer session and check that Overview is provisioned. Use the same Compose files, project, and runtime inputs as the existing registration. Set PLOW_MCP_COMPOSE_SERVICE if it uses a service other than grafana-mcp.");
   process.exit(0);
 }
 const [queryFile, directFile, resultFile, comparison] = args;
-const composeArgs = args.slice(statusMode ? 1 : readoutMode ? 2 : 4);
+const composeArgs = args.slice(statusMode ? 1 : readoutMode || decisionMode ? 2 : 4);
 const service = process.env.PLOW_MCP_COMPOSE_SERVICE ?? "grafana-mcp";
 const dashboardUid = process.env.PLOW_MCP_VERIFY_DASHBOARD_UID ?? "plow-time-tokens";
 const child = spawn("docker", ["compose", ...composeArgs,
@@ -60,7 +61,16 @@ try {
   }));
   assert.equal(dashboard.status, 200);
   assert.equal(dashboard.data.meta.provisioned, true);
-  if (readoutMode) {
+  if (decisionMode) {
+    const endpoint = args[1];
+    assert.ok(endpoint?.startsWith("/api/plow/session-decision?"));
+    const result = await api({ endpoint });
+    assert.ok(!result.isError, JSON.stringify(result));
+    const readout = decode(result);
+    assert.equal(readout.status, 200, JSON.stringify(readout.data));
+    assert.equal(readout.data.policy, "session-plow-or-plant-v1");
+    console.log(JSON.stringify(readout.data));
+  } else if (readoutMode) {
     const repository = args[1];
     assert.ok(repository, "Pass the owner/repository key");
     const result = await api({ endpoint: "/api/plow/repository-readout?repository=" + encodeURIComponent(repository) });

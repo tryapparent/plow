@@ -81,6 +81,10 @@ readout example/app-empty empty | jq -e '
   and .persistent_bottlenecks.coverage.available and .recent_regressions.runtime_coverage.status == "outliers"
 ' > /dev/null
 
+if [[ ${1:-} != --repository-readout ]]; then
+  source dashboard/enablement/overview/session-decision.sh
+fi
+
 # The remaining Dashboard checks load their own archived fixture and publications.
 sql -c 'DROP SCHEMA plow_load CASCADE; DROP OWNED BY plow_writer; DROP ROLE plow_writer' >> "$job/seed.log" 2>&1
 printf 'Grafana MCP repository readout verified unpublished, partial and exact empty states.\n'
