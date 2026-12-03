@@ -118,3 +118,27 @@ assert.deepEqual(JSON.parse(read(path)), [["unlabeled", interval.start, interval
 assert.equal(read(storedDiagnostics), "");
 assert.equal(read(storedTimingGaps), "");
 console.log("Verified thread trace metadata, timing gap rollback, critical-path replacement, and replay");
+
+const scaleCutoff = cutoff + 3;
+const scaled = {
+  ...batch(scaleCutoff, []),
+  threads: Array.from({ length: 60 }, (_, threadIndex) => {
+    const spans = Array.from({ length: 750 }, (_, spanIndex) => {
+      const start = scaleCutoff - 4000 + spanIndex * 4;
+      return {
+        ...mixed, id: `span-${spanIndex}`, start, end: start + 2,
+        toolInput: `synthetic tool input for ${threadIndex}/${spanIndex} ${"x".repeat(256)}`,
+      };
+    });
+    const criticalPath = spans.map((span, index) => ({
+      classification: "command_execution", start: span.start, end: span.end,
+      spanId: index === 0 ? "missing" : span.id,
+    }));
+    return { threadKey: `fixture:scale:${threadIndex}`, unknown: 0, spans, criticalPath };
+  }),
+};
+const scaledReceipt = receipt(scaled);
+assert.equal(read(`SELECT count(*) || ',' || count(span_id) || ',' || count(span_start_ms)
+  FROM plow_read.span_operation_time`), "45000,44940,44940");
+assert.deepEqual(receipt(scaled), scaledReceipt);
+console.log("Verified bounded publication and replay of 45,000 critical-path intervals and their scoped spans");

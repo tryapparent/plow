@@ -79,6 +79,7 @@
         "instructions": "Publish legacy spans with the writer CLI before applying and reapplying the additive tool metadata migration against the same database."
       },
       "expectedEvidence": [
+        "Publish and replay 45,000 synthetic spans and critical-path intervals through the writer CLI under the trace publication temporary-file limit. The Dashboard reader resolves all 44,940 valid scoped span links and leaves the 60 missing links empty.",
         "The previous publication remains readable, and replay returns its original receipt. Legacy spans read back with empty tool details.",
         "A mixed publication reads back sanitized tool name and input under the Dashboard reader role while old-style spans stay readable.",
         "Invalid types, values above the byte limit, invalid critical-path intervals and same-cutoff conflicts preserve the prior publication. Trace diagnostics reject unapproved fields, remain null for legacy payloads and replay with the exact cutoff and original receipt. The reader sees critical-path intervals replaced atomically at the next cutoff, and legacy payloads require no critical path. Legacy timing gap breakdowns stay null through migration and replay. A new publication stores reason counts with the same cutoff, and an invalid or mismatched total or unsafe metadata rolls back the publication."
