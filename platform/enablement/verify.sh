@@ -199,6 +199,7 @@ done
 source platform/enablement/verification/pr-cycle-time.sh
 source platform/enablement/verification/spend.sh
 source platform/enablement/verification/spend-fork.sh
+source platform/enablement/verification/spend-windows.sh
 source platform/enablement/verification/critical-path.sh
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
 admin=$(compose port restate 9070)

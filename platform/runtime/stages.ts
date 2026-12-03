@@ -91,7 +91,7 @@ export function spendInput(windowStartMs: number, cutoffMs: number, slices: Spen
       reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
       [record.kind, record.sessionId, record.eventId, record.timestampMs, record.callId, record.turnId,
         record.toolName, record.toolInput, record.provider, record.model, record.lastIncludesReasoning,
-        record.forkedFromSessionId, record.last, record.cumulative, record.githubRunLookup],
+        record.forkedFromSessionId, record.last, record.cumulative, record.githubRunLookup, record.spendCommands, record.nestedOperations],
     ])),
   };
 }
