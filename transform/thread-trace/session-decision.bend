@@ -135,4 +135,3 @@ def summarize_readout(cohort: Cohort, +complete: Bool, +requested: Nat) -> Reado
 
 def decide(rows: List<&2,Session>, +from: Nat, +to: Nat, trace: Trace, requested: Nat) -> Readout:
   summarize_readout(summarize(rows,from,to,Cohort{0n,0n,0n,0n,0n,0n,0n,[]}),trace_complete(trace,from,to),requested)
-
