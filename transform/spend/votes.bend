@@ -19,7 +19,7 @@ def increment(found: Map<&2,Count> & Count, +label: String) -> Map<&2,Count>:
 def parent(+label: String) -> String:
   Bool.pick(String,String.starts_with(label,"Investigate · "),"Investigate",label)
 
-def add_detail(label: String, same: Bool, labels: Map<&2,Count>) -> Map<&2,Count>:
+def add_detail(+label: String, same: Bool, labels: Map<&2,Count>) -> Map<&2,Count>:
   match same:
     case True{}: labels
     case False{}: increment(Map.get(Count,Count{label,0n},labels,label),label)
@@ -50,17 +50,22 @@ def investigation(rows: List<&2,Count>, +total: Nat) -> String:
       +wins = Bool.and(String.starts_with(label,"Investigate · "),Nat.is_gt(Nat.mul(votes,2n),total))
       Bool.pick(String,wins,label,investigation(rest,total))
 
-def refine(label: String, found: Map<&2,Count> & Count) -> String:
-  match label found:
-    case "Investigate" Tuple{labels,Count{_,total}}: investigation(Map.values(&2,Count,labels),total)
-    case label _: label
+def refine(label: String, rows: List<&2,Count>, total: Nat) -> String:
+  match label:
+    case "Investigate": investigation(rows,total)
+    case _: label
+
+def choose_detail(found: Map<&2,Count> & Count, classified: Nat, wait_tie: Bool) -> String:
+  match found:
+    case Tuple{labels,Count{_,total}}:
+      +rows = Map.values(&2,Count,labels)
+      refine(majority(rows,classified,wait_tie),rows,total)
 
 def choose(found: Map<&2,Count> & Count, +classified: Nat, window: Bool) -> String:
   match found:
     case (labels,Count{_,wait}):
       +wait_tie = Bool.and(window,Nat.is_eq(Nat.mul(wait,2n),classified))
-      +label = majority(Map.values(&2,Count,labels),classified,wait_tie)
-      refine(label,Map.get(Count,Count{"Investigate",0n},labels,"Investigate"))
+      choose_detail(Map.get(Count,Count{"Investigate",0n},labels,"Investigate"),classified,wait_tie)
 
 def winner(votes: Votes, +window: Bool) -> String:
   match votes:
