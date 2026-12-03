@@ -11,15 +11,17 @@ for (const [name, records] of [["parent", parentRecords], ["child", [...prefix, 
 }
 JS
 compose build codex-backfill
-compose run --rm -T --no-deps codex-backfill node extract/harness/codex/read.ts backfill --once < /dev/null
-jq -s '
+compose run --rm -T --no-deps codex-backfill sh -ec '
+  node extract/harness/codex/read.ts backfill --once >&2
+  exec cat /spool/codex/*.jsonl
+' < /dev/null | jq -s '
   map(select(.sessionId) | del(.chunkId)) as $rows |
   if ($rows|length) != 5 then error("Expected only the parent and child receipts") else
     {streams:["initial","replay"] | map({
       stream:{plow_source:"codex_history",fixture:("fork-"+.)},
       values:[$rows[]|[(.timestampMs|tostring)+"000000",tojson]]|sort_by(.[0])
     })}
-  end' "$job/spool/codex/"*.jsonl > "$job/fork-evidence.json"
+  end' > "$job/fork-evidence.json"
 old_spend=$(postgres "SELECT md5(s::text) FROM plow_load.spend s WHERE cutoff_ms = $spend_next")
 [[ -n $old_spend ]]
 loki_http loki/api/v1/push --json @"$job/fork-evidence.json"
