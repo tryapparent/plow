@@ -147,6 +147,10 @@ function commandHeads(syntax: BashSyntax) {
     const words = args.slice(0, 3).map(arg => {
       if (arg.type !== "word") return "";
       const value = arg.text ?? "";
+      if (program === "sed") {
+        if (/^(?:-i[^\s]*|--in-place(?:=[^\s]*)?)$/.test(value)) return "-i";
+        if (["-E", "-r", "-n", "-s"].includes(value)) return value;
+      }
       if (program === "bash" && /^(?:[\w.-]+\/)*verify\.sh$/.test(value)) return "verify.sh";
       return commandWords.has(value) ? value : "";
     });
