@@ -126,7 +126,10 @@ checkpoints and revisits sessions that predate the usage capture format.
 Hosted Platform and Grafana integration build the ETL worker and Grafana in
 sequence and load both images into their own runner. BuildKit checks the actual
 Dockerfile inputs before reusing layers from the GitHub Actions cache. The
-Platform job seeds both cache scopes on main. Pull requests and the Grafana
+Platform job seeds the caches on main. The worker cache has a scope per set of
+compiler inputs and runner architecture so overlapping main runs can retain
+different compiled revisions. The previous shared worker scope can still
+provide compatible layers. Pull requests and the Grafana
 integration lane read compatible layers. Missing layers build from source, and
 an export failure does not invalidate a passing build. The local verification
 commands build their images as before.

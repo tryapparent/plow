@@ -127,7 +127,7 @@
     {
       "name": "Cached Platform verification images",
       "command": "Run repository-policy on a Platform delta. Compare both image builds in the Platform and Grafana integration jobs with a cold run.",
-      "checks": ["both lanes load worker and Grafana images built from the checkout", "a cold run compiles the worker before building Grafana", "a warm run restores compatible compiled layers", "a worker policy change rebuilds the affected layers", "only the Platform job on main exports cache layers", "standalone, loopback ETL and Grafana access still exercise the built images"]
+      "checks": ["both lanes load worker and Grafana images built from the checkout", "a cold run compiles the worker before building Grafana", "a warm run restores compatible compiled layers", "a worker policy change rebuilds the affected layers and cannot replace the cache index for a different compiler input set", "only the Platform job on main exports cache layers", "standalone, loopback ETL and Grafana access still exercise the built images"]
     },
     {
       "name": "Independent Platform jobs in hosted CI",
