@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import type { Tiktoken } from "js-tiktoken/lite";
 import { withHookPolicy } from "./bend/policy.ts";
 import { checkDirectoryWidth, type WidthPolicy } from "./check-directory-width.ts";
+import { verificationPlan } from "./plan.ts";
 import { candidateTrees, git, gitFields, gitText, list, type BendList } from "./tree.ts";
 
 export type HookRules = {
@@ -88,7 +89,15 @@ export async function checkRepository(policy: RepositoryPolicy, args: string[]) 
 
 if (import.meta.main) {
   await withHookPolicy<RepositoryPolicy>(repositoryPolicyFile, async (policy) => {
-    if (!await checkRepository(policy, process.argv.slice(2))) process.exitCode = 1;
+    const args = process.argv.slice(2);
+    const plan = args[0] === "--plan";
+    const refs = plan ? args.slice(1) : args;
+    if (plan && (!refs[0] || !refs[1])) throw Error("Expected two Git object IDs with --plan");
+    if (!await checkRepository(policy, refs)) {
+      process.exitCode = 1;
+    } else if (plan) {
+      console.log(JSON.stringify(verificationPlan(policy, refs[0], refs[1])));
+    }
   }).catch((error: unknown) => {
     console.error(`repository check: ${error instanceof Error ? error.message : error}`);
     process.exitCode = 1;

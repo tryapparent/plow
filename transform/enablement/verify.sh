@@ -3,7 +3,22 @@ set -euo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root"
+
+scorecard() (
+  local job
+  job="$(mktemp -d /tmp/apparent-dev-plow-scorecard-XXXXXX)"
+  trap 'rm -rf -- "$job"' EXIT
+  node transform/advice-scorecard/build.ts "$job"
+  node transform/enablement/advice-scorecard-proof.mjs "$job/advice-scorecard" "$job/session-advice-scorecard"
+)
+
+if [[ ${1:-} == --advice-scorecard ]]; then
+  scorecard
+  exit
+fi
+
 npm run verify -- transform
+scorecard
 if [[ -n ${PLOW_TRANSFORM_BINARY:-} ]]; then
   node transform/enablement/spend-proof.mjs "$PLOW_TRANSFORM_BINARY"
 fi
