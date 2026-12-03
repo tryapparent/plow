@@ -8,6 +8,14 @@ runs:
   using: composite
   steps:
     - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd
+    - name: Identify the worker compiler inputs
+      id: worker
+      shell: bash
+      env:
+        WORKER_INPUTS: ${{ hashFiles('platform/runtime/Dockerfile', 'platform/runtime/Dockerfile.dockerignore', '.dockerignore', 'platform/enablement/bend/compiler.ts', 'package.json', 'package-lock.json', 'transform/**') }}
+      run: |
+        test -n "$WORKER_INPUTS"
+        printf 'scope=plow-platform-worker-v2-%s-%s\n' "$RUNNER_ARCH" "$WORKER_INPUTS" >> "$GITHUB_OUTPUT"
     - name: Build ETL worker with layer cache
       uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
       env:
@@ -17,8 +25,10 @@ runs:
         file: platform/runtime/Dockerfile
         tags: plow-ci-etl:local
         load: true
-        cache-from: type=gha,scope=plow-platform-worker-v1,timeout=30s
-        cache-to: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=plow-platform-worker-v1,mode=max,ignore-error=true,timeout=30s' || '' }}
+        cache-from: |
+          type=gha,scope=${{ steps.worker.outputs.scope }},timeout=30s
+          type=gha,scope=plow-platform-worker-v1,timeout=30s
+        cache-to: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && format('type=gha,scope={0},mode=max,ignore-error=true,timeout=30s', steps.worker.outputs.scope) || '' }}
     - name: Build Grafana with layer cache
       uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
       env:
