@@ -29,7 +29,7 @@ Time and Tokens, estimated spend, thread traces, and PR cycle time run on indepe
 
 `POST /PlowOverview/roll` publishes prepared work share, operation totals, and observed thread lifecycle at a fixed cutoff. The T3 activity and GitHub job reads each cover 24 hours plus one hour for crossing intervals and use separate scan budgets. A separately bounded observation read covers the five minutes through the cutoff. Bend2 owns the 60-second freshness rule and the observation, clock, and coverage semantics. The worker keeps both manual replay handlers and their read views for retained evidence. Scheduled ranking and Overview publishing have retired. On upgrade, the existing Restate schedule objects accept delayed ticks under their original names and keys, clear their running state, and finish without sending a roll or scheduling another tick. A roll already admitted before the upgrade may finish. Keep the existing journal and PostgreSQL volumes.
 
-The critical-path roll reads a five-minute observation-only slice through its cutoff and publishes screened titles and observation clocks after publishing time and timeline. This read uses the existing lifecycle admission and conflict policy. Source rows that do not yield a title keep their observation clock for the picker.
+The critical-path roll reads a five-minute observation-only slice through its cutoff and publishes screened titles and observation clocks after publishing time and timeline. A small compiled Bend2 policy applies the existing lifecycle admission and conflict rules. Source rows that do not yield a title keep their observation clock for the picker.
 
 ## Verify on loopback
 

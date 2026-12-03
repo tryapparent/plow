@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
 import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadTraces } from "./stages.ts";
+import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
 const intervalMs = 5 * 60 * 1000;
@@ -169,8 +169,7 @@ const time = restate.service({
       }, { ...retry, maxRetryAttempts: 2, maxRetryDuration: 30_000 });
       const publication = await ctx.run("publish-critical-path-summary", () => publishThreadTraces(prepared, true), retry);
       const metadata = await ctx.run("prepare-thread-metadata", async () =>
-        transform(cutoff, await readThreadObservations(range(ns(cutoff - intervalMs), ns(cutoff + 1)), endpoint),
-          "transform-thread-metadata"), retry);
+        transformThreadMetadata(cutoff, await readThreadObservations(range(ns(cutoff - intervalMs), ns(cutoff + 1)), endpoint)), retry);
       await ctx.run("publish-thread-metadata", () => publish("publish-thread-metadata", metadata), retry);
       return publication;
     },

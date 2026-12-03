@@ -58,13 +58,19 @@ function runTransform(payload: unknown, maxBuffer?: number, timeout?: number) {
 }
 
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
-    mode: "transform-v1" | "transform-overview-v1" | "transform-thread-metadata" = "transform-v1") {
+    mode: "transform-v1" | "transform-overview-v1" = "transform-v1") {
   return runTransform({
     mode,
     cutoffMs,
     evidence: result.evidence,
     partial: result.partial,
   });
+}
+
+export function transformThreadMetadata(cutoffMs: number, result: { evidence: unknown[] }) {
+  return stage(process.execPath, ["transform/cli/main.ts"], JSON.stringify({
+    mode: "transform-thread-metadata", cutoffMs, evidence: result.evidence,
+  }));
 }
 
 export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: number,
