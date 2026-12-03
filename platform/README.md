@@ -120,6 +120,15 @@ shared spool and state volume. A worker refresh retains the Restate journal
 and re-registers the rolling schedules. Unrelated Grafana edits reuse
 the installed worker and capture images.
 
+When a producer change requires a new worker image on amd64 Linux, the release
+can copy the compiled Bend2 policies from the passing main run for that exact
+revision. The download has a 30-second limit. Release checks the recorded
+repository, revision, run, build target, and policy digests before using the
+files. Expired artifacts, incompatible files, and other artifact failures fall
+back to the existing Compose build. This lets rollout reuse the compiler work
+that already passed CI while keeping the worker image and its runtime inputs
+tied to the landed checkout.
+
 Use the protected delivery journal to match the verified CI run to the
 installed release. Query `plow_read.spend_latest`,
 `plow_read.critical_path_summary`, `plow_read.timeline_publication`, and

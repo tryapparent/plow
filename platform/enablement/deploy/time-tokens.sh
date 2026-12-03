@@ -43,6 +43,44 @@ image_needed() {
   return 2
 }
 
+build_worker_from_ci() (
+  [[ ${DOCKER_DEFAULT_PLATFORM:-linux/amd64} == linux/amd64 ]] || exit 1
+  architecture=$(docker info --format '{{.OSType}}/{{.Architecture}}') || exit 1
+  [[ $architecture == linux/x86_64 || $architecture == linux/amd64 ]] || exit 1
+
+  policies=$(mktemp -d /tmp/apparent-dev-plow-release-policies-XXXXXX) || exit 1
+  trap 'rm -rf -- "$policies"' EXIT
+  timeout 30s gh run download "${run##*/}" --repo tryapparent/plow \
+    --name "plow-worker-policies-$landed" --dir "$policies" || exit 1
+
+  shopt -s dotglob nullglob
+  files=("$policies"/*)
+  [[ ${#files[@]} == 5 ]] || exit 1
+  for name in transform thread-trace.mjs ci-verifier.mjs thread-metadata.mjs provenance.json; do
+    file="$policies/$name"
+    [[ -s $file && -f $file && ! -L $file ]] || exit 1
+  done
+  provenance="$policies/provenance.json"
+  jq -e --arg revision "$landed" --arg run "$run" '
+    (.predicate.buildDefinition.externalParameters.request.root.request.args
+      | .target == "compiled-policies"
+      and .["vcs:source"] == "https://github.com/tryapparent/plow"
+      and .["vcs:revision"] == $revision) and
+    (.predicate.runDetails.builder.id | startswith($run + "/attempts/")) and
+    ([.subject[].name] | sort == ["ci-verifier.mjs", "thread-metadata.mjs", "thread-trace.mjs", "transform"]) and
+    all(.subject[]; .digest.sha256 | test("^[0-9a-f]{64}$"))' "$provenance" >/dev/null || exit 1
+  jq -r '.subject[] | "\(.digest.sha256)  \(.name)"' "$provenance" |
+    (cd "$policies" && sha256sum --strict --status --check) || exit 1
+
+  header=$(od -An -v -w20 -N20 -tx1 "$policies/transform") || exit 1
+  [[ $header == ' 7f 45 4c 46 02 01 01 '* && $header == *' 3e 00' ]] || exit 1
+  chmod 0755 "$policies/transform" || exit 1
+
+  printf 'Building the worker with policies from %s.\n' "$run"
+  printf 'services:\n  plow-etl:\n    build:\n      additional_contexts:\n        compiled-policies: %s\n' "$policies" |
+    "${etl[@]}" -f - build plow-etl
+)
+
 pg=$(container plow-load postgres)
 worker=$(container plow-etl-production plow-etl)
 live=$(container plow-grafana codex-live)
@@ -132,7 +170,10 @@ run=$(jq -er --arg sha "$landed" '[.[] | select(.headSha == $sha and .headBranch
 [[ $run =~ ^https://github\.com/tryapparent/plow/actions/runs/[0-9]+$ ]]
 "${legacy[@]}" -f dashboard/access/enablement/compose.yaml build grafana-mcp
 if (( ${#codex[@]} )); then "${legacy[@]}" build "${codex[0]}"; fi
-if [[ $update_worker == true ]]; then "${etl[@]}" build plow-etl; fi
+if [[ $update_worker == true ]] && ! build_worker_from_ci; then
+  printf 'Building the worker policies from source.\n'
+  "${etl[@]}" build plow-etl
+fi
 if (( ${#github_compose[@]} )); then "${github_compose[@]}" build github-collector; fi
 bash load/enablement/deploy/migrate.sh --schema-only "${load[@]}"
 if (( ${#codex[@]} )); then
