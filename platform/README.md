@@ -144,6 +144,13 @@ Bake to build and load the worker and Grafana images concurrently after the
 policy download. The two suites run in parallel after preparation, and
 telemetry runs independently.
 
+With prepared images, Grafana integration runs the protected access and
+Thread Details proofs together because each owns a separate loopback Compose
+project and temporary evidence directory. The verifier collects both exit
+statuses and waits for cleanup. If interrupted, it stops both fixture process
+groups so each fixture can clean up its own project. Local builds keep the
+serial path.
+
 The preparation job seeds the compiler layer cache on main. BuildKit checks
 input compatibility, and the cache scope includes the compiler inputs and
 runner architecture. The previous shared worker scope can still provide

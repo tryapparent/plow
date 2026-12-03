@@ -154,7 +154,7 @@
     {
       "name": "Grafana on the assembled loopback stack",
       "command": "bash platform/enablement/grafana.sh",
-      "checks": ["protected Viewer and read-only MCP socket", "collector health and PostgreSQL queries", "dashboard retirement and Compose reapply", "Thread Details trace replay and native Tempo readback"]
+      "checks": ["protected Viewer and read-only MCP socket", "collector health and PostgreSQL queries", "dashboard retirement and Compose reapply", "Thread Details trace replay and native Tempo readback", "prepared-image verification runs the access and Thread Details proofs in separate concurrent Compose projects", "a child failure or interruption leaves both fixtures cleaned up and makes the verifier exit nonzero"]
     },
     {
       "name": "Private Restate dashboard",
