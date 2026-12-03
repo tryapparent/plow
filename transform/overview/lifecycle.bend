@@ -156,5 +156,5 @@ def metadata_publication(cutoff: Nat, result: Lifecycle) -> MetadataPublication:
   match result:
     case Lifecycle{threads,_,_,_,_,_}: MetadataPublication{cutoff,metadata_rows(threads)}
 
-def metadata(cutoff: Nat, rows: List<&2,W.InputRow>) -> MetadataPublication:
+def metadata(+cutoff: Nat, rows: List<&2,W.InputRow>) -> MetadataPublication:
   metadata_publication(cutoff,active(rows,Nat.sub(cutoff,300000n),cutoff))

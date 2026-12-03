@@ -169,8 +169,8 @@ async function etl(request: Record<string, unknown>, module: string, entry: "met
   if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
   const { default: policy } = await import(pathToFileURL(module).href);
   const rows = bendList(request.evidence.map(row => ({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) })));
-  const cutoff = String(nat(request.cutoffMs));
-  const args = entry === "metadata" ? [cutoff, rows] : [cutoff, request.partial === true, rows];
+  const cutoff = nat(request.cutoffMs);
+  const args = entry === "metadata" ? [cutoff, rows] : [String(cutoff), request.partial === true, rows];
   if (entry === "cycle_time_v1" || entry === "ci_verifier_v1") args.unshift(String(nat(request.windowStartMs)));
   const report = policy[entry](...args);
   if (report.$ === "Rejected") throw Error("Invalid Transform cutoff");
