@@ -2,6 +2,7 @@ import Base
 import ./classify.bend as C
 import ./json.bend as W
 import ../thread-command-links.bend as Link
+import ../thread-trace.bend as Trace
 
 type ReadTotal is Data:
   ReadTotal{run: String, path: String, count: Nat, from: Nat, to: Nat}
@@ -84,3 +85,20 @@ def repeated(totals: List<&2,ReadTotal>) -> List<&2,ReadTotal>:
 
 def rank(spans: List<&2,Link.Span>) -> List<&2,ReadTotal>:
   repeated(Map.values(&2,ReadTotal,scan(spans,Map.new(&2,ReadTotal))))
+
+type ThreadReads is Data:
+  ThreadReads{threadKey: String, reads: List<&2,ReadTotal>}
+
+def attach(thread: String, reads: List<&2,ReadTotal>, tail: List<&2,ThreadReads>) -> List<&2,ThreadReads>:
+  match reads:
+    case []: tail
+    case _: ThreadReads{thread,reads} <> tail
+
+def threads(items: List<&2,Trace.PublishedThread>) -> List<&2,ThreadReads>:
+  match items:
+    case []: []
+    case Trace.PublishedThread{thread,spans,_,_} <> rest: attach(thread,rank(spans),threads(rest))
+
+def publication(value: Trace.Publication) -> List<&2,ThreadReads>:
+  match value:
+    case Trace.Publication{_,_,_,_,_,_,items}: threads(items)

@@ -7,7 +7,6 @@ import ./critical-path/wait-targets.bend as Targets
 import ./critical-path/wait-ci.bend as WaitCI
 import ./thread-lifecycle.bend as Life
 import ./thread-command-links.bend as Link
-import ./runtime/file-reads.bend as Reads
 import ./thread-command-spans.bend as Command
 import ./runtime/classify.bend as C
 import ./runtime/evidence.bend as E
@@ -19,7 +18,7 @@ type ThreadTrace is Data:
   ThreadTrace{threadKey: String, spans: List<&2, Link.Span>, unknown: Nat}
 
 type PublishedThread is Data:
-  PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>, fileReads: List<&2,Reads.ReadTotal>}
+  PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>}
 
 type PreparedRows is Data:
   PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool, context: Map<&2,List<&2,S.Evidence>>}
@@ -47,6 +46,12 @@ def add(+span: Link.Span, from: Nat, to: Nat, +tail: List<&2,Link.Span>) -> List
 
 def t3_key(run: String) -> String:
   String.append("run:",run)
+
+def ci_key(repo: String,run: String,attempt: String,sha: String) -> String:
+  String.append("ci:",CI.key(repo,run,attempt,sha))
+
+def ci_url(repo: String,run: String) -> String:
+  String.concat(["https://github.com/",repo,"/actions/runs/",run])
 
 def command_operation(command: S.ToolEvidence, source: String, +id: String, run: String, +name: String,
     status: String, +s: Nat, +e: Nat, input: String, lo: Nat, hi: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
@@ -80,24 +85,24 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
     case "operation":
       command_operation(command,source,id,run,S.safe_operation(group),status,s,e,input,lo,hi,tail)
     case "github_actions_attempt":
-      +key = CI.span_key(repo,run,attempt,sha)
-      +url = String.concat([CI.run_url(repo,run),"/attempts/",attempt])
+      +key = ci_key(repo,run,attempt,sha)
+      +url = String.concat([ci_url(repo,run),"/attempts/",attempt])
       +wait = add(Link.Span{String.append("queue:",key),input,"CI attempt queue",source,id,"",first,s,url,"","","","","ci_queue"},lo,hi,tail)
       +name = String.concat(["CI attempt ",attempt," · ",repo," #",run])
       add(Link.Span{key,input,name,source,id,status,s,e,url,"","","","","ci_execution"},lo,hi,wait)
     case "github_actions_job":
-      +workflow = CI.span_key(repo,run,attempt,sha)
+      +workflow = ci_key(repo,run,attempt,sha)
       +parent = Bool.pick(String,named(input),input,workflow)
       +key = String.concat([workflow,"/job/",job])
-      +url = String.concat([CI.run_url(repo,run),"/job/",job])
+      +url = String.concat([ci_url(repo,run),"/job/",job])
       +wait = add(Link.Span{String.append("queue:",key),parent,"CI job queue",source,id,"",first,s,url,"","","","","ci_queue"},lo,hi,tail)
       +name = String.concat(["CI job · ",group," #",job])
       add(Link.Span{key,parent,name,source,id,status,s,e,url,"","","","","ci_execution"},lo,hi,wait)
     case "github_actions_step":
-      +parent = String.concat([CI.span_key(repo,run,attempt,sha),"/job/",job])
+      +parent = String.concat([ci_key(repo,run,attempt,sha),"/job/",job])
       +step = Nat.show(first)
       +key = String.concat([parent,"/step/",step])
-      +url = String.concat([CI.run_url(repo,run),"/job/",job,"#step:",step,":1"])
+      +url = String.concat([ci_url(repo,run),"/job/",job,"#step:",step,":1"])
       Bool.pick(List<&2,Link.Span>,within(s,e,lo,hi),
         Command.ci_step(command,Link.Span{key,parent,String.append("CI step ",step),source,id,status,s,e,url,"",input,"",C.ci_category(repo,session,group),"ci_execution"},tail),tail)
     case _: tail
@@ -202,7 +207,7 @@ def finish_thread(key: String, unknown: Nat, value: Targets.WaitProjection, cont
     case Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
-      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible])),Reads.rank(trace)}
+      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible]))}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:

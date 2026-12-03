@@ -36,24 +36,29 @@ def file_read(value: Reads.ReadTotal) -> V.Json:
       J.obj([("run",J.str(run)),("path",J.str(path)),("count",O.number(count)),
         ("from",O.number(from)),("to",O.number(to))])
 
+def thread_reads(value: Reads.ThreadReads) -> V.Json:
+  match value:
+    case Reads.ThreadReads{thread,reads}:
+      J.obj([("threadKey",J.str(thread)),("reads",O.array(~Reads.ReadTotal,~file_read,reads))])
+
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
-    case T.PublishedThread{threadKey,spans,unknown,critical_path,reads}:
+    case T.PublishedThread{threadKey,spans,unknown,critical_path}:
       J.obj([
         ("threadKey",J.str(threadKey)),
         ("spans",O.array(~Link.Span,~span,spans)),
         ("unknown",O.number(unknown)),
-        ("fileReads",O.array(~Reads.ReadTotal,~file_read,reads)),
         ("criticalPath",O.array(~Critical.Interval,~interval,critical_path))])
 
 def publication(value: T.Publication) -> V.Json:
   match value:
-    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,threads}:
+    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,+threads}:
       J.obj([
         ("version",O.number(version)),
         ("windowStartMs",O.number(windowStartMs)),
         ("cutoffMs",O.number(cutoffMs)),
         ("partial",J.bool(partial)),
+        ("fileReads",O.array(~Reads.ThreadReads,~thread_reads,Reads.threads(threads))),
         ("ciPartial",J.bool(ciPartial)),
         ("unlinkedCodex",O.number(unlinkedCodex)),
         ("threads",O.array(~T.PublishedThread,~thread_trace,threads))])
