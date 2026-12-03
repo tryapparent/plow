@@ -129,9 +129,14 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
   let bytes = 0;
   const issues = new Set<ReadIssue>();
   const deadline = AbortSignal.timeout(30_000);
+  const pageAt = (to: bigint, limit: number) => fetchPage(endpoint, selector, from, to, limit, deadline).catch(error => {
+    if (entries.size && error instanceof DOMException && error.name === "TimeoutError") return undefined;
+    throw error;
+  });
   for (let queries = 0; from < end && queries < scanBudget && bytes < maxScanBytes; queries++) {
     const limit = end - from === 1n ? exactLimit : batchSize;
-    let page = await fetchPage(endpoint, selector, from, end, limit, deadline);
+    let page = await pageAt(end, limit);
+    if (!page) break;
     bytes += page.bytes;
     for (const issue of page.issues) issues.add(issue);
     let next = end;
@@ -145,7 +150,8 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
       } else {
         next = from + 1n;
         if (limit !== exactLimit && queries + 1 < scanBudget && bytes < maxScanBytes) {
-          page = await fetchPage(endpoint, selector, from, next, exactLimit, deadline);
+          page = await pageAt(next, exactLimit);
+          if (!page) break;
           queries++;
           bytes += page.bytes;
           for (const issue of page.issues) issues.add(issue);
