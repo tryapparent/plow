@@ -126,8 +126,9 @@ def summarize(buckets: Buckets, +from: Nat, +cutoff: Nat) -> Summary:
         series(days,from,cutoff,86400000n),series(hours,from,cutoff,3600000n)}
 
 def summary(+samples: List<&2,S.Sample>, from: Nat, cutoff: Nat) -> Summary:
-  summarize(group(samples,window_votes(samples,Map.new(&2,V.Votes)),Buckets{zero(),Map.new(&2,Category),Map.new(&2,Category),
-    Map.new(&2,Totals),Map.new(&2,Totals)}),from,cutoff)
+  windows = window_votes(samples,Map.new(&2,V.Votes))
+  buckets : Buckets = Buckets{zero(),Map.new(&2,Category),Map.new(&2,Category),Map.new(&2,Totals),Map.new(&2,Totals)}
+  summarize(group(samples,(windows,buckets)),from,cutoff)
 
 def observations(samples: List<&2,S.Sample>) -> List<&2,Anomaly.Observation>:
   match samples:
