@@ -92,7 +92,7 @@ def second(args: List<&2,String>) -> String:
     case _ <> item <> _: item
     case _: ""
 
-def command_head(program: String, verb: String, args: List<&2,String>, fallback: String) -> String:
+def command_head(program: String, +verb: String, args: List<&2,String>, fallback: String) -> String:
   match program:
     case "gh": github_activity(verb,second(args))
     case "git": Bool.pick(String,String.eq(verb,"ls-files"),"Investigate",fallback)
