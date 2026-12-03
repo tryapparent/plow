@@ -6,6 +6,10 @@ project=plow-self-host-${suffix,,}
 network=${project}_default
 network_label=org.plow.self-host-fixture=$suffix
 mkdir "$job/sessions"
+files=()
+if [[ ${PLOW_VERIFY_PREPARED_IMAGES:-} == 1 ]]; then
+  files=(-f compose.yaml -f platform/enablement/verification/images/self-host.yaml)
+fi
 cat > "$job/network.yaml" <<YAML
 networks:
   default:
@@ -62,8 +66,10 @@ trap 'exit 143' TERM
   docker_cli network create --driver bridge --label "$network_label" "$network"
 ) >/dev/null
 allocated=true
-compose build plow-etl
-compose build grafana
+if [[ ${PLOW_VERIFY_PREPARED_IMAGES:-} != 1 ]]; then
+  compose build plow-etl
+  compose build grafana
+fi
 compose up -d --no-build --wait --wait-timeout 180
 grafana=$(compose port grafana 3000)
 [[ $grafana == 127.0.0.1:* ]]

@@ -37,7 +37,12 @@ trap cleanup EXIT
 
 compose up -d --wait --wait-timeout 120 loki postgres
 bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
-compose up -d --build --wait --wait-timeout 120 grafana-etl plow-etl
+build=(--build)
+if [[ ${PLOW_VERIFY_PREPARED_IMAGES:-} == 1 ]]; then
+  export PLOW_ETL_IMAGE=plow-ci-etl:local PLOW_ETL_GRAFANA_IMAGE=plow-ci-grafana:local
+  build=(--no-build)
+fi
+compose up -d "${build[@]}" --wait --wait-timeout 120 grafana-etl plow-etl
 compose run --rm --no-deps plow-etl-register platform/runtime/register.ts
 loki=$(compose port loki 3100)
 ingress=$(compose port restate 8080)

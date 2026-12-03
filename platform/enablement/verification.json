@@ -125,6 +125,11 @@
       "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo and Mimir readback"]
     },
     {
+      "name": "Cached Platform verification images",
+      "command": "Run repository-policy on a Platform delta. Compare both image builds in the Platform and Grafana integration jobs with a cold run.",
+      "checks": ["both lanes load worker and Grafana images built from the checkout", "a cold run compiles the worker before building Grafana", "a warm run restores compatible compiled layers", "a worker policy change rebuilds the affected layers", "only the Platform job on main exports cache layers", "standalone, loopback ETL and Grafana access still exercise the built images"]
+    },
+    {
       "name": "Independent Platform jobs in hosted CI",
       "command": "bash platform/enablement/verify.sh --etl, bash platform/enablement/verification/telemetry.sh, and bash platform/enablement/grafana.sh",
       "checks": ["A Platform change admits all three jobs after the shared repository gate", "the Platform job runs the standalone and loopback ETL proofs", "the telemetry job runs both standalone collector profiles and the legacy telemetry stack proof", "Grafana integration exercises Viewer access and trace readback", "the run succeeds only if all three jobs pass"]

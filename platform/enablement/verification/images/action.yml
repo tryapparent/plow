@@ -1,0 +1,46 @@
+name: Prepare Platform verification images
+description: Run Platform verification using images built with reusable Docker layers.
+inputs:
+  suite:
+    description: Platform verification entry point, either etl or grafana.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd
+    - name: Build ETL worker with layer cache
+      uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
+      env:
+        DOCKER_BUILD_RECORD_UPLOAD: "false"
+      with:
+        context: .
+        file: platform/runtime/Dockerfile
+        tags: plow-ci-etl:local
+        load: true
+        cache-from: type=gha,scope=plow-platform-worker-v1,timeout=30s
+        cache-to: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=plow-platform-worker-v1,mode=max,ignore-error=true,timeout=30s' || '' }}
+    - name: Build Grafana with layer cache
+      uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
+      env:
+        DOCKER_BUILD_RECORD_UPLOAD: "false"
+      with:
+        context: .
+        file: dashboard/enablement/deploy/grafana.Dockerfile
+        tags: plow-ci-grafana:local
+        load: true
+        cache-from: type=gha,scope=plow-platform-grafana-v1,timeout=30s
+        cache-to: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=plow-platform-grafana-v1,mode=max,ignore-error=true,timeout=30s' || '' }}
+    - name: Confirm both verification images were loaded
+      shell: bash
+      run: docker image inspect plow-ci-etl:local plow-ci-grafana:local > /dev/null
+    - name: Run verification with the prepared images
+      shell: bash
+      env:
+        PLOW_VERIFY_PREPARED_IMAGES: "1"
+        PLOW_VERIFY_SUITE: ${{ inputs.suite }}
+      run: |
+        case "$PLOW_VERIFY_SUITE" in
+          etl) bash platform/enablement/verify.sh --etl ;;
+          grafana) bash platform/enablement/grafana.sh ;;
+          *) exit 2 ;;
+        esac
