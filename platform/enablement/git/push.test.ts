@@ -34,7 +34,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     pass("config", "commit.gpgsign", "false");
     pass("remote", "add", "origin", remote);
     mkdirSync(join(cwd, ".githooks"));
-    mkdirSync(join(cwd, "node_modules/web-tree-sitter"), { recursive: true });
+    mkdirSync(join(cwd, "node_modules"), { recursive: true });
     symlinkSync(fileURLToPath(new URL("../../../node_modules/js-tiktoken", import.meta.url)), join(cwd, "node_modules/js-tiktoken"));
     mkdirSync(join(cwd, "extract/readers/source"), { recursive: true });
     mkdirSync(join(cwd, "extract/enablement"), { recursive: true });
@@ -71,7 +71,6 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     }
     write("dashboard/enablement/verify.sh", 'set -e\n[ "$1" = --push ]\n');
     write(".gitattributes", "extract/readers/source/attempt.test.ts export-ignore\n");
-    write(`${tooling}/check-comments.ts`, "process.exit(0)\n");
     write("README.md", "Baseline\n");
     for (const file of ["package-lock.json"]) {
       copyFileSync(new URL("../../../" + file, import.meta.url), join(cwd, file));
@@ -145,7 +144,7 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
       pass("rm", "--force", path);
     }
 
-    write("extract/readers/source/attempt.test.ts", 'console.log("pushed snapshot test")\n');
+    write("extract/readers/source/attempt.test.ts", '// Comment in the outgoing commit\nconsole.log("pushed snapshot test")\n');
     commit("extract/readers/source/attempt.test.ts");
     write("extract/readers/source/attempt.test.ts", 'import "../../../transform/run.test.ts";\nprocess.exit(1)\n');
     const success = pass("push", "origin", "feature");

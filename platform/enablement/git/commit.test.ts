@@ -1,39 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { withCommentSyntax } from "./comment-syntax.ts";
 
-test("lexical comment parsers distinguish comments from literals", async () => {
-  const fixtures = [
-    ["example.ts", 'const url = "https://example.com";\n// line\n/** docs */', 2],
-    ["example.ts", 'const pattern = /https?:\\/\\//; const tpl = `/* text */`;', 0],
-    ["example.ts", '`template ${1 /* expression */}`', 1],
-    ["example.bend", 'def text() -> String:\n  "# literal"\n# line', 1],
-    ["example.sql", "SELECT '-- literal';\n-- line\n/* block */", 2],
-    ["example.sh", "#!/bin/sh\nprintf '%s' '# literal'\n# line", 1],
-    ["example.yaml", 'key: "# value" # line', 1],
-    ["example.html", '<!-- markup --><script>const s = "// literal"; /* block */</script>', 2],
-    ["example.html", '<div style="color:red;/*inline*/" onclick="return true; // line"></div>', 2],
-    ["README.md", 'Text `<!-- literal -->` <!-- inline -->\n\n<!-- block -->', 2],
-    ["README.md", '```html\n<!-- example -->\n```', 0],
-    [".gitignore", "# comment\n\\#pattern\npath#literal", 1],
-  ] as const;
-  await withCommentSyntax(async (comments) => {
-    for (const [name, text, count] of fixtures) {
-      assert.equal((await comments(name, Buffer.from(text))).length, count, name);
-    }
-    await assert.rejects(comments("example.unknown", Buffer.from("x")), /Unsupported comment syntax/);
-    await assert.rejects(comments("example.json", Buffer.from('{"x":1 /* marked */}')));
-    for (const path of [".githooks/pre-commit", "dashboard/enablement/deploy/collection-status.yaml"]) {
-      assert.deepEqual(await comments(path, readFileSync(path)), []);
-    }
-  });
-});
-
-test("real Git commits check the staged tree and enforce comment multiplicity", () => {
+test("real Git commits check the staged tree with the installed compiler", () => {
   const job = process.env.PLOW_TEST_DIRECTORY;
   assert.ok(job, "Set PLOW_TEST_DIRECTORY to a private job directory");
   const cwd = mkdtempSync(join(job, "hook-test-"));
@@ -64,7 +36,7 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
       symlinkSync(fileURLToPath(new URL("../../../" + entry, import.meta.url)), join(cwd, entry));
     }
     pass("config", "core.hooksPath", ".githooks");
-    write("a.ts", "// rejected on an unborn branch\nconst value = 1;\n");
+    write("a.ts", "// Comment on an unborn branch\nconst value = 1;\n");
     pass("add", "a.ts");
     reject(/Cannot read pinned Bend2 compiler file/);
     install();
@@ -73,10 +45,7 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
     writeFileSync(join(store, bundle.name, "main.ts"), "damaged compiler fixture");
     reject(/Bend2 integrity check failed for main.ts/);
     install();
-    reject(/Added or modified comment/);
-    write("a.ts", "// legacy\nconst value = 1;\n");
-    pass("add", "a.ts");
-    pass("-c", "core.hooksPath=/dev/null", "commit", "-qm", "synthetic legacy baseline");
+    assert.match(pass("commit", "-qm", "commented source").stderr, /Bend2 warning: "a.ts"/);
     mkdirSync(join(cwd, "first"));
     mkdirSync(join(cwd, "second"));
     write("first/one.bend", "def one() -> U32: 1\n");
@@ -89,37 +58,6 @@ test("real Git commits check the staged tree and enforce comment multiplicity", 
     reject(/one top-level directory.*"first", "second"/);
     pass("restore", "--staged", "first", "second");
     pass("restore", "first/one.bend");
-    mkdirSync(join(cwd, "load/postgres"), { recursive: true });
-    const migration = "load/postgres/fixture.sql";
-    write(migration, "DO $$ BEGIN /* nested routine comment */ PERFORM '-- literal'; END; $$;\n");
-    pass("add", migration);
-    reject(/Added or modified comment/);
-    pass("rm", "--cached", migration);
-    write("a.ts", "// legacy\nconst value = 2;\n");
-    pass("add", "a.ts");
-    write("a.ts", "// legacy\nconst value = 2;\n// unstaged only\n");
-    assert.match(pass("commit", "-qm", "unchanged staged comment").stderr, /Bend2 warning: "a.ts"/);
-    pass("add", "a.ts");
-    write("a.ts", "// legacy\nconst value = 2;\n");
-    reject(/Added or modified comment/);
-    write("a.ts", "// legacy\n// legacy\nconst value = 2;\n");
-    pass("add", "a.ts");
-    reject(/Added or modified comment/);
-    write("a.ts", "// legacy\nconst value = 2;\n");
-    pass("add", "a.ts");
-    pass("mv", "a.ts", "renamed.ts");
-    pass("commit", "-qm", "rename preserves existing comment");
-    write("copy.ts", "// legacy\nconst value = 2;\n");
-    pass("add", "copy.ts");
-    reject(/Added or modified comment/);
-    pass("rm", "--cached", "copy.ts");
-    symlinkSync("renamed.ts", join(cwd, "link.ts"));
-    pass("add", "link.ts");
-    reject(/Only regular staged files/);
-    pass("rm", "--cached", "link.ts");
-    write("renamed.ts", "const value = 3;\n");
-    pass("add", "renamed.ts");
-    pass("commit", "-qm", "remove existing comment");
     write("policy.ts", "const value = 1;\n");
     pass("add", "policy.ts");
     assert.match(pass("commit", "-qm", "Host file warns and commits").stderr, /Bend2 warning: "policy.ts"/);
