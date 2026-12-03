@@ -159,12 +159,6 @@ jq -nc --arg thread "$overview_threads" --argjson cutoff "$rolling_cutoff" '
         scannedCount:6794,candidateCount:1,emittedCount:1,partial:false}|tojson)]]}
   ]}' > "$job/overview-evidence.json"
 loki_http loki/api/v1/push --json @"$job/overview-evidence.json"
-invoke PlowCriticalPath/roll "$roll" metadata-first > "$job/metadata-first.json"
-invoke PlowCriticalPath/roll "$roll" metadata-replay > "$job/metadata-replay.json"
-diff -u "$job/metadata-first.json" "$job/metadata-replay.json"
-[[ $(postgres "SELECT count(*) FROM plow_read.thread_metadata
-  WHERE thread_key='$overview_threads' AND title='Verify current thread titles'
-    AND extract(epoch FROM observed_at) * 1000 = $rolling_cutoff - 1000") == 1 ]]
 [[ $(postgres "SELECT count(*) FROM plow_read.overview_snapshots") == 0 ]]
 invoke PlowOverview/roll "$roll" overview-first > "$job/overview-first.json"
 invoke PlowOverview/roll "$roll" overview-replay > "$job/overview-replay.json"
@@ -205,6 +199,12 @@ source platform/enablement/verification/spend.sh
 source platform/enablement/verification/spend-fork.sh
 source platform/enablement/verification/spend-windows.sh
 source platform/enablement/verification/critical-path.sh
+invoke PlowCriticalPath/roll "$roll" metadata-first > "$job/metadata-first.json"
+invoke PlowCriticalPath/roll "$roll" metadata-replay > "$job/metadata-replay.json"
+diff -u "$job/metadata-first.json" "$job/metadata-replay.json"
+[[ $(postgres "SELECT count(*) FROM plow_read.thread_metadata
+  WHERE thread_key='$overview_threads' AND title='Verify current thread titles'
+    AND extract(epoch FROM observed_at) * 1000 = $rolling_cutoff - 1000") == 1 ]]
 compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
 admin=$(compose port restate 9070)
 [[ $admin == 127.0.0.1:* ]]
