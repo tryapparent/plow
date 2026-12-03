@@ -5,6 +5,7 @@ import ./output.bend as O
 import ../thread-trace.bend as T
 import ../thread-command-links.bend as Link
 import ../critical-path/main.bend as Critical
+import ../runtime/file-reads.bend as Reads
 
 def span(value: Link.Span) -> V.Json:
   match value:
@@ -29,6 +30,17 @@ def interval(value: Critical.Interval) -> V.Json:
     case Critical.Interval{classification,start,end}:
       J.obj([("classification",J.str(classification)),("start",O.number(start)),("end",O.number(end))])
 
+def file_read(value: Reads.ReadTotal) -> V.Json:
+  match value:
+    case Reads.ReadTotal{run,path,count,from,to}:
+      J.obj([("run",J.str(run)),("path",J.str(path)),("count",O.number(count)),
+        ("from",O.number(from)),("to",O.number(to))])
+
+def thread_reads(value: Reads.ThreadReads) -> V.Json:
+  match value:
+    case Reads.ThreadReads{thread,reads}:
+      J.obj([("threadKey",J.str(thread)),("reads",O.array(~Reads.ReadTotal,~file_read,reads))])
+
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
     case T.PublishedThread{threadKey,spans,unknown,critical_path}:
@@ -40,12 +52,13 @@ def thread_trace(value: T.PublishedThread) -> V.Json:
 
 def publication(value: T.Publication) -> V.Json:
   match value:
-    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,threads}:
+    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,+threads}:
       J.obj([
         ("version",O.number(version)),
         ("windowStartMs",O.number(windowStartMs)),
         ("cutoffMs",O.number(cutoffMs)),
         ("partial",J.bool(partial)),
+        ("fileReads",O.array(~Reads.ThreadReads,~thread_reads,Reads.threads(threads))),
         ("ciPartial",J.bool(ciPartial)),
         ("unlinkedCodex",O.number(unlinkedCodex)),
         ("threads",O.array(~T.PublishedThread,~thread_trace,threads))])

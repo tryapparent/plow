@@ -83,8 +83,8 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   const { default: policy } = await import(pathToFileURL(module).href);
   const finish = (state: unknown) => {
     if (summary) return policy.time_finish(state);
-    const { publication, diagnostics } = policy.trace_report_finish(state);
-    return { ...publication, diagnostics };
+    const { publication, diagnostics, fileReads } = policy.trace_report_finish(state);
+    return { ...publication, diagnostics, fileReads };
   };
   const start = summary ? policy.time_start : policy.trace_report_start;
   const accept = (state: unknown, frame: Record<string, unknown>) => {

@@ -68,6 +68,8 @@ The publication's nullable `diagnostics` holds Extract's affected scan intervals
 
 The read view exposes a structured `classification` field (128 UTF-8 bytes) when supplied by Transform. Prepared spans can include `toolName` (up to 128 UTF-8 bytes) and `toolInput` (up to 2,048 UTF-8 bytes). Extract and Transform supply the safe tool details. The read view exposes `tool_name` and `tool_input` as text. Existing publications and spans with missing details read as empty strings in the new columns. Apply the additive migration with `migrate.sh --schema-only` before updating the worker and Dashboard reader.
 
+Read `plow_read.thread_file_reads` for repeated paths, inferred read counts and latest call clocks keyed by thread and run. The same trace transaction persists Bend2's prepared per-thread records. Earlier publications without this field yield no rows.
+
 ## Estimated spend publication
 
 The `publish-spend` writer stores one prepared window at a time. Readers can
