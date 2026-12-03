@@ -109,4 +109,17 @@ jq --arg from "$start" --arg to "$cutoff" '
 api --max-time 5 --json @"$job/operation-spend-scale-query.json" "$origin/api/ds/query" > "$job/operation-spend-scale.json"
 jq -e '.results.A | .status == 200 and
     any(.frames[].data.values[0][]; . == "Unmatched to a span")' "$job/operation-spend-scale.json" > /dev/null
+api "$origin/api/dashboards/uid/plow-operation-spans" > "$job/operation-spans-dashboard.json"
+jq --arg from "$start" --arg to "$cutoff" '
+  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==1) | .targets[0] |
+    .rawSql |= (split("${__from}") | join($from) | split("${__to}") | join($to) |
+      split("${thread:sqlstring}") | join("\u0027\u0027") |
+      split("${run:sqlstring}") | join("\u0027\u0027") |
+      split("${operation:sqlstring}") | join("\u0027Rust test\u0027"))]}
+  | select(.queries | length == 1)
+' "$job/operation-spans-dashboard.json" > "$job/operation-spans-scale-query.json"
+api --max-time 5 --json @"$job/operation-spans-scale-query.json" "$origin/api/ds/query" > "$job/operation-spans-scale.json"
+jq -e '.results.A | select(.status == 200) | .frames[0] |
+  ([.schema.fields[].name] | index("Estimated API cost")) as $cost |
+  any(.data.values[$cost][]; . == 0.00031)' "$job/operation-spans-scale.json" > /dev/null
 printf 'Verified exact-run estimates, scoped deduplication, ambiguous and unpriced receipts, and both publication cutoffs as a Viewer.\n'
