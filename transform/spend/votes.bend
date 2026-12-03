@@ -127,7 +127,7 @@ def commands(items: List<&2,W.Value>, votes: Votes) -> Votes:
     case []: votes
     case item <> rest: commands(rest,add(command(C.words(W.rows(item),[])),votes))
 
-def invocation(tool: String, preview: String, facts: W.Value, nested: String, votes: Votes) -> Votes:
+def invocation(tool: String, +preview: String, facts: W.Value, nested: String, votes: Votes) -> Votes:
   match facts nested:
     case W.ArrayValue{[]} "":
       +marker = Bool.or(String.starts_with(preview,"write_stdin ("),String.eq(preview,"apply_patch (arguments omitted)"))

@@ -110,8 +110,8 @@ def guard_revision(slot: Slot, current: Claim, previous: Claim) -> Slot:
 def deduplicate(prior: Slot, claim: Claim) -> Slot:
   match prior claim:
     case Observed{Claim{p,+u,f,l,h,prior,+q}} Claim{s,+t,e,"function_call",d,ref,+r}:
-      +current = Claim{s,t,e,"function_call",d,ref,r}
-      +previous = Claim{p,u,f,l,h,prior,q}
+      +current : Claim = Claim{s,t,e,"function_call",d,ref,r}
+      +previous : Claim = Claim{p,u,f,l,h,prior,q}
       guard_revision(action_revision(Nat.is_eq(t,u),r,q,current,previous),current,previous)
     case Observed{Claim{p,u,+f,l,+h,prior,q}} Claim{s,t,+e,k,+d,ref,r}:
       Bool.pick(Slot,Bool.and(String.eq(e,f),String.eq(d,h)),
