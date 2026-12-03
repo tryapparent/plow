@@ -6,11 +6,14 @@ RUN npm ci --ignore-scripts
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/ transform/
 
-FROM build AS thread-trace
-RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace policy
+FROM build AS native-source
+RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=12288 node transform/cli/main.ts --compile-native-source policy
 
-FROM thread-trace AS native-transform
-RUN NODE_OPTIONS=--max-old-space-size=12288 node transform/cli/main.ts --compile-native policy
+FROM native-source AS thread-trace
+RUN NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace policy
+
+FROM native-source AS native-transform
+RUN node transform/cli/main.ts --link-native policy
 
 FROM build AS ci-verifier
 RUN mkdir policy && node transform/cli/main.ts --compile-ci-verifier policy

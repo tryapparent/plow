@@ -149,8 +149,22 @@ export async function buildPolicy(directory: string, source: URL, filename: stri
   return output;
 }
 
+export function linkNativePolicy(directory: string, source: string, filename: string) {
+  const output = resolve(directory, filename);
+  try {
+    execFileSync("clang", ["-std=c11", "-O3", resolve(directory, source), "-pthread", "-lm", "-o", output], {
+      timeout: 300_000, killSignal: "SIGKILL", stdio: "inherit",
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
+      throw Error(`Clang timed out after 300s building ${filename} from generated Bend2 C`, { cause: error });
+    }
+    throw error;
+  }
+}
+
 export async function buildPolicies(directory: string, policies: ReadonlyArray<readonly [URL, string]>,
-  bundle = configuredCompiler(), native = false) {
+  bundle = configuredCompiler(), native: boolean | "source" = false) {
   const scratch = mkdtempSync(join(resolve(directory), "bend-"));
   try {
     writeCompiler(scratch, bundle ? readCompiler(bundle) : await downloadCompiler());
@@ -211,17 +225,10 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
         }
         throw error;
       }
-      if (native) {
-        try {
-          execFileSync("clang", ["-std=c11", "-O3", artifact, "-pthread", "-lm", "-o", output], {
-            timeout: 300_000, killSignal: "SIGKILL", stdio: "inherit",
-          });
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
-            throw Error(`Clang timed out after 300s building ${filename} from generated Bend2 C`, { cause: error });
-          }
-          throw error;
-        }
+      if (native === "source") {
+        renameSync(artifact, output);
+      } else if (native) {
+        linkNativePolicy(directory, artifact, filename);
       } else if (threadTrace) {
         if (!statSync(artifact, { throwIfNoEntry: false })?.size) {
           throw Error(`Bend2 compiler produced no output for ${filename}`);
