@@ -151,7 +151,7 @@ jq -nc --arg thread "$overview_threads" --argjson cutoff "$rolling_cutoff" '
         observedMs:$observed,timestampMs:$observed,status:"running",turnId:"fixture-turn",turnState:"running",
         turnRequestedMs:($cutoff-6000),turnStartedMs:($cutoff-3000)}|tojson)],
       [($observed|tostring)+"000000",({schemaVersion:2,kind:"t3_thread_observation",
-        eventId:"fixture:overview-stock",threadKey:$thread,observedMs:$observed,timestampMs:$observed,
+        eventId:"fixture:overview-stock",threadKey:$thread,title:"Verify current thread titles",observedMs:$observed,timestampMs:$observed,
         status:"completed",latestRunId:"prior-fixture-run",latestRunCompletedMs:($cutoff-9000),
         activeRunId:"active-fixture-run",activityRunStatus:"running",activityRunStartedMs:($cutoff-3000)}|tojson)],
       [($observed|tostring)+"000000",({schemaVersion:2,kind:"t3_thread_observation_coverage",
@@ -159,6 +159,13 @@ jq -nc --arg thread "$overview_threads" --argjson cutoff "$rolling_cutoff" '
         scannedCount:6794,candidateCount:1,emittedCount:1,partial:false}|tojson)]]}
   ]}' > "$job/overview-evidence.json"
 loki_http loki/api/v1/push --json @"$job/overview-evidence.json"
+invoke PlowCriticalPath/roll "$roll" metadata-first > "$job/metadata-first.json"
+invoke PlowCriticalPath/roll "$roll" metadata-replay > "$job/metadata-replay.json"
+diff -u "$job/metadata-first.json" "$job/metadata-replay.json"
+[[ $(postgres "SELECT count(*) FROM plow_read.thread_metadata
+  WHERE thread_key='$overview_threads' AND title='Verify current thread titles'
+    AND extract(epoch FROM observed_at) * 1000 = $rolling_cutoff - 1000") == 1 ]]
+[[ $(postgres "SELECT count(*) FROM plow_read.overview_snapshots") == 0 ]]
 invoke PlowOverview/roll "$roll" overview-first > "$job/overview-first.json"
 invoke PlowOverview/roll "$roll" overview-replay > "$job/overview-replay.json"
 diff -u <(jq -S . "$job/overview-first.json") <(jq -S . "$job/overview-replay.json")
@@ -185,17 +192,14 @@ curl -fsS --max-time 10 "$critical_url" |
 curl -fsS --max-time 10 "http://$admin/deployments" |
   jq -e '.deployments | map(.id) | sort | select(length == 6 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
-  postgres "SELECT cutoff_ms FROM plow_load.snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
-    > "$job/scheduled-cutoff.txt"
-  postgres "SELECT cutoff_ms FROM plow_load.overview_snapshots WHERE cutoff_ms % 300000 = 0 AND cutoff_ms <> $rolling_cutoff" \
-    > "$job/scheduled-overview.txt"
   postgres "SELECT cutoff_ms FROM plow_read.thread_trace_publication WHERE cutoff_ms % 900000 = 0"     > "$job/scheduled-threads.txt"
   postgres "SELECT cutoff_ms FROM plow_load.pr_cycle_time WHERE cutoff_ms % 3600000 = 0" > "$job/scheduled-pr-cycle-time.txt"
   postgres "SELECT cutoff_ms FROM plow_read.spend_latest WHERE cutoff_ms % 900000 = 0" > "$job/scheduled-spend.txt"
-  if [[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt && -s $job/scheduled-spend.txt ]]; then break; fi
+  if [[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-threads.txt && -s $job/scheduled-spend.txt ]]; then break; fi
   sleep 1
 done
-[[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-cutoff.txt && -s $job/scheduled-overview.txt && -s $job/scheduled-threads.txt && -s $job/scheduled-spend.txt ]]
+[[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-threads.txt && -s $job/scheduled-spend.txt ]]
+source platform/enablement/verification/retired-schedules.sh
 source platform/enablement/verification/pr-cycle-time.sh
 source platform/enablement/verification/spend.sh
 source platform/enablement/verification/spend-fork.sh

@@ -58,7 +58,7 @@ function runTransform(payload: unknown, maxBuffer?: number, timeout?: number) {
 }
 
 export function transform(cutoffMs: number, result: { evidence: unknown[]; partial: boolean },
-    mode: "transform-v1" | "transform-overview-v1" = "transform-v1") {
+    mode: "transform-v1" | "transform-overview-v1" | "transform-thread-metadata" = "transform-v1") {
   return runTransform({
     mode,
     cutoffMs,
@@ -147,7 +147,7 @@ export function publishSpend(compressed: string) {
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 
-export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
+export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-thread-metadata" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }

@@ -77,7 +77,6 @@ grafana_password() { compose exec -T grafana cat /credentials/grafana-admin/pass
 grafana_api() { curl -fsS --max-time 15 --user "admin:$password" "http://$grafana/api/$1" "${@:2}"; }
 password=$(grafana_password)
 [[ $password =~ ^[0-9a-f]{64}$ ]]
-jq '{dashboard:.}' dashboard/fixtures/archived-dashboards/plow-runtime-ranking.json > "$job/dashboard.json"
 
 sql() {
   compose exec -T postgres sh -ec 'export PGPASSWORD=$(cat /credentials/postgres-admin/password)
@@ -91,9 +90,10 @@ await_sql() {
   done
   return 1
 }
-scheduled="SELECT EXISTS (SELECT FROM plow_read.latest_snapshot)
-  AND EXISTS (SELECT FROM plow_read.latest_overview)
-  AND EXISTS (SELECT FROM plow_read.thread_trace_publication)
+scheduled="SELECT EXISTS (SELECT FROM plow_read.thread_trace_publication)
+  AND EXISTS (SELECT FROM plow_read.timeline_publication)
+  AND NOT EXISTS (SELECT FROM plow_read.latest_snapshot)
+  AND NOT EXISTS (SELECT FROM plow_read.latest_overview)
   AND EXISTS (SELECT FROM plow_read.spend_latest)
   AND EXISTS (SELECT FROM plow_read.critical_path_summary)
   AND (SELECT count(*) FROM plow_read.pr_cycle_time) = 28"
@@ -136,6 +136,9 @@ const completedMs = result.timestampMs + 1_000;
 const run = { kind: "t3_activity_run", eventId: "fixture:host-run", threadKey: "fixture:host-thread",
   timestampMs: completedMs, run: { id: "host-run", sessionId, status: "completed",
     requestedMs: startedMs - 500, startedMs, completedMs } };
+const observation = { kind: "t3_thread_observation", schemaVersion: 2, eventId: "fixture:host-observation",
+  threadKey: run.threadKey, title: "Verify standalone setup", observedMs: completedMs, timestampMs: completedMs,
+  status: "running", activeRunId: "host-run", activityRunStatus: "running", activityRunStartedMs: startedMs };
 const legacy = { callId: "legacy-call", sessionId };
 const previousRequest = { ...legacy, kind: "function_call", eventId: "legacy-request", timestampMs: startedMs + 50 };
 const previousResult = { ...legacy, kind: "function_call_output", eventId: "legacy-result", timestampMs: startedMs + 550 };
@@ -143,15 +146,16 @@ const stream = (source, records) => ({ stream: { plow_source: source },
   values: records.map(row => [ns(row.timestampMs), JSON.stringify(row)]) });
 const admitted = await fetch(new URL("/loki/api/v1/push", endpoint.origin), {
   method: "POST", headers: { "Content-Type": "application/json", "X-Scope-OrgID": endpoint.tenant },
-  body: JSON.stringify({ streams: [stream("t3_history", [run]), stream("codex_history", [previousRequest, previousResult])] }),
+  body: JSON.stringify({ streams: [stream("t3_history", [run]), stream("codex_history", [previousRequest, previousResult]),
+    stream("t3_thread_observation", [observation])] }),
   signal: AbortSignal.timeout(10_000),
 });
 assert.ok(admitted.ok, "Loki admitted a session binding and timing-only legacy evidence");
 const cutoffMs = Date.now();
-for (const service of ["PlowEtl", "PlowThreadTraces"]) {
+for (const service of ["PlowThreadTraces", "PlowCriticalPath"]) {
   const response = await fetch(`http://restate:8080/${service}/roll`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cutoffMs }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(120_000),
   });
   assert.ok(response.ok, `${service} failed to publish with HTTP ${response.status}`);
   await response.body?.cancel();
@@ -160,7 +164,8 @@ process.stdout.write(String(cutoffMs));
 JS
 )
 
-rank="SELECT EXISTS (SELECT FROM plow_read.invocations WHERE source='codex_history' AND invocation_id='fixture-call' AND duration_ms=2000)"
+title="SELECT EXISTS (SELECT FROM plow_read.thread_metadata
+  WHERE thread_key='fixture:host-thread' AND title='Verify standalone setup')"
 trace="SELECT EXISTS (SELECT FROM plow_read.thread_trace_spans
   WHERE thread_key='fixture:host-thread' AND evidence_id='fixture-call' AND parent='run:host-run'
     AND source='codex_history' AND name='Rust test' AND end_ms-start_ms=2000
@@ -169,15 +174,17 @@ trace="SELECT EXISTS (SELECT FROM plow_read.thread_trace_spans
   WHERE thread_key='fixture:host-thread' AND evidence_id='legacy-call' AND parent='run:host-run'
     AND source='codex_history' AND name='Codex tool call' AND end_ms-start_ms=500
     AND tool_name='' AND tool_input='')"
-await_sql "$rank"
+await_sql "$title"
 await_sql "$trace"
+grafana_api dashboards/uid/plow-time-tokens > "$job/dashboard.json"
 jq -c --arg cutoff "$cutoff" '
-  {from: ($cutoff|tonumber| .-3600000|tostring), to:$cutoff,
-   queries:[.dashboard.panels[].targets[]|select(.datasource.uid=="plow-runtime-postgres")][0:1]}
+  {from: ($cutoff|tonumber| .-7200000|tostring), to:$cutoff,
+   queries:[.dashboard.panels[]|select(.id==13)|.targets[0]]}
 ' "$job/dashboard.json" > "$job/query.json"
 grafana_api ds/query --json @"$job/query.json" > "$job/grafana.json"
-jq -e 'any(.results[].frames[]; (.schema.fields | map(.name) | index("Measured")) as $measured |
-  $measured != null and .data.values[$measured] == [2])' "$job/grafana.json"
+jq -e '.results.A.status == 200 and any(.results.A.frames[];
+  (.schema.fields | map(.name) | index("Thread")) as $title |
+  $title != null and (.data.values[$title] | index("Verify standalone setup") != null))' "$job/grafana.json"
 
 deployment_ids() {
   compose exec -T plow-etl node --input-type=module -e '
@@ -201,7 +208,7 @@ if [[ $(grafana_password) != "$password" ]]; then
   exit 1
 fi
 grafana_api user | jq -e '.login == "admin"'
-await_sql "$rank"
+await_sql "$title"
 await_sql "$trace"
 await_sql "$scheduled"
 [[ $(deployment_ids) == "$before_deployments" ]]

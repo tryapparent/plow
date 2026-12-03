@@ -112,7 +112,8 @@
     {
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
-      "checks": ["the fixture allocates its project network before either image build", "ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
+      "checks": ["the fixture allocates its project network before either image build", "ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic thread trace, PR cycle time, spend, timeline and critical-path summary publication with no new Overview or ranking snapshots", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent",
+        "synthetic screened thread observation appears in the saved timeline query without an Overview publication", "reapply preserves credentials, published evidence and all six Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
     },
     {
       "name": "Standalone fixture network allocation and cleanup",
@@ -148,7 +149,7 @@
     {
       "name": "Loopback ETL candidate",
       "command": "bash platform/enablement/verify.sh",
-      "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate ranking and overview publication", "Grafana datasource query", "read-only provider share, CI minutes by collected job name, and active thread with complete coverage despite a saturated batch of unrelated T3 records", "independent scheduled ranking, overview and thread trace cutoffs", "Restate container replacement preserves all three registered deployments"]
+      "checks": ["boot and reapply", "acknowledged Loki source reference", "missing-trigger reconciliation", "PostgreSQL outage and durable retry", "duplicate ranking and overview publication", "Grafana datasource query", "read-only provider share, CI minutes by collected job name, and active thread with complete coverage despite a saturated batch of unrelated T3 records", "scheduled PR cycle time, spend and thread traces advance while delayed legacy ranking and Overview ticks complete without work or successors", "Restate container replacement preserves all six registered deployments"]
     },
     {
       "name": "Grafana on the assembled loopback stack",

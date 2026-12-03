@@ -12,7 +12,7 @@ After Codex has created its sessions directory, reapply with the Codex profile:
 docker compose --profile codex up -d --wait
 ```
 
-The collector reads `$HOME/.codex/sessions` through a read-only mount. Set `PLOW_CODEX_SESSIONS` to an absolute path if your sessions are elsewhere. Use the same profile and source path on subsequent reapplications. Start a new Codex session that runs a tool, then check **Source coverage → Measured** in **Runtime ranking** after the next publication. Codex calls linked to a T3 thread show their tool names and available redacted input previews in **Thread Details**. The waterfall uses a command category when the input supports one. Timing-only history keeps the generic **Codex tool call** label. The live collector follows new or updated session files. Overview's T3 and GitHub panels need their respective data sources.
+The collector reads `$HOME/.codex/sessions` through a read-only mount. Set `PLOW_CODEX_SESSIONS` to an absolute path if your sessions are elsewhere. Use the same profile and source path on subsequent reapplications. Start a new Codex session that runs a tool, then check collector status and thread trace freshness in **Plow health**. Codex calls linked to a T3 thread show their tool names and available redacted input previews in **Thread Details**. The waterfall uses a command category when the input supports one. Timing-only history keeps the generic **Codex tool call** label. The live collector follows new or updated session files. Thread ownership and PR cycle time require T3 and GitHub evidence, respectively.
 
 ## Connect T3 Code
 

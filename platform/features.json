@@ -26,7 +26,7 @@
       "id": "durable-critical-path-summary",
       "name": "Scheduled 24-hour critical-path summary",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "Every two minutes the worker publishes a rolling 24-hour critical-path activity breakdown and hourly model-call trend at the same cutoff. The same publication ranks single labeled Codex commands by tool-call elapsed time from paired receipts. Re-registration reconciles the scan's inactivity timeout without changing the registered deployment.",
+      "expectedResult": "Every two minutes the worker publishes a rolling 24-hour critical-path activity breakdown and hourly model-call trend at the same cutoff. The same publication ranks single labeled Codex commands by tool-call elapsed time from paired receipts. Re-registration reconciles the scan's inactivity timeout without changing the registered deployment. The same roll refreshes screened title and observation metadata for the active dashboard queries.",
       "verification": "platform/enablement/verification.json"
     },
     {
@@ -96,14 +96,14 @@
       "id": "durable-etl",
       "name": "Durable evidence processing and ranking publication",
       "entryPoint": "Run the isolated ETL stack or inspect a registered production worker.",
-      "expectedResult": "Restate processes acknowledged Loki evidence and publishes replay-safe PostgreSQL snapshots for Grafana.",
+      "expectedResult": "Restate processes acknowledged Loki evidence and reconciles canonical executions. Explicit ranking replay publishes a replay-safe snapshot for saved invocation and receipt queries. The legacy ranking schedule consumes a queued tick without publishing or queuing a successor.",
       "verification": "platform/enablement/verification.json"
     },
     {
       "id": "durable-overview",
-      "name": "Scheduled Grafana overview publication",
-      "entryPoint": "Inspect the latest overview snapshot from the registered production worker.",
-      "expectedResult": "Restate publishes provider run share, operation totals including CI job minutes, and observed thread lifecycle independently of ranking at a confirmed cutoff.",
+      "name": "On-demand historical Overview replay",
+      "entryPoint": "Call PlowOverview/roll with an explicit cutoff.",
+      "expectedResult": "Restate publishes a historical Overview snapshot with provider share, operation totals and observed thread lifecycle when the evidence is retained. The legacy schedule consumes a queued tick without publishing or queuing a successor.",
       "verification": "platform/enablement/verification.json"
     },
     {
