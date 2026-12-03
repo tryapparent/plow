@@ -70,6 +70,7 @@ rollout("window-sed-read", [[100, [shell("sed -n '1p' fixture")]]]);
 JS
 compose run --rm -T --no-deps codex-backfill sh -ec '
   node extract/harness/codex/read.ts backfill --once >&2
+  node extract/harness/codex/read.ts backfill --once >&2
   exec cat /spool/codex/*.jsonl
 ' < /dev/null | jq -s '
   map(select(.sessionId | strings | startswith("window-")) | del(.chunkId)) as $rows |
