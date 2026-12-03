@@ -10,13 +10,16 @@ def cohort(repo: String, workflow: String, path: String, event: String, branch: 
     Bool.and(String.eq(path,".github/workflows/repository-policy.yml"),
       Bool.and(String.eq(event,"push"),String.eq(branch,"main")))))
 
+def native_compile_step(job: String, step: String) -> Bool:
+  J.native_compile_step(job,step)
+
 def target_job(job: J.Job) -> Bool:
   match job:
     case J.Job{_,label,_,_,_,_,_,_}: String.eq(label,"platform / platform")
 
 def target_step(step: J.Step) -> Bool:
   match step:
-    case J.Step{_,label,_,_,_,_}: String.eq(label,"Run bash platform/enablement/verify.sh")
+    case J.Step{_,label,_,_,_,_,_,_}: String.eq(label,"Run bash platform/enablement/verify.sh")
 
 def matching_steps(steps: List<&2,J.Step>) -> List<&2,J.Step>:
   match steps:
@@ -35,7 +38,7 @@ def matching_jobs(jobs: List<&2,J.Job>) -> List<&2,J.Job>:
 def count_number(steps: List<&2,J.Step>, +number: U32) -> Nat:
   match steps:
     case []: 0n
-    case J.Step{other,_,_,_,_,_} <> rest:
+    case J.Step{other,_,_,_,_,_,_,_} <> rest:
       Nat.add(Bool.pick(Nat,U32.is_eq(number,other),1n,0n),count_number(rest,number))
 
 def identified_step(distinct: Bool, number: U32, stat: String, +result: String, start: Nat, +end: Nat) -> List<&1,Bytes.Bytes & Json.Val>:
@@ -51,7 +54,7 @@ def identified_step(distinct: Bool, number: U32, stat: String, +result: String, 
 
 def step_fields(steps: List<&2,J.Step>, candidates: List<&2,J.Step>) -> List<&1,Bytes.Bytes & Json.Val>:
   match candidates:
-    case [J.Step{+number,_,stat,result,start,end}]:
+    case [J.Step{+number,_,stat,result,start,end,_,_}]:
       unique = count_number(steps,number)
       identified_step(Bool.and(Nat.is_eq(unique,1n),U32.is_gt(number,0)),number,stat,result,start,end)
     case []: [E.string("stepEvidence","missing")]

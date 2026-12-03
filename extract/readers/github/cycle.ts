@@ -13,7 +13,7 @@ type Lane = typeof lanes[number];
 type Inventory = Exclude<Lane, "attempts">;
 type Action = "actions_live" | "actions_backfill";
 type Pending = { run: Run; lanes: Action[]; due: number; failures: number; gap: string };
-type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number; stepDetailSince?: number; investigationSince?: number; investigationRefresh?: boolean };
+type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number; stepDetailSince?: number; investigationSince?: number; investigationRefresh?: boolean; nativeCompileReceipts?: boolean };
 export type State = { version: number; floor: number; turn: number; throttle: number; repositories: Record<string, Repository> };
 export type Target = { repository: string; scope: string };
 const history = (lane: Inventory) => lane.endsWith("_backfill");
@@ -126,8 +126,8 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
   const logRevision = detailed ? ":logs-v3" : context.steps ? ":logs-v1" : "";
   const legacyReceipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
   const refresh = run.platformVerifier && state.investigationSince && run.created >= state.investigationSince;
-  const receipt = refresh ? legacyReceipt + "-platform-verifier-v2" : legacyReceipt;
-  const logs = refresh && existsSync(legacyReceipt) ? undefined : context.steps;
+  const receipt = refresh ? legacyReceipt + (context.steps ? "-platform-verifier-v3" : "-platform-verifier-v2") : legacyReceipt;
+  const logs = context.steps;
   if (existsSync(receipt)) {
     if (state.pending[key]) {
       const associated = state.pending[key].lanes;

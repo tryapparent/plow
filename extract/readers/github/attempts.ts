@@ -1,6 +1,6 @@
 import { platformVerifier, type Verifier, type VerifierJob } from "./verifier/input.ts";
-import { bashSyntax } from "../../syntax.ts";
-import { archiveSteps, jobShellBlocks, numberedAction, shellBlock, type ActionLog } from "./logs/archive.ts";
+import type { ActionLog } from "./logs/archive.ts";
+import { stepEvidence } from "./logs/attempt.ts";
 import { clock, count, id, object, rows, seconds, SourceError, text, u32 } from "./http.ts";
 import type { Reply, Row } from "./http.ts";
 
@@ -22,7 +22,7 @@ export type StepPolicy = {
     conclusion: string, start: number, end: number, log: string, script: string, name: string, syntax: string, workflow: string, path: string,
     jobName: string, bash: boolean, composite: { $: "Some"; value: ActionLog } | { $: "None" }): Projection;
 };
-type Job = { steps: Row[]; stepsComplete: boolean; id: string; name: string; status: string; conclusion: string; created: number; start: number; end: number };
+export type Job = { steps: Row[]; stepsComplete: boolean; id: string; name: string; status: string; conclusion: string; created: number; start: number; end: number };
 
 export type Evidence = {
   identifier(id: string): boolean;
@@ -153,116 +153,23 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     job.status, job.conclusion, job.created, job.start, job.end));
   const terminal = evidence.terminal(metadata.status);
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
-  const detail = steps && terminal && jobsTerminal && complete ? await stepEvidence(read, repo, path, run, jobs, steps, detailed, metadata) :
+  const detail = steps && terminal && jobsTerminal && complete
+    ? await stepEvidence(read, repo, path, run, jobs, steps, detailed, metadata, verifier) :
     { records: [], pending: false };
   const verifierRecords = verifier && metadata.platformVerifier && terminal && jobsTerminal && complete
     ? [verifier.verifier_record(repo, run.run, run.attempt, run.head, run.created * 1000, metadata.created, metadata.started, metadata.updated,
         first, last, metadata.conclusion, list(jobs.map((job): VerifierJob => ({
-          ...job, $: "Job", label: job.name, steps: list((job.stepsComplete ? job.steps : []).map(row => ({
-            $: "Step", number: u32(row.number), label: text(row.name), status: text(row.status),
-            conclusion: text(row.conclusion), start: clock(row.started_at), end: clock(row.completed_at),
-          }))),
+          ...job, $: "Job", label: job.name, steps: list((job.stepsComplete ? job.steps : []).map(row => {
+            const number = u32(row.number);
+            const build = detail.builds?.get(job.id + "/" + number);
+            return {
+              $: "Step", number, label: text(row.name), status: text(row.status),
+              conclusion: text(row.conclusion), start: clock(row.started_at), end: clock(row.completed_at),
+              nativeOutcome: build?.outcome ?? "", nativeElapsed: build?.elapsedMs ?? 0,
+            };
+          })),
         }))))]
     : [];
   return { records: [attempt, ...projected, ...detail.records, ...verifierRecords], complete, terminal: terminal && jobsTerminal,
     inconsistent: terminal && !jobsTerminal, logsPending: detail.pending };
-}
-
-function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
-  const matched = new Map<number, ReturnType<typeof shellBlock> | null>();
-  const steps = job.steps.filter(row => text(row.conclusion) !== "skipped" && u32(row.number) > 0);
-  for (const block of jobShellBlocks(raw)) {
-    const matches = steps.filter(row => policy.matches_header(
-      clock(row.started_at), clock(row.completed_at), block.timestamp, text(row.name) === block.name));
-    const exact = matches.filter(row => text(row.name) === block.name);
-    const eligible = exact.length ? exact : matches;
-    if (eligible.length !== 1) continue;
-    const number = u32(eligible[0].number);
-    matched.set(number, matched.has(number) ? null : block);
-  }
-  return matched;
-}
-
-async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[], loadSteps: () => Promise<StepPolicy>, detailed: boolean,
-    metadata: { workflow: string; path: string; platformVerifier: boolean }) {
-  if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false };
-  let entries: ReturnType<typeof archiveSteps> | undefined;
-  let absent = "unavailable";
-  let failure: SourceError | undefined;
-  try {
-    const reply = await read(repo, path + "/logs");
-    try {
-      if (Buffer.isBuffer(reply.data)) entries = archiveSteps(reply.data);
-    } catch {
-      absent = "invalid";
-    }
-  } catch (error) {
-    if (!(error instanceof SourceError) || error.limited) throw error;
-    failure = error;
-    absent = error.invalid ? "invalid" : "unavailable";
-  }
-  const policy = await loadSteps();
-  if (failure && policy.retry_log(failure.status, failure.invalid)) return { records: [], pending: true };
-  const names = new Map<string, number>();
-  const combinedNames = new Map<string, number>();
-  for (const job of jobs) {
-    names.set(job.name, (names.get(job.name) ?? 0) + 1);
-    const name = job.name.replaceAll("/", "_");
-    combinedNames.set(name, (combinedNames.get(name) ?? 0) + 1);
-  }
-  const result: Projected[] = [];
-  for (const job of jobs) {
-    const name = job.name.replaceAll("/", "_");
-    const combined = combinedNames.get(name) === 1 ? entries?.get(name) : null;
-    let matched: ReturnType<typeof combinedJobMatches> | undefined;
-    let invalidJob = false;
-    if (combined && detailed) {
-      try {
-        matched = combinedJobMatches(job, combined.raw, policy);
-      } catch {
-        invalidJob = true;
-      }
-    }
-    const numbers = new Set<number>();
-    const repeated = new Set<number>();
-    for (const row of job.steps) {
-      const number = u32(row.number);
-      if (numbers.has(number)) repeated.add(number);
-      numbers.add(number);
-    }
-    for (const row of job.steps) {
-      const number = u32(row.number);
-      if (repeated.has(number)) continue;
-      const label = text(row.name);
-      const unique = names.get(job.name) === 1;
-      const entry = unique ? entries?.get(job.name + "/" + number) : undefined;
-      let block: ReturnType<typeof shellBlock>;
-      let coverage = entries ? (unique ? "unmatched" : "ambiguous") : absent;
-      if (entry && entry.name === label) {
-        try {
-          block = shellBlock(entry.raw);
-          coverage = "available";
-        } catch {
-          coverage = "invalid";
-        }
-      } else if (entry === null || matched?.get(number) === null || (detailed && combined === null)) {
-        coverage = "ambiguous_or_bounded";
-      } else if (invalidJob) {
-        coverage = "invalid";
-      } else {
-        block = matched?.get(number) ?? undefined;
-        if (block) coverage = "available";
-      }
-      const action = detailed && !block && metadata.platformVerifier && job.stepsComplete && combinedNames.get(name) === 1
-        ? numberedAction(entries, job.name, number, label) : undefined;
-      const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
-        clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;
-      const syntax = detailed && block?.bash ? await bashSyntax(block.script, true) : undefined;
-      const step = detailed ? policy.detailed_step(...args, label, JSON.stringify(syntax ?? {}),
-        metadata.workflow, metadata.path, job.stepsComplete ? job.name : "", block?.bash ?? false,
-        action ? { $: "Some", value: action } : { $: "None" }) : policy.step(...args);
-      if (step.$ === "Projected") result.push(step);
-    }
-  }
-  return { records: result, pending: false };
 }
