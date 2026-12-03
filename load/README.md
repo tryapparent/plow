@@ -68,6 +68,8 @@ The publication's nullable `diagnostics` holds Extract's affected scan intervals
 
 The read view exposes a structured `classification` field (128 UTF-8 bytes) when supplied by Transform. Prepared spans can include `toolName` (up to 128 UTF-8 bytes) and `toolInput` (up to 2,048 UTF-8 bytes). Extract and Transform supply the safe tool details. The read view exposes `tool_name` and `tool_input` as text. Existing publications and spans with missing details read as empty strings in the new columns. Apply the additive migration with `migrate.sh --schema-only` before updating the worker and Dashboard reader.
 
+Load joins critical-path intervals to waterfall spans using only the scoped thread key, interval start, and span ID. Materializing those keys prevents the joins from spilling repeated copies of the input thread JSON. Trace publication limits PostgreSQL temporary files to 256 MiB per backend for the transaction, including its internal publication steps. If PostgreSQL reaches that limit, the attempt rolls back and the previous cutoff remains available for Dashboard readers while Restate handles the failure. The writer input, digest, and publication receipt are unchanged.
+
 Read `plow_read.thread_file_reads` for repeated paths, inferred read counts and latest call clocks keyed by thread and run. The same trace transaction persists Bend2's prepared per-thread records. Earlier publications without this field yield no rows.
 
 The same trace transaction stores the prepared repository file revisit report. `plow_read.repository_file_revisits` exposes its counts and example coordinates. `plow_read.repository_file_revisit_publication` exposes the window and availability, including earlier trace publications without this report.
