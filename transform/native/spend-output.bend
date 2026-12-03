@@ -92,10 +92,13 @@ def hour(value: B.Point) -> V.Json:
 
 def anomaly(value: Anomaly.Anomaly) -> V.Json:
   match value:
-    case Anomaly.Anomaly{metric,category,activity,at,observed,baseline,n,bps,ref,_}:
+    case Anomaly.Anomaly{metric,category,activity,at,observed,baseline,n,bps,ref,_,
+        Anomaly.Comparison{recent,prior_mean,recent_mean},_}:
       J.obj([("metric",J.str(metric)),("category",J.str(category)),("activity",J.str(activity)),
         ("timestampMs",O.number(at)),("observed",O.number(observed)),("baseline",O.number(baseline)),
-        ("sampleSize",O.number(n)),("deviationBasisPoints",O.number(bps)),("reference",Evidence.reference(ref))])
+        ("sampleSize",O.number(n)),("deviationBasisPoints",O.number(bps)),("reference",Evidence.reference(ref)),
+        ("comparison",J.obj([("recentSampleSize",O.number(recent)),("priorPerObservation",O.number(prior_mean)),
+          ("recentPerObservation",O.number(recent_mean))]))])
 
 def ci_group(value: CI.Group) -> V.Json:
   match value:
