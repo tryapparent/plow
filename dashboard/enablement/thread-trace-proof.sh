@@ -160,6 +160,8 @@ done
 id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[a-f0-9]{32}$"))' "$job/first.json")
 [[ $(jq -er '.results.A.frames[0].data.values[0][0]' "$job/replay.json") == "$id" ]]
 verify_trace_coverage_lookup
+source "$trace_checks/coverage/timing-gaps.sh"
+verify_timing_gaps
 curl -fsS --max-time 10 "http://$tempo/api/traces/$id" > "$job/tempo.json"
 node "$trace_checks/tempo.mjs" "$start" "$job/tempo.json" > /dev/null
 
@@ -193,5 +195,6 @@ jq -e '.results.A.error | contains("No measured spans")' "$job/empty-result.json
 source "$trace_checks/time-tokens-run.sh"
 source "$trace_checks/run-spend.sh"
 source "$trace_checks/fixtures/verifier.sh"
+verify_legacy_timing_gaps
 
 printf 'Verified Codex, T3, and CI evidence in native Tempo.\n'
