@@ -1,4 +1,4 @@
-import { fileReadsFixture } from './thread-trace/fixtures/file-reads.mjs';
+import { fileReadsFixture, repositoryRevisitFixture } from './thread-trace/fixtures/file-reads.mjs';
 import { processWaitFixture } from './thread-trace/fixtures/process-wait.mjs';
 import { watchFixture } from './thread-trace/watch-fixture.mjs';
 
@@ -122,6 +122,7 @@ t3.push(
   overlapTrigger('handoff-run', 't3_agent_handoff', 80_000));
 const command = (id, from, to, toolInput, session) => codexCall(id, from, to, { toolName: 'exec_command', toolInput }, session);
 fileReadsFixture(t3, codex, criticalThread, codexCall, command);
+repositoryRevisitFixture(start, t3, github, codex, criticalThread, command);
 codex.push(
   ...command('critical-overlap-command', 23_000, 24_000, 'git status', overlap),
   ...command('critical-test-a', 8_000, 15_000, 'cargo test', 'critical-a'),
