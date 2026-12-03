@@ -120,6 +120,15 @@ shared spool and state volume. A worker refresh retains the Restate journal
 and re-registers the rolling schedules. Unrelated Grafana edits reuse
 the installed worker and capture images.
 
+When a producer change requires a new worker image on amd64 Linux, the release
+can copy the compiled Bend2 policies from the passing main run for that exact
+revision. The download has a 30-second limit. Release checks the recorded
+repository, revision, run, build target, and policy digests before using the
+files. Expired artifacts, incompatible files, and other artifact failures fall
+back to the existing Compose build. This lets rollout reuse the compiler work
+that already passed CI while keeping the worker image and its runtime inputs
+tied to the landed checkout.
+
 Use the protected delivery journal to match the verified CI run to the
 installed release. Query `plow_read.spend_latest`,
 `plow_read.critical_path_summary`, `plow_read.timeline_publication`, and
@@ -127,16 +136,19 @@ installed release. Query `plow_read.spend_latest`,
 cutoffs and coverage. The retained Codex worker resumes from its persisted
 checkpoints and revisits sessions that predate the usage capture format.
 
-Hosted Platform CI compiles the three ETL worker policies once per workflow.
+Hosted Platform CI compiles the four ETL worker policies once per workflow.
 The preparation job exports the policy files from the same Dockerfile that
 builds the worker. Platform and Grafana integration download the artifact for
-their exact checkout in the same workflow run and build separate worker and
-Grafana images on their own runners. The two suites run in parallel after
-preparation, and telemetry runs independently.
+their exact checkout in the same workflow run. Each runner uses Docker Buildx
+Bake to build and load the worker and Grafana images concurrently after the
+policy download. The two suites run in parallel after preparation, and
+telemetry runs independently.
 
 The preparation job seeds the compiler layer cache on main. BuildKit checks
 input compatibility, and the cache scope includes the compiler inputs and
 runner architecture. The previous shared worker scope can still provide
 compatible layers. The artifact expires after one day. A later rerun with no
 available artifact builds from source through the ordinary Dockerfile path.
-Local and production builds use that same source path.
+The runner finishes that worker build before starting Grafana to avoid
+competing with native compilation. Local and production builds use the same
+worker source path.

@@ -78,7 +78,14 @@ test("pre-push routes the outgoing commit and blocks failed verification", () =>
     const packageJson = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
     write("package.json", JSON.stringify(packageJson));
     write("extract/readers/source/attempt.test.ts", 'console.log("committed collector test")\n');
-    write("extract/readers/fixture.test.ts", "process.exit(0)\n");
+    writeFileSync(join(cwd, "extract/readers/fixture.bin"), Buffer.from([255, 0, 10, 128, 10]), { mode: 0o755 });
+    write("extract/readers/fixture.test.ts", `
+import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
+const fixture = new URL("./fixture.bin", import.meta.url);
+assert.deepEqual(readFileSync(fixture), Buffer.from([255, 0, 10, 128, 10]));
+assert.ok(statSync(fixture).mode & 0o111);
+`);
     pass("add", "README.md", "package.json", "package-lock.json", "extract", "load", "platform", "transform", "dashboard", "public", "verify", ".githooks", ".gitattributes");
     pass("commit", "--quiet", "-m", "baseline");
     pass("push", "--quiet", "origin", "main");

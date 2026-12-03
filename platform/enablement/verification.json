@@ -60,7 +60,7 @@
     {
       "name": "Shared hosted worker policies",
       "command": "Open the repository-policy workflow for the exact PR head or landed main revision.",
-      "evidence": "On a cold compiler revision, the Prepare Platform worker policies step compiles and publishes all three worker policies. Platform and Grafana integration download the same exact-checkout artifact and their ETL image builds do not run the policy compiler. Both suites and independent telemetry still pass. Verify the three artifact files match their copies in the worker image and that the native executable keeps its execute bit. An unavailable artifact falls back to the ordinary Dockerfile source build. In Grafana, open the exact main attempt in CI verifier execution and verify the preparation, Platform and Grafana integration clocks and the attempt coverage."
+      "evidence": "On a cold compiler revision, the Prepare Platform worker policies step compiles and publishes all four worker policies. Platform and Grafana integration download the same exact-checkout artifact and build both images concurrently with Docker Buildx Bake. Verify the four artifact files match their copies in the worker image and that the native executable keeps its execute bit. If the artifact is unavailable, the ordinary Dockerfile source build finishes before Grafana starts building. Both suites and independent telemetry still pass. In Grafana, open the exact main attempt in CI verifier execution and compare the verifiers and their image preparation clocks with a comparable prior attempt."
     },
     {
       "name": "Protected Viewer fork receipt ownership",
@@ -70,7 +70,7 @@
     {
       "name": "Protected Time and Tokens release",
       "command": "bash platform/enablement/deploy/time-tokens.sh --check",
-      "evidence": "Under the existing protected delivery environment, verify that the landed release resolves the mounted credential files, existing Codex scope and state, and three tracked Compose definitions. Confirm the timer journal identifies the exact passing main workflow before rollout, including when the filtered GitHub workflow list omits the run. After rollout, verify cutoffs through the protected Viewer and reapply to check for unchanged worker and capture containers."
+      "evidence": "Under the existing protected delivery environment, verify that the landed release resolves the mounted credential files, existing Codex scope and state, and three tracked Compose definitions. Confirm the timer journal identifies the exact passing main workflow before rollout, including when the filtered GitHub workflow list omits the run. For a changed worker on amd64 Linux, run an isolated release with that run's policy artifact. Verify the resulting worker contains the four policies with the recorded digests and can start the native worker. Repeat with an unavailable artifact and with a mismatched provenance revision or policy digest. Verify both releases build from source before migrating or starting containers. After rollout, verify cutoffs through the protected Viewer and reapply to check for unchanged worker and capture containers."
     },
     {
       "name": "Protected Dashboard release refreshes the Grafana MCP image",
@@ -102,7 +102,7 @@
     {
       "name": "Repository checks and affected stream verification",
       "command": "npm ci --ignore-scripts && npm run hooks:install && npm run test:hooks",
-      "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push accepts comments in the outgoing commit and rejects an overwide outgoing tree", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
+      "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push accepts comments in the outgoing commit and rejects an overwide outgoing tree", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit with exact binary contents and executable mode and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]
     },
     {
       "name": "Bounded worker thread-trace compilation",
@@ -139,7 +139,7 @@
     {
       "name": "Cached Platform verification images",
       "command": "Run repository-policy on a Platform delta. Compare both image builds in the Platform and Grafana integration jobs with a cold run.",
-      "checks": ["both lanes load worker and Grafana images built from the checkout", "a cold run compiles the worker before building Grafana", "a warm run restores compatible compiled layers", "a worker policy change rebuilds the affected layers and cannot replace the cache index for a different compiler input set", "only the Platform job on main exports cache layers", "standalone, loopback ETL and Grafana access still exercise the built images"]
+      "checks": ["both jobs load worker and Grafana images built from the checkout", "an available policy artifact allows concurrent image builds", "an unavailable artifact compiles the worker before building Grafana", "a warm run restores compatible layers", "a worker policy change rebuilds the affected layers and cannot replace the cache index for a different compiler input set", "the worker preparation job and the Platform job on main export only their own cache layers", "standalone, loopback ETL and Grafana access still exercise the built images"]
     },
     {
       "name": "Independent Platform jobs in hosted CI",
