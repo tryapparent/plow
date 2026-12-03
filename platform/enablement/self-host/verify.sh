@@ -6,9 +6,9 @@ project=plow-self-host-${suffix,,}
 network=${project}_default
 network_label=org.plow.self-host-fixture=$suffix
 mkdir "$job/sessions"
-files=()
+files=(-f compose.yaml)
 if [[ ${PLOW_VERIFY_PREPARED_IMAGES:-} == 1 ]]; then
-  files=(-f compose.yaml -f platform/enablement/verification/images/self-host.yaml)
+  files+=(-f platform/enablement/verification/images/self-host.yaml)
 fi
 cat > "$job/network.yaml" <<YAML
 networks:
@@ -23,7 +23,7 @@ docker_cli() {
     docker "$@"
 }
 compose() {
-  docker_cli compose --env-file /dev/null -f compose.yaml -f "$job/network.yaml" -p "$project" "$@"
+  docker_cli compose --env-file /dev/null "${files[@]}" -f "$job/network.yaml" -p "$project" "$@"
 }
 compose config --format json | jq -e '
   [.services | to_entries[] | select(.value.ports != null) | .key] == ["grafana"] and
