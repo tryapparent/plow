@@ -18,6 +18,8 @@ run link, or identify the sessions and time window you want it to assess.
 > Review the observed agent sessions I supplied. Give me one next action
 > supported by a specific session observation. Include its evidence link,
 > the publication cutoff and the biggest gap that could change the decision.
+> If you cite a duration, name what it measures. Use explicit run start and
+> end evidence for whole-run elapsed time.
 > If usable session evidence is missing, tell me what history or linkage
 > to check first.
 
