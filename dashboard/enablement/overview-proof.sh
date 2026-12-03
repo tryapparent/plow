@@ -127,7 +127,7 @@ api "$origin/api/dashboards/uid/plow-thread-details" > "$job/plow-thread-details
 jq -e '{
   from:"now-2h",to:"now",
   queries:[.dashboard.templating.list[] | select(.name == "thread" and .type == "query" and .allowCustomValue) |
-    {refId:"A",datasource,rawSql:.query,format:"table",rawQuery:true}]
+    {refId:"A",datasource,rawSql:(.query | split("${run:sqlstring}") | join("\u0027\u0027")),format:"table",rawQuery:true}]
 } | select(.queries | length == 1)' "$job/plow-thread-details.json" > "$job/thread-picker-request.json"
 api -H 'Content-Type: application/json' --data-binary @"$job/thread-picker-request.json" "$origin/api/ds/query" |
   jq -e '.results.A.frames[0] |
