@@ -75,6 +75,7 @@ def append(found: Map<&2,Origin> & Origin, +measure: String, +category: String, 
 def spans(rows: List<&2,L.Span>, state: Map<&2,Origin> & List<&2,A.Observation>) -> Map<&2,Origin> & List<&2,A.Observation>:
   match rows state:
     case [] state: state
+    case L.Span{_,_,_,_,_,_,_,_,_,_,_,"post-merge-ci-context",_,_} <> rest state: spans(rest,state)
     case L.Span{+id,_,name,+source,evidence,_,start,+end,_,_,_,_,classification,+activity} <> rest Tuple{table,out}:
       +key = W.key(source,Bool.pick(String,String.eq(source,"codex_history"),id,evidence))
       spans(rest,append(Map.get(Origin,NoOrigin{},table,key),metric(activity,source),activity,

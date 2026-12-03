@@ -24,6 +24,11 @@ jq -e '.results.A.frames[0].data.values[0] |
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:process-observer' AND name = 'Wait · target unknown'
           AND parent = 'run:process-observer'") == 2 ]]
+[[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
+        FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
+          ON child.thread_key = parent.thread_key AND child.parent = parent.id
+        WHERE child.thread_key = 'fixture:process-observer' AND child.source = 'github_history'
+        ORDER BY child.start_ms") == $'CI job queue|Main CI|10000|12000\nCI job · Verify main #311|Main CI|12000|23000\nVerify source|CI job · Verify main #311|13000|22000' ]]
 jq --argjson from "$((start+14000))" --argjson to "$((start+14500))" -n '{
   from:($from|tostring),to:($to|tostring),queries:[{refId:"A",view:"threadTrace",threadId:"fixture:process-observer",
     datasource:{type:"plow-thread-trace-datasource",uid:"plow-thread-trace"}}]
@@ -35,7 +40,10 @@ jq -e '
   first($spans[] | select(.name | startswith("Post-merge verification"))) as $group |
   first($spans[] | select(.name == "Main CI")) as $ci |
   first($spans[] | select(.name == "Wait for process output")) as $poll |
-  $ci.parentSpanId == $group.spanId and $poll.parentSpanId == $ci.spanId
+  first($spans[] | select(.name == "CI job · Verify main #311")) as $job |
+  first($spans[] | select(.name == "Verify source")) as $step |
+  $job.parentSpanId == $ci.spanId and $step.parentSpanId == $job.spanId
+  and $ci.parentSpanId == $group.spanId and $poll.parentSpanId == $ci.spanId
   and ($poll.attributes | any(.key == "plow.evidence.query"))
   and ($ci.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/runs/310/attempts/1"))))
   and ($group.attributes | any(.key == "plow.timing.basis"))
