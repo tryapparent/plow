@@ -51,32 +51,30 @@ runs:
       if: steps.policies.outcome == 'success'
       shell: bash
       run: chmod +x "$RUNNER_TEMP/plow-worker-policies/transform"
-    - name: Build ETL worker with layer cache
+    - name: Build verification images with layer cache
       if: inputs.suite != 'policies'
-      uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
+      uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4
       env:
         DOCKER_BUILD_RECORD_UPLOAD: "false"
+        PLOW_GHA_WORKER_SCOPE: ${{ steps.worker.outputs.scope }}
+        PLOW_PREPARED_POLICIES: ${{ steps.policies.outcome == 'success' && format('{0}/plow-worker-policies', runner.temp) || '' }}
+        PLOW_GHA_GRAFANA_CACHE_TO: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=plow-platform-grafana-v1,mode=max,ignore-error=true,timeout=30s' || '' }}
       with:
-        context: .
-        file: platform/runtime/Dockerfile
-        build-contexts: ${{ steps.policies.outcome == 'success' && format('compiled-policies={0}/plow-worker-policies', runner.temp) || '' }}
-        tags: plow-ci-etl:local
-        load: true
-        cache-from: |
-          type=gha,scope=${{ steps.worker.outputs.scope }},timeout=30s
-          type=gha,scope=plow-platform-worker-v1,timeout=30s
-    - name: Build Grafana with layer cache
-      if: inputs.suite != 'policies'
-      uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
+        source: .
+        files: platform/enablement/verification/images/docker-bake.hcl
+        targets: ${{ steps.policies.outcome == 'success' && 'etl,grafana' || 'etl' }}
+        allow: ${{ steps.policies.outcome == 'success' && format('fs.read={0}/plow-worker-policies', runner.temp) || '' }}
+    - name: Build Grafana after source compilation
+      if: inputs.suite != 'policies' && steps.policies.outcome != 'success'
+      uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4
       env:
         DOCKER_BUILD_RECORD_UPLOAD: "false"
+        PLOW_GHA_WORKER_SCOPE: ${{ steps.worker.outputs.scope }}
+        PLOW_GHA_GRAFANA_CACHE_TO: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=plow-platform-grafana-v1,mode=max,ignore-error=true,timeout=30s' || '' }}
       with:
-        context: .
-        file: dashboard/enablement/deploy/grafana.Dockerfile
-        tags: plow-ci-grafana:local
-        load: true
-        cache-from: type=gha,scope=plow-platform-grafana-v1,timeout=30s
-        cache-to: ${{ inputs.suite == 'etl' && github.event_name == 'push' && github.ref == 'refs/heads/main' && 'type=gha,scope=plow-platform-grafana-v1,mode=max,ignore-error=true,timeout=30s' || '' }}
+        source: .
+        files: platform/enablement/verification/images/docker-bake.hcl
+        targets: grafana
     - name: Confirm both verification images were loaded
       if: inputs.suite != 'policies'
       shell: bash

@@ -60,7 +60,7 @@
     {
       "name": "Shared hosted worker policies",
       "command": "Open the repository-policy workflow for the exact PR head or landed main revision.",
-      "evidence": "On a cold compiler revision, the Prepare Platform worker policies step compiles and publishes all three worker policies. Platform and Grafana integration download the same exact-checkout artifact and their ETL image builds do not run the policy compiler. Both suites and independent telemetry still pass. Verify the three artifact files match their copies in the worker image and that the native executable keeps its execute bit. An unavailable artifact falls back to the ordinary Dockerfile source build. In Grafana, open the exact main attempt in CI verifier execution and verify the preparation, Platform and Grafana integration clocks and the attempt coverage."
+      "evidence": "On a cold compiler revision, the Prepare Platform worker policies step compiles and publishes all four worker policies. Platform and Grafana integration download the same exact-checkout artifact and build both images concurrently with Docker Buildx Bake. Verify the four artifact files match their copies in the worker image and that the native executable keeps its execute bit. If the artifact is unavailable, the ordinary Dockerfile source build finishes before Grafana starts building. Both suites and independent telemetry still pass. In Grafana, open the exact main attempt in CI verifier execution and compare the verifiers and their image preparation clocks with a comparable prior attempt."
     },
     {
       "name": "Protected Viewer fork receipt ownership",
@@ -139,7 +139,7 @@
     {
       "name": "Cached Platform verification images",
       "command": "Run repository-policy on a Platform delta. Compare both image builds in the Platform and Grafana integration jobs with a cold run.",
-      "checks": ["both lanes load worker and Grafana images built from the checkout", "a cold run compiles the worker before building Grafana", "a warm run restores compatible compiled layers", "a worker policy change rebuilds the affected layers and cannot replace the cache index for a different compiler input set", "only the Platform job on main exports cache layers", "standalone, loopback ETL and Grafana access still exercise the built images"]
+      "checks": ["both jobs load worker and Grafana images built from the checkout", "an available policy artifact allows concurrent image builds", "an unavailable artifact compiles the worker before building Grafana", "a warm run restores compatible layers", "a worker policy change rebuilds the affected layers and cannot replace the cache index for a different compiler input set", "the worker preparation job and the Platform job on main export only their own cache layers", "standalone, loopback ETL and Grafana access still exercise the built images"]
     },
     {
       "name": "Independent Platform jobs in hosted CI",
