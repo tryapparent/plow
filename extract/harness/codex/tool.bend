@@ -227,9 +227,10 @@ def operation_names(items: List<&2,String>) -> String:
 
 def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match kind details:
-    case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,request,_,_}:
+    case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,+request,_,_}:
       +name = tool_name(raw)
-      optional_tool_field("toolName",name,optional_tool_field("toolInput",tool_input(name,nested,details,stdin),
+      +preview = Bool.pick(String,String.starts_with(request,"ci-observer|"),"",tool_input(name,nested,details,stdin))
+      optional_tool_field("toolName",name,optional_tool_field("toolInput",preview,
         optional_tool_field("nestedOperations",operation_names(String.split(operations,',')),
           optional_tool_field("commandMatch",commandMatch,optional_tool_field("waitRequest",request,tail)))))
     case "function_call_output" ToolDetails{_,_,_,_,_,_,_,result,phase}:
