@@ -51,7 +51,7 @@
   },
   "workflowSteps": {
     "command": "node --test extract/readers/github/logs/workflow.test.ts",
-    "expectedResult": "One exact attempt archive supplies a named four-second cargo build step from an individual archive entry, sequential and piped command facts from a combined job log, and a skipped step with unknown timing. The Grafana integration and Platform verification jobs retain reviewed Bash entry points and the 426-second Grafana step clock. Extra arguments, a multiline command, an unreviewed script, duplicate matches and a missing block do not retain verifier identity. The evidence contains neither the synthetic environment value nor the secret CLI argument. Replay makes no second archive request."
+    "expectedResult": "One exact attempt archive supplies a named four-second cargo build step from an individual archive entry, sequential and piped command facts from a combined job log, and a skipped step with unknown timing. The Grafana integration and Platform verification jobs retain reviewed Bash entry points and the 426-second Grafana step clock. Extra arguments, a multiline command, an unreviewed script, duplicate matches and a missing block do not retain verifier identity. The numbered archive entries with prepared images retain the Grafana and Platform action labels and the original full step clocks. Missing or duplicate dispatches, conflicting suites and modified dispatches keep the ordinary fallback. The evidence contains neither the synthetic environment value nor the secret CLI argument. Replay makes no second archive request."
   },
   "workerPolicyVerifierClocks": {
     "command": "bash dashboard/enablement/verify.sh --ci-verifier",

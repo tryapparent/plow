@@ -9,6 +9,12 @@ import ../../../../transform/runtime/classify.bend as C
 import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 
+type Dispatch is Data:
+  Dispatch{at: Nat, script: String, shell: String, prepared: String, suite: String}
+
+type ActionLog is Data:
+  ActionLog{at: Nat, action: String, inputs: String, dispatches: List<&2,Dispatch>}
+
 def joined(values: List<&2,String>, +separator: String) -> String:
   match values:
     case []: ""
@@ -127,6 +133,35 @@ def verifier_action(repo: String, workflow: String, path: String, bash: Bool, jo
     Bool.and(String.eq(workflow,"434142952"),String.eq(path,".github/workflows/repository-policy.yml")))
   E.choose(Bool.and(scope,bash),verifier_script(job,name,script))
 
+def dispatches(blocks: List<&2,Dispatch>) -> List<&2,Dispatch>:
+  match blocks:
+    case []: []
+    case +block <> rest:
+      match block:
+        case Dispatch{_,script,_,_,_}:
+          +header = first_line(String.split(script,'\n'))
+          +tail = dispatches(rest)
+          Bool.pick(List<&2,Dispatch>,String.eq(header,"case \"$PLOW_VERIFY_SUITE\" in"),block <> tail,tail)
+
+def wrapped_dispatch(blocks: List<&2,Dispatch>, +opened: Nat, inputs: String, start: Nat, end: Nat) -> String:
+  match blocks:
+    case Dispatch{+at,script,"shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}","1",+suite} <> []:
+      +expected = String.concat(["case \"$PLOW_VERIFY_SUITE\" in\n",
+        "  etl) bash platform/enablement/verify.sh --etl ;;\n",
+        "  grafana) bash platform/enablement/grafana.sh ;;\n","  *) exit 2 ;;\n","esac"])
+      +ordered = Bool.and(E.ordered(start,opened),Bool.and(Nat.is_lt(opened,at),Nat.is_lt(at,end)))
+      +bound = String.eq(inputs,String.append("  suite: ",suite))
+      +command = Bool.pick(String,String.eq(suite,"etl"),"bash platform/enablement/verify.sh --etl",
+        E.choose(String.eq(suite,"grafana"),"bash platform/enablement/grafana.sh"))
+      E.choose(Bool.and(ordered,Bool.and(bound,String.eq(script,expected))),command)
+    case _: ""
+
+def wrapped_script(action: Maybe<&2,ActionLog>, start: Nat, end: Nat) -> String:
+  match action:
+    case Some{ActionLog{opened,"./platform/enablement/verification/images",inputs,blocks}}:
+      wrapped_dispatch(dispatches(blocks),opened,inputs,start,end)
+    case _: ""
+
 def detailed_name(+name: String, script: String, +input: String) -> String:
   +verifier = E.one_of(name,["Run bash platform/enablement/grafana.sh","Run bash platform/enablement/verify.sh"])
   Bool.pick(String,verifier,E.choose(Bool.not(String.is_empty(input)),String.append("Run ",input)),safe_name(name,script,input))
@@ -139,12 +174,23 @@ def step_detail(+repo: String, +name: String, +script: String, syntax: String, v
     case +action:
       (("bash",action),[E.string("stepName",C.ci_category(repo,"bash",action)),E.string("toolInput",script)])
 
+def action_detail(repo: String, name: String, script: String, syntax: String, direct: String, confirmed: String, wrapped: String) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  match confirmed:
+    case "": step_detail(repo,name,script,syntax,direct)
+    case +action:
+      +label = String.append(C.ci_category(repo,"bash",action)," (action)")
+      (("bash",action),[E.string("stepName",label),E.string("toolInput",wrapped)])
+
 def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
-    status: String, +conclusion: String, start: Nat, end: Nat, log: String, +script: String, +name: String,
-    syntax: String, workflow: String, path: String, job_name: String, bash: Bool) -> E.Projection:
-  +eligible = Bool.and(bash,Bool.not(String.eq(conclusion,"skipped")))
-  +action = verifier_action(repo,workflow,path,eligible,job_name,name,script)
-  step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,log,step_detail(repo,name,script,syntax,action))
+    status: String, +conclusion: String, +start: Nat, +end: Nat, log: String, +script: String, +name: String,
+    syntax: String, +workflow: String, +path: String, +job_name: String, bash: Bool, composite: Maybe<&2,ActionLog>) -> E.Projection:
+  +eligible = Bool.not(String.eq(conclusion,"skipped"))
+  +direct = verifier_action(repo,workflow,path,Bool.and(bash,eligible),job_name,name,script)
+  +wrapped = wrapped_script(composite,start,end)
+  +action = verifier_action(repo,workflow,path,eligible,job_name,name,wrapped)
+  +coverage = Bool.pick(String,String.is_empty(action),log,"available")
+  step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,coverage,
+    action_detail(repo,name,script,syntax,direct,action,wrapped))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)
