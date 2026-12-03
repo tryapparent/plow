@@ -95,8 +95,8 @@ def group_window(found: Map<&2,V.Votes> & String, at: Nat, result: R.Decision, u
 
 def group(samples: List<&2,S.Sample>, state: Map<&2,V.Votes> & Buckets) -> Buckets:
   match samples state:
-    case [] (_,buckets): buckets
-    case S.Sample{session,+at,_,_,result,_,_,usage,_,_} <> rest (windows,buckets):
+    case [] Tuple{_,buckets}: buckets
+    case S.Sample{session,+at,_,_,result,_,_,usage,_,_} <> rest Tuple{windows,buckets}:
       group(rest,group_window(window_label(Map.get(V.Votes,V.empty(),windows,V.key(session,at))),at,result,usage,buckets))
 
 def category_before(first: Category, second: Category) -> Bool:
