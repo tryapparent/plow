@@ -102,4 +102,11 @@ jq -es '
   [["Unknown · no exact request receipts","Unknown",0],["Run unavailable in the trace publication",null,0],
    ["Open an exact run to see its spend.",null,0]]
 ' "$job/run-spend-empty-result.json" "$job/run-spend-missing-result.json" "$job/run-spend-thread-result.json" > /dev/null
+jq --arg from "$start" --arg to "$cutoff" '
+  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==31) | .targets[0]]}
+  | select(.queries | length == 1)
+' "$job/time-tokens-dashboard.json" > "$job/operation-spend-scale-query.json"
+api --max-time 5 --json @"$job/operation-spend-scale-query.json" "$origin/api/ds/query" > "$job/operation-spend-scale.json"
+jq -e '.results.A | .status == 200 and
+    any(.frames[].data.values[0][]; . == "Unmatched to a span")' "$job/operation-spend-scale.json" > /dev/null
 printf 'Verified exact-run estimates, scoped deduplication, ambiguous and unpriced receipts, and both publication cutoffs as a Viewer.\n'
