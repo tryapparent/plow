@@ -4,6 +4,7 @@ import ./activity-ci.bend as CI
 import ./critical-path/main.bend as Critical
 import ./critical-path/ci-waits.bend as Waits
 import ./critical-path/wait-targets.bend as Targets
+import ./critical-path/wait-ci.bend as WaitCI
 import ./thread-lifecycle.bend as Life
 import ./thread-command-links.bend as Link
 import ./thread-command-spans.bend as Command
@@ -20,7 +21,7 @@ type PublishedThread is Data:
   PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>}
 
 type PreparedRows is Data:
-  PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool}
+  PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool, context: Map<&2,List<&2,S.Evidence>>}
 
 type Publication is Data:
   Publication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool,
@@ -198,26 +199,30 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
 def empty_codex() -> V.Input:
   V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
 
-def finish_thread(key: String, unknown: Nat, value: Targets.WaitProjection) -> PublishedThread:
+def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+  project(row,from,to,out)
+
+def finish_thread(key: String, unknown: Nat, value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, from: Nat, to: Nat) -> PublishedThread:
   match value:
     case Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
-      PublishedThread{key,trace,unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible]))}
+      +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
+      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible]))}
 
-def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
+def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
     case []: List.reverse(&2,PublishedThread,out)
-    case ThreadTrace{_,[],0n} <> rest: finalize(rest,facts,out)
+    case ThreadTrace{_,[],0n} <> rest: finalize(rest,facts,context,from,to,out)
     case ThreadTrace{key,spans,unknown} <> rest:
-      finalize(rest,facts,finish_thread(key,unknown,Targets.project(Link.link(spans),facts)) <> out)
+      finalize(rest,facts,context,from,to,finish_thread(key,unknown,Targets.project(Link.link(spans),facts),context,from,to) <> out)
 
-def report(result: Timelines, facts: Targets.WaitIndex, from: Nat, to: Nat, partial: Bool, ci_partial: Bool) -> Publication:
+def report(result: Timelines, facts: Targets.WaitIndex, +from: Nat, +to: Nat, partial: Bool, ci_partial: Bool, context: Map<&2,List<&2,S.Evidence>>) -> Publication:
   match result:
     case Timelines{table,unlinked}:
-      Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),facts,[])}
+      Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),facts,context,from,to,[])}
 
 def publication(prepared: PreparedRows, +calls: List<&2,P.Call>, +from: Nat, +to: Nat) -> Publication:
   match prepared:
-    case PreparedRows{runs,rows,partial,ci_partial}:
+    case PreparedRows{runs,rows,partial,ci_partial,context}:
       +result = codex_calls(calls,sessions(runs,Map.new(&2,Session)),from,to,Timelines{collect(rows,from,to,Map.new(&2,ThreadTrace)),0n})
-      report(result,Targets.index(calls),from,to,partial,ci_partial)
+      report(result,Targets.index(calls),from,to,partial,ci_partial,context)

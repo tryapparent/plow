@@ -3,6 +3,7 @@ import ../activity-spans.bend as S
 import ../runtime/pair.bend as P
 import ../runtime/json.bend as W
 import ../thread-command-links.bend as Link
+import ./wait-ci.bend as CI
 
 type WaitFact is Data:
   WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String}
@@ -105,11 +106,10 @@ def retain_poll(+span: Link.Span, fact: WaitFact, resolved: Maybe<&2,WaitTarget>
     case None{}: retain(span,state)
     case Some{_}: collect_poll(span,fact,resolved,state)
 
-def observed_parts(parts: List<&2,String>, repository: String, head: String) -> String:
+def observed_parts(parts: List<&2,String>, repository: String, head: String, receipt: String) -> String:
   match parts:
-    case "ci-success" <> +repo <> run <> attempt <> sha <> []:
-      Bool.pick(String,Bool.and(String.eq(repo,repository),String.eq(head,sha)),
-        String.concat(["https://github.com/",repo,"/actions/runs/",run,"/attempts/",attempt]),"")
+    case "ci-success" <> repo <> _ <> _ <> sha <> []:
+      Bool.pick(String,Bool.and(String.eq(repo,repository),String.eq(head,sha)),receipt,"")
     case _: ""
 
 def path_slice(+id: String, parent: String, +lo: Nat, +hi: Nat, url: String, +activity: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
@@ -119,9 +119,9 @@ def path_slice(+id: String, parent: String, +lo: Nat, +hi: Nat, url: String, +ac
 def phase_id(id: String, phase: String) -> String:
   String.concat(["wait-phase:",phase,":",id])
 
-def phase_span(+id: String, phase: String, name: String, +lo: Nat, +hi: Nat, url: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+def phase_span(+id: String, phase: String, name: String, +lo: Nat, +hi: Nat, +receipt: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   Bool.pick(List<&2,Link.Span>,Nat.is_lt(lo,hi),
-    Link.Span{phase_id(id,phase),id,name,"transform","","",lo,hi,url,"","","","","wait_group"} <> out,out)
+    Link.Span{phase_id(id,phase),id,name,"transform","","",lo,hi,CI.url(receipt),"","",CI.key(receipt),"","wait_group"} <> out,out)
 
 def scope(session: String, +value: String) -> String:
   scope_parts(String.split(value,'|'),session,value)
@@ -153,8 +153,8 @@ def group_known(span: Link.Span, fact: WaitFact, producer: Maybe<&2,WaitFact>,
     case False{} True{}: collect_poll(span,fact,process_for(producer,index,lo),state)
     case _ _: retain(span,state)
 
-def observed_phase(value: String, +repository: String, +head: String) -> String:
-  observed_parts(String.split(value,'|'),repository,head)
+def observed_phase(+value: String, repository: String, head: String) -> String:
+  observed_parts(String.split(value,'|'),repository,head,value)
 
 def progress(polls: List<&2,WaitPoll>, +repo: String, +head: String, +url: P.TextClaim, +at: Nat) -> WaitProgress:
   match polls:
@@ -175,14 +175,14 @@ def emit_polls(polls: List<&2,WaitPoll>, +group: String, +parent: String, +ci: W
         Bool.pick(String,Nat.is_le(at,a),phase_id(group,"rollout"),group))
       +visible_parent = Bool.pick(String,confirmed,phase_parent,group)
       +row : Link.Span = Link.Span{id,visible_parent,name,source,evidence,status,a,b,"",tool,input,fp,classification,activity}
-      +next = path_slice(id,parent,a,split,url,"ci_wait",path_slice(id,parent,split,b,"","process_wait",path))
+      +next = path_slice(id,parent,a,split,CI.url(url),"ci_wait",path_slice(id,parent,split,b,"","process_wait",path))
       emit_polls(rest,group,parent,WaitProgress{url,at},WaitProjection{row <> trace,next})
 
 def emit_group(+id: String, +parent: String, title: String, target: String, +lo: Nat, +hi: Nat,
     polls: List<&2,WaitPoll>, +ci: WaitProgress, out: WaitProjection) -> WaitProjection:
   match ci out:
     case WaitProgress{+url,at} WaitProjection{+trace,path}:
-      +group : Link.Span = Link.Span{id,parent,title,"transform",target,"",lo,hi,url,"","","","","wait_group"}
+      +group : Link.Span = Link.Span{id,parent,title,"transform",target,"",lo,hi,CI.url(url),"","","","","wait_group"}
       +phases = Bool.pick(List<&2,Link.Span>,W.named(url),
         phase_span(id,"rollout","Dashboard rollout and Viewer verification",at,hi,"",
           phase_span(id,"main-ci","Main CI",lo,at,url,trace)),trace)

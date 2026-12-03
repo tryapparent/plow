@@ -7,6 +7,7 @@ import ../thread-lifecycle.bend as Life
 import ../runtime/json.bend as W
 import ../runtime/transform-v1.bend as V
 import ./ci-waits.bend as Waits
+import ./wait-ci.bend as WaitCI
 import ./main.bend as Critical
 import ./summary.bend as Time
 import ./observations.bend as Observed
@@ -24,16 +25,18 @@ def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence
       +ownership_gap = Bool.or(ci_partial,ownership_disputed)
       +t3_gap = Bool.or(t3_partial,lifecycle_disputed)
       +attempts = A.classifiers(rows,"github_actions_attempt")
-      +links = S.concat(~S.Evidence,[A.classifiers(rows,"t3_ci_link"),A.classifiers(rows,"t3_pr_link")])
+      links = S.concat(~S.Evidence,[A.classifiers(rows,"t3_ci_link"),A.classifiers(rows,"t3_pr_link")])
       +ci_rows = S.concat(~S.Evidence,[attempts,A.classifiers(rows,"github_actions_job"),A.classifiers(rows,"github_actions_step")])
-      +witnesses = S.concat(~S.Evidence,[attempts,disputed_attempts])
-      +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.join(ci_rows,links,witnesses))
+      witnesses = S.concat(~S.Evidence,[attempts,disputed_attempts])
+      +owners = CI.attempt_links(witnesses,links,Map.new(&2,CI.Link))
+      +ci = Bool.pick(List<&2,S.Evidence>,ownership_gap,[],CI.joined(ci_rows,owners,[]))
+      +context = Bool.pick(Map<&2,List<&2,S.Evidence>>,ownership_gap,Map.new(&2,List<&2,S.Evidence>),WaitCI.index(ci_rows,attempts,owners))
       +runs = A.classifiers(rows,"run")
       +triggers = Life.trigger_rows(rows,[])
       +gaps = Waits.gaps(Life.intervals(runs,triggers,t3_gap),
         Waits.index(A.classifiers(rows,"t3_pr_watch_result"),Map.new(&2,Waits.Receipt)),[])
       +local = S.concat(~S.Evidence,[runs,A.classifiers(rows,"operation"),triggers,gaps])
-      Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,Waits.attach(ci,gaps)]),incomplete,ci_gap}
+      Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,Waits.attach(ci,gaps)]),incomplete,ci_gap,context}
 
 def prepare_local(table: Map<&2,A.Receipt>, partial: Bool,
     t3_partial: Bool, ci_partial: Bool) -> Trace.PreparedRows:
@@ -116,7 +119,7 @@ def matched_spending(report: Spend.Report, runs: List<&2,S.Evidence>) -> Credits
 def finish_time(+local: Trace.PreparedRows, +calls: List<&2,Pair.Call>, +from: Nat, +to: Nat,
     origins: Map<&2,Observed.Origin>, spending: List<&2,W.InputRow>, spend_partial: Bool) -> TimePublication:
   match local:
-    case Trace.PreparedRows{runs,_,_,_}:
+    case Trace.PreparedRows{runs,_,_,_,_}:
       summarize(Trace.publication(local,calls,from,to),origins,
         matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs),calls)
 
