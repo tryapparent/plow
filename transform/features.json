@@ -105,6 +105,13 @@
       "entryPoint": "Publish the current timeline through PlowCriticalPath/roll.",
       "expectedResult": "Bend2 reuses the established observation identity, cutoff, conflict and eligibility rules, and projects the scoped key, screened title and observation clock.",
       "verification": "platform/enablement/verification.json"
+    },
+    {
+      "id": "parallel-command-waits",
+      "name": "Parallel command wait attribution",
+      "entryPoint": "Publish a thread waterfall with a literal parallel Codex launch and its process waits.",
+      "expectedResult": "Each process handle links to the command at its result position. A request and result with incompatible shapes leave the target unresolved.",
+      "verification": "transform/enablement/verification.json"
     }
   ]
 }
