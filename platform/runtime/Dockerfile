@@ -33,6 +33,7 @@ COPY --from=compiled-policies /transform /thread-trace.mjs /ci-verifier.mjs /thr
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/loki-trace.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
+COPY extract/readers/cycle.ts ./extract/readers/cycle.ts
 COPY extract/readers/github/spend/read.ts ./extract/readers/github/spend/read.ts
 COPY extract/readers/github/verifier/read.ts ./extract/readers/github/verifier/read.ts
 COPY load/postgres/publish.ts ./load/postgres/publish.ts

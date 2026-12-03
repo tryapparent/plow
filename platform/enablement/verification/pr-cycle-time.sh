@@ -57,3 +57,58 @@ jq -e '
 jq -e '
   .results.B.frames[0].data.values[1] | .[11:15] == [0,22,1,0] and add == 23
 ' "$job/pr-cycle-hour-grafana.json"
+
+jq -nc --argjson cutoff "$cycle_cutoff" '
+  def timed($at; $row): [($at|tostring)+"000000",($row+{timestampMs:$at,observedMs:$at,revisionMs:$at}|tojson)];
+  def merge($repo; $pr; $at):
+    timed($at;{kind:"github_pr",repository:$repo,prNumber:$pr,eventId:($repo+":"+$pr),status:"merged",
+      openedMs:($at-90000),mergedMs:$at});
+  def run($sample; $suffix; $request; $start; $end):
+    timed($end;{kind:"t3_activity_run",eventId:($sample.thread+$suffix),threadKey:$sample.thread,
+      run:{id:($sample.thread+$suffix),status:"completed",sessionId:$sample.session,
+        requestedMs:$request,startedMs:$start,completedMs:$end}});
+  def usage($sample; $offset; $total):
+    timed($sample.start+$offset;{kind:"token_count",eventId:($sample.session+"-"+($total|tostring)),
+      sessionId:$sample.session,model:(if ($sample.pr|tonumber)<=5 then "gpt-6.2-astra" else "gpt-6.2-sol" end),
+      provider:"openai",lastIncludesReasoning:true,cumulative:{total_tokens:$total},
+      last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
+        output_tokens:25,reasoning_output_tokens:18,total_tokens:150}});
+  ($cutoff / 86400000 | floor * 86400000) as $midnight |
+  [range(1;11) | . as $i |
+    (if $i <= 5 then 9 else 2 end) as $days |
+    ($midnight-$days*86400000+43200000+$i*3600000) as $merged |
+    {pr:($i|tostring), thread:("fixture:cycle-"+($i|tostring)), session:("fixture-cycle-session-"+($i|tostring)),
+      merged:$merged, start:($merged-(if $days==9 then 720000 else 480000 end))}] as $pr |
+  {streams:[
+    {stream:{plow_source:"github_history",fixture:"delivery-cycles"},values:
+      ([$pr[] | merge("fixture/cycles";.pr;.merged)] +
+       [merge("fixture/coverage";"1";$midnight-3600000)] | sort_by(.[0]))},
+    {stream:{plow_source:"t3_history",fixture:"delivery-cycles"},values:
+      ([$pr[] as $sample |
+        timed($sample.start+240000;{kind:"t3_human_input",eventId:($sample.thread+"-human"),
+          threadKey:$sample.thread,t3RunId:($sample.thread+"-resumed")}),
+        run($sample;"-first";$sample.start;$sample.start;$sample.start+60000),
+        run($sample;"-resumed";$sample.start+240000;$sample.start+245000;$sample.merged-1000),
+        timed($sample.merged-80000;{kind:"t3_pr_link",eventId:($sample.thread+"-link"),
+          threadId:$sample.thread,repository:"fixture/cycles",prNumber:$sample.pr,threadCreatedMs:$sample.start})] | sort_by(.[0]))},
+    {stream:{plow_source:"codex_history",fixture:"delivery-cycles"},values:
+      ([$pr[] as $sample | usage($sample;30000;150), usage($sample;300000;300),
+        usage($sample;$sample.merged-$sample.start+1000;450)] | sort_by(.[0]))}
+  ]}' > "$job/pr-delivery-cycle-evidence.json"
+loki_http loki/api/v1/push --json @"$job/pr-delivery-cycle-evidence.json"
+delivery_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 1))" '{cutoffMs:$cutoff}')
+invoke PlowCycleTime/cycleTime "$delivery_request" delivery-cycle-first > "$job/pr-delivery-cycle-first.json"
+invoke PlowCycleTime/cycleTime "$delivery_request" delivery-cycle-replay > "$job/pr-delivery-cycle-replay.json"
+diff -u "$job/pr-delivery-cycle-first.json" "$job/pr-delivery-cycle-replay.json"
+delivery_periods=$(postgres "SELECT period,merged_count,timed_count,average_elapsed_ms,comparison_status,direction
+  FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/cycles' ORDER BY period")
+[[ $delivery_periods == $'baseline|5|5|540000|comparable|improved\nrecent|5|5|300000|comparable|improved' ]]
+delivery_sample=$(postgres "SELECT elapsed_ms,human_wait_ms,adjusted_elapsed_ms
+  FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
+[[ $delivery_sample == '480000|180000|300000' ]]
+delivery_partial=$(postgres "SELECT merged_count,timed_count,unlinked_count,comparison_status
+  FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/coverage' AND period='recent'")
+[[ $delivery_partial == '1|0|1|partial-evidence' ]]
+delivery_spend=$(postgres "SELECT period,priced_count,average_usd_nano,spend_comparison_status,spend_direction
+  FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/cycles' ORDER BY period")
+[[ $delivery_spend == $'baseline|5|2480000|comparable|improved\nrecent|5|620000|comparable|improved' ]]

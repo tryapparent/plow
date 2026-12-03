@@ -1,5 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
 import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { readPullRequestThreadEvidence, readPullRequestUsage } from "../../extract/readers/cycle.ts";
 import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
@@ -96,8 +97,19 @@ const cycleTime = restate.service({
           const from = start + days * dayMs;
           return range(ns(from), ns(Math.min(from + 7 * dayMs, cutoff)));
         });
-        const slices = await Promise.all(windows.map(window => readPullRequestMerges(window, endpoint)));
-        return transformPullRequestCycleTime(start, cutoff, slices);
+        const [merges, threads] = await Promise.all([
+          Promise.all(windows.map(window => readPullRequestMerges(window, endpoint))),
+          Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint)
+            .catch(() => ({ evidence: [], partial: true })))),
+        ]);
+        const time = await transformPullRequestCycleTime(start, cutoff, merges, threads) as {
+          deliveryCycle?: { usageSessions?: string[] } | null;
+        };
+        const sessions = time.deliveryCycle?.usageSessions ?? [];
+        if (!sessions.length) return time;
+        const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
+          .catch(() => ({ evidence: [], partial: true }))));
+        return transformPullRequestCycleTime(start, cutoff, merges, threads, usage);
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       const verifierStart = Math.floor(cutoff / dayMs) * dayMs - 6 * dayMs;
