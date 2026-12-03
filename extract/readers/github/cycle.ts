@@ -15,7 +15,7 @@ type Action = "actions_live" | "actions_backfill";
 type Pending = { run: Run; lanes: Action[]; due: number; failures: number; gap: string };
 type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number;
   stepDetailSince?: number; investigationSince?: number; investigationRefresh?: boolean; nativeCompileReceipts?: boolean;
-  scriptSince?: number; scriptRefresh?: boolean };
+  scriptSince?: number; scriptRefresh?: boolean; githubJobNames?: true };
 export type State = { version: number; floor: number; turn: number; throttle: number; repositories: Record<string, Repository> };
 export type Target = { repository: string; scope: string };
 const history = (lane: Inventory) => lane.endsWith("_backfill");
@@ -129,8 +129,8 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
   const logRevision = scriptRevision ? ":logs-v4" : detailed ? ":logs-v3" : context.steps ? ":logs-v1" : "";
   const legacyReceipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
   const refresh = run.platformVerifier && state.investigationSince && run.created >= state.investigationSince;
-  const receipt = refresh ? legacyReceipt + (context.steps ? "-platform-verifier-v3" : "-platform-verifier-v2") : legacyReceipt;
-  const logs = context.steps;
+  const workflowReceipt = refresh ? legacyReceipt + (context.steps ? "-platform-verifier-v3" : "-platform-verifier-v2") : legacyReceipt;
+  const receipt = state.githubJobNames ? workflowReceipt + "-github-job-names-v1" : workflowReceipt;
   if (existsSync(receipt)) {
     if (state.pending[key]) {
       const associated = state.pending[key].lanes;
@@ -146,13 +146,15 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
     return;
   }
   try {
-    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.verifier, logs, detailed);
+    const jobsOnly = state.githubJobNames === true && existsSync(workflowReceipt);
+    const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.verifier,
+      context.steps, detailed, jobsOnly);
     const stagingLane = history(sources[0]) ? "backfill" : "live";
     for (const record of result.records) context.records.push({ record, stagingLane });
     for (const origin of sources) state.cursors[origin].success = now;
     if (!result.logsPending && !progress.retain(result.terminal, result.complete, true)) {
       delete state.pending[key];
-      context.confirmed.push(receipt, ...(receipt === legacyReceipt ? [] : [legacyReceipt]));
+      context.confirmed.push(...new Set([receipt, workflowReceipt, legacyReceipt]));
     } else {
       const gap = result.logsPending ? "logs_pending" : result.inconsistent ? "inventory_changed" : result.complete ? "" : "capped";
       const failures = result.logsPending ? (previous?.failures ?? 0) + 1 : 0;
@@ -233,9 +235,10 @@ export function errorResult(context: Context, lane: Lane, error: SourceError) {
 export function stage(context: Context, spool: Parameters<typeof publishEvidence>[0], observed: number) {
   const variants = new Map<string, { stagingLane: string; render: () => string }>();
   for (const { record, stagingLane } of context.records) {
-    const revision = digest(record.body);
+    const revision = digest(Buffer.from(record.body, "latin1"));
     const key = digest(record.key + ":" + revision);
-    variants.set(key, { stagingLane, render: () => context.evidence.finish(record.key, revision, record.body, observed) });
+    variants.set(key, { stagingLane, render: () =>
+      Buffer.from(context.evidence.finish(record.key, revision, record.body, observed), "latin1").toString("utf8") });
   }
   publishEvidence(spool, context.repo, variants,
     (counts, lanes) => context.progress.count_staged(list(lanes), counts.live, counts.backfill));

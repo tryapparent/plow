@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { base, day, iso, job, merge, pr, recent, repo, run, secret, sha, unrelated, veryOld } from "./fixtures/history.ts";
+import { apparent, base, day, iso, job, jobCredential, merge, nativeName, pr, recent, repo, run, secret, sha,
+  unrelated, verifyJobNameUpgrade, veryOld } from "./fixtures/history.ts";
 
 const execute = promisify(execFile);
 const cli = join(import.meta.dirname, "main.ts");
@@ -43,8 +44,9 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
       return;
     }
     assert.equal(request.headers.authorization, "Bearer " + secret);
-    assert(url.pathname.startsWith("/repos/" + repo + "/"));
-    const path = url.pathname.slice(("/repos/" + repo + "/").length);
+    const repository = url.pathname.startsWith("/repos/" + apparent + "/") ? apparent : repo;
+    assert(url.pathname.startsWith("/repos/" + repository + "/"));
+    const path = url.pathname.slice(("/repos/" + repository + "/").length);
     seen.add(path);
     if (limited) {
       response.writeHead(429, { "retry-after": "120" }).end();
@@ -95,6 +97,7 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
     const result = attempt < latest.run_attempt ? run(runId, attempt, recent, "completed", "success") : latest;
     if (exact[3]) {
       const entry = job(runId, attempt, Date.parse(result.created_at) + (attempt - 1) * 51_000, result.status, result.conclusion);
+      if (repository === apparent) entry.name = runId === 2 ? nativeName : runId === 4 ? jobCredential : entry.name;
       const size = runId === 5 && attempt === 1 ? 101 : 1;
       replyPage(Array.from({ length: size }, (_, index) => ({ ...entry, id: entry.id + 10_000 * index })), "jobs");
     } else {
@@ -198,7 +201,8 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   assert(healthAt(base + 480_000).some(row => row.lane === "backfill" && row.status === "complete" &&
     row.eligibleUnits === null && !JSON.stringify(row).includes(repo)));
 
-  const checkpointWithBacklog = JSON.parse(readFileSync(checkpoint, "utf8"));
+  const oldCheckpoint = readFileSync(checkpoint, "utf8");
+  const checkpointWithBacklog = JSON.parse(oldCheckpoint);
   const retryAt = (base + 3_600_000) / 1000;
   checkpointWithBacklog.repositories[repo].pending = Object.fromEntries(Array.from({ length: 4096 }, (_, index) => {
     const id = String(index + 1000);
@@ -234,4 +238,6 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   assert.equal(state().floor, (veryOld - day) / 1000);
   assert.equal(state("example/other").floor, (veryOld - 2 * day) / 1000);
   await assert.rejects(cycle(at + 1000, 45, { ...expanded, PLOW_GITHUB_ACTIONS_SINCE_BY_ALIAS: "" }), /GitHub collector failed/);
+
+  await verifyJobNameUpgrade(root, oldCheckpoint, at, cycle, records);
 });

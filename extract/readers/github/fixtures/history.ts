@@ -8,6 +8,9 @@ export const veryOld = base - 24 * day;
 export const secret = "fixture-secret";
 export const unrelated = "Synthetic Private Person";
 export const repo = "example/demo";
+export const apparent = "tryapparent/apparent";
+export const nativeName = "linux / Vérification (${{ inputs.runner }})";
+export const jobCredential = "Authorization: Bearer synthetic-job-credential";
 
 export function pr(number: number, updated: number, opened = updated - 1000) {
   const merged = number === 101;
@@ -27,4 +30,43 @@ export function job(runId: number, attempt: number, at: number, status: string, 
     name: attempt === 2 ? unrelated : "build", status, conclusion, created_at: iso(at + 6000),
     started_at: iso(at + 9000), completed_at: status === "completed" ? iso(at + 48_000) : null,
     runner_name: unrelated, steps: [{ name: secret }], log_url: "/private/path" };
+}
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+
+export async function verifyJobNameUpgrade(root: string, checkpoint: string, at: number,
+  cycle: (at: number, budget: number, overrides: Record<string, string>) => Promise<void>,
+  records: (root: string) => Record<string, unknown>[]) {
+  const state = JSON.parse(checkpoint);
+  state.repositories = { [apparent]: state.repositories[repo] };
+  const backfill = state.repositories[apparent].cursors.actions_backfill;
+  assert(backfill.done);
+  backfill.due = (base + day) / 1000;
+
+  const directory = join(root, "apparent-state");
+  const spool = join(root, "apparent-spool");
+  mkdirSync(join(directory, "terminal"), { recursive: true, mode: 0o700 });
+  writeFileSync(join(directory, "checkpoint.json"), JSON.stringify(state));
+  const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+  const oldReceipt = hash(apparent + ":2:1:" + sha);
+  writeFileSync(join(directory, "terminal", oldReceipt), "terminal\n");
+  const env = { PLOW_GITHUB_STATE: directory, PLOW_SPOOL: spool,
+    PLOW_GITHUB_REPOSITORIES: "apparent=" + apparent, PLOW_GITHUB_WORKFLOW_LOGS: "0" };
+  const rows = () => records(join(spool, "github")).filter(row => row.kind !== "github_coverage");
+  await cycle(at + 1000, 100, env);
+  const oldRun = rows().filter(row => row.runId === "2");
+  assert.equal(oldRun.length, 1);
+  assert.equal(oldRun[0].kind, "github_actions_job");
+  assert.equal(oldRun[0].jobName, nativeName);
+  assert.equal(oldRun[0].completedMs, veryOld + 48_000);
+  const { eventId, observedMs, ...body } = oldRun[0];
+  assert.equal(String(eventId).split(":")[0], hash(JSON.stringify(body)));
+  assert(rows().some(row => row.kind === "github_actions_job" && row.runId === "4" && row.jobName === "Other jobs"));
+  assert(!JSON.stringify(rows()).includes(jobCredential));
+  const namedIds = rows().map(row => row.eventId).sort();
+  await cycle(at + 2000, 100, env);
+  assert.deepEqual(rows().map(row => row.eventId).sort(), namedIds);
 }

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-export const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+export const digest = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 
 export function directory(path: string, privateMode = true) {
   mkdirSync(path, { recursive: true, mode: 0o700 });
