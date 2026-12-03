@@ -38,6 +38,16 @@ const pushResult = JSON.stringify({ type: "response_item", payload: {
       { type: "input_text", text: "pre-push: verifying extract at " + "b".repeat(40) + "\nPRIVATE_FIXTURE" },
     ],
   } });
+const fixtureResult = JSON.stringify({ type: "response_item", payload: {
+  type: "custom_tool_call_output", call_id: "fixture-dashboard-cleanup", output: [
+    { type: "input_text", text: "Script completed\nWall time 0.1 seconds\nOutput:\n" },
+    { type: "input_text", text: JSON.stringify({chunk_id:"abcd",output:[
+      " Network plow-runtime-55zih4_default Error Error response from daemon: all predefined address pools have been fully subnetted",
+      "Dashboard fixture cleanup failed for plow-runtime-55zih4. See /tmp/apparent-dev-plow-runtime-55Zih4/cleanup.log",
+      "PRIVATE_FIXTURE",
+    ].join("\n")}) },
+  ],
+} });
 rollout.push(
   recent("session_meta", { id: "fixture-replay-turn" }),
   recent("turn_context", { turn_id: "fixture-retained-turn" }),
@@ -50,6 +60,7 @@ rollout.push(
   recent("session_meta", { id: "fixture-replay-no-turn" }),
   recentCall("fixture-no-turn-call"),
   pushResult,
+  fixtureResult,
 );
 writeFileSync(file, rollout.join("\n") + "\n");
 JS
@@ -185,6 +196,18 @@ assert.equal(receipt.record.outcome, null);
 assert.deepEqual(receipt.record.observations, [{ kind: "verification_scope_start", block: 1, line: 1, scope: "extract", head: "b".repeat(40) }]);
 assert.match(receipt.reference.lineSha256, /^[0-9a-f]{64}$/);
 assert.doesNotMatch(JSON.stringify(receipt.record), /PRIVATE_FIXTURE/);
+const fixtureResults = await readTraceSource(recent, endpoint, '{plow_source="codex_history"} | json receipt_kind="kind" | receipt_kind="codex_fixture_result"');
+assert.equal(fixtureResults.partial, false);
+assert.equal(fixtureResults.evidence.length, 1);
+const [fixtureReceipt] = fixtureResults.evidence;
+assert.equal(fixtureReceipt.record.callId, "fixture-dashboard-cleanup");
+assert.equal(fixtureReceipt.record.timestampMs, undefined);
+assert.deepEqual(fixtureReceipt.record.observations, [
+  {kind:"docker_address_pool_exhausted",block:1,line:1,project:"plow-runtime-55zih4"},
+  {kind:"dashboard_fixture_cleanup_failed",block:1,line:2,project:"plow-runtime-55zih4"},
+]);
+assert.match(fixtureReceipt.reference.lineSha256, /^[0-9a-f]{64}$/);
+assert.doesNotMatch(JSON.stringify(fixtureReceipt.record), /PRIVATE_FIXTURE|cleanup[.]log|\/tmp\//);
 console.log("Packaged Codex usage and its action reached Loki with source clocks, turn IDs and counters");
 JS
 node --input-type=module - "$PLOW_CODEX_SESSIONS" <<'JS'

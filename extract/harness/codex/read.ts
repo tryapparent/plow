@@ -9,12 +9,10 @@ import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, 
 import { decode, noToolDetails, toolDetails, usageContext, usageFacts, type ToolDetails, type UsageContext } from "./input.ts";
 import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
-import { decodeResult } from "./results/input.ts";
+import { projectResults, type ResultPolicy } from "./results/input.ts";
 
-type CodexPolicy = {
+type CodexPolicy = ResultPolicy & {
   codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails): string;
-  codex_push_result(session: string, call: string, clock: string, offset: string, exit: string,
-    lines: NonNullable<ReturnType<typeof decodeResult>>["lines"]): string;
   codex_usage(session: string, clock: string, provider: string, model: string, turn: string, forkedFrom: string,
     last: ReturnType<typeof usageFacts>["last"], cumulative: ReturnType<typeof usageFacts>["cumulative"],
     includesReasoning: string): string;
@@ -45,7 +43,7 @@ export async function fixturePolicy(scratch: string) {
 }
 
 const patchProjectionRevision = 1;
-const projectionRevision = 3;
+const projectionRevision = 4;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
@@ -182,12 +180,9 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
       }
       if (!owner.local) continue;
       if (envelope.type === "response_item") {
-        if (!previouslyRead) {
-          const result = decodeResult(payload.type, payload.output);
-          if (result) {
-            const receipt = policy.codex_push_result(session, string(payload.call_id), t, String(recordOffset), result.exit, result.lines);
-            if (receipt) lines.push(receipt);
-          }
+        if (!previouslyRead || Number(t) >= turnReplayAfter) {
+          lines.push(...projectResults(policy, payload.type, payload.output,
+            [session, string(payload.call_id), t, String(recordOffset)], previouslyRead));
         }
         const tool = details(payload);
         const observedActionTurn = usage.turn !== "" && Number(t) >= turnReplayAfter &&

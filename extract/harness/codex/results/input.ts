@@ -7,12 +7,15 @@ type ResultLine = {
   scope: string;
   head: string;
   diagnostic: string;
+  project: string;
 };
 
 const header = /^Chunk ID: [a-f0-9]{1,32}\r?\nWall time: \d+(?:\.\d+)? seconds\r?\nProcess exited with code (\d{1,3})\r?\n(?:Original token count: \d+\r?\n)?(?:Final output|Output):\r?\n/;
 const scriptHeader = /^Script (?:completed|running)\r?\nWall time \d+(?:\.\d+)? seconds\r?\nOutput:\r?\n$/;
 const scopeLine = /^pre-push: verifying ([a-z]{1,16}) at ([a-f0-9]{40})$/;
 const sshLine = /^Connection to github\.com(?: port \d{1,5})? closed by remote host\.$/;
+const poolLine = /^ *Network (plow-runtime-[a-z0-9]{6})_default Error Error response from daemon: all predefined address pools have been fully subnetted$/;
+const cleanupLine = /^Dashboard fixture cleanup failed for (plow-runtime-[a-z0-9]{6})[.] See \/tmp\/apparent-dev-plow-runtime-([a-zA-Z0-9]{6})\/cleanup[.]log$/;
 const maxText = 256 << 10;
 const maxMarkers = 64;
 
@@ -85,18 +88,44 @@ export function decodeResult(kind: unknown, output: unknown) {
     if (typeof value !== "string") continue;
     budget -= value.length;
     if (budget < 0) return;
+    const wrapped = first === 1 ? jsonObject(value) : {};
+    const outputText = typeof wrapped.chunk_id === "string" && /^[a-f0-9]+$/.test(wrapped.chunk_id) && typeof wrapped.output === "string"
+      ? wrapped.output : value;
     let position = 0;
-    for (const [index, raw] of value.split("\n").entries()) {
+    for (const [index, raw] of outputText.split("\n").entries()) {
       const inBody = position >= headerLength;
       position += raw.length + 1;
       if (!inBody) continue;
       const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
-      const scope = scopeLine.exec(line);
-      const diagnostic = sshLine.test(line) ? "closed_by_remote_host" : "";
+      const scope = outputText === value ? scopeLine.exec(line) : null;
+      const pool = poolLine.exec(line)?.[1];
+      const cleanup = cleanupLine.exec(line);
+      const project = pool ?? (cleanup && cleanup[1] === "plow-runtime-" + cleanup[2].toLowerCase() ? cleanup[1] : "");
+      const diagnostic = outputText === value && sshLine.test(line) ? "closed_by_remote_host" :
+        pool ? "docker_address_pool_exhausted" : project ? "dashboard_fixture_cleanup_failed" : "";
       if (!scope && !diagnostic) continue;
       if (lines.length === maxMarkers) return;
-      lines.push({ $: "ResultLine", block, line: index + 1, scope: scope?.[1] ?? "", head: scope?.[2] ?? "", diagnostic });
+      lines.push({ $: "ResultLine", block, line: index + 1, scope: scope?.[1] ?? "", head: scope?.[2] ?? "", diagnostic, project });
     }
   }
   if (lines.length) return { exit, lines: wireList(lines) };
+}
+
+
+type ResultWriter = (session: string, call: string, clock: string, offset: string, exit: string,
+  lines: NonNullable<ReturnType<typeof decodeResult>>["lines"]) => string;
+
+export type ResultPolicy = {
+  codex_push_result: ResultWriter;
+  codex_fixture_result: ResultWriter;
+};
+
+export function projectResults(policy: ResultPolicy, kind: unknown, output: unknown,
+    source: [session: string, call: string, clock: string, offset: string], replay: boolean) {
+  const projection = decodeResult(kind, output);
+  if (!projection) return [];
+  const args = [...source, projection.exit, projection.lines] as const;
+  const fixture = policy.codex_fixture_result(...args);
+  const push = replay ? "" : policy.codex_push_result(...args);
+  return [push, fixture].filter(Boolean);
 }
