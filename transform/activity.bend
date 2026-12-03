@@ -9,6 +9,7 @@ type Receipt is Data:
   Missing{}
   Current{record: S.Evidence, input: P.TextClaim, fingerprint: P.TextClaim}
   Conflict{revision: Nat, kind: String, ownership: Maybe<&2,S.Evidence>}
+  Step{latest: Receipt, details: Map<&2,CI.StepDetail>}
 
 type Batch is Data:
   Batch{id: String, runs: List<&2, S.Evidence>, ops: List<&2, S.Evidence>}
@@ -63,16 +64,6 @@ def same_revision(+previous: S.Evidence, +record: S.Evidence, ci_attempt: Bool, 
   +watch_sparse = Bool.and(ci_watch,one_missing(status_claim(previous),status_claim(record)))
   String.eq(signature(previous,sparse,watch_sparse,False{}),signature(record,sparse,watch_sparse,False{}))
 
-def ownership_key(row: S.Evidence) -> String:
-  match row:
-    case S.Evidence{_,_,_,_,run,_,pr,_,_,_,_,_,_,_,repo,attempt,sha,_,_,_}:
-      key(CI.key(repo,run,attempt,sha),pr)
-
-def agree(prior: Maybe<&2,S.Evidence>, next: S.Evidence) -> Maybe<&2,S.Evidence>:
-  match prior:
-    case None{}: None{}
-    case Some{+row}: Bool.pick(Maybe<&2,S.Evidence>,String.eq(ownership_key(row),ownership_key(next)),Some{row},None{})
-
 def tool_input(row: S.Evidence) -> String:
   match row:
     case S.Evidence{"t3_history","operation",_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,input,_}: input
@@ -111,7 +102,7 @@ def merge_revision(same: Bool, +previous: S.Evidence, +input: P.TextClaim, +matc
             later_running_observation(previous,record))))
       merge_input(Bool.pick(S.Evidence,richer,record,previous),input,match_claim,record)
     case False{}:
-      Conflict{revision,kind,Bool.pick(Maybe<&2,S.Evidence>,ci_attempt,agree(Some{previous},record),None{})}
+      Conflict{revision,kind,Bool.pick(Maybe<&2,S.Evidence>,ci_attempt,CI.agree(Some{previous},record),None{})}
 
 def merge_same_revision(completion: Bool, ends_here: Bool, +previous: S.Evidence, input: P.TextClaim,
     match_claim: P.TextClaim, +record: S.Evidence, revision: Nat, +kind: String) -> Receipt:
@@ -136,28 +127,31 @@ def resolve_current(newer: Bool, older: Bool, +previous: S.Evidence, input: P.Te
       merge_same_revision(completion,ends_here,previous,input,match_claim,record,revision,kind)
 
 def resolve(prior: Receipt, +record: S.Evidence, +revision: Nat, +kind: String) -> Receipt:
-  match prior:
-    case Missing{}: current(record)
-    case Conflict{+at,prior_kind,+ownership}:
-      +witness = Bool.pick(Maybe<&2,S.Evidence>,Nat.is_eq(at,revision),agree(ownership,record),ownership)
+  match prior kind:
+    case Missing{} "github_actions_step":
+      Step{current(record),CI.step_details(CI.has_step_detail(record),Map.new(&2,CI.StepDetail),record)}
+    case Missing{} _: current(record)
+    case Step{latest,details} label: Step{resolve(latest,record,revision,label),CI.step_details(CI.has_step_detail(record),details,record)}
+    case Conflict{+at,prior_kind,+ownership} _:
+      +witness = Bool.pick(Maybe<&2,S.Evidence>,Nat.is_eq(at,revision),CI.agree(ownership,record),ownership)
       Bool.pick(Receipt,Nat.is_lt(at,revision),current(record),Conflict{at,prior_kind,witness})
-    case Current{+previous,+input,+match_claim}:
+    case Current{+previous,+input,+match_claim} label:
       match previous:
         case S.Evidence{_,_,_,_,_,_,_,_,_,_,+at,_,_,_,_,_,_,_,_,_}:
-          resolve_current(Nat.is_lt(at,revision),Nat.is_lt(revision,at),previous,input,match_claim,record,revision,kind)
+          resolve_current(Nat.is_lt(at,revision),Nat.is_lt(revision,at),previous,input,match_claim,record,revision,label)
 
 def update(entry: Map<&2, Receipt> & Receipt, id: String, record: S.Evidence, revision: Nat, kind: String) -> Map<&2, Receipt>:
   match entry:
-    case (table, Missing{}): Map.set(&2,Receipt,table,id,current(record))
+    case (table, Missing{}): Map.set(&2,Receipt,table,id,resolve(Missing{},record,revision,kind))
     case (table, prior): Map.put(&2,Receipt,table,id,resolve(prior,record,revision,kind))
 
 def entity(item: S.Evidence) -> String:
   match item:
-    case S.Evidence{source,+kind,id,_,run,_,_,_,_,_,_,first,_,_,repo,attempt,_,job,_,_}:
+    case S.Evidence{source,+kind,id,_,run,_,_,_,_,_,_,first,_,_,repo,attempt,sha,job,_,_}:
       +action = Bool.or(String.eq(kind,"github_actions_job"),String.eq(kind,"github_actions_attempt"))
       +step = String.eq(kind,"github_actions_step")
       +job_key = key(repo,key(run,key(attempt,job)))
-      +receipt = Bool.pick(String,step,key(job_key,Nat.show(first)),Bool.pick(String,action,job_key,id))
+      +receipt = Bool.pick(String,step,key(job_key,key(sha,Nat.show(first))),Bool.pick(String,action,job_key,id))
       key(String.reverse(receipt),key(source,receipt_kind(kind)))
 
 def index(items: List<&2, S.Evidence>, +limit: Nat, +observed: Nat, +table: Map<&2, Receipt>) -> Map<&2, Receipt>:
@@ -194,6 +188,12 @@ def selected(items: List<&2, Receipt>, +rows: List<&2, S.Evidence>,
     +conflicts: Nat, +lifecycle_disputed: Bool, +ci_disputed: Bool, +ownership_disputed: Bool) -> Indexed:
   match items:
     case []: Indexed{rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed}
+    case Step{Current{record,input,match_claim},details} <> rest:
+      +row = with_input(record,input,match_claim)
+      selected(rest,CI.recover_step(CI.has_step_detail(row),details,row) <> rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
+    case Step{Conflict{_,_,_},_} <> rest:
+      selected(rest,rows,Nat.add(conflicts,1n),lifecycle_disputed,True{},ownership_disputed)
+    case Step{_,_} <> rest: selected(rest,rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
     case Current{row,input,match_claim} <> rest:
       selected(rest,with_input(row,input,match_claim) <> rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
     case Conflict{_,+kind,_} <> rest: selected(rest,rows,Nat.add(conflicts,1n),
