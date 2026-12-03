@@ -41,19 +41,26 @@ type threadTrace struct {
 }
 
 var codexReceiptID = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,256}$`)
+var githubReceiptID = regexp.MustCompile(`^[A-Za-z0-9._:/-]{1,256}$`)
+var githubReceiptNumber = regexp.MustCompile(`^[1-9][0-9]{0,19}$`)
+var githubReceiptJobStep = regexp.MustCompile(`^([a-f0-9]{40})/job/([1-9][0-9]{0,19})/step/([1-9][0-9]{0,9})$`)
+
+func receiptKeyPart(key string) (string, string, bool) {
+	size, identity, ok := strings.Cut(key, ":")
+	length, err := strconv.Atoi(size)
+	if !ok || err != nil || length <= 0 || length >= len(identity) {
+		return "", "", false
+	}
+	return identity[:length], identity[length:], true
+}
 
 func codexReceiptQuery(span threadSpan) string {
 	key, ok := strings.CutPrefix(span.ID, "codex:")
 	if !ok {
 		return ""
 	}
-	size, identity, ok := strings.Cut(key, ":")
-	length, err := strconv.Atoi(size)
-	if !ok || err != nil || length <= 0 || length >= len(identity) {
-		return ""
-	}
-	session, call := identity[:length], identity[length:]
-	if call != span.EvidenceID || !codexReceiptID.MatchString(session) || !codexReceiptID.MatchString(call) {
+	session, call, ok := receiptKeyPart(key)
+	if !ok || call != span.EvidenceID || !codexReceiptID.MatchString(session) || !codexReceiptID.MatchString(call) {
 		return ""
 	}
 	expr := fmt.Sprintf(`{plow_source="codex_history"}
@@ -63,11 +70,44 @@ func codexReceiptQuery(span threadSpan) string {
 | line_format %q
 | keep plow_source, receipt_kind`, session, call,
 		`{{ if eq .receipt_kind "function_call" }}Request{{ else }}Result{{ end }} · {{ .receipt_event }}`)
+	return sourceReceiptQuery(span.Start, span.End+1, 20, expr)
+}
+
+func githubVerifierReceiptQuery(span threadSpan) string {
+	if span.Classification != "Grafana integration" && span.Classification != "Platform verification" {
+		return ""
+	}
+	key, ok := strings.CutPrefix(span.ID, "ci:16:tryapparent/plow")
+	if !ok || span.ToolName != "bash" || span.ToolInput == "" ||
+		!githubReceiptID.MatchString(span.EvidenceID) || span.Start <= 0 || span.End < span.Start {
+		return ""
+	}
+	run, key, runOK := receiptKeyPart(key)
+	attempt, key, attemptOK := receiptKeyPart(key)
+	jobStep := githubReceiptJobStep.FindStringSubmatch(key)
+	if !runOK || !attemptOK || !githubReceiptNumber.MatchString(run) ||
+		!githubReceiptNumber.MatchString(attempt) || jobStep == nil {
+		return ""
+	}
+	head, job, step := jobStep[1], jobStep[2], jobStep[3]
+	expr := fmt.Sprintf(`{plow_source="github_history"}
+| json kind="kind", repo="repository", run="runId", attempt="attempt", head="headSha", job="jobId", step="stepNumber", event="eventId", started="startedMs", completed="completedMs", command="toolInput"
+| kind="github_actions_step" and repo="tryapparent/plow" and run=%q and attempt=%q and head=%q and job=%q and step=%q and event=%q
+| started="%d" and completed="%d" and command=%q
+| label_format indexed="{{ unixEpochNanos __timestamp__ }}"
+| indexed="%d000000"
+| line_format %q
+| keep plow_source`, run, attempt, head, job, step, span.EvidenceID, span.Start, span.End, span.ToolInput, span.End,
+		`{{ .repo }} · Run {{ .run }} · Attempt {{ .attempt }} · Job {{ .job }} · Step {{ .step }} · {{ .event }} · {{ .command }} · GitHub start {{ .started }} ms · GitHub completion {{ .completed }} ms`)
+	return sourceReceiptQuery(span.End, span.End+1, 1, expr)
+}
+
+func sourceReceiptQuery(from, to int64, maxLines int, expr string) string {
 	payload, err := json.Marshal(map[string]any{
-		"from": strconv.FormatInt(span.Start, 10),
-		"to":   strconv.FormatInt(span.End+1, 10),
+		"from": strconv.FormatInt(from, 10),
+		"to":   strconv.FormatInt(to, 10),
 		"queries": []map[string]any{{
-			"refId": "A", "expr": expr, "queryType": "range", "maxLines": 20,
+			"refId": "A", "expr": expr, "queryType": "range", "maxLines": maxLines,
 			"datasource": map[string]string{"type": "loki", "uid": "plow-source-evidence"},
 		}},
 	})
@@ -220,6 +260,11 @@ func threadTracePayload(thread string, report threadTrace) (string, []byte, erro
 			}
 			span.Attributes = append(span.Attributes, traceAttribute("plow.timing.basis", basis))
 			if query := codexReceiptQuery(row); query != "" {
+				span.Attributes = append(span.Attributes, traceAttribute("plow.evidence.query", query))
+			}
+		}
+		if row.Source == "github_history" {
+			if query := githubVerifierReceiptQuery(row); query != "" {
 				span.Attributes = append(span.Attributes, traceAttribute("plow.evidence.query", query))
 			}
 		}
