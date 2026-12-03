@@ -47,7 +47,7 @@
       "id": "standalone-self-host",
       "name": "Standalone Plow installation",
       "entryPoint": "From a clean checkout on Linux, run docker compose up -d --wait.",
-      "expectedResult": "The ETL image compiles the native Transform executable and thread-trace module in parallel. The thread-trace compiler can run for up to 180 seconds and reports the failed policy if it times out. Sign in to loopback Grafana using the generated credential. Scheduled ranking, Overview, Thread Details and PR cycle time publications start automatically. The optional Codex profile supplies timing, tool names and redacted input previews for eligible calls.",
+      "expectedResult": "The ETL image compiles the native Transform executable and thread-trace module in parallel. Native Transform allows up to 420 seconds for Bend2 to generate C and 300 seconds for Clang to compile it. Thread-trace compilation is limited to 180 seconds. A timeout identifies the failed policy. Sign in to loopback Grafana using the generated credential. Scheduled ranking, Overview, Thread Details and PR cycle time publications start automatically. The optional Codex profile supplies timing, tool names and redacted input previews for eligible calls.",
       "verification": "platform/enablement/verification.json"
     },
     {

@@ -110,6 +110,11 @@
       "checks": ["the generated module parses and runs through the compiled stream entry point", "under controlled delay a real compiler child can finish after 90 seconds and before 180 seconds with the same artifact", "a child stalled at 180 seconds is killed, names the policy and deadline, exits nonzero and leaves no scratch or partial artifact", "a cold worker image starts both compiler stages before either finishes"]
     },
     {
+      "name": "Native Transform production image build",
+      "command": "docker buildx build --progress plain --target native-transform --output type=cacheonly -f platform/runtime/Dockerfile .",
+      "checks": ["a cold source build on Clanker completes when C generation needs more than 300 seconds or Clang needs more than 120 seconds", "C generation and Clang retain 420 and 300 second deadlines respectively", "a timeout identifies the failed native policy and leaves no partial executable"]
+    },
+    {
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
       "checks": ["the fixture allocates its project network before either image build", "ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic ranking, overview, thread trace, PR cycle time, spend and critical-path summary publication", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent", "reapply preserves credentials, published evidence and all six Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
