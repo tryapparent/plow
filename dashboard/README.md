@@ -85,9 +85,12 @@ activity bands retain their original bounds and gaps. A **Last seen running**
 band shows a run from its start to the latest observation included in the
 publication, clipped to the two-hour window. The band records run status
 and does not contribute model time. A later publication draws the completed
-run using its recorded activity and end time. Open any band to see
-the thread waterfall in the timeline’s time range. In **Threads**, open a card
-to inspect the latest exact run and its retained source clocks.
+run using its recorded activity and end time. **Grouped wait** marks
+related waits shown together. Open any band to see the thread waterfall
+in the timeline’s time range. In the panel links, choose **Read full thread titles**
+to open **Threads**, then open a title to inspect its latest exact run and
+retained source clocks. The saved target returns the complete title and
+the raw classification `wait_group`.
 
 ### Find timeline evidence through Grafana MCP
 
