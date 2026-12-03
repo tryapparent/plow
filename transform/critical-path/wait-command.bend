@@ -6,7 +6,7 @@ import ../runtime/pair.bend as P
 import ../thread-command-links.bend as Link
 
 type WaitTarget is Data:
-  WaitTarget{id: String, title: String, repository: String, head: String, poll: String, preview: String}
+  WaitTarget{id: String, title: String, repository: String, head: String, poll: String, preview: String, observer: String}
 
 def last(parts: List<&2,String>) -> String:
   match parts:
@@ -76,16 +76,18 @@ def title(+preview: String) -> String:
   Bool.pick(String,available,
     Bool.pick(String,Nat.is_le(String.length(label),44n),label,String.append(String.take(label,43n),"…")),"")
 
-def target_parts(parts: List<&2,String>, id: String, +preview: String) -> WaitTarget:
+def target_parts(parts: List<&2,String>, id: String, +preview: String, request: String) -> WaitTarget:
   match parts:
-    case "post-merge" <> repository <> +head <> []: WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head,"Wait for process output",preview}
-    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","","","Wait for process output",preview}
-    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","","","Wait for process output",preview}
+    case "ci-observer" <> repository <> run <> attempt <> head <> []:
+      WaitTarget{id,String.concat(["Wait for GitHub Actions · ",run,"/",attempt]),repository,head,"Wait for process output",preview,request}
+    case "post-merge" <> repository <> +head <> []: WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head,"Wait for process output",preview,""}
+    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","","","Wait for process output",preview,""}
+    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","","","Wait for process output",preview,""}
     case _:
       +command = title(preview)
       +known = W.named(command)
       WaitTarget{id,Bool.pick(String,known,String.append("Wait for ",command),"Waiting for process output"),"","",
-        Bool.pick(String,known,String.append("Poll · ",command),"Wait for process output"),preview}
+        Bool.pick(String,known,String.append("Poll · ",command),"Wait for process output"),preview,""}
 
 type ParallelSlot is Data:
   ParallelSlot{handle: String, preview: String}
@@ -116,11 +118,18 @@ def parallel(request: String, result: String, preview: String) -> List<&2,Parall
 type WaitFact is Data:
   WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String, preview: String}
 
+def scoped_processes(handles: List<&2,String>, +session: String) -> List<&2,String>:
+  match handles:
+    case []: []
+    case handle <> rest: "|" <> W.key(session,handle) <> scoped_processes(rest,session)
+
 def scope_parts(parts: List<&2,String>, session: String, value: String) -> String:
   match parts:
     case +kind <> handle <> []:
       +scoped = Bool.or(String.eq(kind,"cell"),String.eq(kind,"process"))
       Bool.pick(String,scoped,String.concat([kind,"|",W.key(session,handle)]),value)
+    case "processes" <> handles:
+      String.concat("processes" <> scoped_processes(handles,session))
     case _: value
 
 def scope(session: String, +value: String) -> String:

@@ -5,15 +5,18 @@ import ../runtime/pair.bend as P
 import ../runtime/json.bend as W
 import ../thread-command-links.bend as Link
 
+def association(kind: String) -> Bool:
+  Bool.or(String.eq(kind,"ci-success"),String.eq(kind,"ci-observer"))
+
 def receipt_url(parts: List<&2,String>) -> String:
   match parts:
-    case "ci-success" <> repo <> run <> attempt <> _ <> []:
-      String.concat(["https://github.com/",repo,"/actions/runs/",run,"/attempts/",attempt])
+    case kind <> repo <> run <> attempt <> _ <> []:
+      Bool.pick(String,association(kind),String.concat(["https://github.com/",repo,"/actions/runs/",run,"/attempts/",attempt]),"")
     case _: ""
 
 def receipt_key(parts: List<&2,String>) -> String:
   match parts:
-    case "ci-success" <> repo <> run <> attempt <> sha <> []: CI.key(repo,run,attempt,sha)
+    case kind <> repo <> run <> attempt <> sha <> []: Bool.pick(String,association(kind),CI.key(repo,run,attempt,sha),"")
     case _: ""
 
 def url(receipt: String) -> String:
