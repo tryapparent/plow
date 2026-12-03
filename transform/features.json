@@ -40,7 +40,7 @@
       "id": "activity-anomalies",
       "name": "Observed wait, runtime, and spend anomalies",
       "entryPoint": "Publish a 24-hour critical-path or spend report from complete evidence.",
-      "expectedResult": "Rank wait and runtime by added time in the latest hour compared with the average hourly total in the preceding 23 hours. Extra observations at the same duration can raise the total. Rank spend by the percentage increase of the highest recent observation over its prior mean. Both comparisons require a 50 percent increase and five prior observations. Exclude gaps between scheduled runs from the wait comparison. Preserve source evidence and report how many groups had recent activity and an eligible baseline. Command elapsed time uses paired Codex request and result clocks and ranks single deterministically labeled commands. Each command anomaly links to its representative Codex request. In thread traces, a T3 command completion can fill a missing end clock at the same source revision when the remaining claims agree. Conflicting observed clocks still mark coverage incomplete. Distinguish incomplete collection, zero recent activity, insufficient history, a completed comparison with no outliers, and ranked outliers.",
+      "expectedResult": "Rank wait and runtime by added time in the latest hour compared with the average hourly total in the preceding 23 hours. Extra observations at the same duration can raise the total. Rank spend by the percentage increase of the highest recent observation over its prior mean. Both comparisons require a 50 percent increase and five prior observations. Read recent and prior sample counts and per-observation means for either comparison. A representative GitHub job or step can name its observed commit, run, and attempt as investigation evidence. Exclude gaps between scheduled runs from the wait comparison. Preserve source evidence and report how many groups had recent activity and an eligible baseline. Command elapsed time uses paired Codex request and result clocks and ranks single deterministically labeled commands. Each command anomaly links to its representative Codex request. In thread traces, a T3 command completion can fill a missing end clock at the same source revision when the remaining claims agree. Conflicting observed clocks still mark coverage incomplete. Distinguish incomplete collection, zero recent activity, insufficient history, a completed comparison with no outliers, and ranked outliers.",
       "verification": "transform/enablement/verification.json"
     },
     {
@@ -94,9 +94,9 @@
     },
     {
       "id": "pr-cycle-time",
-      "name": "Pull request cycle time percentiles",
-      "entryPoint": "Submit transform-pr-cycle-time-v1 with the observed merge receipts for the requested window.",
-      "expectedResult": "See UTC-day and UTC-hour summaries with nearest-rank p50, p90, p95 and p99. Repeated PR evidence counts once. Merges with confirmed clocks count even when the start time is unknown. The percentile sample count covers merges with a usable duration.",
+      "name": "Pull request cycle time and token cost",
+      "entryPoint": "Run the scheduled PR cycle publication with GitHub merges, T3 links and run clocks, and attributable Codex usage.",
+      "expectedResult": "See repository comparisons for adjacent seven-day cohorts. The measured cycle starts at the linked thread's first observed run, ends at merge, and excludes observed human-input waits. Estimated cost includes priced Codex usage in uniquely matched runs before merge. Unlinked, ambiguous, and incomplete PRs appear in coverage, and comparable cohorts retain the direction of change. Open-to-merge percentile evidence remains available.",
       "verification": "platform/enablement/verification.json"
     },
     {

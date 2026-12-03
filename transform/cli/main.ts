@@ -101,6 +101,8 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
           eventId: record.eventId ?? null, run: {id: object(record.run ?? {}, "run").id ?? null},
           kind: record.kind ?? null, sessionId: record.sessionId ?? null, callId: record.callId ?? null,
           jobName: record.jobName ?? null, stepName: record.stepName ?? null,
+          repository: record.repository ?? null, runId: record.runId ?? null,
+          attempt: record.attempt ?? null, headSha: record.headSha ?? null,
         }}) };
       });
       return policy.time_accept(state, rows, codex, ...coverage, bendList(source));
@@ -168,11 +170,18 @@ function wire(value: unknown, depth = 0): object {
 async function etl(request: Record<string, unknown>, module: string, entry: "metadata" | "transform_v1" | "overview_v1" | "cycle_time_v1" | "ci_verifier_v1") {
   if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
   const { default: policy } = await import(pathToFileURL(module).href);
-  const rows = bendList(request.evidence.map(row => ({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) })));
+  const encodeRows = (items: unknown[]) =>
+    bendList(items.map(row => ({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) })));
+  const rows = encodeRows(request.evidence);
   const cutoff = nat(request.cutoffMs);
   const args = entry === "metadata" ? [cutoff, rows] : [String(cutoff), request.partial === true, rows];
   if (entry === "cycle_time_v1" || entry === "ci_verifier_v1") args.unshift(String(nat(request.windowStartMs)));
-  const report = policy[entry](...args);
+  const cycleArgs = entry === "cycle_time_v1" && request.t3WindowStartMs !== undefined
+    ? [...args, String(nat(request.t3WindowStartMs)), request.t3Partial === true] : undefined;
+  const report = cycleArgs && Array.isArray(request.usageEvidence)
+    ? policy.cycle_time_t3_spend_v1(...cycleArgs, String(nat(request.usageWindowStartMs)), request.usagePartial === true,
+      encodeRows(request.usageEvidence))
+    : cycleArgs ? policy.cycle_time_t3_v1(...cycleArgs) : policy[entry](...args);
   if (report.$ === "Rejected") throw Error("Invalid Transform cutoff");
   process.stdout.write(JSON.stringify(report, serialize) + "\n");
 }

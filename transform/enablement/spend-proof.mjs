@@ -187,6 +187,8 @@ assert.deepEqual(ranked.summary.anomalies.map(({metric,category,activity,observe
   [metric,category,activity,observed,baseline,sampleSize,deviationBasisPoints,reference.lineSha256]), [
   ["estimated_usd_nano","Implement","File editing",1310000,310000,5,32258,spike.reference.lineSha256],
 ]);
+assert.deepEqual(ranked.summary.anomalies[0].comparison,
+  {recentSampleSize:1,priorPerObservation:310000,recentPerObservation:1310000});
 assert.equal(ranked.summary.hours.length,25);
 assert.equal(ranked.summary.hours.at(-1).pointMs,ranked.cutoffMs);
 assert.deepEqual(ranked.summary.hours.at(-1).cumulative,ranked.summary.totals);

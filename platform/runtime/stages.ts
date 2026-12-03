@@ -73,10 +73,15 @@ export function transformThreadMetadata(cutoffMs: number, result: { evidence: un
   }));
 }
 
+type CycleSlice = { evidence: unknown[]; partial: boolean };
+
 export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: number,
-    slices: { evidence: unknown[]; partial: boolean }[]) {
+    merges: CycleSlice[], threads: CycleSlice[], usage?: CycleSlice[]) {
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
-    evidence: slices.flatMap(slice => slice.evidence), partial: slices.some(slice => slice.partial) });
+    evidence: merges.concat(threads).flatMap(slice => slice.evidence), partial: merges.some(slice => slice.partial),
+    t3WindowStartMs: windowStartMs, t3Partial: threads.some(slice => slice.partial),
+    ...(usage && { usageWindowStartMs: windowStartMs, usagePartial: usage.some(slice => slice.partial),
+      usageEvidence: usage.flatMap(slice => slice.evidence) }) });
 }
 
 export function transformCiVerifier(windowStartMs: number, cutoffMs: number, slice: { evidence: unknown[]; partial: boolean }) {

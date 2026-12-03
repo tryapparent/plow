@@ -2,15 +2,36 @@
 
 ## Time and Tokens
 
-Open the **plow** dashboard at UID `plow-time-tokens`. The model-call
-and implementation cost charts each share one datasource response with
-their latest value. Their denominators are measured delivery
-critical-path time and priced estimated API cost in the corresponding
-24-hour publication. The cumulative trends have hourly points and the
-estimated cost panel shows hourly totals. The provider chart counts reconciled usage requests
-including those with unknown pricing or provider. PR merge counts use
-confirmed merge clocks, and percentile sample counts report usable
-open-to-merge clocks.
+Open the **plow** dashboard at UID `plow-time-tokens` and choose the
+repository in **Repository health scope**. **Repository health** compares
+average PR cycle time and estimated token cost per merged PR across two
+adjacent seven-day periods of complete UTC days. Time starts with the
+first observed run start of the linked delivery thread and ends at confirmed
+merge, less observed waits for human input. Estimated token cost uses linked
+requests in the same interval. Both rows show the measured subset of merged
+PRs and whether the comparison is usable. Open **PR cycle evidence** to see
+the raw elapsed, excluded human wait, adjusted elapsed, estimate and evidence
+status for individual PRs.
+
+**Critical-path time by operation** and **Estimated API spend by operation**
+use the shared trace and spend window across collected repositories.
+Measured and estimated command runtime is available from the time panel
+links. **Supporting PR and thread evidence** contains hourly open-to-merge
+percentiles, confirmed merge counts, thread activity and exact-run links.
+
+Compare **Persistent bottlenecks** with **Recent regressions** to choose
+what to investigate. The repeated operations table shows named operations
+with more than one retained span in the shared window. Open the operation
+to inspect its spans. A GitHub commit in a regression is the head of the
+representative receipt and serves as an investigation lead. The receipt and
+the observation counts and per-occurrence values help distinguish more
+activity from a higher cost per occurrence.
+
+For repository health through Grafana MCP, send the saved panel 50 target
+after replacing `${repository:sqlstring}` with the SQL string literal for the selected
+repository. Read both sample counts, the numeric adjusted averages, the
+comparison status and cutoff. The **PR cycle evidence** dashboard
+(`plow-pr-cycle-evidence`, panel 1) returns individual PR details.
 
 Through Grafana MCP, send the saved target from panel 11 to
 `POST /api/ds/query` to read the hourly model-share trend and delivery
@@ -32,10 +53,9 @@ spend still represents Investigate.
 Unattributed has fewer than one third classifiable requests. The trend uses
 the latest 24-hour publication regardless of the dashboard time picker.
 
-The latest implementation share shows what fraction of estimated API cost
-has any activity label, the estimated cost without a label, and how many
-receipts lack a price. The attributed cost share is only available when
-the window has priced usage. The anomaly tables explain
+The spend coverage panel shows the estimated cost without an activity
+label and how many receipts lack a price. Its saved frame includes
+the attributed cost share when the window has priced usage. The anomaly tables explain
 empty results with the published coverage status. The tables compare the last hour to the preceding 23 hours. Recent activity without
 five comparable prior samples appears as insufficient history. A complete
 comparison below the outlier threshold appears as no outliers.
@@ -65,7 +85,7 @@ matches in PostgreSQL. SQL clips and sums those published facts at read time
 because the common cutoff comes from two independent publications and the
 Viewer can narrow the span view after publication.
 
-**Spend opportunities** shows workflows with at least two observed runs
+**Persistent bottlenecks · CI recovery** shows workflows with at least two observed runs
 that failed and passed on a later attempt against the same commit. Select
 **View receipts** to open the pinned 24-hour window and CI coverage in Grafana.
 **Attempt receipts** lists both outcomes, their last observed job clocks,
@@ -163,7 +183,7 @@ uses the browser History API to set the range before Grafana reads the URL.
 
 ### Inspect an anomaly receipt
 
-In **Wait & runtime anomalies**, choose **View receipt** on a ranked row
+In **Recent regressions · wait & runtime**, open the linked activity
 with a source locator. The receipt is for the longest recent observation
 in that group. Grafana checks the saved Loki query with Viewer
 access and compares the SHA-256 digest of receipts at the retained source

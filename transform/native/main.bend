@@ -8,6 +8,7 @@ import ./input.bend as I
 import ./ranking-output.bend as R
 import ./overview-output.bend as O
 import ../overview/pr-cycle-time.bend as Cycle
+import ../overview/delivery-spend.bend as CycleSpend
 import ./cycle-output.bend as C
 import ./trace-input.bend as TI
 import ./trace-output.bend as TO
@@ -67,7 +68,13 @@ def spend_request(+doc: W.Value, items: List<&2,W.InputRow>, evidence: V.Json) -
   spend(Bool.and(Nat.is_lt(from,cutoff),Nat.is_le(Nat.sub(cutoff,from),604800000n)),W.flag(doc,"retryInvestigationEvidence"),
     from,cutoff,W.flag(doc,"partial"),items,W.flag(doc,"ciRetriesPartial"),W.flag(doc,"retryTargetPartial"),evidence)
 
-def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json) -> IO(Unit):
+def cycle_spend(usage: V.Json, +doc: W.Value) -> CycleSpend.Input:
+  match usage:
+    case V.JArr{items}:
+      CycleSpend.input(W.clock(doc,"usageWindowStartMs"),W.flag(doc,"usagePartial"),I.rows(False{},J.items(V.JArr{items})))
+    case _: CycleSpend.NoUsage{}
+
+def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json, usage: V.Json) -> IO(Unit):
   match mode:
     case "transform-v1":
       report(R.report(Ranking.transform_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),
@@ -76,8 +83,9 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json) -> IO(Unit)
       report(O.report(Overview.overview_v1(Nat.show(Clocks.clock(doc,"cutoffMs")),W.flag(doc,"partial"),
         I.rows(False{},J.items(V.JArr{items})))))
     case "transform-pr-cycle-time-v1":
-      report(C.report(Cycle.cycle_time(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs"),
-        W.flag(doc,"partial"),I.rows(False{},J.items(V.JArr{items})))))
+      report(C.report(Cycle.cycle_time_with_spend(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs"),
+        W.flag(doc,"partial"),W.clock(doc,"t3WindowStartMs"),W.flag(doc,"t3Partial"),I.rows(False{},J.items(V.JArr{items})),
+        cycle_spend(usage,doc))))
     case "transform-thread-traces":
       trace(Nat.is_lt(Clocks.clock(doc,"windowStartMs"),Clocks.clock(doc,"cutoffMs")),doc,items)
     case "transform-spend-v1":
@@ -89,14 +97,14 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json) -> IO(Unit)
         Children.report(J.items(ci),J.items(V.JArr{items}),W.flag(doc,"partial"))))
     case _: IO.die(Unit,1,"Expected a Transform mode")
 
-def request(evidence: V.Json, doc: W.Value, ci: V.Json) -> IO(Unit):
+def request(evidence: V.Json, doc: W.Value, ci: V.Json, usage: V.Json) -> IO(Unit):
   match evidence doc:
-    case V.JArr{items} +doc: dispatch(W.field(doc,"mode"),doc,items,ci)
+    case V.JArr{items} +doc: dispatch(W.field(doc,"mode"),doc,items,ci,usage)
     case _ _: IO.die(Unit,1,"Expected an evidence array")
 
 def run(parsed: Maybe<&2,V.Json>) -> IO(Unit):
   match parsed:
-    case Some{+doc}: request(J.get(doc,"evidence"),I.metadata(doc),J.get(doc,"ciEvidence"))
+    case Some{+doc}: request(J.get(doc,"evidence"),I.metadata(doc),J.get(doc,"ciEvidence"),J.get(doc,"usageEvidence"))
     case None{}: IO.die(Unit,1,"Invalid JSON request")
 
 def main() -> IO(Unit):

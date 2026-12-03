@@ -122,9 +122,9 @@
     },
     {
       "id": "durable-pr-cycle-time",
-      "name": "Scheduled PR cycle time publication",
+      "name": "Scheduled PR cycle time and spend publication",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "The worker publishes daily and hourly PR cycle time percentiles from retained GitHub merge evidence each hour.",
+      "expectedResult": "The worker publishes PR merge percentiles and repository comparisons for recent and baseline PR cohorts each hour. It reads linked T3 thread and human-input clocks, then reads Codex usage for exact selected sessions before publishing adjusted cycle time, estimated spend and coverage.",
       "verification": "platform/enablement/verification.json"
     }
   ]

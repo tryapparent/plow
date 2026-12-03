@@ -134,5 +134,5 @@ def observations(samples: List<&2,S.Sample>) -> List<&2,Anomaly.Observation>:
   match samples:
     case []: []
     case S.Sample{_,at,_,ref,R.Count{P.Estimated{amount},False{}},A.Observed{category,activity},Some{_},_,_,_} <> rest:
-      Anomaly.Observation{"estimated_usd_nano",category,activity,at,amount,ref} <> observations(rest)
+      Anomaly.Observation{"estimated_usd_nano",category,activity,at,amount,ref,None{}} <> observations(rest)
     case _ <> rest: observations(rest)

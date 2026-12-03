@@ -93,15 +93,38 @@ assert.deepEqual(run(commandsOnly.map(item => item === spike[4] ? substitution :
 const comparison = Array.from({length:23}, (_, i) =>
   episode(i+30,cutoff-(i+2)*3600000+10000,1000,300000)).flat();
 const longer = episode(60,cutoff-1800000,20000,600000);
-assert.deepEqual(run([...comparison,...longer]).summary.anomalies.map(a=>[a.metric,a.increase,a.deviationBasisPoints]), [
-  ["wait_ms",300000,10000],
-  ["tool_call_elapsed_ms",38000,190000],
+assert.deepEqual(run([...comparison,...longer]).summary.anomalies.map(a=>[a.metric,a.increase,a.deviationBasisPoints,a.comparison]), [
+  ["wait_ms",300000,10000,{recentSampleSize:1,priorPerObservation:300000,recentPerObservation:600000}],
+  ["tool_call_elapsed_ms",38000,190000,{recentSampleSize:1,priorPerObservation:2000,recentPerObservation:40000}],
 ]);
 const moreOften = Array.from({length:10}, (_, i) =>
   episode(i+70,cutoff-900000+i*10000,1000)).flat();
-assert.deepEqual(run([...comparison,...moreOften]).summary.anomalies.map(a=>[a.metric,a.observed,a.baseline,a.increase]), [
-  ["tool_call_elapsed_ms",20000,2000,18000],
+assert.deepEqual(run([...comparison,...moreOften]).summary.anomalies.map(a=>[a.metric,a.observed,a.baseline,a.increase,a.comparison]), [
+  ["tool_call_elapsed_ms",20000,2000,18000,{recentSampleSize:10,priorPerObservation:2000,recentPerObservation:2000}],
 ]);
+
+function ciEpisode(index, start, duration) {
+  const identity = {repository:"fixture/repo",runId:String(120+index),attempt:"2",headSha:String(index).repeat(40)};
+  const prNumber = String(70+index);
+  const base = episode(index,start,duration)[0];
+  const threadId = base.record.threadKey;
+  const end = start+duration+3;
+  return [
+    base,
+    row("t3_history",{kind:"t3_pr_link",eventId:`pr-link-${index}`,repository:identity.repository,
+      threadId,prNumber,timestampMs:start}),
+    row("github_history",{...identity,kind:"github_actions_attempt",eventId:`ci-${index}`,prNumber,
+      createdMs:start,executionStartedMs:start+1,executionCompletedMs:end,timestampMs:end}),
+    row("github_history",{...identity,kind:"github_actions_job",eventId:`ci-job-${index}`,jobId:"12",
+      jobName:"Platform build",createdMs:start,startedMs:start+2,completedMs:end-1,timestampMs:end-1}),
+  ];
+}
+const ciPrior = Array.from({length:5}, (_, i) => ciEpisode(i,cutoff-3*3600000+i*10000,1000)).flat();
+const ciRecent = ciEpisode(5,cutoff-10000,2000);
+const ciComparison = run([...ciPrior,...ciRecent]).summary.anomalies.find(a=>a.activity==="Platform build");
+assert.deepEqual(ciComparison.comparison,{recentSampleSize:1,priorPerObservation:1000,recentPerObservation:2000});
+assert.deepEqual(ciComparison.observedCommit,{repository:"fixture/repo",runId:"125",attempt:"2",headSha:"5".repeat(40)});
+assert.equal(ciComparison.reference.lineSha256,ciRecent[3].reference.lineSha256);
 
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
 const startOnlyOperation = row("t3_history", {...completedOperation.record,

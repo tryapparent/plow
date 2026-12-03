@@ -81,7 +81,11 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     const start = more ? old : now;
     const end = completed && !more ? new Date(Date.parse(now) + 1000).toISOString() : null;
     return reply({ hasMoreHistory: more, historyCursor: more ? cursor : null, snapshotSequence: 1,
-      projection: { thread: { id, updatedAt: end ?? start, title: "private fixture title" },
+      projection: { thread: { id, createdAt: start, updatedAt: end ?? start, title: "private fixture title",
+        pullRequests: id === "thread-new" ? [
+          { host: "github.com", repository: "Fixture/Repo", number: 12, source: "created" },
+          { host: "github.com", repository: "Fixture/Repo", number: 13, source: "manual" },
+        ] : [] },
         providerThreads: more ? [] : [{ id: "provider-ref", appThreadId: id, driver: "codex",
           nativeThreadRef: { driver: "codex", strength: "strong", nativeId: nativeSession } }],
         messages: id === "thread-active" ? watchMessages(id, start, old) : [],
@@ -197,6 +201,10 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     const rows = output.trim().split("\n").map(line => JSON.parse(line));
     assertTriggers(rows, now);
     assertWatchResults(rows, now, old);
+    const links = rows.filter(row => row.kind === "t3_pr_link");
+    assert.ok(links.some(row => row.threadId === "fixture:thread-new" && row.repository === "fixture/repo" &&
+      row.prNumber === "12" && row.threadCreatedMs === Date.parse(now)));
+    assert.ok(links.every(row => row.prNumber !== "13"));
     assert.doesNotMatch(output, /private trigger input/);
     const runs = rows.filter(row => row.kind === "t3_activity_run");
     const traceLinks = new Set(runs.filter(row => row.run.codexTurnId).map(row => row.run.id + ":" + row.run.codexTurnId));

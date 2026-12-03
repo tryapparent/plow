@@ -2,6 +2,9 @@ import Base
 import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ../overview/pr-cycle-time.bend as T
+import ../overview/delivery-cycle.bend as D
+import ../overview/delivery-cycle/cohorts.bend as C
+import ../overview/delivery-spend.bend as S
 import ./output.bend as O
 
 def fields(merged: Nat, samples: Nat, p50: Maybe<&2,Nat>, p90: Maybe<&2,Nat>, p95: Maybe<&2,Nat>,
@@ -19,8 +22,42 @@ def day(value: T.Daily) -> V.Json:
     case T.Daily{at,merged,samples,p50,p90,p95,p99,hours}:
       J.obj(("dayMs",O.number(at)) <> ("hours",O.array(~T.Hour,~hour,hours)) <> fields(merged,samples,p50,p90,p95,p99))
 
+def sample(value: C.Cycle) -> V.Json:
+  match value:
+    case C.Cycle{repo,pr,opened,merged,thread,started,elapsed,wait,adjusted,status,S.Cost{usd,priced,unpriced,spend_status}}:
+      J.obj([("repository",J.str(repo)),("prNumber",J.str(pr)),("openedMs",O.optional(Nat,O.number,opened)),
+        ("mergedMs",O.number(merged)),("threadKey",O.optional(String,J.str,thread)),
+        ("startedMs",O.optional(Nat,O.number,started)),("elapsedMs",O.optional(Nat,O.number,elapsed)),
+        ("humanWaitMs",O.optional(Nat,O.number,wait)),("adjustedElapsedMs",O.optional(Nat,O.number,adjusted)),("status",J.str(status)),
+        ("estimatedUsdNano",O.optional(Nat,O.number,usd)),("pricedRequests",O.number(priced)),("unpricedRequests",O.number(unpriced)),
+        ("spendStatus",J.str(spend_status))])
+
+def period(value: C.Period) -> V.Json:
+  match value:
+    case C.Period{name,start,end,merged,timed,average,unlinked,ambiguous,missing,priced,cost}:
+      J.obj([("period",J.str(name)),("windowStartMs",O.number(start)),("windowEndMs",O.number(end)),
+        ("mergedCount",O.number(merged)),("timedCount",O.number(timed)),("averageElapsedMs",O.optional(Nat,O.number,average)),
+        ("unlinkedCount",O.number(unlinked)),("ambiguousCount",O.number(ambiguous)),("missingStartCount",O.number(missing)),
+        ("pricedCount",O.number(priced)),("averageUsdNano",O.optional(Nat,O.number,cost))])
+
+def comparison(value: C.Comparison) -> V.Json:
+  match value:
+    case C.Comparison{repo,baseline,recent,status,direction,spend_status,spend_direction}:
+      J.obj([("repository",J.str(repo)),("baseline",period(baseline)),("recent",period(recent)),
+        ("comparisonStatus",J.str(status)),("direction",J.str(direction)),
+        ("spendComparisonStatus",J.str(spend_status)),("spendDirection",J.str(spend_direction))])
+
+def delivery(value: D.Report) -> V.Json:
+  match value:
+    case D.Report{revision,start,partial,samples,comparisons,sessions,usage_start,usage_partial}:
+      J.obj([("revision",J.str(revision)),("threadWindowStartMs",O.number(start)),("threadPartial",J.bool(partial)),
+        ("samples",O.array(~C.Cycle,~sample,samples)),("comparisons",O.array(~C.Comparison,~comparison,comparisons)),
+        ("usageSessions",O.array(~String,~J.str,sessions)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
+        ("usagePartial",J.bool(usage_partial))])
+
 def report(value: T.Report) -> V.Json:
   match value:
     case T.Rejected{}: V.JNull{}
-    case T.Report{cutoffMs,partial,days}:
-      J.obj([("cutoffMs",O.number(cutoffMs)),("partial",J.bool(partial)),("days",O.array(~T.Daily,~day,days))])
+    case T.Report{cutoffMs,partial,days,cycle}:
+      J.obj([("cutoffMs",O.number(cutoffMs)),("partial",J.bool(partial)),("days",O.array(~T.Daily,~day,days)),
+        ("deliveryCycle",O.optional(D.Report,delivery,cycle))])

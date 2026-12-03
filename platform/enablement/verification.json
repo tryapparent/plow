@@ -96,7 +96,7 @@
     {
       "name": "PR cycle time on loopback",
       "command": "bash platform/enablement/verify.sh",
-      "evidence": "Read known daily and hourly percentiles and merge counts in the provisioned Grafana dashboard. The prepared daily view also returns p99 and the number of usable duration samples. The fixture tests repeated PR revisions, repository-scoped identity, missing and reversed clocks, conflicting clocks, a day with no merges, out-of-order publication, replay and automatic scheduling.",
+      "evidence": "Read known daily and hourly percentiles and merge counts in the provisioned Grafana dashboard. The prepared daily view also returns p99 and the number of usable duration samples. The fixture tests repeated PR revisions, repository-scoped identity, missing and reversed clocks, conflicting clocks, a day with no merges, out-of-order publication, replay and automatic scheduling. Publish two repository cohorts with explicit T3 links, human-input waits and priced Codex usage. Verify adjusted time, average spend, sample counts and partial coverage through the scheduled Extract, Transform and Load entry point.",
       "fixture": "dashboard/README.md#pr-cycle-time"
     },
     {

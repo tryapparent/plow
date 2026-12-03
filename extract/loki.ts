@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { threadTraceHourReader, type ReadIssue, type TraceRead } from "./loki-trace.ts";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
+import { readPullRequestThreadEvidence as readCycleThreads, readPullRequestUsage as readCycleUsage } from "./readers/cycle.ts";
 import { addCommandSyntax, reviewedCommandPreview, type BashSyntax } from "./syntax.ts";
 
 export { readCiVerifier } from "./readers/github/verifier/read.ts";
@@ -198,6 +199,14 @@ export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
   return readEvidence(input, endpoint,
     '{plow_source="github_history"} | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
     overviewPageLimit).then(publicEvidence);
+}
+
+export function readPullRequestThreadEvidence(input: Window, endpoint: LokiEndpoint) {
+  return readCycleThreads(readTraceSource, input, endpoint);
+}
+
+export function readPullRequestUsage(input: Window, endpoint: LokiEndpoint, sessions: string[]) {
+  return readCycleUsage(readTraceSource, input, endpoint, sessions);
 }
 
 async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
