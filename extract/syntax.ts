@@ -63,3 +63,19 @@ export function reviewedCommandPreview(source: string, record: Record<string, un
   if ((source === "t3_history" && record.kind === "operation" && record.operation === "command_execution") ||
       (source === "github_history" && record.kind === "github_actions_step")) return record.toolInput;
 }
+
+export async function addCommandSyntax<Row extends { syntax?: BashSyntax }>(rows: Row[], reviewed: (row: Row) => unknown,
+    provider?: (row: Row) => unknown) {
+  let nodes = 0;
+  for (const row of rows) {
+    const input = reviewed(row);
+    const command = input ?? provider?.(row);
+    if (typeof command !== "string") continue;
+    if (nodes >= 100_000) return true;
+    const syntax = typeof input === "string" ? await reviewedCommandSyntax(command) : await bashSyntax(command);
+    nodes += syntax?.nodes.length ?? 0;
+    if (nodes > 100_000) return true;
+    row.syntax = syntax;
+  }
+  return false;
+}

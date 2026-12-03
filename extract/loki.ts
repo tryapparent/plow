@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { readThreadTraceSlice, type ReadIssue, type TraceRead } from "./loki-trace.ts";
+import { threadTraceHourReader, type ReadIssue, type TraceRead } from "./loki-trace.ts";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
-import { bashSyntax, reviewedCommandPreview, reviewedCommandSyntax, type BashSyntax } from "./syntax.ts";
+import { addCommandSyntax, reviewedCommandPreview, type BashSyntax } from "./syntax.ts";
 
 export { readCiVerifier } from "./readers/github/verifier/read.ts";
 export { readCiRecoveryChildren, readCiRetryAttempts } from "./readers/github/spend/read.ts";
@@ -217,17 +217,11 @@ export function readCodexActions(input: Window, endpoint: LokiEndpoint, options:
   return readCodexSpend(input, endpoint, "function_call", options.githubRunLookups);
 }
 
-export async function* readThreadTraceHours(input: Window, endpoint: LokiEndpoint, options: { codexCommandSyntax?: boolean } = {}) {
-  const [start, end] = interval(input);
-  const hour = 3_600_000_000_000n;
-  for (let from = start; from < end;) {
-    const boundary = (from / hour + 1n) * hour;
-    const to = boundary < end ? boundary : end;
-    yield await readThreadTraceSlice({ startNs: String(from), endNs: String(to) }, endpoint, readTraceSourceWithIssues,
-      options.codexCommandSyntax === true);
-    from = to;
-  }
+export function createThreadTraceHourReader(now = () => performance.now()) {
+  return threadTraceHourReader(interval, readTraceSourceWithIssues, now);
 }
+
+export const readThreadTraceHours = createThreadTraceHourReader();
 
 export function readTraceSource(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax = false, splits = 6):
     Promise<{ evidence: Evidence[]; partial: boolean }> {
@@ -291,8 +285,6 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
     }
   }
   const evidence: Evidence[] = [];
-  let syntaxNodes = 0;
-  let syntaxPartial = false;
   for (const { reference, line, metadata } of result.entries.values()) {
     let record: unknown;
     try {
@@ -311,24 +303,11 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
         record.schemaVersion === 2 && record.partial === true) {
       result.partial = true;
     }
-    const row: Evidence = { reference, record, metadata };
-    const providerInput = reference.labels.plow_source === "t3_file_actions" && object(record.item) ? record.item.command : undefined;
-    const reviewedInput = commandSyntax ? reviewedCommandPreview(reference.labels.plow_source, record) : undefined;
-    const command = reviewedInput ?? providerInput;
-    if (typeof command === "string") {
-      if (syntaxNodes < 100_000) {
-        row.syntax = typeof reviewedInput === "string" ? await reviewedCommandSyntax(command) : await bashSyntax(command);
-        syntaxNodes += row.syntax?.nodes.length ?? 0;
-        if (syntaxNodes > 100_000) {
-          row.syntax = undefined;
-          syntaxPartial = true;
-        }
-      } else {
-        syntaxPartial = true;
-      }
-    }
-    evidence.push(row);
+    evidence.push({ reference, record, metadata });
   }
+  const syntaxPartial = await addCommandSyntax(evidence,
+    ({ reference, record }) => commandSyntax ? reviewedCommandPreview(reference.labels.plow_source, record) : undefined,
+    ({ reference, record }) => reference.labels.plow_source === "t3_file_actions" && object(record.item) ? record.item.command : undefined);
   if (syntaxPartial) result.issues.add("syntax_budget");
   return { evidence, partial: result.partial || syntaxPartial, referenceFound, unread: result.unread, syntaxPartial, issues: result.issues };
 }
