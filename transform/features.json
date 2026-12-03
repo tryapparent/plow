@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "ci-verifier-advice-scorecard",
+      "name": "Replay a CI verifier runtime prediction",
+      "entryPoint": "Run the native advice scorecard with a trial definition and prepared CI verifier evidence for the baseline and outcome windows.",
+      "expectedResult": "Replay a median-ratio prediction with exact run, attempt, commit, job, step and pinned source receipts. Keep misses, excluded observations, pending windows and evidence gaps visible.",
+      "verification": "transform/enablement/verification.json#ci-verifier-advice-scorecard"
+    },
+    {
       "id": "repository-file-revisits",
       "name": "File revisits in CI investigations",
       "entryPoint": "Publish the scheduled thread trace report.",
