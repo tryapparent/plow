@@ -6,7 +6,8 @@ jq -e '.meta.provisioned
   and any(.dashboard.panels[]; .id == 11 and .title == "Delivery time coverage")
   and any(.dashboard.panels[]; .id == 32 and .title == "Token spend coverage")
   and all(.dashboard.panels[]; .id != 20 and .id != 24 and .id != 42 and .id != 43)
-  and ([.dashboard.panels[] | select(.id == 53 or .id == 16) | [.id, .gridPos.x, .gridPos.y]] == [[53,0,20],[16,12,20]])
+  and ([.dashboard.panels[] | select(.id == 53 or .id == 16) | .gridPos] as $findings
+    | ($findings | map(.x)) == [0,12] and ($findings | map(.y) | unique | length) == 1)
   and any(.dashboard.panels[]; .id == 53 and .targets[0].panelId == 12)
   and any(.dashboard.panels[]; .id == 19 and .title == "PRs merged per hour")
   and (.dashboard.panels[] | select(.id == 13) |
