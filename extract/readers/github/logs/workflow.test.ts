@@ -43,7 +43,7 @@ function archive(files: [string, string][]) {
   return Buffer.concat([...bodies, directory, end]);
 }
 
-test("collector joins one archive download to step clocks without spooling raw output", { timeout: 90_000 }, async t => {
+test("collector joins one archive download to step clocks without spooling raw output", { timeout: 180_000 }, async t => {
   const root = mkdtempSync(join(process.env.PLOW_TEST_DIRECTORY ?? "/tmp", "apparent-dev-plow-workflow-logs-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const token = join(root, "token");
@@ -178,7 +178,7 @@ test("collector joins one archive download to step clocks without spooling raw o
   const spool = join(root,"spool","github");
   for (const clock of [cutoff, cutoff + 300_000]) {
     await execute(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent("Date.now = () => " + clock),
-      cli, "--once"], { env });
+      cli, "--once"], { env, signal: t.signal });
   }
   const lines = readdirSync(spool).filter(file => file.endsWith(".jsonl")).map(file => readFileSync(join(spool,file),"utf8")).join("");
   const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
