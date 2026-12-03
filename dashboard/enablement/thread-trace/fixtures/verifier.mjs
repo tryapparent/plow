@@ -17,6 +17,8 @@ const rows = [
   step, step,
   { ...step, eventId: 'legacy-verifier', stepNumber: 5, program: null, action: null, stepName: 'Run bash',
     toolInput: 'bash', startedMs: start + 462_000, completedMs: start + 464_000, timestampMs: start + 464_000 },
+  { ...step, eventId: 'wrapped-grafana-verifier', stepNumber: 6, stepName: 'Grafana integration (action)',
+    startedMs: start + 465_000, completedMs: start + 488_000, timestampMs: start + 488_000 },
   job, attempt,
 ];
 const stream = (source, records) => ({ stream: { plow_source: source },
