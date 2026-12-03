@@ -186,10 +186,11 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
         }
         const tool = details(payload);
         const observedActionTurn = usage.turn !== "" && Number(t) >= turnReplayAfter &&
-          (payload.type === "function_call" || payload.type === "custom_tool_call");
+          (payload.type === "function_call" || payload.type === "custom_tool_call" || tool.name === "web_search");
         const observedWait = Number(t) >= turnReplayAfter && Boolean(tool.waitRequest || tool.waitResult || tool.waitPhase);
         if (!previouslyRead || (ownerMode === "regular" && (tool.nested === "apply_patch" || observedActionTurn || observedWait))) {
-          const event = policy.codex(string(payload.type), session, string(payload.call_id), t, usage.turn, tool);
+          const call = payload.type === "web_search_call" ? payload.id ?? payload.call_id : payload.call_id;
+          const event = policy.codex(string(payload.type), session, string(call), t, usage.turn, tool);
           if (event) lines.push(event);
         }
       }

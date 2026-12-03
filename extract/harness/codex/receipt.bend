@@ -21,6 +21,7 @@ def codex_kind(kind: String) -> String:
     case "function_call": "function_call"
     case "function_call_output": "function_call_output"
     case "custom_tool_call": "function_call"
+    case "web_search_call": "function_call"
     case "custom_tool_call_output": "function_call_output"
     case _: ""
 
