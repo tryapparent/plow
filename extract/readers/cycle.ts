@@ -3,6 +3,10 @@ import { codexSpendRecord } from "../harness/codex/spend/evidence.ts";
 
 type CycleEvidence = Pick<Evidence, "reference" | "record">;
 
+function readBatch(read: typeof readTraceSource, input: Window, endpoint: LokiEndpoint, selector: string) {
+  return read(input, endpoint, selector, false, 0).catch(() => ({ evidence: [], partial: true }));
+}
+
 export async function readPullRequestLinks(read: typeof readTraceSource, input: Window, endpoint: LokiEndpoint,
     merges: Evidence["record"][]) {
   const repositories = new Map<string, Set<string>>();
@@ -15,16 +19,17 @@ export async function readPullRequestLinks(read: typeof readTraceSource, input: 
   const evidence: CycleEvidence[] = [];
   let partial = false;
   const deadline = Date.now() + 45_000;
-  for (const [repository, numbers] of repositories) {
+  const groups = [...repositories].sort((a, b) => b[1].size - a[1].size);
+  for (const [repository, numbers] of groups) {
     const keys = [...numbers];
     const repo = JSON.stringify(repository);
-    for (let offset = 0; offset < keys.length; offset += 128) {
+    for (let offset = 0; offset < keys.length; offset += 512) {
       if (Date.now() >= deadline) return { evidence, partial: true };
-      const pr = JSON.stringify(keys.slice(offset, offset + 128).join("|"));
+      const pr = JSON.stringify(keys.slice(offset, offset + 512).join("|"));
       const selector = `{plow_source="t3_history"} |= "t3_pr_link" |= ${repo}`
         + ' | json cycle_kind="kind", cycle_repository="repository", cycle_pr="prNumber"'
         + ` | (cycle_kind="t3_pr_link" and cycle_repository=${repo} and cycle_pr=~${pr}) or __error__!=""`;
-      const page = await read(input, endpoint, selector, false, 0);
+      const page = await readBatch(read, input, endpoint, selector);
       for (const { reference, record } of page.evidence) evidence.push({ reference, record });
       partial ||= page.partial;
     }
@@ -42,7 +47,7 @@ async function readByKey(read: typeof readTraceSource, input: Window, endpoint: 
     const batch = keys.slice(offset, offset + 32).map(key => JSON.stringify(key));
     const literals = batch.map(key => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const filter = batch.map(key => `cycle_key=${key}`).join(" or ");
-    const page = await read(input, endpoint, `${stream} |~ ${JSON.stringify(literals)} ${predicate} and (${filter}) or __error__!=""`, false, 0);
+    const page = await readBatch(read, input, endpoint, `${stream} |~ ${JSON.stringify(literals)} ${predicate} and (${filter}) or __error__!=""`);
     for (const row of page.evidence) evidence.push(project(row));
     partial ||= page.partial;
   }
