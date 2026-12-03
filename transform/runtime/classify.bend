@@ -60,20 +60,23 @@ def verifier_category(+action: String) -> String:
   Bool.pick(String,String.eq(action,"platform/enablement/grafana.sh"),"Grafana integration",
     Bool.pick(String,String.eq(action,"platform/enablement/verify.sh"),"Platform verification",""))
 
-def script_lookup(+path: String, candidates: List<&2,String & String>) -> String:
+type ReviewedScript is Data:
+  ReviewedScript{path: String, label: String}
+
+def script_lookup(+path: String, candidates: List<&2,ReviewedScript>) -> String:
   match candidates:
     case []: verifier_category(path)
-    case Tuple{candidate,label} <> rest:
+    case ReviewedScript{candidate,label} <> rest:
       Bool.pick(String,String.eq(path,candidate),label,script_lookup(path,rest))
 
 def script_category(path: String) -> String:
   script_lookup(path,[
-    ("platform/enablement/verification/telemetry.sh","Telemetry verification"),
-    ("dashboard/enablement/verify.sh","Dashboard verification"),
-    ("extract/enablement/verify.sh","Extract verification"),
-    ("load/enablement/verify.sh","Load verification"),
-    ("public/enablement/verify.sh","Public verification"),
-    ("transform/enablement/verify.sh","Transform verification")])
+    ReviewedScript{"platform/enablement/verification/telemetry.sh","Telemetry verification"},
+    ReviewedScript{"dashboard/enablement/verify.sh","Dashboard verification"},
+    ReviewedScript{"extract/enablement/verify.sh","Extract verification"},
+    ReviewedScript{"load/enablement/verify.sh","Load verification"},
+    ReviewedScript{"public/enablement/verify.sh","Public verification"},
+    ReviewedScript{"transform/enablement/verify.sh","Transform verification"}])
 
 def script_command(words: List<&2,String>) -> String:
   match words:
