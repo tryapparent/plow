@@ -19,7 +19,7 @@
       "id": "failed-attempt-children",
       "name": "Failed attempt job and step preparation",
       "entryPoint": "Run transform-spend-child-evidence through the scheduled spend worker.",
-      "expectedResult": "Report terminal receipts at the failed attempt’s exact GitHub repository, run, attempt and head. Steps require a retained job ID and their exact step number. Compatible duplicates collapse, conflicting terminal revisions are withheld, and unknown source clocks stay null.",
+      "expectedResult": "Report terminal receipts at the failed attempt’s exact GitHub repository, run, attempt and head. Steps require a retained job ID and their exact step number. Compatible duplicates collapse, a GitHub name supersedes the Other jobs fallback, conflicting terminal revisions are withheld, and unknown source clocks stay null.",
       "verification": "platform/enablement/verification.json"
     },
     {

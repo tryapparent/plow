@@ -37,7 +37,7 @@ jq -nc --argjson base "$spend_base" '
     [($base+210|tostring)+"000000", (attempt(10;2;"success")|tojson)],
     [($base+405|tostring)+"000000", (attempt(20;1;"failure") + {jobCount:1}|tojson)],
     [($base+410|tostring)+"000000", (attempt(20;2;"success")|tojson)],
-    [($base+40|tostring)+"000001", (job(10;1;"77";"Platform / verify (linux)";"failure")|tojson)],
+    [($base+40|tostring)+"000001", (job(10;1;"77";"Other jobs";"failure") + {eventId:"job:77:legacy-name"}|tojson)],
     [($base+41|tostring)+"000002", (job(10;1;"77";"Platform / verify (linux)";"failure")|tojson)],
     [($base+42|tostring)+"000003", (job(10;2;"77";"Platform / verify (linux)";"success")|tojson)],
     [($base+43|tostring)+"000004", (job(10;1;"78";"Platform / verify (linux)";"failure")|tojson)],
