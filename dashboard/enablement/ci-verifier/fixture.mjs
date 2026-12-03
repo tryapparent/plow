@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -68,9 +68,32 @@ function workerPolicies(item) {
   };
 }
 
+const compileStep = "RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=8192 node transform/cli/main.ts --compile-native policy";
+const compileLog = (timeMs, result) => [
+  time(timeMs) + " #20 [native-transform 1/1] " + compileStep,
+  time(timeMs + 300) + " #20 " + result,
+].join("\n");
+const stepClock = samples[0].created + 17000;
+const compileArchive = execFileSync("python3", ["-c", [
+  "import io, json, sys, zipfile",
+  "target = io.BytesIO()",
+  "with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED) as z:",
+  "    for filename, contents in json.load(sys.stdin):",
+  "        z.writestr(filename, contents)",
+  "sys.stdout.buffer.write(target.getvalue())",
+].join("\n")], {input:JSON.stringify([
+  ["0_platform _ platform.txt", compileLog(stepClock, "DONE 2.5s")],
+  ["1_platform _ grafana-integration.txt", compileLog(stepClock, "CACHED")],
+  ["2_platform _ worker-policies.txt", compileLog(samples[0].created + 4000, "DONE 3.2s")],
+])});
+
 const server = createServer((request, response) => {
   const url = new URL(request.url, "http://127.0.0.1");
   const path = url.pathname.replace("/repos/tryapparent/plow/", "");
+  if (url.pathname === "/ci-verifier-fixture.zip") return response.end(compileArchive);
+  if (path === "actions/runs/101/attempts/1/logs") {
+    return response.writeHead(302, { location: "/ci-verifier-fixture.zip" }).end();
+  }
   if (path === "pulls") return response.end("[]");
   if (path === "actions/runs") {
     const [from, to] = url.searchParams.get("created").split("..").map(Date.parse);
@@ -104,7 +127,7 @@ try {
   const env = { ...process.env, PLOW_GITHUB_ORIGIN: "http://127.0.0.1:" + server.address().port,
     PLOW_GITHUB_STATE: state, PLOW_SPOOL: spool, PLOW_GITHUB_REPOSITORIES: "plow=tryapparent/plow",
     PLOW_GITHUB_CREDENTIAL_LAYOUT: "legacy", PLOW_GITHUB_READ_TOKEN_FILE: token,
-    PLOW_GITHUB_WORKFLOW_LOGS: "0", PLOW_GITHUB_MAX_STEPS: "128",
+    PLOW_GITHUB_WORKFLOW_LOGS: "1", PLOW_GITHUB_MAX_STEPS: "128",
     PLOW_GITHUB_ACTIONS_SINCE: time(base - 3 * day) };
   for (const clock of [now, now + 5 * 60000]) {
     await execute(process.execPath, ["--import",
@@ -137,6 +160,10 @@ assert.equal(first.record.branch,"main");
 assert.equal(first.record.jobs["10111"].name,"grafana-integration");
 assert.equal(first.record.jobs["10121"].name,"worker-policies");
 assert.equal(first.record.jobs["10121"].steps["2"].name,"Worker policy preparation");
+assert.equal(first.record.jobs["10121"].steps["2"].nativeCompileOutcome,"compiled");
+assert.equal(first.record.jobs["10121"].steps["2"].nativeCompileElapsedMs,3200);
+assert.equal(first.record.jobs["10101"].steps["5"].nativeCompileElapsedMs,2500);
+assert.equal(first.record.jobs["10111"].steps["5"].nativeCompileOutcome,"cached");
 assert.deepEqual(Object.keys(first.record.jobs["10101"].steps),["5"]);
 assert.equal(receipts.find(({record}) => record.runId === "102").record.jobs["10211"].name,"Other jobs");
 assert(!receipts.some(({line}) => line.includes("custom private label") || line.includes("private argument")));

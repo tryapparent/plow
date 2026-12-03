@@ -21,7 +21,7 @@
     {
       "name": "CI verifier history",
       "command": "bash dashboard/enablement/verify.sh --ci-verifier",
-      "evidence": "Find CI verifier execution as a Viewer. Compare observed daily sample counts and 450 and 275 second medians. Open a run and check its exact clock evidence, missing attempt state, and pinned source receipt. Verify the same saved targets through Grafana MCP. Query the investigation view through Viewer and MCP and verify a 440-second first attempt, named jobs and measured step clocks without arbitrary labels. Review the Dashboard in Plow and Dark at 1440 and 1024 pixels with keyboard navigation.",
+      "evidence": "Find CI verifier execution as a Viewer. Compare observed daily sample counts and 450 and 275 second medians. Open a run and check its exact clock evidence, missing attempt state, and pinned source receipt. Verify the same saved targets through Grafana MCP. Query the investigation view through Viewer and MCP and verify a 440-second first attempt, named jobs and measured step clocks without arbitrary labels. Read the cached and compiled native policy outcomes from the synthetic exact attempt inventory and confirm that cached has no compile duration. Review the Dashboard in Plow and Dark at 1440 and 1024 pixels with keyboard navigation.",
       "fixture": "dashboard/enablement/ci-verifier/README.md"
     },
     {
