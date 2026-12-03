@@ -19,6 +19,16 @@ Alloy owns file positions, OTLP routing and durable Loki export. Harness-specifi
 
 Collector health remains on its separate tenant, and Codex live spans and retained trace replay continue through Tempo. Source windows describe acknowledged Loki entries. They cannot establish which native events were never emitted, retained or collected. The original record, clock fields and available structured metadata determine what the caller can infer about provenance and coverage.
 
+The scheduled PR-cycle read scans exact PR, thread, and session keys in UTC
+day slices, newest first. Larger pages amortize Loki requests on dense
+history while each key scan shares a deadline across its slices. The T3
+transfer coalesces repeated observations of identical wire claims and keeps
+the original record and locator with the earliest observation. PR-link
+receipts for the same repository, PR, thread, and creation clock carry the
+same association claim across observation revisions. Distinct claims reach
+Bend2 for ownership and clock reconciliation. Timed-out or saturated reads
+still report partial coverage.
+
 `discover` returns `{references, partial}`. A version-one reference contains `version`, `labels` (including `plow_source`), `timestampNs`, and `lineSha256` over the UTF-8 Loki line. `validReference(value)` validates the wire shape. Labels are sorted when computing the idempotency key. Exact redelivery within one tenant converges even when label order or Loki observation metadata differs. Native event IDs live in the source records, where Transform can reconcile copies with different indexed clocks, revisions or encodings. The Loki endpoint and tenant come from the single-tenant runtime configuration.
 
 `read` returns `{evidence, partial, referenceFound?}`. Each evidence row contains `reference`, the decoded JSON object as `record`, `metadata`, and optional `syntax`. The reader checks an exact reference independently when it falls outside the context window or the context scan did not return it. `referenceFound` reports wire-level presence, including presence of a line with invalid JSON. A non-object or unparseable line is omitted and makes the read partial. A well-formed but incomplete object passes through for Bend2 to interpret. If a query exhausts its page or byte budget, or more entries share an indexed nanosecond than the bounded exact query can verify, the adapter returns available evidence with `partial: true`. HTTP and envelope errors fail the operation so callers can retry. These interfaces perform transport and syntax work. Bend2 owns evidence identity, interpretation, attribution and coverage.

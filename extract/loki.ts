@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { threadTraceHourReader, type ReadIssue, type TraceRead } from "./loki-trace.ts";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
-import { readPullRequestLinks as readCycleLinks, readPullRequestThreadEvidence as readCycleThreads, readPullRequestUsage as readCycleUsage } from "./readers/cycle.ts";
+import { type CycleReader, readPullRequestLinks as readCycleLinks, readPullRequestThreadEvidence as readCycleThreads, readPullRequestUsage as readCycleUsage } from "./readers/cycle.ts";
 import { addCommandSyntax, reviewedCommandPreview, type BashSyntax } from "./syntax.ts";
 
 export { readCiVerifier } from "./readers/github/verifier/read.ts";
@@ -22,7 +22,7 @@ const ciJobSelection = '{plow_source="github_history"} | json overview_kind="kin
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const overviewPageLimit = 512;
-const exactLimit = 1024;
+const exactPageLimit = 1024;
 const scanBudget = 64;
 const maxResponseBytes = 16 * 1024 * 1024;
 const maxScanBytes = 32 * 1024 * 1024;
@@ -123,18 +123,19 @@ async function fetchPage(endpoint: LokiEndpoint, selector: string, start: bigint
   return { entries, count, bytes, issues };
 }
 
-async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector = selection, batchSize = pageLimit) {
+async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector = selection, batchSize = pageLimit,
+    deadline = AbortSignal.timeout(30_000)) {
   const entries = new Map<string, Entry>();
   let from = start;
   let bytes = 0;
   const issues = new Set<ReadIssue>();
-  const deadline = AbortSignal.timeout(30_000);
+  const exact = Math.max(exactPageLimit, batchSize);
   const pageAt = (to: bigint, limit: number) => fetchPage(endpoint, selector, from, to, limit, deadline).catch(error => {
     if (entries.size && error instanceof DOMException && error.name === "TimeoutError") return undefined;
     throw error;
   });
   for (let queries = 0; from < end && queries < scanBudget && bytes < maxScanBytes; queries++) {
-    const limit = end - from === 1n ? exactLimit : batchSize;
+    const limit = end - from === 1n ? exact : batchSize;
     let page = await pageAt(end, limit);
     if (!page) break;
     bytes += page.bytes;
@@ -149,15 +150,15 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
         next = latest;
       } else {
         next = from + 1n;
-        if (limit !== exactLimit && queries + 1 < scanBudget && bytes < maxScanBytes) {
-          page = await pageAt(next, exactLimit);
+        if (limit < exact && queries + 1 < scanBudget && bytes < maxScanBytes) {
+          page = await pageAt(next, exact);
           if (!page) break;
           queries++;
           bytes += page.bytes;
           for (const issue of page.issues) issues.add(issue);
-          if (page.count >= exactLimit) issues.add("timestamp_limit");
+          if (page.count >= exact) issues.add("timestamp_limit");
         } else {
-          issues.add(limit === exactLimit ? "timestamp_limit" : "scan_budget");
+          issues.add(limit === exact ? "timestamp_limit" : "scan_budget");
         }
       }
     }
@@ -208,16 +209,19 @@ export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
 }
 
 export function readPullRequestLinks(input: Window, endpoint: LokiEndpoint, merges: Evidence["record"][]) {
-  return readCycleLinks(readTraceSource, input, endpoint, merges);
+  return readCycleLinks(readCycleSource, input, endpoint, merges);
 }
 
 export function readPullRequestThreadEvidence(input: Window, endpoint: LokiEndpoint, threads: string[]) {
-  return readCycleThreads(readTraceSource, input, endpoint, threads);
+  return readCycleThreads(readCycleSource, input, endpoint, threads);
 }
 
 export function readPullRequestUsage(input: Window, endpoint: LokiEndpoint, sessions: string[]) {
-  return readCycleUsage(readTraceSource, input, endpoint, sessions);
+  return readCycleUsage(readCycleSource, input, endpoint, sessions);
 }
+
+const readCycleSource: CycleReader = (input, endpoint, selector, deadline) =>
+  readEvidence(input, endpoint, selector, 2048, undefined, false, deadline);
 
 async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
   const { evidence, partial } = await readTraceSource(input, endpoint,
@@ -265,7 +269,7 @@ async function readTraceSourceWithIssues(input: Window, endpoint: LokiEndpoint, 
 }
 
 async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, historySelection: string,
-    historyPageLimit = pageLimit, additionalSelection?: string, commandSyntax = false) {
+    historyPageLimit = pageLimit, additionalSelection?: string, commandSyntax = false, budget?: AbortSignal) {
   const [start, end] = interval(input);
   const reference = input.reference;
   if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
@@ -280,7 +284,7 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
   }
   const selector = input.includeThreadObservations && observationStart === undefined ? overviewSelection : historySelection;
   const [result, observations, additional] = await Promise.all([
-    scan(endpoint, start, end, selector, historyPageLimit),
+    scan(endpoint, start, end, selector, historyPageLimit, budget),
     observationStart === undefined ? undefined : scan(endpoint, observationStart, end, observationSelection),
     additionalSelection === undefined ? undefined : scan(endpoint, start, end, additionalSelection, historyPageLimit),
   ]);
