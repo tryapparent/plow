@@ -20,7 +20,7 @@ FROM node:22.23.0-bookworm-slim@sha256:d9f850096136edbc402debdd8729579a288aac645
 FROM node-base AS session-decision
 WORKDIR /src
 COPY platform/enablement/bend/compiler.ts ./compiler.ts
-COPY transform/session-decision/decision.bend ./decision.bend
+COPY transform/thread-trace/session-decision.bend ./decision.bend
 RUN node --disable-warning=ExperimentalWarning --experimental-transform-types --input-type=module -e \
   'import { buildPolicy } from "./compiler.ts"; await buildPolicy("/src", new URL("./decision.bend", import.meta.url), "decision.mjs");'
 

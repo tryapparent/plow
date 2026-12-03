@@ -63,7 +63,7 @@ execution time.
 
 The existing authenticated Viewer bridge projects bounded observed records
 from the current prepared trace, spend, and merge publications. It passes
-them to the compiled [Bend2 decision policy](../../../transform/session-decision/decision.bend)
+them to the compiled [Bend2 decision policy](../../../transform/thread-trace/session-decision.bend)
 and returns the result with links. The policy clips credited intervals to the
 requested window and keeps blocked agent-session time separate from spend and
 merge evidence. Bounds are at most four threads, 48 hours, 256 run rows and
