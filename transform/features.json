@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "repository-file-revisits",
+      "name": "File revisits in CI investigations",
+      "entryPoint": "Publish the scheduled thread trace report.",
+      "expectedResult": "Group inferred rereads by literal path in independently scoped threads with a linked failed GitHub Actions attempt and a unique repository. Count each thread once per path, count contributing runs and extra reads, and keep the latest matching call bounds. Exclude ambiguous repositories, unsupported previews, and paths with fewer than two contributing threads.",
+      "verification": "dashboard/enablement/verification.json#repository-file-revisits"
+    },
+    {
       "id": "repeated-file-reads",
       "name": "Repeated file reads per run",
       "entryPoint": "Publish Thread Details from paired Codex tool receipts.",
