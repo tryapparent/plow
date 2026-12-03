@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadTraces } from "./stages.ts";
+import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestMerges, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
 const intervalMs = 5 * 60 * 1000;
@@ -167,7 +167,11 @@ const time = restate.service({
             evidence: [...usage.evidence, ...actions.evidence], partial: usage.partial || actions.partial,
           });
       }, { ...retry, maxRetryAttempts: 2, maxRetryDuration: 30_000 });
-      return ctx.run("publish-critical-path-summary", () => publishThreadTraces(prepared, true), retry);
+      const publication = await ctx.run("publish-critical-path-summary", () => publishThreadTraces(prepared, true), retry);
+      const metadata = await ctx.run("prepare-thread-metadata", async () =>
+        transformThreadMetadata(cutoff, await readThreadObservations(range(ns(cutoff - intervalMs), ns(cutoff + 1)), endpoint)), retry);
+      await ctx.run("publish-thread-metadata", () => publish("publish-thread-metadata", metadata), retry);
+      return publication;
     },
   },
 });
@@ -196,12 +200,24 @@ function rollingSchedule(name: string, send: (ctx: restate.ObjectContext, cutoff
   });
 }
 
-const schedule = rollingSchedule("PlowEtlSchedule", (ctx, cutoffMs) => {
-  ctx.serviceSendClient(etl).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
-});
-const overviewSchedule = rollingSchedule("PlowOverviewSchedule", (ctx, cutoffMs) => {
-  ctx.serviceSendClient(overview).roll({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `roll-v1-${cutoffMs}` }));
-});
+function retiredSchedule(name: string) {
+  return restate.object({
+    name,
+    handlers: {
+      async start(ctx: restate.ObjectContext) {
+        await ctx.get<boolean>("running");
+        ctx.clear("running");
+      },
+      async tick(ctx: restate.ObjectContext) {
+        await ctx.date.now();
+        ctx.clear("running");
+      },
+    },
+  });
+}
+
+const schedule = retiredSchedule("PlowEtlSchedule");
+const overviewSchedule = retiredSchedule("PlowOverviewSchedule");
 
 const cycleTimeSchedule = rollingSchedule("PlowCycleTimeSchedule", (ctx, cutoffMs) => {
   ctx.serviceSendClient(cycleTime).cycleTime({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `cycle-v1-${cutoffMs}` }));

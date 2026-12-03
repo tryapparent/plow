@@ -97,6 +97,17 @@ overview_query plow-runtime-breakdown 15 overview-command-classes 63 | jq -e '
   and .["Measured runtime"] == [null,100,20,5] and .["Estimated runtime"] == [120,null,null,null]
   and .["Measured commands"] == [0,1,1,1] and .["Estimated parts"] == [2,0,0,0]
 ' > /dev/null
+sql -c 'UPDATE plow_read.thread_trace_publication
+  SET cutoff_ms = cutoff_ms + 172800000, window_start_ms = window_start_ms + 172800000;
+  UPDATE plow_read.thread_trace_spans SET start_ms = start_ms + 172800000, end_ms = end_ms + 172800000' > /dev/null
+overview_query plow-runtime-breakdown 15 live-command-classes "" | jq -e '
+  .Classification == ["File inspection","Git inspection","Rust test","Unclassified"]
+  and .["Measured runtime"] == [null,100,20,5] and .["Estimated runtime"] == [120,null,null,null]
+' > /dev/null
+overview_query plow-runtime-breakdown 15 historical-commands-outside-traces 63 | jq -e 'length == 0' > /dev/null
+sql -c 'UPDATE plow_read.thread_trace_publication
+  SET cutoff_ms = cutoff_ms - 172800000, window_start_ms = window_start_ms - 172800000;
+  UPDATE plow_read.thread_trace_spans SET start_ms = start_ms - 172800000, end_ms = end_ms - 172800000' > /dev/null
 overview_query plow-runtime-breakdown 15 overview-command-classes-old 61 | jq -e 'length == 0' > /dev/null
 overview_query plow-runtime-breakdown 15 overview-command-classes-ci 63 4349 | jq -e 'length == 0' > /dev/null
 overview_query plow-runtime-breakdown 14 overview-category 63 4349 | jq -e '.Path == ["verify · Job execution","verify · Job queue"] and .Runtime == [36,7]' > /dev/null

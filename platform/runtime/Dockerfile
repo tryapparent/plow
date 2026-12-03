@@ -15,17 +15,21 @@ RUN NODE_OPTIONS=--max-old-space-size=12288 node transform/cli/main.ts --compile
 FROM build AS ci-verifier
 RUN mkdir policy && node transform/cli/main.ts --compile-ci-verifier policy
 
+FROM build AS thread-metadata
+RUN mkdir policy && node transform/cli/main.ts --compile-thread-metadata policy
+
 FROM scratch AS compiled-policies
 COPY --from=native-transform /opt/plow/policy/transform /transform
 COPY --from=thread-trace /opt/plow/policy/thread-trace.mjs /thread-trace.mjs
 COPY --from=ci-verifier /opt/plow/policy/ci-verifier.mjs /ci-verifier.mjs
+COPY --from=thread-metadata /opt/plow/policy/thread-metadata.mjs /thread-metadata.mjs
 
 FROM postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
 WORKDIR /opt/plow
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
-COPY --from=compiled-policies /transform /thread-trace.mjs /ci-verifier.mjs ./policy/
+COPY --from=compiled-policies /transform /thread-trace.mjs /ci-verifier.mjs /thread-metadata.mjs ./policy/
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/loki-trace.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
@@ -36,6 +40,7 @@ COPY platform/runtime/ ./platform/runtime/
 ENV PLOW_TRANSFORM_BINARY=/opt/plow/policy/transform \
     PLOW_THREAD_TRACE_MODULE=/opt/plow/policy/thread-trace.mjs \
     PLOW_CI_VERIFIER_MODULE=/opt/plow/policy/ci-verifier.mjs \
+    PLOW_THREAD_METADATA_MODULE=/opt/plow/policy/thread-metadata.mjs \
     BENDRTS="--threads 2"
 USER postgres
 ENTRYPOINT ["node"]

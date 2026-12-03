@@ -67,6 +67,12 @@ export function transform(cutoffMs: number, result: { evidence: unknown[]; parti
   });
 }
 
+export function transformThreadMetadata(cutoffMs: number, result: { evidence: unknown[] }) {
+  return stage(process.execPath, ["transform/cli/main.ts"], JSON.stringify({
+    mode: "transform-thread-metadata", cutoffMs, evidence: result.evidence,
+  }));
+}
+
 export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: number,
     slices: { evidence: unknown[]; partial: boolean }[]) {
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
@@ -147,7 +153,7 @@ export function publishSpend(compressed: string) {
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 
-export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
+export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-thread-metadata" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }

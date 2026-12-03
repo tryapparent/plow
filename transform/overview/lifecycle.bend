@@ -140,3 +140,21 @@ def summarize(result: Lifecycle) -> Lifecycle:
 def active(rows: List<&2,W.InputRow>, +from: Nat, +cutoff: Nat) -> Lifecycle:
   summarize(count(Map.values(&2,Receipt,index(rows,from,cutoff,Map.new(&2,Receipt))),
     from,cutoff,Lifecycle{[],0n,0n,0n,False{},False{}}))
+
+type Metadata is Data:
+  Metadata{threadKey: String, title: Maybe<&2,String>, observedAtMs: Nat}
+
+type MetadataPublication is Data:
+  MetadataPublication{cutoffMs: Nat, threads: List<&2,Metadata>}
+
+def metadata_rows(rows: List<&2,ActiveThread>) -> List<&2,Metadata>:
+  match rows:
+    case []: []
+    case ActiveThread{key,title,_,at,_} <> rest: Metadata{key,title,at} <> metadata_rows(rest)
+
+def metadata_publication(cutoff: Nat, result: Lifecycle) -> MetadataPublication:
+  match result:
+    case Lifecycle{threads,_,_,_,_,_}: MetadataPublication{cutoff,metadata_rows(threads)}
+
+def metadata(+cutoff: Nat, rows: List<&2,W.InputRow>) -> MetadataPublication:
+  metadata_publication(cutoff,active(rows,Nat.sub(cutoff,300000n),cutoff))

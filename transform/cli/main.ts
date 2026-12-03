@@ -131,11 +131,13 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   process.stdout.write(JSON.stringify(finish(state), serialize) + "\n");
 }
 
-type CompileMode = "--compile-ci-verifier" | "--compile-pr-cycle-time" | "--compile-thread-trace" | "--compile-transform" | "--compile-overview";
+type CompileMode = "--compile-thread-metadata" | "--compile-ci-verifier" | "--compile-pr-cycle-time" | "--compile-thread-trace" | "--compile-transform" | "--compile-overview";
 
 async function compile(directory: string, mode: CompileMode) {
   const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
   switch (mode) {
+    case "--compile-thread-metadata":
+      return buildPolicies(directory, [[new URL("../overview/lifecycle.bend", import.meta.url), "thread-metadata.mjs"]]);
     case "--compile-ci-verifier":
       return buildPolicies(directory, [[new URL("../ci-verifier/publication.bend", import.meta.url), "ci-verifier.mjs"]]);
     case "--compile-thread-trace":
@@ -163,11 +165,12 @@ function wire(value: unknown, depth = 0): object {
     ({ $: "Field", key, value: wire(item, depth + 1) }))) };
 }
 
-async function etl(request: Record<string, unknown>, module: string, entry: "transform_v1" | "overview_v1" | "cycle_time_v1" | "ci_verifier_v1") {
+async function etl(request: Record<string, unknown>, module: string, entry: "metadata" | "transform_v1" | "overview_v1" | "cycle_time_v1" | "ci_verifier_v1") {
   if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
   const { default: policy } = await import(pathToFileURL(module).href);
   const rows = bendList(request.evidence.map(row => ({ $: "InputRow", encoded: JSON.stringify(row), value: wire(row) })));
-  const args = [String(nat(request.cutoffMs)), request.partial === true, rows];
+  const cutoff = nat(request.cutoffMs);
+  const args = entry === "metadata" ? [cutoff, rows] : [String(cutoff), request.partial === true, rows];
   if (entry === "cycle_time_v1" || entry === "ci_verifier_v1") args.unshift(String(nat(request.windowStartMs)));
   const report = policy[entry](...args);
   if (report.$ === "Rejected") throw Error("Invalid Transform cutoff");
@@ -201,7 +204,7 @@ async function main() {
     await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), "transform"]], undefined, true);
     return;
   }
-  if ((mode === "--compile-ci-verifier" || mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
+  if ((mode === "--compile-thread-metadata" || mode === "--compile-ci-verifier" || mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
     await compile(directory, mode);
     return;
   }
@@ -213,6 +216,9 @@ async function main() {
   const request = object(JSON.parse(readFileSync(0, "utf8")), "request");
   const trace = request.mode === "transform-thread-traces";
   const cycle = request.mode === "transform-pr-cycle-time-v1";
+  if (request.mode === "transform-thread-metadata") {
+    return withPolicy("--compile-thread-metadata", process.env.PLOW_THREAD_METADATA_MODULE, module => etl(request, module, "metadata"));
+  }
   if (request.mode === "transform-ci-verifier-v1") {
     return withPolicy("--compile-ci-verifier", process.env.PLOW_CI_VERIFIER_MODULE, module => etl(request, module, "ci_verifier_v1"));
   }

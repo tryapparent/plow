@@ -89,6 +89,17 @@ INSERT INTO plow_read.overview_thread_phases VALUES
 GRANT SELECT ON plow_read.overview_snapshots, plow_read.latest_overview, plow_read.overview_operations,
   plow_read.overview_active_threads, plow_read.overview_thread_phases TO plow_reader;
 
+CREATE TABLE plow_read.thread_metadata (
+  thread_key text, observed_at timestamptz, title text
+);
+INSERT INTO plow_read.thread_metadata
+SELECT thread_key, observed_at, nullif(btrim(title), '') FROM plow_read.overview_active_threads;
+
+CREATE TABLE plow_read.critical_path_summary (cutoff_ms bigint, published_at timestamptz, partial boolean, ci_partial boolean);
+INSERT INTO plow_read.critical_path_summary
+SELECT cutoff_ms, published_at, false, true FROM plow_read.overview_snapshots WHERE snapshot_id = 63;
+GRANT SELECT ON plow_read.thread_metadata, plow_read.critical_path_summary TO plow_reader;
+
 CREATE TABLE plow_read.thread_trace_publication (
   window_start_ms bigint, cutoff_ms bigint, partial boolean, ci_partial boolean, unlinked_codex bigint, published_at timestamptz,
   diagnostics jsonb

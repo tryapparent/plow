@@ -94,14 +94,12 @@ jq -e --argjson start "$start" '
    ["fixture:file-revisit-independent|run:file-revisit-independent"], [$start - 274000], [$start + 327000]]
 ' "$job/revisit-result.json" > /dev/null
 
-curl -fsS --max-time 40 --json @"$job/roll.json" "http://$restate/PlowOverview/roll" > "$job/overview.json"
 db() {
   compose exec -T postgres sh -ec '
     export PGPASSWORD=$(cat /run/secrets/plow_pg_reader)
     exec psql -X -wAt -h 127.0.0.1 -d plow -U plow_dashboard -c "$1"
   ' _ "$1"
 }
-[[ $(db "SELECT title FROM plow_read.overview_active_threads WHERE thread_key = 'fixture:thread-selected'") == 'Verify deploy workflow' ]]
 [[ $(db "SELECT unlinked_codex FROM plow_read.thread_trace_publication") == 1 ]]
 [[ $(db "SELECT count(DISTINCT source) FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:thread-selected'") == 4 ]]
 [[ $(db "SELECT parent, name, tool_name, tool_input FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-local'") == 'run:fixture-run|Rust test|exec_command|cargo test' ]]
@@ -125,6 +123,8 @@ source "$trace_checks/path-proof.sh"
 source "$trace_checks/ci-wait.sh"
 curl -fsS --max-time 120 --json @"$job/roll.json" \
   "http://$restate/PlowCriticalPath/roll" > "$job/published-timeline.json"
+[[ $(db "SELECT title FROM plow_read.thread_metadata WHERE thread_key = 'fixture:thread-selected'") == 'Verify deploy workflow' ]]
+[[ $(db "SELECT count(*) FROM plow_read.latest_overview") == 0 ]]
 source "$trace_checks/time-tokens.sh"
 publish_trace_coverage_fixture
 source "$trace_checks/codex-receipts.sh"
