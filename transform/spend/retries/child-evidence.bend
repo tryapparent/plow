@@ -43,17 +43,20 @@ def compatible_clock(+a: Nat, +b: Nat) -> Bool:
 def compatible_label(+a: String, +b: String) -> Bool:
   Bool.or(String.eq(a,b),Bool.or(String.is_empty(a),String.is_empty(b)))
 
+def label_claim(+label: String, step: Nat) -> String:
+  Bool.pick(String,Bool.and(Nat.is_eq(step,0n),String.eq(label,"Other jobs")),"",label)
+
 def count(known: Bool) -> Nat:
   Bool.pick(Nat,known,1n,0n)
 
 def richness(label: String, started: Nat, completed: Nat) -> Nat:
   Nat.add(count(W.named(label)),Nat.add(count(Nat.is_gt(started,0n)),count(Nat.is_gt(completed,0n))))
 
-def prefer(+a: Revision, +b: Revision) -> Bool:
+def prefer(+a: Revision, +b: Revision, +step: Nat) -> Bool:
   match a b:
     case Revision{al,_,as,ac,+ao,_,_,at} Revision{bl,_,bs,bc,+bo,_,_,bt}:
-      +ar = richness(al,as,ac)
-      +br = richness(bl,bs,bc)
+      +ar = richness(label_claim(al,step),as,ac)
+      +br = richness(label_claim(bl,step),bs,bc)
       Bool.pick(Bool,Nat.is_eq(ar,br),
         Bool.pick(Bool,Nat.is_eq(ao,bo),String.is_lt(at,bt),Nat.is_gt(ao,bo)),Nat.is_gt(ar,br))
 
@@ -61,14 +64,15 @@ def conclusion(value: Revision) -> String:
   match value:
     case Revision{_,outcome,_,_,_,_,_,_}: outcome
 
-def update(job: String, step: Nat, +previous: Revision, +next: Revision, +label: String, +started: Nat, +completed: Nat) -> Slot:
+def update(job: String, +step: Nat, +previous: Revision, +next: Revision, +label: String, +started: Nat, +completed: Nat) -> Slot:
   match next:
     case Revision{+candidate,+outcome,+start,+end,observed,event,reference,tie}:
-      +compatible = Bool.and(String.eq(outcome,conclusion(previous)),Bool.and(compatible_label(label,candidate),
+      +known_label = label_claim(label,step)
+      +compatible = Bool.and(String.eq(outcome,conclusion(previous)),Bool.and(compatible_label(known_label,label_claim(candidate,step)),
         Bool.and(compatible_clock(started,start),compatible_clock(completed,end))))
       +value : Revision = Revision{candidate,outcome,start,end,observed,event,reference,tie}
-      Bool.pick(Slot,compatible,Retained{job,step,Bool.pick(Revision,prefer(value,previous),value,previous),
-        W.prefer(label,candidate),Nat.max(started,start),Nat.max(completed,end)},Conflicting{})
+      Bool.pick(Slot,compatible,Retained{job,step,Bool.pick(Revision,prefer(value,previous,step),value,previous),
+        W.prefer(known_label,W.prefer(candidate,label)),Nat.max(started,start),Nat.max(completed,end)},Conflicting{})
 
 def merge(prior: Slot, job: String, step: Nat, next: Revision) -> Slot:
   match prior next:
