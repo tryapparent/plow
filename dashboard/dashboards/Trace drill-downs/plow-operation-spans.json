@@ -397,6 +397,10 @@
             },
             "properties": [
               {
+                "id": "custom.width",
+                "value": 204
+              },
+              {
                 "id": "links",
                 "value": [
                   {
@@ -442,6 +446,10 @@
             },
             "properties": [
               {
+                "id": "custom.width",
+                "value": 108
+              },
+              {
                 "id": "unit",
                 "value": "ms"
               }
@@ -454,6 +462,10 @@
             },
             "properties": [
               {
+                "id": "custom.width",
+                "value": 106
+              },
+              {
                 "id": "unit",
                 "value": "ms"
               }
@@ -465,6 +477,10 @@
               "options": "Estimated API cost"
             },
             "properties": [
+              {
+                "id": "custom.width",
+                "value": 142
+              },
               {
                 "id": "unit",
                 "value": "currencyUSD"
