@@ -86,6 +86,13 @@
       "verification": "transform/enablement/verification.json"
     },
     {
+      "id": "operation-spend-regressions",
+      "name": "Compare cost per waterfall operation",
+      "entryPoint": "Run the native operation spend transform on priced receipts linked to the shared spend and trace window.",
+      "expectedResult": "Count each matched span once and sum its priced requests. Order spans by start time with a deterministic tie break. Compare the latest ten per operation with the preceding fifty and report increases of at least 50 percent. Suppress rankings for partial collection and report insufficient history, no matched operations, or no outliers separately.",
+      "verification": "dashboard/enablement/verification.json#time-and-tokens"
+    },
+    {
       "id": "activity-anomalies",
       "name": "Observed wait, runtime, and spend anomalies",
       "entryPoint": "Publish a 24-hour critical-path or spend report from complete evidence.",

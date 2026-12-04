@@ -8,6 +8,8 @@ const writer = new Map([
   ["publish-pr-cycle-time", "publish_pr_cycle_time"],
   ["publish-overview", "publish_overview"],
   ["publish-spend", "publish_spend"],
+  ["read-operation-spend", "read_operation_spend"],
+  ["publish-operation-spend", "publish_operation_spend"],
   ["publish-critical-path-summary", "publish_critical_path_summary"],
   ["publish-thread-metadata", "publish_thread_metadata"],
   ["publish-thread-traces", "publish_thread_traces"],
@@ -24,6 +26,7 @@ const result = spawnSync("psql", [
 ], {
   input: `SELECT plow_load.${writer}(convert_from(decode($1, 'hex'), 'UTF8')::jsonb)\n\\bind '${payload}'\n\\g\n`,
   encoding: "utf8",
+  maxBuffer: writer === "read_operation_spend" ? 16 * 1024 * 1024 : undefined,
   env: { ...process.env, PGCLIENTENCODING: "UTF8" },
 });
 

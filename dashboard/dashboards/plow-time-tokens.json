@@ -107,7 +107,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No repository health publication</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'health');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'health');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "links": [
         {
@@ -801,7 +801,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No operation data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "gridPos": {
         "h": 9,
@@ -835,7 +835,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No wait or runtime comparison data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'runtime');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'runtime');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -900,7 +900,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No CI recovery publication</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       }
     },
     {
@@ -911,9 +911,9 @@
         "x": 12,
         "y": 42
       },
-      "title": "Recent regressions · token spend",
+      "title": "Recent regressions · operation spend",
       "type": "marcusolsson-dynamictext-panel",
-      "description": "The latest hour compared with the preceding 23 hours. A ranking requires at least five comparable observations and complete source coverage. The saved result includes counts and per-occurrence averages for both periods. Bar length shows the cost of the highest recent observation. Select a linked activity to open its representative receipt.",
+      "description": "For each matched operation, compare mean estimated spend for the latest 10 spans with the preceding 50 in the treemap’s published window. Show increases of at least 50%. Bar length shows the recent mean. Select an operation to inspect its contributing spans.",
       "options": {
         "editor": {
           "format": "html"
@@ -922,7 +922,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No token spend comparison data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -937,7 +937,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH coverage AS (\n  SELECT cutoff_ms, status, eligible_groups, source_partial, unresolved_receipts\n  FROM plow_read.activity_anomaly_coverage\n  WHERE kind = 'spend' AND cutoff_ms - window_start_ms = 86400000\n), ranked AS (\nSELECT activity AS \"Activity\", category AS \"Category\", metric AS \"Metric\",\n       observed::double precision / 1000000000 AS \"Observed\", baseline::double precision / 1000000000 AS \"Prior average\",\n       sample_size AS \"Prior samples\", deviation_basis_points::double precision / 10000 AS \"Increase\",\n       to_timestamp(timestamp_ms / 1000.0) AS \"Observed at\",\n       reference->>'lineSha256' AS \"Evidence digest\",\n       CASE WHEN reference->>'plowSource' ~ '^[a-z0-9_]+$' AND reference->>'timestampNs' ~ '^[0-9]{16,19}$' THEN\n  json_build_object('evidence', json_build_object('datasource','plow-source-evidence',\n    'queries',json_build_array(json_build_object('refId','A',\n      'datasource',json_build_object('uid','plow-source-evidence','type','loki'),\n      'expr',format('{plow_source=%s%s} | label_format plow_clock=`{{ unixEpochNanos __timestamp__ }}` | plow_clock=%s',\n        to_json(reference->>'plowSource')::text,\n        CASE WHEN nullif(reference->>'plowHour','') IS NOT NULL\n             THEN ',plow_hour=' || to_json(reference->>'plowHour')::text ELSE '' END,\n        to_json(reference->>'timestampNs')::text))),\n    'range',json_build_object('from',((reference->>'timestampNs')::bigint / 1000000 - 1)::text,\n                              'to',((reference->>'timestampNs')::bigint / 1000000 + 1)::text)))::text\n  END AS \"Evidence query\",\n       recent_sample_size AS \"Recent samples\", prior_per_observation::double precision / 1000000000 AS \"Prior cost per occurrence\",\n       recent_per_observation::double precision / 1000000000 AS \"Recent cost per occurrence\"\nFROM plow_read.spend_anomalies\nJOIN coverage USING (cutoff_ms)\n), rows AS (\nSELECT * FROM ranked\nUNION ALL\nSELECT coalesce((SELECT CASE status\n         WHEN 'zero_activity' THEN 'No recent activity'\n         WHEN 'incomplete_collection' THEN 'Incomplete collection'\n         WHEN 'insufficient_history' THEN 'Insufficient history'\n         WHEN 'no_outliers' THEN 'No outliers'\n         ELSE 'Coverage unavailable'\n       END FROM coverage), 'No publication') AS \"Activity\",\n       (SELECT CASE WHEN status = 'no_outliers' THEN eligible_groups || ' groups compared'\n         WHEN status = 'incomplete_collection' AND source_partial THEN 'Source scan incomplete'\n         WHEN status = 'incomplete_collection' AND unresolved_receipts > 0 THEN unresolved_receipts || ' unresolved receipts'\n       END FROM coverage),\n       NULL::text, NULL::double precision, NULL::double precision, NULL::bigint,\n       NULL::double precision, NULL::timestamptz, NULL::text, NULL::text,\n       NULL::bigint, NULL::double precision, NULL::double precision\nWHERE NOT EXISTS (SELECT 1 FROM ranked)\n)\nSELECT rows.*,\n       CASE WHEN \"Evidence query\" IS NOT NULL AND \"Evidence digest\" ~ '^[a-f0-9]{64}$' THEN\n         'explore?schemaVersion=1&orgId=1&panes=' ||\n         regexp_replace(encode(convert_to(\"Evidence query\", 'UTF8'), 'hex'), '(.{2})', '%\\1', 'g')\n       END AS \"Receipt\"\nFROM rows\nORDER BY \"Increase\" DESC NULLS LAST, \"Activity\", \"Observed at\" DESC",
+          "rawSql": "WITH comparison AS (\n  SELECT * FROM plow_read.operation_spend_comparison\n), outliers AS (\n  SELECT item.operation AS \"Operation\",\n         item.\"recentTotal\"::double precision / 10000000000.0 AS \"Recent mean\",\n         item.\"priorTotal\"::double precision / 50000000000.0 AS \"Prior mean\",\n         item.\"increaseBps\"::double precision / 10000.0 AS \"Increase\",\n         10 AS \"Recent spans\", 50 AS \"Prior spans\",\n         window_start_ms AS \"_from\", cutoff_ms AS \"_to\",\n         NULL::text AS \"Detail\"\n  FROM comparison\n  CROSS JOIN LATERAL jsonb_to_recordset(result->'outliers')\n    AS item(operation text, \"recentTotal\" bigint, \"priorTotal\" bigint, \"increaseBps\" bigint)\n)\nSELECT * FROM outliers\nUNION ALL\nSELECT coalesce((SELECT CASE\n         WHEN partial THEN 'Incomplete collection'\n         WHEN result IS NULL THEN 'Comparison pending'\n         WHEN result->>'status' = 'zero_activity' THEN 'No matched operations'\n         WHEN result->>'status' = 'insufficient_history' THEN 'Insufficient history'\n         WHEN result->>'status' = 'no_outliers' THEN 'No outliers'\n         ELSE 'Comparison unavailable'\n       END FROM comparison), 'No shared publication'),\n       NULL, NULL, NULL, NULL, NULL, NULL, NULL,\n       (SELECT CASE\n          WHEN partial AND unresolved_receipts > 0 THEN unresolved_receipts || ' unresolved receipts'\n          WHEN partial THEN 'Spend or trace collection is partial'\n          WHEN result->>'status' = 'insufficient_history' THEN 'At least 60 matched spans per operation are required'\n          WHEN result->>'status' = 'no_outliers' THEN (result->>'eligible') || ' operations compared'\n        END FROM comparison)\nWHERE NOT EXISTS (SELECT FROM outliers)\nORDER BY \"Increase\" DESC NULLS LAST, \"Operation\"",
           "editorMode": "code"
         }
       ]
@@ -1177,7 +1177,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No observed threads in the two-hour window</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'threads');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'threads');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "targets": [
         {

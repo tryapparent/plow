@@ -38,7 +38,8 @@ def metadata(+doc: V.Json) -> W.Value:
     selected_field(doc,"observedMs"),selected_field(doc,"partial"),selected_field(doc,"t3Partial"),
     selected_field(doc,"t3WindowStartMs"),selected_field(doc,"usageWindowStartMs"),selected_field(doc,"usagePartial"),
     selected_field(doc,"ciPartial"),selected_field(doc,"ciRetriesPartial"),
-    selected_field(doc,"retryInvestigationEvidence"),selected_field(doc,"retryTargetPartial")]}
+    selected_field(doc,"retryInvestigationEvidence"),selected_field(doc,"retryTargetPartial"),
+    selected_field(doc,"traceCutoffMs"),selected_field(doc,"spendCutoffMs")]}
 
 def rows(+encoded: Bool, items: List<&2,V.Json>) -> List<&2,W.InputRow>:
   match items:

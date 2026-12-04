@@ -191,7 +191,13 @@ export function publishSpend(compressed: string) {
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 
-export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "read-thread-trace-receipt" | "publish-thread-metadata" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
+export async function publishOperationSpend() {
+  const input = await publish("read-operation-spend", {});
+  if (input === null) return { published: false };
+  return publish("publish-operation-spend", await runTransform(input));
+}
+
+export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "read-operation-spend" | "publish-operation-spend" | "publish-thread-traces" | "read-thread-trace-receipt" | "publish-thread-metadata" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }

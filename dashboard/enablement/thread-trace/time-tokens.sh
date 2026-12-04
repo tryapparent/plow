@@ -95,7 +95,7 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
       .[7] == $spend[0] and .[8] == $cutoff and (.[9] | type) == "number"
       and .[10] == (if $spend[1] then "Partial" else "Complete" end)
       and .[11:15] == $spend[2:6]),
-    spendAnomalyStatus: any(rows("A44")[]; .[0] == "Incomplete collection" and .[1] == "3 unresolved receipts" and .[8] == null),
+    spendAnomalyStatus: any(rows("A44")[]; .[0] == "Incomplete collection" and .[1] == null and .[8] == "3 unresolved receipts"),
     threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
       and ([$blocks[] | select(.[0] == "fixture:critical-overlap") | .[1]] | unique
         | index("run:scheduled-run") != null and index("run:handoff-run") != null)),
