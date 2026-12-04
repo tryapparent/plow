@@ -37,6 +37,13 @@ def checked_polls(+rows: List<&2,W.Value>, session: String, run: String, +collec
   Bool.pick(List<&2,String>,Nat.is_gt(List.length(&2,W.Value,rows),0n),
     poll_keys(rows,session,run,collected),"" <> collected)
 
+def usage_key(+doc: W.Value) -> String:
+  +codex = W.field(doc,"codexSessionId")
+  +event = W.field(doc,"eventId")
+  Bool.pick(String,S.all([W.named(codex),W.named(event),W.named(W.field(doc,"sourceTimestampNs")),
+    Nat.is_eq(String.length(W.field(doc,"sourceLineSha256")),64n)]),
+    String.append("usage:",W.key(codex,event)),"")
+
 def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,String>:
   match metric:
     case "guarded-push-observed-polls":
@@ -44,6 +51,9 @@ def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,S
     case "standalone-git-status-tool-envelope-ms":
       exact_key(W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),W.field(doc,"actionSpanId"),
         W.field(doc,"evidenceId")) <> collected
+    case "first-priced-file-inspection-request-usd-nano":
+      exact_key(W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),W.field(doc,"actionSpanId"),
+        W.field(doc,"evidenceId")) <> usage_key(doc) <> collected
     case _: "" <> collected
 
 def session_keys(+metric: String, sessions: List<&2,W.Value>, collected: List<&2,String>) -> List<&2,String>:

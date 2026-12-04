@@ -70,6 +70,25 @@ minimum number of distinct sessions. `medianTwiceMs` preserves fractional
 millisecond medians. The score concerns the observed request-to-result
 envelope, which includes tool and harness time.
 
+## Priced File inspection request
+
+Export [the spend capture](queries/file-inspection-spend.sql) through the
+Viewer. Replace the two window markers with the frozen UTC millisecond
+bounds for that capture. The query keeps estimated requests with exact
+usage receipts and File inspection action links in completed agent runs.
+The scorer takes the earliest matched request per session and excludes
+baseline sessions from the outcome. It preserves receipt IDs, source
+clocks and digests, and checks both pricing and attribution revisions.
+
+Run `spend-envelope-scorecard` using the request format below. Set the
+trial `metric` to `first-priced-file-inspection-request-usd-nano` and
+`estimator` to `median`. Use the Git forecast clock and cohort fields,
+add `baselineFromMs`, `pricingRevision` and `attributionRevision`,
+and replace the threshold with `maximumMedianUsdNano`. The output's
+`medianTwiceUsdNano` preserves fractional medians. The score pertains
+to matched model requests under the frozen estimates. It provides no
+measurement of the amount saved or the tool action's share of a charge.
+
 ## CI verifier component replay
 
 Replay one prediction about the elapsed Platform verifier step on Plow's

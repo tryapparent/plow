@@ -236,3 +236,63 @@ const premature = { ...gitMet, outcome: { ...gitMet.outcome, cutoffMs: gitMet.ou
 assert.equal(portfolio([premature]).verified, 0);
 assert.equal(portfolio([premature]).results[0].inputStatus, "met");
 console.log("Native prediction portfolio verified misses, evidence gates, and duplicate-credit rejection");
+
+const spendBinary = process.argv[6];
+const spendTrial = {
+  ...envelopeTrial,
+  id: "synthetic-file-inspection-spend",
+  metric: "first-priced-file-inspection-request-usd-nano",
+  baselineFromMs: clock,
+  maximumMedianUsdNano: 250,
+  pricingRevision: "price-v1",
+  attributionRevision: "attribution-v1",
+};
+
+function spendAction(session, start, estimate, event = `event-${session}-${start}`) {
+  return {
+    ...gitAction(session, start, 1),
+    timestamp_ms: clock + start,
+    estimated_usd_nano: estimate,
+    codex_session_id: `codex-session-${session}`,
+    event_id: event,
+    source_timestamp_ns: `${clock + start}000000`,
+    source_line_sha256: "e".repeat(64),
+  };
+}
+
+function spendSnapshot(cutoff, actions, pricing = "price-v1", attribution = "attribution-v1") {
+  const snapshot = gitSnapshot(cutoff, actions);
+  snapshot.publication.pricing_revision = pricing;
+  snapshot.publication.attribution_revision = attribution;
+  return snapshot;
+}
+
+const spendBaseline = spendSnapshot(9, [spendAction("a", 1, 200), spendAction("b", 2, 250)]);
+const spendLater = [spendAction("r", 20, 200), spendAction("s", 21, 300),
+  spendAction("r", 20, 500, "z-later-sort"), spendAction("a", 22, 400)];
+
+function spendReplay(outcome, baseline = spendBaseline) {
+  return JSON.parse(execFileSync(spendBinary, {
+    input: JSON.stringify({ trial: spendTrial, baseline, outcome }), encoding: "utf8",
+  }));
+}
+
+const spendMet = spendReplay(spendSnapshot(1000, spendLater));
+assert.equal(spendMet.status, "met");
+assert.equal(spendMet.outcome.medianTwiceUsdNano, 500);
+assert.deepEqual(spendMet.outcome.sessions.map(row => row.eventId), ["event-r-20", "event-s-21"]);
+assert.equal(spendMet.outcome.sessions[0].sourceLineSha256, "e".repeat(64));
+assert.deepEqual(spendReplay(spendSnapshot(1000, [...spendLater].reverse())), spendMet);
+assert.equal(spendReplay(spendSnapshot(1000, spendLater, "price-v2")).status, "insufficient_session_history");
+assert.equal(spendReplay(spendSnapshot(1000, spendLater, "price-v1", "attribution-v2")).status,
+  "insufficient_session_history");
+assert.equal(spendReplay(spendSnapshot(999, spendLater)).status, "pending");
+assert.equal(spendReplay(spendSnapshot(1000, [spendAction("r", 20, 250), spendAction("s", 21, 251)])).status, "missed");
+assert.equal(spendReplay(spendSnapshot(1000, Array.from({ length: 161 }, (_, i) =>
+  spendAction(`later-${i}`, 20 + i, 50)))).status, "insufficient_session_history");
+assert.equal(portfolio([spendMet]).verified, 1);
+const reusedCharge = { ...spendMet, trialId: "other-spend",
+  outcome: { ...spendMet.outcome, sessions: spendMet.outcome.sessions.map(row =>
+    ({ ...row, actionSpanId: `${row.actionSpanId}-alternative` })) } };
+assert.equal(portfolio([spendMet, reusedCharge]).verified, 0);
+console.log("Native spend scorecard verified revision drift, exact receipts, distinct sessions and fractional medians");

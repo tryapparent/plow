@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "spend-envelope-scorecard",
+      "name": "Replay a priced File inspection request forecast",
+      "entryPoint": "Run spend-envelope-scorecard with a frozen trial and prepared requests linked to File inspection actions.",
+      "expectedResult": "Compare the first exact priced request per eligible session against the frozen median estimate. Preserve testable misses and reject changes to the pricing or attribution revision, incomplete coverage and insufficient later sessions.",
+      "verification": "transform/enablement/verification.json#spend-envelope-scorecard"
+    },
+    {
       "id": "prediction-portfolio",
       "name": "Audit verified agent predictions across scorecards",
       "entryPoint": "Pass a JSON array of privately replayed scorecards to prediction-portfolio.",
