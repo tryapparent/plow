@@ -97,10 +97,11 @@ def overview(row: Overview.Sample) -> V.Json:
 
 def delivery(value: D.Report) -> V.Json:
   match value:
-    case D.Report{revision,start,partial,+rows,comparisons,sessions,missing,usage_start,usage_partial,scores,estimates}:
+    case D.Report{revision,start,partial,+rows,comparisons,sessions,missing,missing_runs,usage_start,usage_partial,scores,estimates}:
       J.obj([("revision",J.str(revision)),("threadWindowStartMs",O.number(start)),("threadPartial",J.bool(partial)),
         ("samples",V.JArr{samples(rows,estimates)}),("comparisons",O.array(~C.Comparison,~comparison,comparisons)),
-        ("usageSessions",O.array(~String,~J.str,sessions)),("missingStartThreads",O.array(~String,~J.str,missing)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
+        ("usageSessions",O.array(~String,~J.str,sessions)),("missingStartThreads",O.array(~String,~J.str,missing)),
+        ("missingRunThreads",O.array(~String,~J.str,missing_runs)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
         ("usagePartial",J.bool(usage_partial)),("plant",O.array(~P.Report,~plant,scores)),
         ("overviewSamples",O.array(~Overview.Sample,~overview,Overview.report(rows)))])
 
