@@ -17,9 +17,9 @@ export function verifyInspectionBatch(batchBinary, { clock, envelopeTrial, gitAc
     ],
   };
 
-  function batchReplay(outcome, trial = batchTrial) {
+  function batchReplay(outcome, trial = batchTrial, baseline = gitBaseline) {
     return JSON.parse(execFileSync(batchBinary, {
-      input: JSON.stringify({ trial, baseline: gitBaseline, outcome }), encoding: "utf8",
+      input: JSON.stringify({ trial, baseline, outcome }), encoding: "utf8",
     }));
   }
 
@@ -34,6 +34,19 @@ export function verifyInspectionBatch(batchBinary, { clock, envelopeTrial, gitAc
   assert.ok(fileResult.every(row => row.metric === fileMetric));
   assert.equal(portfolio(fileResult).verified, 2);
   assert.equal(portfolio([...batchResult, ...fileResult.map(row => ({ ...row, trialId: `file-${row.trialId}` }))]).verified, 0);
+  const waitMetric = "first-codex-wait-tool-envelope-ms";
+  const waitSource = snapshot => ({ ...snapshot,
+    actions: snapshot.actions.map(row => ({ ...row, tool_name: "wait" })),
+  });
+  const waitResult = batchReplay(waitSource(batchOutcome), { ...batchTrial, metric: waitMetric }, waitSource(gitBaseline));
+  assert.deepEqual(waitResult.map(row => row.status), ["met", "missed", "insufficient_session_history"]);
+  assert.ok(waitResult.every(row => row.metric === waitMetric));
+  assert.equal(portfolio(waitResult).verified, 2);
+  assert.equal(portfolio([...batchResult, ...waitResult.map(row => ({ ...row, trialId: `wait-${row.trialId}` }))]).verified, 0);
+  const mistyped = waitSource(batchOutcome);
+  mistyped.actions.find(row => row.evidence_id === "call-d-20").tool_name = "exec";
+  assert.deepEqual(batchReplay(mistyped, { ...batchTrial, metric: waitMetric }, waitSource(gitBaseline)).map(row => row.status),
+    ["met", "insufficient_session_history", "insufficient_session_history"]);
   assert.deepEqual(batchReplay(gitSnapshot(1000, [...batchOutcome.actions].reverse())), batchResult);
   assert.deepEqual(batchReplay(gitSnapshot(999, batchOutcome.actions)).map(row => row.status),
     ["pending", "pending", "pending"]);

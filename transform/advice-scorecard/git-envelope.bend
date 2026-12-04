@@ -11,7 +11,12 @@ import ./trial-input.bend as Dec
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "../native/stdin.c"
 
-def actions(rows: List<&2,W.Value>, +scoped_order: Bool) -> List<&2,C.Action>:
+def action_evidence(+doc: W.Value, expected_tool: String) -> String:
+  match expected_tool:
+    case "": W.field(doc,"evidence_id")
+    case tool: Bool.pick(String,String.eq(W.field(doc,"tool_name"),tool),W.field(doc,"evidence_id"),"")
+
+def actions(rows: List<&2,W.Value>, +scoped_order: Bool, +expected_tool: String) -> List<&2,C.Action>:
   match rows:
     case []: []
     case +doc <> rest:
@@ -19,22 +24,25 @@ def actions(rows: List<&2,W.Value>, +scoped_order: Bool) -> List<&2,C.Action>:
       +id = W.field(doc,"action_span_id")
       +start = Dec.nat(doc,"start_ms")
       +end = Dec.nat(doc,"end_ms")
-      C.Action{session,W.field(doc,"run_span_id"),id,W.field(doc,"evidence_id"),start,end,Nat.sub(end,start),
-        Bool.pick(String,scoped_order,session,W.key(session,id)),id,W.NullValue{}} <> actions(rest,scoped_order)
+      C.Action{session,W.field(doc,"run_span_id"),id,action_evidence(doc,expected_tool),start,end,Nat.sub(end,start),
+        Bool.pick(String,scoped_order,session,W.key(session,id)),id,W.NullValue{}} <> actions(rest,scoped_order,expected_tool)
 
 def partial(value: W.Value) -> Bool:
   match value:
     case W.BoolValue{False{}}: False{}
     case _: True{}
 
-def snapshot_fields(+pub: W.Value, rows: W.Value, scoped_order: Bool) -> C.Snapshot:
+def snapshot_fields(+pub: W.Value, rows: W.Value, scoped_order: Bool, expected_tool: String) -> C.Snapshot:
   match rows:
     case W.ArrayValue{items}:
-      C.Snapshot{Dec.nat(pub,"window_start_ms"),Dec.nat(pub,"cutoff_ms"),partial(W.at(pub,"partial")),actions(items,scoped_order)}
+      C.Snapshot{Dec.nat(pub,"window_start_ms"),Dec.nat(pub,"cutoff_ms"),partial(W.at(pub,"partial")),actions(items,scoped_order,expected_tool)}
     case _: C.Snapshot{0n,0n,True{},[]}
 
 def snapshot(+doc: W.Value, scoped_order: Bool) -> C.Snapshot:
-  snapshot_fields(W.at(doc,"publication"),W.at(doc,"actions"),scoped_order)
+  snapshot_fields(W.at(doc,"publication"),W.at(doc,"actions"),scoped_order,"")
+
+def wait_snapshot(+doc: W.Value) -> C.Snapshot:
+  snapshot_fields(W.at(doc,"publication"),W.at(doc,"actions"),True{},"wait")
 
 def forecast(+doc: W.Value) -> C.Forecast:
   C.Forecast{W.field(doc,"id"),Dec.nat(doc,"registrationMs"),Dec.nat(doc,"baselineCutoffMs"),

@@ -60,6 +60,7 @@ def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,S
     case "standalone-git-status-tool-envelope-ms": standalone_key(doc) <> collected
     case "first-git-inspection-session-envelope-ms": standalone_key(doc) <> collected
     case "first-file-inspection-session-envelope-ms": standalone_key(doc) <> collected
+    case "first-codex-wait-tool-envelope-ms": standalone_key(doc) <> collected
     case "first-completed-agent-run-elapsed-ms": run_key(doc) <> collected
     case "first-completed-agent-run-observed-wait-ms": run_key(doc) <> collected
     case "first-priced-file-inspection-request-usd-nano":
