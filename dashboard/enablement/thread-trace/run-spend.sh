@@ -160,13 +160,14 @@ jq -e '.results.A | select(.status == 200) | .frames[0] |
   ([.schema.fields[].name] | index("Tool or wait target")) as $context |
   any(.data.values | transpose[]; .[$cost] == 0.00031 and .[$context] == "cargo test")' \
   "$job/operation-spans-scale.json" > /dev/null
-jq '.queries[0].rawSql |= sub("Rust test"; "Compound shell invocation")' \
+jq '.queries[0].rawSql |= gsub("Rust test"; "Compound shell invocation")' \
   "$job/operation-spans-scale-query.json" > "$job/command-stages-query.json"
 api --json @"$job/command-stages-query.json" "$origin/api/ds/query" > "$job/command-stages-result.json"
 jq -e '
   .results.A.frames[0].data.values | transpose |
-  map(select(.[7] == "fixture:compound-command") | .[2:6]) ==
-  [["1. git switch -c fixture\n2. sed -n \u00272,4p\u0027 notes.md\n3. cat notes.md → head -15", 212, 212, 0.00031]]
+  map(select(.[7] == "fixture:compound-command") | .[2:6]) as $rows |
+  if $rows == [["1. git switch -c fixture\n2. sed -n \u00272,4p\u0027 notes.md\n3. cat notes.md → head -15", 212, 212, 0.00031]]
+  then true else error("Expected one priced compound span, got " + ($rows|tojson)) end
 ' "$job/command-stages-result.json" > /dev/null
 jq '.queries[0].rawSql |= gsub("Rust test"; "exec")' "$job/operation-spans-scale-query.json" > "$job/short-span-query.json"
 api --json @"$job/short-span-query.json" "$origin/api/ds/query" > "$job/short-span-response.json"
