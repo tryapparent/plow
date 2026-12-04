@@ -2,6 +2,7 @@ import Base
 import ../runtime/json.bend as W
 import ./trend.bend as T
 import ./inventory.bend as I
+import ./cohorts.bend as C
 
 type Receipt is Data:
   Receipt{runId: String, attempt: Nat, headSha: String, observedMs: Nat, runCreatedMs: Nat,
@@ -25,7 +26,7 @@ type Report is Data:
   Rejected{}
   Report{windowStartMs: Nat, cutoffMs: Nat, readPartial: Bool, rejected: Nat,
     conflicts: Nat, observedFromMs: Maybe<&2,Nat>, observedThroughMs: Maybe<&2,Nat>,
-    days: List<&2,T.Day>, receipts: List<&2,Receipt>}
+    days: List<&2,T.Day>, receipts: List<&2,Receipt>, runCohorts: List<&2,C.Cohort>}
 
 def ordered_when_known(left: Maybe<&2,Nat>, right: Maybe<&2,Nat>) -> Bool:
   match left right:
@@ -148,10 +149,17 @@ def collect(rows: List<&2,Revision>, state: Results) -> Results:
 def nonzero(+value: Nat) -> Maybe<&2,Nat>:
   Bool.pick(Maybe<&2,Nat>,Nat.is_gt(value,0n),Some{value},None{})
 
+def first_attempts(receipts: List<&2,Receipt>) -> List<&2,C.Run>:
+  match receipts:
+    case []: []
+    case Receipt{run,1n,_,_,created,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,sample,_,_,_,_,_,_} <> rest:
+      C.Run{created,run,sample} <> first_attempts(rest)
+    case _ <> rest: first_attempts(rest)
+
 def output(results: Results, +start: Nat, cutoff: Nat, partial: Bool, rejected: Nat) -> Report:
   match results:
-    case Results{receipts,conflicts,low,high,days}:
-      Report{start,cutoff,partial,rejected,conflicts,nonzero(low),nonzero(high),T.series(days,start,7n),receipts}
+    case Results{+receipts,conflicts,low,high,days}:
+      Report{start,cutoff,partial,rejected,conflicts,nonzero(low),nonzero(high),T.series(days,start,7n),receipts,C.report(first_attempts(receipts))}
 
 def report(+start: Nat, cutoff: Nat, partial: Bool, indexed: Index) -> Report:
   match indexed:

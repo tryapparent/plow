@@ -66,9 +66,9 @@
     },
     {
       "id": "ci-verifier-trend",
-      "name": "Daily Platform verifier execution",
+      "name": "Platform verifier execution by run batch",
       "entryPoint": "Submit seven UTC days of retained verifier receipts to Transform.",
-      "expectedResult": "The daily median measures successful first-attempt verifier steps. Newer revisions replace older observations. Reruns, skipped jobs, conflicting receipts and unavailable clocks are counted separately.",
+      "expectedResult": "The daily and per-batch medians measure successful first-attempt verifier steps. Batches group ten retained first attempts by descending creation clock and preserve observed and measured counts. Newer revisions replace older observations. Reruns, skipped jobs, conflicting receipts and unavailable clocks are counted separately.",
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
