@@ -230,6 +230,13 @@
       "name": "Dashboard fixture teardown under Docker interruption",
       "command": "bash dashboard/enablement/verify.sh --ci-verifier",
       "evidence": "Use a disposable Compose fixture and inject a failure into its first down invocation after the fixture network is allocated. Verify a later down removes only that project's bridge and the script clears the fixture credentials. Inject failures into all three down attempts and expect a cleanup diagnostic with a retained log. An original nonzero verification result stays unchanged, and an otherwise successful verifier reports persistent teardown failure."
+    },
+    {
+      "id": "pr-heatmaps",
+      "name": "Per-PR delivery time and API spend heatmaps",
+      "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 56 and 57.",
+      "fixture": "Use a repository publication with recent and older merges, available phase measurements, a zero, and missing spend. Also check a repository with one PR and a repository without samples.",
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, compare both charts and their Inspect Data frames. Verify up to 60 matching PR identities in descending merge order regardless of the dashboard time range. Check Before open and After open values against repository_pr_cycle_samples, milliseconds and USD, and verify that zero is visible and null leaves a blank cell. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
     }
   ]
 }
