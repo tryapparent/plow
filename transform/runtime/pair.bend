@@ -75,7 +75,8 @@ def preview_stages(preview: Preview) -> String:
 
 def preview_operation(preview: Preview) -> String:
   match preview:
-    case Preview{_,AssertedText{_},AssertedText{_},operation}: text_value(operation)
+    case Preview{_,AssertedText{_},Clash{},_}: ""
+    case Preview{_,AssertedText{_},_,operation}: text_value(operation)
     case _: ""
 
 def fingerprint_value(claim: TextClaim) -> String:

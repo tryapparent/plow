@@ -120,16 +120,65 @@ def executable(value: String) -> Bool:
       +punctuation = Bool.or(U32.is_eq(n,45),U32.is_eq(n,95))
       Bool.and(Bool.or(Bool.or(letter,digit),punctuation),executable(tail))
 
-def operation_part(part: CommandPart) -> String:
-  match part:
-    case CommandPart{_,"git",_,category}: category
-    case CommandPart{_,"gh",_,category}: category
-    case CommandPart{_,"cargo",_,category}: category
-    case CommandPart{_,"npm",_,category}: category
-    case CommandPart{input,"bash",_,_}: W.prefer(C.script_category(C.timed_script(String.split(input,' '))),"bash")
-    case CommandPart{_,+program,_,_}:
+def verb(+program: String, +action: String, approved: Bool) -> String:
+  Bool.pick(String,approved,String.concat([program," ",action]),program)
+
+def allowed(+word: String, candidates: List<&2,String>) -> Bool:
+  match candidates:
+    case []: False{}
+    case candidate <> rest: Bool.or(String.eq(word,candidate),allowed(word,rest))
+
+def docker_verb(action: String) -> Bool:
+  allowed(action,["build","buildx","compose","inspect","logs","ps","pull","run"])
+
+def action_label(+group: String, +action: String) -> String:
+  +known = allowed(action,["list","view","watch","checks","diff","status","build","up","run","ps","exec"])
+  Bool.pick(String,known,String.concat([group," ",action]),group)
+
+def group_label(words: List<&2,String>, group: String) -> String:
+  match words:
+    case _ <> _ <> action <> _: action_label(group,action)
+    case _: group
+
+def script_label(words: List<&2,String>) -> String:
+  match words:
+    case "bash" <> +path <> _:
+      Bool.pick(String,String.eq(path,"platform/enablement/git/transport/push.sh"),"Guarded push",W.prefer(C.script_category(path),"bash"))
+    case _: "bash"
+
+def build_payload(words: List<&2,String>) -> String:
+  match words:
+    case "--" <> "bash" <> rest: script_label("bash" <> rest)
+    case _ <> rest: build_payload(rest)
+    case []: "t3-build"
+
+def github_label(action: String, input: String) -> String:
+  match action:
+    case "pr": group_label(String.split(input,' '),"gh pr")
+    case "run": group_label(String.split(input,' '),"gh run")
+    case _: "gh"
+
+def container_label(+action: String, input: String) -> String:
+  match action:
+    case "compose": group_label(String.split(input,' '),"docker compose")
+    case _: verb("docker",action,docker_verb(action))
+
+def command_label(+program: String, input: String, action: String, category: String) -> String:
+  match program:
+    case "git": verb("git",action,Bool.not(String.eq(category,"Other Git command")))
+    case "gh": github_label(action,input)
+    case "cargo": verb("cargo",action,Bool.not(String.eq(category,"Other Rust command")))
+    case "npm": verb("npm",action,Bool.not(String.eq(category,"Package command")))
+    case "docker": container_label(action,input)
+    case "bash": script_label(String.split(input,' '))
+    case "t3-build": build_payload(String.split(input,' '))
+    case _:
       +safe = Bool.and(Nat.is_le(String.length(program),24n),executable(program))
       Bool.pick(String,safe,program,"shell command")
+
+def operation_part(part: CommandPart) -> String:
+  match part:
+    case CommandPart{input,program,action,category}: command_label(program,input,action,category)
 
 def stage_operation(parts: List<&2,CommandPart>) -> String:
   match parts:
@@ -146,5 +195,4 @@ def operation_labels(stages: List<&2,CommandStage>, separator: String) -> List<&
 def operation(plan: CommandPlan) -> String:
   match plan:
     case CommandPlan{[]}: ""
-    case CommandPlan{CommandStage{_ <> []} <> []}: ""
     case CommandPlan{stages}: String.concat(operation_labels(stages,""))

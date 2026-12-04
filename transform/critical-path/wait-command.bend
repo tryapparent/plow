@@ -4,6 +4,7 @@ import ../runtime/classify.bend as C
 import ../runtime/json.bend as W
 import ../runtime/pair.bend as P
 import ../thread-command-links.bend as Link
+import ../thread-trace/investigation.bend as I
 
 type WaitTarget is Data:
   WaitTarget{id: String, title: String, repository: String, head: String, poll: String, preview: String, observer: String}
@@ -95,7 +96,7 @@ def target_parts(parts: List<&2,String>, id: String, launch: LaunchPreview, requ
     case "command" <> "github-actions-wait" <> [] LaunchPreview{preview,_}:
       WaitTarget{id,"GitHub Actions wait","","","GitHub Actions wait",preview,""}
     case _ LaunchPreview{+preview,operation}:
-      +command = W.prefer(operation,title(preview))
+      +command = W.prefer(I.command(operation),title(preview))
       +known = W.named(command)
       WaitTarget{id,Bool.pick(String,known,String.append("Wait for ",command),"Waiting for process output"),"","",
         Bool.pick(String,known,String.append("Poll · ",command),"Process poll · command unknown"),preview,""}

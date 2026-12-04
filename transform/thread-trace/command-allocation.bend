@@ -1,6 +1,7 @@
 import Base
 import ../critical-path/main.bend as Path
 import ../runtime/rank.bend as Rank
+import ./investigation.bend as I
 
 type Credit is Data:
   Credit{classification: String, spanId: String}
@@ -15,8 +16,9 @@ def members(commands: List<&2,String>, +credit: Credit, +at: Nat, +total: Nat, +
     case [] _: out
     case command <> rest Credit{+classification,+span}:
       +end = Nat.add(at,Rank.share("sequential",total,count,position))
+      +label = trim_label(command)
       +next = Bool.pick(List<&2,Path.Interval>,Nat.is_lt(at,end),
-        Path.Interval{classification,at,end,span,trim_label(command),True{}} <> out,out)
+        Path.Interval{classification,at,end,span,label,True{},I.command(label)} <> out,out)
       members(rest,Credit{classification,span},end,total,count,Nat.add(position,1n),next)
 
 def pipeline(stage: String, credit: Credit, at: Nat, total: Nat, out: List<&2,Path.Interval>) -> List<&2,Path.Interval>:
@@ -36,7 +38,7 @@ def allocate(intervals: List<&2,Path.Interval>, +out: List<&2,Path.Interval>) ->
     case []: List.reverse(&2,Path.Interval,out)
     case +row <> rest:
       match row:
-        case Path.Interval{"command_execution",+start,+end,+span,+operation,False{}}:
+        case Path.Interval{"command_execution",+start,+end,+span,+operation,False{},_}:
           # Only the compound call projection supplies an operation on a command execution.
           +plan = String.split(operation,'→')
           +has_plan = Bool.or(String.contains(operation," → "),String.contains(operation," | "))

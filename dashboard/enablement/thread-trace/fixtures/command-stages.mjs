@@ -29,5 +29,11 @@ export function commandStagesFixture(t3, codex, criticalThread, codexCall) {
     ...codexCall('call-compound-poll', 5400, 6800, {
       toolName: 'write_stdin', toolInput: 'write_stdin (empty input)', waitRequest: 'process|301',
     }, compound),
+    ...codexCall('call-investigation-git', 7000, 7170, {
+      toolName: 'exec_command', toolInput: 'git status --short',
+    }, compound),
+    ...codexCall('call-investigation-sleep', 7500, 8000, {
+      toolName: 'exec_command', toolInput: 'sleep 1',
+    }, compound),
   );
 }

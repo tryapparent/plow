@@ -9,8 +9,15 @@ type Entry is Data:
   Entry{spanId: String, outline: String, operation: String}
 
 def attach(visible: Bool, id: String, +outline: String, preview: P.Preview, +entries: List<&2,Entry>) -> List<&2,Entry>:
-  Bool.pick(List<&2,Entry>,Bool.and(visible,W.named(outline)),
-    Entry{id,outline,P.preview_operation(preview)} <> entries,entries)
+  +label = P.preview_operation(preview)
+  Bool.pick(List<&2,Entry>,Bool.and(visible,Bool.or(W.named(outline),W.named(label))),
+    Entry{id,outline,label} <> entries,entries)
+
+def compound(entries: List<&2,Entry>, +out: List<&2,Entry>) -> List<&2,Entry>:
+  match entries:
+    case []: List.reverse(&2,Entry,out)
+    case Entry{_, "", _} <> rest: compound(rest,out)
+    case entry <> rest: compound(rest,entry <> out)
 
 def operations(entries: List<&2,Entry>, +out: Map<&2,String>) -> Map<&2,String>:
   match entries:
