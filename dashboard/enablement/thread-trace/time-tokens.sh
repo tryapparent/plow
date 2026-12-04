@@ -44,9 +44,9 @@ api "$origin/api/dashboards/uid/plow-ci-verifier" > "$job/ci-dashboard.json"
 jq -ce --slurpfile ci "$job/ci-dashboard.json" \
   --arg from "$((cutoff-86400000))" --arg to "$cutoff" --arg repo "'fixture/plow'" '
   ($ci[0] | select(.meta.provisioned) | .dashboard.panels[] | select(.id == 45) | .targets[0]) as $recovery |
-  {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]?
+  {from:$from,to:$to,queries:([.dashboard.panels[] | .id as $panel | .targets[]?
     | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))
-    | .rawSql |= gsub("\\$\\{repository:sqlstring\\}"; $repo)] + [$recovery | .refId = "A45"]}
+    | .rawSql |= gsub("\\$\\{repository:sqlstring\\}"; $repo)] + [$recovery | .refId = "A45"])}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
 published_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")

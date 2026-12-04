@@ -110,9 +110,10 @@ matches in PostgreSQL. SQL clips and sums those published facts at read time
 because the common cutoff comes from two independent publications and the
 Viewer can narrow the span view after publication.
 
-**Persistent bottlenecks · CI recovery** shows workflows with at least two observed runs
+**Recurring CI recoveries** on CI/CD shows workflows with at least two observed runs
 that failed and passed on a later attempt against the same commit. Select
-**View receipts** to open the pinned 24-hour window and CI coverage in Grafana.
+the workflow label to open its failed jobs and steps. The panel links open
+the comparison window and coverage, attempt receipts, and investigation receipts.
 **Attempt receipts** lists both outcomes, their last observed job clocks,
 and their source receipt IDs. Inspect a receipt cell to copy the full value.
 Grafana MCP can use the saved evidence path and the repository, workflow,
@@ -121,7 +122,7 @@ published window and coverage remain available when fewer than three
 workflows qualify. Rerun counts describe observed activity. Model spend
 and potential savings need their own evidence.
 
-Replay the native PostgreSQL target in panel 45 through Grafana MCP to
+Replay the native PostgreSQL target in CI/CD panel 45 through Grafana MCP to
 read the same cutoff and status row. **Partial usage publication**
 describes the reconciled publication, including unresolved usage receipts.
 **Partial usage collection** describes source collection and can be
