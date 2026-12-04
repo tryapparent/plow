@@ -2,7 +2,7 @@ import * as restate from "@restatedev/restate-sdk";
 import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestLinks, readPullRequestMerges, readPullRequestThreadEvidence, readPullRequestUsage, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
 import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishOperationSpend, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
-import { mergeBatch, mergeTrigger, mergeTriggerTarget } from "./merge-trigger.ts";
+import { mergeBatch, mergeTrigger, mergeTriggerTargets } from "./merge-trigger.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const hourMs = 60 * 60 * 1000;
@@ -128,14 +128,14 @@ const cycleTime = restate.service({
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       if (input.scheduled && prepared.partial === false && prepared.deliveryCycle?.samples) {
-        const target = await ctx.run("read-merge-trigger-scope", () => {
-          const config = mergeTriggerTarget();
-          return config && { repository: config.repository, enabledAtMs: config.enabledAtMs };
-        }, retry);
-        if (target) {
-          const { repository, enabledAtMs } = target;
-          const samples = prepared.deliveryCycle.samples.map(({ repository, prNumber, mergedMs }) =>
-            ({ repository, prNumber, mergedMs }));
+        type Scope = { repository: string; enabledAtMs: number };
+        const target = await ctx.run<Scope | Scope[] | null>("read-merge-trigger-scope", () =>
+          mergeTriggerTargets().map(({ repository, enabledAtMs }) => ({ repository, enabledAtMs })), retry);
+        // Earlier journal entries contain a single scope or null.
+        const scopes = Array.isArray(target) ? target : target ? [target] : [];
+        const samples = prepared.deliveryCycle.samples.map(({ repository, prNumber, mergedMs }) =>
+          ({ repository, prNumber, mergedMs }));
+        for (const { repository, enabledAtMs } of scopes) {
           ctx.objectSendClient(mergeTrigger, `${repository}:${enabledAtMs}`).observe({
             repository, enabledAtMs, start, cutoff, samples,
           });

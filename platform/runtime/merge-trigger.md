@@ -3,19 +3,22 @@
 The hourly PR cycle publication already reads and reconciles GitHub merge
 evidence. The trigger consumes its complete merge samples after publication.
 This keeps merge identity and timing aligned with Plow's evidence and uses the
-existing collector and worker. The agent starts only when ten new distinct
-merges have accumulated for the configured repository.
+existing collector and worker. Each configured repository accumulates its
+own ten distinct merges and queues its own Plow task.
 
 ## Enable on Clanker
 
-1. In the Plow project's T3 environment, create an **On webhook** scheduled
-   task with a fresh session per run. Set its prompt to run `$plow` for the
-   exact repository. Include `{{body.pullRequests}}` and `{{body.batchId}}`
-   as batch context. Filter `body.repository` to that repository and require
-   `body.batchId`. Set the **Replay key** to `{{body.batchId}}`.
+1. For each repository collected by Plow, create an **On webhook** scheduled
+   task in its T3 project. Set it to continue in the same thread. An unbound
+   task in continue mode binds to the thread it starts on its first run.
+   Set the prompt to run `$plow` for the exact repository. Include
+   `{{body.pullRequests}}` and `{{body.batchId}}` as batch context. Filter
+   `body.repository` to that repository and require `body.batchId`. Set the
+   **Replay key** to `{{body.batchId}}`.
 2. The normal Time and Tokens rollout mounts the private
    `$PLOW_LGTM_WORKDIR/merge-trigger` directory. Atomically install an
-   owner-readable `target.json` there with the following fields.
+   owner-readable `target.json` there containing an array of targets, one
+   per repository. The original single-target object format remains valid.
 
    | Field | Value |
    | --- | --- |
@@ -23,8 +26,9 @@ merges have accumulated for the configured repository.
    | `enabledAtMs` | Activation time in UTC Unix milliseconds. Preserve it when rotating credentials. |
    | `url` | The HTTPS URL issued by T3 for the task. Treat the whole URL as a credential. |
 
-3. Enable the T3 webhook task and pause the hourly agent task. Inspect the
-   next scheduled PR publication and its `PlowMergeTrigger` invocation.
+3. Enable the T3 webhook tasks and pause any hourly agent task they replace.
+   Inspect the next scheduled PR publication and its `PlowMergeTrigger`
+   invocation for each repository.
    At the tenth observed merge, check `PlowMergeBatch` and the T3 delivery
    and run records. A T3 Connect receipt confirms admission. The run record
    confirms that the agent started.

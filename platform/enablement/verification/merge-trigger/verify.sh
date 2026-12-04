@@ -25,6 +25,7 @@ verify_merge_trigger() {
     {streams:[{stream:{plow_source:"github_history",fixture:"merge-trigger"},values:(
       [receipt("fixture/trigger";99;$base-1;"-history"),receipt("fixture/trigger-other";1;$base;"-other"),
        receipt("fixture/trigger";1;$base+1;"-revision")] +
+      [range(1;11) | receipt("fixture/trigger-second";.;$base+10+.;"-second")] +
       [range(1;21) | receipt("fixture/trigger";.;$base+.;"-merge")] | sort_by(.[0]))}]}
   ' >"$job/merge-trigger-evidence.json"
   loki_http loki/api/v1/push --json @"$job/merge-trigger-evidence.json"
@@ -37,7 +38,7 @@ createServer({ key: readFileSync(root + "/key.pem"), cert: readFileSync(root + "
   async (request, response) => {
     let body = "";
     for await (const chunk of request) body += chunk;
-    console.log(JSON.stringify(JSON.parse(body)));
+    console.log(JSON.stringify({ ...JSON.parse(body), path: request.url }));
     response.writeHead(202, { "content-type": "application/json" });
     response.end(JSON.stringify({ deliveryId: "fixture-admitted" }));
   }).listen(9777, "127.0.0.1", () => console.log("ready"));
@@ -52,17 +53,24 @@ JS
   chmod 0444 "$PLOW_ETL_MERGE_TRIGGER_DIR/target.json"
 
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$first,\"scheduled\":true}" merge-trigger-nine >"$job/merge-trigger-nine.json"
+  jq -c '[., (. + {repository:"fixture/trigger-second",url:"https://127.0.0.1:9777/second"})]' \
+    "$PLOW_ETL_MERGE_TRIGGER_DIR/target.json" >"$PLOW_ETL_MERGE_TRIGGER_DIR/target.new"
+  chmod 0444 "$PLOW_ETL_MERGE_TRIGGER_DIR/target.new"
+  mv -f "$PLOW_ETL_MERGE_TRIGGER_DIR/target.new" "$PLOW_ETL_MERGE_TRIGGER_DIR/target.json"
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$second,\"scheduled\":true}" merge-trigger-ten >"$job/merge-trigger-ten.json"
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$second,\"scheduled\":true}" merge-trigger-replay >"$job/merge-trigger-replay.json"
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$third}" merge-trigger-backfill >"$job/merge-trigger-backfill.json"
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$third,\"scheduled\":true}" merge-trigger-twenty >"$job/merge-trigger-twenty.json"
   for ((attempt=0; attempt<30; attempt++)); do
-    if (( $(wc -l <"$job/merge-trigger-deliveries.log") >= 3 )); then break; fi
+    if (( $(wc -l <"$job/merge-trigger-deliveries.log") >= 4 )); then break; fi
     sleep 1
   done
   sed -n '2,$p' "$job/merge-trigger-deliveries.log" | jq -se '
-    length == 2 and (map(.batchId)|unique|length) == 2 and
-    all(.[]; .repository == "fixture/trigger" and (.batchId|test("^[a-f0-9]{64}$"))) and
-    (map(.pullRequests)|sort) == ["1, 2, 3, 4, 5, 6, 7, 8, 9, 10", "11, 12, 13, 14, 15, 16, 17, 18, 19, 20"]'
+    length == 3 and (map(.batchId)|unique|length) == 3 and
+    all(.[]; (.batchId|test("^[a-f0-9]{64}$"))) and
+    (map(select(.repository == "fixture/trigger" and .path == "/test")|.pullRequests)|sort) ==
+      ["1, 2, 3, 4, 5, 6, 7, 8, 9, 10", "11, 12, 13, 14, 15, 16, 17, 18, 19, 20"] and
+    any(.[]; .repository == "fixture/trigger-second" and .path == "/second" and
+      .pullRequests == "1, 2, 3, 4, 5, 6, 7, 8, 9, 10")'
   rm "$PLOW_ETL_MERGE_TRIGGER_DIR/target.json"
 }
