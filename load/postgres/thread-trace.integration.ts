@@ -73,6 +73,18 @@ const gaps = [{ reason: "codex_missing_request", count: 2 }];
 const next = batch(cutoff + 1, [timing, mixed], [interval]);
 const update = { ...next, partial: true, diagnostics, threads: [{ ...next.threads[0], unknown: 2, timingGaps: gaps }] };
 const current = receipt(update);
+for (const [cutoffMs, expected] of [[cutoff, current], [cutoff + 1, current], [cutoff + 2, null]] as const) {
+  const found = spawnSync(process.execPath, [writer, "read-thread-trace-receipt"], {
+    encoding: "utf8", input: JSON.stringify({ cutoffMs }), env: writerEnv,
+  });
+  assert.equal(found.status, 0, found.stderr);
+  assert.deepEqual(JSON.parse(found.stdout), expected);
+}
+const viewerLookup = spawnSync(process.execPath, [writer, "read-thread-trace-receipt"], {
+  encoding: "utf8", input: JSON.stringify({ cutoffMs: cutoff }), env: readerEnv,
+});
+assert.equal(viewerLookup.status, 1);
+assert.match(viewerLookup.stderr, /42501/);
 assert.deepEqual(JSON.parse(read(storedTimingGaps)), gaps);
 assert.deepEqual(JSON.parse(read(storedDiagnostics)), diagnostics);
 const currentPath = [[interval.classification, interval.start, interval.end]];
