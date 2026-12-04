@@ -33,7 +33,7 @@ percentiles, confirmed merge counts, thread activity and exact-run links.
 
 Compare **Persistent bottlenecks** with **Recent regressions** to choose
 what to investigate. Horizontal bars show credited time, recovery count,
-added time, or observed spend on the scale labeled by each panel. Repeated
+added time, or the recent mean estimated spend per operation. Repeated
 operations have more than one retained span in the shared window. Each of the
 four charts shows up to three ranked entries in the saved query’s order.
 The CI recovery query already selects its top three. The renderer
@@ -47,9 +47,10 @@ the observation counts and per-occurrence values help distinguish more
 activity from a higher cost per occurrence. The overview uses native Grafana
 stats for coverage and its existing Business Text renderer for bars with
 keyboard-focusable evidence links and explicit missing values. The saved
-PostgreSQL targets remain available to machine readers. The spend chart opens
-its exact receipt through the Viewer source page. Its saved target also
-returns the Explore URL for callers with Explore access.
+PostgreSQL targets remain available to machine readers. The spend regression chart compares the latest 10 spans with the preceding
+50 spans of the same operation in the treemap window. Only spans with an
+exact priced request match enter the sample. Each linked label opens the
+operation’s contributing spans.
 
 For repository health through Grafana MCP, send the saved panel 50 target
 after replacing `${repository:sqlstring}` with the SQL string literal for the selected

@@ -57,8 +57,13 @@ jq --argjson start "$start" '
     ($start+((($n-1)/20 | floor)+1)*3000+($n%20)*10+10) as $clock |
     ($priced | .sessionId="scale-session-\($thread)" | .eventId="scale-usage-\($n)" |
       .timestampMs=$clock+2 | .reference.timestampNs=(($clock+2 | tostring)+"000000") |
+      .estimatedUsdNano=(if $thread == 2 and ($n == 20 or $n == 1) then 9000000
+                         elif $thread == 2 and ($n >= 52 and $n <= 62 and $n != 60) then 600000
+                         else $priced.estimatedUsdNano end) |
       .sourceAction.invocationId="scale-call-\($n)" |
-      .sourceAction.reference.timestampNs=(($clock | tostring)+"000000"))]
+      .sourceAction.reference.timestampNs=(($clock | tostring)+"000000"))] |
+  first(.samples[] | select(.sessionId=="scale-session-2" and .eventId=="scale-usage-62")) as $last |
+  .samples += [($last | .eventId="scale-usage-62-second" | .estimatedUsdNano=200000)]
 ' "$job/run-spend-native.json" > "$job/run-spend-publication.json"
 for state in published replay; do
   compose exec -T plow-etl sh -ec '
@@ -75,6 +80,24 @@ diff -u "$job/run-spend-published.json" "$job/run-spend-replay.json"
          WHERE event_id IN ('usage-render-first-poll','usage-observer-wait-a')
          GROUP BY run_key, operation ORDER BY run_key") == \
   $'run:process-observer|Poll · post-merge verification|1|310000\nrun:render-process|Poll · render.sh|1|310000' ]]
+
+# Refresh the comparison from both persisted sources using the same stage as the scheduled workers.
+compose exec -T plow-etl sh -ec '
+  exec node --input-type=module -e "import { publishOperationSpend } from \"./platform/runtime/stages.ts\"; console.log(JSON.stringify(await publishOperationSpend()))"
+' > "$job/operation-spend-published.json"
+jq -e '.published' "$job/operation-spend-published.json" > /dev/null
+jq --arg from "$start" --arg to "$cutoff" '
+  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==44) | .targets[0]]}
+' "$job/time-tokens-dashboard.json" > "$job/operation-regression-query.json"
+api --json @"$job/operation-regression-query.json" "$origin/api/ds/query" > "$job/operation-regression-result.json"
+jq -e '
+  .results.A | select(.status == 200) | .frames[0].data.values | transpose |
+  map(.[0:6]) == [["Fixture code search", 0.00062, 0.00031, 1, 10, 50]]
+' "$job/operation-regression-result.json" > /dev/null
+compose exec -T plow-etl sh -ec '
+  exec node --input-type=module -e "import { publishOperationSpend } from \"./platform/runtime/stages.ts\"; console.log(JSON.stringify(await publishOperationSpend()))"
+' > "$job/operation-spend-replayed.json"
+jq -e '.published == false' "$job/operation-spend-replayed.json" > /dev/null
 
 for selection in run:fixture-run run:empty run:missing '' ; do
   case $selection in

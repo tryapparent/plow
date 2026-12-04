@@ -56,15 +56,8 @@ function localLink(value, dashboard) {
   return typeof value === 'string' && value.startsWith(`d/${dashboard}/`) ? value : null;
 }
 
-function receiptLink(row, isSpend) {
-  if (!isSpend) return localLink(row.Receipt, 'plow-wait-receipt');
-  const digest = row['Evidence digest'];
-  const query = row['Evidence query'];
-  if (!/^[a-f0-9]{64}$/.test(digest ?? '') || typeof query !== 'string') return null;
-  const bytes = new TextEncoder().encode(query);
-  if (bytes.length > 1536) return null;
-  const receipt = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-  return `d/plow-wait-receipt/wait-anomaly-receipt?digest=${digest}&receipt=${receipt}`;
+function operationLink(name, from, to) {
+  return `d/plow-operation-spans/operation-spans?var-operation=${encodeURIComponent(name)}&from=${from}&to=${to}`;
 }
 
 function mark(parent, { title, value, detail, href, tone }, maximum) {
@@ -125,40 +118,55 @@ function repeatedOperations(root, rows) {
   const maximum = limit(repeated.map(row => row['Credited time']));
   for (const row of repeated) {
     const value = row['Credited time'];
-    const href = `d/plow-operation-spans/operation-spans?var-operation=${encodeURIComponent(row.Operation)}&from=${row._from}&to=${row._to}`;
+    const href = operationLink(row.Operation, row._from, row._to);
     const item = mark(root, { title: row.Operation, value, href, detail: duration(value) }, maximum);
     context(item, `${integer.format(row.Spans)} spans`);
   }
   if (!repeated.length) empty(root, 'No repeated operations in the published window');
 }
 
-function regressions(root, rows, isSpend) {
-  const measure = isSpend ? 'Observed' : 'Added time';
+function regressions(root, rows) {
+  const measure = 'Added time';
   const displayed = rows.slice(0, rankedRowLimit);
   const maximum = limit(displayed.map(row => row[measure]));
   for (const row of displayed) {
     const value = row[measure];
     if (!measured(value)) {
-      empty(root, text(row.Activity, 'No recent regression data'), isSpend ? row.Category : null);
+      empty(root, text(row.Activity, 'No recent regression data'));
       continue;
     }
-    const item = mark(root, { title: row.Activity, value, href: receiptLink(row, isSpend),
-      detail: isSpend ? dollars.format(value) : `+${duration(value)}`, tone: 'plow-chart-anomaly' }, maximum);
+    const item = mark(root, { title: row.Activity, value, href: localLink(row.Receipt, 'plow-wait-receipt'),
+      detail: `+${duration(value)}`, tone: 'plow-chart-anomaly' }, maximum);
     const recent = row['Recent samples'];
     const prior = row['Prior samples'];
     context(item, measured(recent) && measured(prior) ? `${recent} recent · ${prior} prior observations` : null);
-    const recentMean = row[isSpend ? 'Recent cost per occurrence' : 'Recent per occurrence'];
-    const priorMean = row[isSpend ? 'Prior cost per occurrence' : 'Prior per occurrence'];
-    const format = isSpend ? amount => dollars.format(amount) : duration;
+    const recentMean = row['Recent per occurrence'];
+    const priorMean = row['Prior per occurrence'];
     if (measured(recentMean) && measured(priorMean)) {
-      context(item, `Per occurrence: ${format(recentMean)} recent · ${format(priorMean)} prior`);
+      context(item, `Per occurrence: ${duration(recentMean)} recent · ${duration(priorMean)} prior`);
     }
-    if (isSpend && measured(row.Increase)) context(item, `+${percent.format(row.Increase)} over prior average`);
-    if (!isSpend && row['Commit lead'] && /^https:\/\/github\.com\//.test(row['Commit URL'] ?? '')) {
+    if (row['Commit lead'] && /^https:\/\/github\.com\//.test(row['Commit URL'] ?? '')) {
       const lead = element('p', null, 'plow-chart-context');
       lead.append('Commit lead ', label(row['Commit lead'], row['Commit URL']));
       item.append(lead);
     }
+  }
+}
+
+function spendRegressions(root, rows) {
+  const displayed = rows.slice(0, rankedRowLimit);
+  const maximum = limit(displayed.map(row => row['Recent mean']));
+  for (const row of displayed) {
+    const value = row['Recent mean'];
+    if (!measured(value)) {
+      empty(root, row.Operation, row.Detail);
+      continue;
+    }
+    const href = operationLink(row.Operation, row._from, row._to);
+    const item = mark(root, { title: row.Operation, value, href,
+      detail: `+${percent.format(row.Increase)}`, tone: 'plow-chart-anomaly' }, maximum);
+    context(item, `${dollars.format(value)} mean · latest ${row['Recent spans']} spans`);
+    context(item, `${dollars.format(row['Prior mean'])} mean · preceding ${row['Prior spans']} spans`);
   }
 }
 
@@ -201,8 +209,8 @@ export function renderOverviewChart(root, frames, name) {
   switch (name) {
     case 'health': repositoryHealth(root, rows); break;
     case 'operations': repeatedOperations(root, rows); break;
-    case 'runtime': regressions(root, rows, false); break;
-    case 'spend': regressions(root, rows, true); break;
+    case 'runtime': regressions(root, rows); break;
+    case 'spend': spendRegressions(root, rows); break;
     case 'recoveries': recoveries(root, rows); break;
     case 'threads': threads(root, rows); break;
   }

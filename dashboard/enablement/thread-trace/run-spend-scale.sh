@@ -12,7 +12,8 @@ SELECT 'scale:thread-' || thread, 'run:scale-' || run, '', 'Agent run', 't3_hist
 FROM generate_series(1, 120) thread CROSS JOIN generate_series(1, 20) run
 UNION ALL
 SELECT 'scale:thread-' || thread, 'codex:' || length(session) || ':' || session || call,
-       'run:scale-' || ((n-1)/20+1), 'exec', 'codex_history', call, 'completed', clock, clock+1, ''
+       'run:scale-' || ((n-1)/20+1),
+       CASE WHEN thread = 2 AND n <= 62 THEN 'Fixture code search' ELSE 'exec' END, 'codex_history', call, 'completed', clock, clock+1, ''
 FROM generate_series(1, 120) thread CROSS JOIN generate_series(1, 400) n
 CROSS JOIN LATERAL (
     SELECT 'scale-session-' || thread AS session, 'scale-call-' || n AS call,
@@ -29,5 +30,6 @@ VALUES
     ('scale:thread-1', 'codex:15:fixture-sessioncall-global', 'run:scale-16', 'exec',
         'codex_history', 'call-global', 'completed', :start+50000, :start+50100, '');
 
+UPDATE plow_load.thread_trace_publication SET partial = false;
 ANALYZE plow_load.thread_trace_spans;
 SQL
