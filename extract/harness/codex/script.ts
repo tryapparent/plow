@@ -96,26 +96,37 @@ function wrappedPatch(root: Node): boolean {
   return literal(argument) !== undefined;
 }
 
-function parallelCommands(root: Node): string[] {
+function awaitedStatement(root: Node): Node | undefined {
   const expression = onlyChild(onlyChild(root) ?? null);
   const wrapped = expression?.type === "call_expression" &&
     expression.childForFieldName("function")?.text === "text"
-    ? onlyChild(expression.childForFieldName("arguments")) : undefined;
-  const call = wrapped?.type === "await_expression" ? onlyChild(wrapped) : undefined;
+    ? onlyChild(expression.childForFieldName("arguments")) : expression;
+  return wrapped?.type === "await_expression" ? onlyChild(wrapped) : undefined;
+}
+
+function parallelCalls(root: Node): Node[] {
+  const call = awaitedStatement(root);
   const callee = call?.childForFieldName("function")?.text;
   if (call?.type !== "call_expression" || (callee !== "Promise.allSettled" && callee !== "Promise.all")) return [];
   const array = onlyChild(call.childForFieldName("arguments"));
   if (array?.type !== "array") return [];
-  const commands = [];
-  for (const child of array.children) {
-    if (["[", "]", ",", "comment"].includes(child.type)) continue;
-    const cmd = toolCall(child) === "exec_command" ? argumentsOf(child)?.cmd : undefined;
-    if (typeof cmd !== "string" || !cmd.trim() || /[\r\n\0]/.test(cmd) || commands.length === 8) return [];
-    commands.push(cmd);
-  }
+  const calls = array.namedChildren.filter(child => child.type !== "comment");
   const commas = array.children.filter(child => child.type === ",").length;
-  return commands.length >= 2 && (commas === commands.length - 1 ||
-    (commas === commands.length && array.children.filter(child => child.type !== "comment").at(-2)?.type === ",")) ? commands : [];
+  return calls.length >= 2 && calls.length <= 8 && (commas === calls.length - 1 ||
+    (commas === calls.length && array.children.filter(child => child.type !== "comment").at(-2)?.type === ",")) ? calls : [];
+}
+
+function parallelCommands(calls: Node[]): string[] {
+  const commands = calls.map(call => toolCall(call) === "exec_command" ? argumentsOf(call)?.cmd : undefined);
+  return commands.every(cmd => typeof cmd === "string" && cmd.trim() && !cmd.includes("\0")) ? commands as string[] : [];
+}
+
+function parallelPolls(calls: Node[]): string[] {
+  const ids = calls.map(call => {
+    const args = toolCall(call) === "write_stdin" ? argumentsOf(call) : undefined;
+    return args?.chars === "" && typeof args.session_id === "number" && args.session_id > 0 ? String(args.session_id) : "";
+  });
+  return ids.every(Boolean) && new Set(ids).size === ids.length ? ids : [];
 }
 
 function mappedPolls(root: Node): string[] {
@@ -139,10 +150,14 @@ export async function loadNestedCalls() {
     try {
       if (tree.rootNode.hasError) return undefined;
       if (wrappedPatch(tree.rootNode)) return { name: "apply_patch", values: {} };
-      const parallel = parallelCommands(tree.rootNode);
+      const batch = parallelCalls(tree.rootNode);
+      const parallel = parallelCommands(batch);
       if (parallel.length > 0) return { name: "", values: {}, commands: parallel, parallel: parallel.length };
-      const polls = mappedPolls(tree.rootNode);
-      if (polls.length > 0) return { name: "", values: {}, polls };
+      const directPolls = parallelPolls(batch);
+      const polls = directPolls.length > 0 ? directPolls : mappedPolls(tree.rootNode);
+      if (polls.length > 0) return { name: "", values: {}, polls, operations: polls.map(() => "empty_process_poll") };
+      const direct = awaitedStatement(tree.rootNode);
+      const singleLaunch = Boolean(direct && toolCall(direct) === "exec_command");
       let found: { name: string; values: Fields } | undefined;
       const commands: string[] = [];
       const operations: string[] = [];
@@ -165,7 +180,7 @@ export async function loadNestedCalls() {
         }
         pending.push(...node.namedChildren.reverse());
       }
-      return { ...(shellCount === 1 && found ? found : { name: "", values: {}, commands }), operations };
+      return { ...(shellCount === 1 && found ? found : { name: "", values: {}, commands }), operations, singleLaunch };
     } finally {
       tree.delete();
     }
