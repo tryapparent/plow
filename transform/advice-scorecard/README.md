@@ -126,6 +126,17 @@ timestamp and the paired action interval inside the cohort window. The forecast 
 estimated model request amount at the frozen revisions. Portfolio credit
 is deduplicated by both the billed request and its linked action.
 
+For `first-priced-codex-investigation-request-usd-nano`, use the
+[Codex investigation capture](queries/codex-investigation-request-spend.sql)
+and `inspection-batch-scorecard` with `estimator` set to `single-action`.
+Freeze `maximumUsdNano`, `pricingRevision`, and `attributionRevision`
+in addition to the batch clocks, minimum baseline cohort and slots.
+The batch takes the first estimated model request with a classified
+Investigate receipt and one exact action in each later Codex session.
+Each sample preserves the invocation and both source receipt locators.
+The Codex session key supplies scope directly. The observed request
+amount includes the full model request under the frozen pricing policy.
+
 ## Completed agent-run duration
 
 Export [the timeline capture](queries/run-timeline.sql) through the Viewer.

@@ -28,24 +28,24 @@ def by_start(a: Action, b: Action) -> Bool:
       Bool.pick(Bool,Nat.is_eq(x,y),
         Bool.pick(Bool,String.eq(scope,other),String.is_lt(id,other_id),String.is_lt(scope,other)),Nat.is_lt(x,y))
 
-def eligible(item: Action, prefix: String, +from: Nat, +until: Nat) -> Bool:
+def eligible(item: Action, prefix: String, +from: Nat, +until: Nat, requires_run: Bool) -> Bool:
   match item:
     case Action{session,run,id,evidence,+start,+end,_,_,_,_}:
-      S.all([W.named(session),W.named(run),String.starts_with(id,prefix),W.named(evidence),
+      S.all([W.named(session),Bool.or(Bool.not(requires_run),W.named(run)),String.starts_with(id,prefix),W.named(evidence),
         Nat.is_le(from,start),Nat.is_lt(start,until),Nat.is_le(start,end),Nat.is_le(end,until)])
 
 def session(item: Action) -> String:
   match item:
     case Action{key,_,_,_,_,_,_,_,_,_}: key
 
-def cohort_rows(rows: List<&2,Action>, +prefix: String, +from: Nat, +until: Nat, +seen: Map<&2,Bool>) -> List<&2,Action>:
+def cohort_rows(rows: List<&2,Action>, +prefix: String, +from: Nat, +until: Nat, +requires_run: Bool, +seen: Map<&2,Bool>) -> List<&2,Action>:
   match rows:
     case []: []
     case +row <> rest:
       +key = session(row)
-      +keep = Bool.and(eligible(row,prefix,from,until),Bool.not(S.was_seen(Map.has(&2,Bool,seen,key))))
+      +keep = Bool.and(eligible(row,prefix,from,until,requires_run),Bool.not(S.was_seen(Map.has(&2,Bool,seen,key))))
       +next = Bool.pick(Map<&2,Bool>,keep,Map.set(&2,Bool,seen,key,True{}),seen)
-      +tail = cohort_rows(rest,prefix,from,until,next)
+      +tail = cohort_rows(rest,prefix,from,until,requires_run,next)
       Bool.pick(List<&2,Action>,keep,row <> tail,tail)
 
 def doubled_values(rows: List<&2,Action>) -> List<&2,Nat>:
@@ -53,14 +53,20 @@ def doubled_values(rows: List<&2,Action>) -> List<&2,Nat>:
     case []: []
     case Action{_,_,_,_,_,_,value,_,_,_} <> rest: Nat.mul(2n,value) <> doubled_values(rest)
 
-def cohort_for(source: Snapshot, prefix: String, +from: Nat, +until: Nat, cap: Nat, exclude: Map<&2,Bool>) -> Cohort:
+def cohort_scoped(source: Snapshot, prefix: String, +from: Nat, +until: Nat, cap: Nat, requires_run: Bool, exclude: Map<&2,Bool>) -> Cohort:
   match source:
     case Snapshot{+start,+cutoff,partial,+rows}:
-      +samples = cohort_rows(List.sort(~Action,~by_start,rows),prefix,from,until,exclude)
+      +samples = cohort_rows(List.sort(~Action,~by_start,rows),prefix,from,until,requires_run,exclude)
       +count = List.length(&2,Action,samples)
       +complete = S.all([Nat.is_gt(start,0n),Nat.is_le(start,from),Bool.not(partial),Nat.is_lt(List.length(&2,Action,rows),cap)])
       Cohort{S.coverage(Nat.is_eq(cutoff,0n),Nat.is_lt(cutoff,until),Bool.not(complete),False{}),
         cutoff,count,Trend.median(count,doubled_values(samples)),samples}
+
+def cohort_for(source: Snapshot, prefix: String, from: Nat, until: Nat, cap: Nat, exclude: Map<&2,Bool>) -> Cohort:
+  cohort_scoped(source,prefix,from,until,cap,True{},exclude)
+
+def codex_session_cohort(source: Snapshot, from: Nat, until: Nat, cap: Nat, exclude: Map<&2,Bool>) -> Cohort:
+  cohort_scoped(source,"codex:",from,until,cap,False{},exclude)
 
 def cohort(source: Snapshot, from: Nat, until: Nat, cap: Nat, exclude: Map<&2,Bool>) -> Cohort:
   cohort_for(source,"codex:",from,until,cap,exclude)

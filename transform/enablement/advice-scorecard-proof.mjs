@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { verifyCodexInvestigation } from "../advice-scorecard/spend-envelope/codex-investigation-proof.mjs";
 import { verifyInspectionBatch } from "./inspection-batch-proof.mjs";
 import { verifyRunTimeline } from "./run-timeline-scorecard-proof.mjs";
 
@@ -310,6 +311,8 @@ assert.equal(portfolio([spendMet, waitSpendMet]).verified, 0);
 waitSpendOutcome.actions.find(row => row.event_id === "event-s-21").tool_name = "exec";
 assert.equal(spendReplay(waitSpendOutcome, typedWaitSpend(spendBaseline), waitSpendTrial).status, "insufficient_session_history");
 console.log("Native spend scorecard verified revision drift, exact receipts, distinct sessions and fractional medians");
+
+verifyCodexInvestigation(process.argv[7], { spendTrial, spendSnapshot, spendBaseline, spendLater, spendMet, portfolio });
 
 verifyInspectionBatch(process.argv[7], { clock, envelopeTrial, gitAction, gitSnapshot, gitBaseline, portfolio });
 verifyRunTimeline(process.argv[8], portfolio, process.argv[7]);
