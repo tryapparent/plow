@@ -92,7 +92,11 @@ comparison below the outlier threshold appears as no outliers.
 Panels 12 and 31 use the overlap of the trace and spend publications, up to
 24 hours ending at the earlier cutoff. If only one publication exists, its
 available data uses that publication’s window. They group repeated occurrences by
-their waterfall names. The time tile sums only credited intervals and excludes
+their operation labels. Time uses resolved wait targets and observed CI or rollout
+phases. Each interval retains the poll span as its drill-down target. A batch
+with one wrapper clock contributes once. The drill-down joins spend and time
+by both span and operation so a phase split cannot duplicate a price. The time
+tile sums only credited intervals and excludes
 scheduled gaps and human waits. A credited poll slice retains the original
 poll span. Older or unlinked intervals appear as **Time without a span**.
 The spend tile groups priced receipts with a unique exact action and run match.

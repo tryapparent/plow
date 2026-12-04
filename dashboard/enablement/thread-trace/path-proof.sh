@@ -56,19 +56,19 @@ jq -e '.results.A.frames[0].data.values[0] |
         WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_wait', 'process_wait')
         ORDER BY start_ms") == $'process_wait|4000|5000|codex:16:process-observerobserver-prior-cell\nci_wait|11000|12000|codex:16:process-observerobserver-cell\nci_wait|13000|15000|codex:16:process-observerobserver-wait-a\nci_wait|15000|18000|codex:16:process-observerobserver-wait-b\nci_wait|20000|24000|codex:16:process-observerobserver-wait-ci\nprocess_wait|26000|30000|codex:16:process-observerobserver-wait-rollout' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
-        WHERE thread_key = 'fixture:process-observer' AND name = 'Wait · target unknown'
+        WHERE thread_key = 'fixture:process-observer' AND name IN ('Wait · process link unresolved', 'Wait · cell handle missing')
           AND parent = 'run:process-observer'") == 2 ]]
 [[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
         FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
           ON child.thread_key = parent.thread_key AND child.parent = parent.id
         WHERE child.thread_key = 'fixture:render-process' AND parent.activity_classification = 'wait_group'
-        ORDER BY child.start_ms") == $'Poll · render.sh|Wait for render.sh|12000|15000\nPoll · render.sh|Wait for render.sh|18000|19000\nPoll · render.sh|Wait for render.sh|21000|26000\nPoll · render.sh|Wait for render.sh|29000|38000\nPoll · cargo build|Wait for cargo build|43000|47000\nPoll · apparent video narrator|Wait for apparent video narrator|50000|52000\nPoll · cargo check|Wait for cargo check|53000|55000' ]]
+        ORDER BY child.start_ms") == $'Poll · render.sh|Wait for render.sh|12000|15000\nPoll · render.sh|Wait for render.sh|18000|19000\nPoll · render.sh|Wait for render.sh|21000|26000\nPoll · render.sh|Wait for render.sh|29000|38000\nPoll · cargo build|Wait for cargo build|43000|47000\nPoll · apparent video narrator|Wait for apparent video narrator|50000|52000\nPoll · cargo check|Wait for cargo check|53000|55000\nGuarded push|Guarded push|61000|64000' ]]
 [[ $(db "SELECT tool_input FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:render-process' AND name = 'Wait for render.sh'") == 'exec_command: kill -TERM 100 && /fixture/bin/t3-build --jobs 1 -- bash /fixture/render.sh' ]]
 [[ $(db "SELECT evidence_id, name FROM plow_read.thread_trace_spans
         WHERE evidence_id IN ('render-grafana-wrapper','render-git-stage','render-parallel-command')
         ORDER BY evidence_id") == \
-  $'render-git-stage|Git staging\nrender-grafana-wrapper|Grafana API request\nrender-parallel-command|Shell command batch' ]]
+  $'render-git-stage|Git staging\nrender-grafana-wrapper|Grafana API request\nrender-parallel-command|Parallel shell commands' ]]
 [[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
         FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
           ON child.thread_key = parent.thread_key AND child.parent = parent.id
@@ -102,7 +102,7 @@ jq -e '
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start
         FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:exact-ci-observer' AND classification IN ('ci_wait', 'process_wait')
-        ORDER BY start_ms") == $'process_wait|14000|15000\nprocess_wait|16000|20000' ]]
+        ORDER BY start_ms") == $'process_wait|14000|15000\nprocess_wait|16000|20000\nprocess_wait|26000|27000' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:exact-ci-observer' AND url <> '' AND id LIKE '%exact-ambiguous-poll'") == 0 ]]
 
@@ -114,9 +114,16 @@ curl -fsS --max-time 10 "http://$tempo/api/traces/$exact_observer_id" > "$job/ex
 jq -e '
   [.batches[].scopeSpans[].spans[]] as $spans |
   first($spans[] | select(.name == "Wait for GitHub Actions · 410/1")) as $group |
-  first($spans[] | select(.name == "Poll · GitHub Actions")) as $poll |
+  first($spans[] | select(.name == "Parallel process wait")) as $poll |
   first($spans[] | select(.name == "CI job · Verify main #411")) as $job |
   $poll.parentSpanId == $group.spanId and $job.parentSpanId == $group.spanId
   and ($poll.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/runs/410/attempts/1"))))
   and ($spans | all(.name != "CI job · Verify main #412"))
 ' "$job/exact-observer-tempo.json" > /dev/null
+
+[[ $(db "SELECT operation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
+        WHERE thread_key = 'fixture:render-process' AND operation IN ('Guarded push','Parallel process poll','File editing')
+        GROUP BY operation ORDER BY operation") == $'File editing|1000\nGuarded push|3000\nParallel process poll|1000' ]]
+[[ $(db "SELECT operation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
+        WHERE thread_key = 'fixture:process-observer' AND operation IN ('GitHub Actions wait','Rollout and Viewer verification')
+        GROUP BY operation ORDER BY operation") == $'GitHub Actions wait|10000\nRollout and Viewer verification|4000' ]]
