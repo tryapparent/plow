@@ -29,6 +29,11 @@ export function verifyInspectionBatch(batchBinary, { clock, envelopeTrial, gitAc
   assert.deepEqual(batchResult.map(row => row.status), ["met", "missed", "insufficient_session_history"]);
   assert.deepEqual(batchResult.slice(0, 2).map(row => row.outcome.sessions[0].evidenceId), ["call-c-20", "call-d-20"]);
   assert.equal(portfolio(batchResult).verified, 2);
+  const fileMetric = "first-file-inspection-session-envelope-ms";
+  const fileResult = batchReplay(batchOutcome, { ...batchTrial, metric: fileMetric });
+  assert.ok(fileResult.every(row => row.metric === fileMetric));
+  assert.equal(portfolio(fileResult).verified, 2);
+  assert.equal(portfolio([...batchResult, ...fileResult.map(row => ({ ...row, trialId: `file-${row.trialId}` }))]).verified, 0);
   assert.deepEqual(batchReplay(gitSnapshot(1000, [...batchOutcome.actions].reverse())), batchResult);
   assert.deepEqual(batchReplay(gitSnapshot(999, batchOutcome.actions)).map(row => row.status),
     ["pending", "pending", "pending"]);
