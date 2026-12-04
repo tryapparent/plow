@@ -77,6 +77,8 @@ The existing worker serves `POST /PlowCycleTime/cycleTime` with a millisecond `c
 
 A partial lifecycle scan can retain a run’s start while losing the later completion among repeated updates. The worker reads completion records for the same linked thread keys and cutoff in a separate bounded scan before selecting Codex sessions. A separate input budget keeps these records from displacing existing start and wait evidence. Bend2 still reconciles run revisions and observation clocks, and the original partial coverage flag remains visible.
 
+If that pass still shows recent PR phases without observed execution, the worker rereads up to 64 distinct threads requested by Bend2, from newest merge first. This read has its own 16 MiB transfer budget. The worker reconciles those observations before choosing sessions, and a partial lifecycle read remains partial in the publication.
+
 Apply the additive Load migration before updating the existing ETL worker. Re-run the worker registration command to register the schedule and start hourly publication. Read the cutoff, daily merge counts and hourly summaries from `plow_read.pr_cycle_time` before verifying the Grafana chart.
 
 To run the Plow skill after each five new merged PRs, configure the optional

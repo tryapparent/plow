@@ -91,7 +91,7 @@ function cycleInput(slices: CycleSlice[], maxBytes = 16 * 1024 * 1024): CycleSli
 
 export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: number,
     merges: CycleSlice[], links: CycleSlice[], threads: CycleSlice[], usage?: CycleSlice[],
-    recovery: CycleSlice[] = [], completions: CycleSlice[] = []) {
+    recovery: CycleSlice[] = [], completions: CycleSlice[] = [], runRecovery: CycleSlice[] = []) {
   const merged = cycleInput(merges);
   const associations = cycleInput(links.toReversed());
   // Distinct run and trigger revisions retain their clocks for reconciliation.
@@ -100,11 +100,12 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
   // and lifecycle evidence that the first Transform pass already accepted.
   const recovered = cycleInput(recovery.toReversed());
   const completed = cycleInput(completions.toReversed());
+  const recoveredRuns = cycleInput(runRecovery.toReversed());
   const spend = usage && cycleInput(usage.toReversed());
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
-    evidence: merged.evidence.concat(associations.evidence, lifecycle.evidence, recovered.evidence, completed.evidence),
+    evidence: merged.evidence.concat(associations.evidence, lifecycle.evidence, recovered.evidence, completed.evidence, recoveredRuns.evidence),
     partial: merged.partial, t3WindowStartMs: windowStartMs,
-    t3Partial: associations.partial || lifecycle.partial || recovered.partial || completed.partial,
+    t3Partial: associations.partial || lifecycle.partial || recovered.partial || completed.partial || recoveredRuns.partial,
     ...(spend && { usageWindowStartMs: windowStartMs, usagePartial: spend.partial, usageEvidence: spend.evidence }) });
 }
 

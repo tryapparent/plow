@@ -1,8 +1,9 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestLinks, readPullRequestMerges, readPullRequestThreadEvidence, readPullRequestUsage, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishOperationSpend, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces, type PlantScore } from "./stages.ts";
+import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishOperationSpend, publishSpend, publishThreadTraces, transform, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 import { mergeBatch, mergeTrigger, mergeTriggerTargets } from "./merge-trigger.ts";
+import { preparePullRequestCycleTime } from "./pr-cycle/prepare.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const hourMs = 60 * 60 * 1000;
@@ -97,36 +98,7 @@ const cycleTime = restate.service({
           const from = start + days * dayMs;
           return range(ns(from), ns(Math.min(from + 7 * dayMs, cutoff)));
         });
-        const merges = await Promise.all(windows.map(window => readPullRequestMerges(window, endpoint)));
-        const mergeKeys = merges.toReversed().flatMap(slice => slice.evidence.map(({ record }) => record));
-        const links = await Promise.all(windows.map(window => readPullRequestLinks(window, endpoint, mergeKeys)
-          .catch(() => ({ evidence: [], partial: true }))));
-        const threadKeys = [...new Set(links.toReversed().flatMap(slice => slice.evidence.flatMap(({ record }) =>
-          typeof record.threadId === "string" ? [record.threadId] : [])))];
-        const threads = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys)
-          .catch(() => ({ evidence: [], partial: true }))));
-        type CyclePreparation = {
-          partial?: boolean;
-          deliveryCycle?: { usageSessions?: string[]; missingStartThreads?: string[]; threadPartial?: boolean;
-            usagePartial?: boolean; plant?: PlantScore[];
-            samples?: { repository: string; prNumber: string; mergedMs: number }[] } | null;
-        };
-        let time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
-        const missing = [...new Set(time.deliveryCycle?.missingStartThreads)].slice(0, 64);
-        const [recovery, completions] = time.deliveryCycle?.threadPartial ? await Promise.all([
-          Promise.all(missing.length ? windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing, true)
-            .catch(() => ({ evidence: [], partial: true }))) : []),
-            Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys, "completions")
-            .catch(() => ({ evidence: [], partial: true })))),
-        ]) : [[], []];
-        if (recovery.length || completions.length) {
-          time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads, undefined, recovery, completions) as CyclePreparation;
-        }
-        const sessions = time.deliveryCycle?.usageSessions ?? [];
-        if (!sessions.length) return time;
-        const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
-          .catch(() => ({ evidence: [], partial: true }))));
-        return await transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage, recovery, completions) as CyclePreparation;
+        return preparePullRequestCycleTime(start, cutoff, windows, endpoint);
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       if (input.scheduled && prepared.partial === false && prepared.deliveryCycle?.samples) {

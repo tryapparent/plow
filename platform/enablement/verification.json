@@ -108,7 +108,7 @@
     {
       "name": "PR spend after a partial T3 lifecycle read",
       "command": "bash platform/enablement/verify.sh --etl",
-      "evidence": "Give two linked merged PRs observed starts and priced receipts before and after open. Fill the broad Loki response on their completion day. Recover the first run's observed completion through the separate bounded scan and verify both spend phases in the published sample. Verify the second run's later observation remains outside the cutoff. The T3 partial flag remains true while the independent Codex usage read is complete.",
+      "evidence": "Give four linked merged PRs observed starts and priced receipts before and after open. Fill the broad Loki response on the completion day. Recover the first run's completion and verify both spend phases in the published sample. Verify the second run's later observation remains outside the cutoff. Recover an ongoing run through the targeted reread and verify both priced phase subtotals with partial spend. Preserve ambiguity for a receipt at the last running observation without later execution evidence. Verify the T3 partial flag remains true while the independent Codex usage read is complete.",
       "fixture": "platform/enablement/verification/pr-cycle/completions.sh"
     },
     {
