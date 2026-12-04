@@ -106,26 +106,56 @@ const patched = asset.replace(definition, 's=' + JSON.stringify(theme) + ',M={na
   .replace(profileFilter, 'filter(u=>u.id==="debug"||u.id==="dark")')
   .replace(themeLookup, '(M.getIfExists(y==="dark"?"dark":"debug")??M.get("dark")).build()')
   .split('\n//# sourceMappingURL=')[0] + '\n';
-const replacement = '5923.' + hash('sha256', patched).slice(0, 20) + '.js';
-const oldSource = 'public/build/' + original;
-const newSource = 'public/build/' + replacement;
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-if (manifest[original]?.src !== oldSource ||
-    !manifest.entrypoints.app.assets.js.includes(oldSource) ||
-    !manifest.entrypoints.swagger.assets.js.includes(oldSource)) {
-  throw new Error('Grafana asset manifest no longer matches the patched bundle.');
+const integrity = (algorithm, source) => algorithm + '-' + hash(algorithm, source, 'base64');
+const assetName = (name, source) => name.split('.')[0] + '.' + hash('sha256', source).slice(0, 20) + '.js';
+function replaceEntrypoint(name, source, manifestKey = name) {
+  const replacement = assetName(name, source);
+  const oldSource = 'public/build/' + name;
+  const newSource = 'public/build/' + replacement;
+  if (manifest[manifestKey]?.src !== oldSource ||
+      !manifest.entrypoints.app.assets.js.includes(oldSource) ||
+      !manifest.entrypoints.swagger.assets.js.includes(oldSource)) {
+    throw new Error('Grafana asset manifest no longer matches ' + name);
+  }
+  const hashes = ['sha384', 'sha512'].map(algorithm => integrity(algorithm, source));
+  const entry = { src: newSource, integrity: Array.isArray(manifest[manifestKey].integrity) ? hashes : hashes.join(' ') };
+  delete manifest[manifestKey];
+  manifest[manifestKey === name ? replacement : manifestKey] = entry;
+  for (const entrypoint of Object.values(manifest.entrypoints)) {
+    entrypoint.assets.js = entrypoint.assets.js.map(src => src === oldSource ? newSource : src);
+  }
+  writeFileSync(build + '/' + replacement, source);
+  unlinkSync(build + '/' + name);
 }
-manifest[replacement] = {
-  src: newSource,
-  integrity: ['sha384', 'sha512'].map(algorithm => algorithm + '-' + hash(algorithm, patched, 'base64')).join(' '),
+replaceEntrypoint(original, patched);
+
+// Extend the pinned native heatmap palette and its lazy chunk integrity entry.
+const heatmapName = 'heatmapPanel.7834b997bc573eddba88.js';
+const heatmap = readFileSync(build + '/' + heatmapName, 'utf8');
+const runtimeName = 'runtime.a37cc2f12a959f33871a.js';
+const runtime = readFileSync(build + '/' + runtimeName, 'utf8');
+if (hash('sha256', heatmap) !== '4aefd09ab71e88e9d9a71c75994b28bbaca5d50e801dfabf0030556d55ffda9c' ||
+    hash('sha256', runtime) !== 'dcd8fdd4048724b85ad9c57d385fa21904e6f485294727221de13b73376eff39') {
+  throw new Error('Grafana heatmap or runtime bundle changed. Recheck the Plow palettes.');
+}
+const ramps = {
+  'Plow Slate': ['#6D7FAA', '#798CB8', '#8598C7', '#92A5D5', '#B6BDDA', '#DBD9DD', cream],
+  'Plow Meadow': [meadow, '#7C9E66', '#8FA87E', '#A3B395', '#C2C9AD', '#E0DFC6', cream],
 };
-delete manifest[original];
-for (const entrypoint of Object.values(manifest.entrypoints)) {
-  entrypoint.assets.js = entrypoint.assets.js.map(src => src === oldSource ? newSource : src);
-}
-writeFileSync(build + '/' + replacement, patched);
+const patchedHeatmap = heatmap
+  .replace('const we=[', 'const plowRamps=' + JSON.stringify(ramps) + ';const we=[...Object.keys(plowRamps).map(name=>({name})),')
+  .replace('const m=ft[v];', 'const ramp=plowRamps[l.name];const m=ramp?i=>ramp[Math.round(i*(ramp.length-1))]:ft[v];')
+  .split('\n//# sourceMappingURL=')[0] + '\n';
+const heatmapReplacement = assetName(heatmapName, patchedHeatmap);
+const patchedRuntime = runtime
+  .replace(heatmapName.split('.')[1], heatmapReplacement.split('.')[1])
+  .replace(integrity('sha384', heatmap), integrity('sha384', patchedHeatmap))
+  .split('\n//# sourceMappingURL=')[0] + '\n';
+writeFileSync(build + '/' + heatmapReplacement, patchedHeatmap);
+replaceEntrypoint(runtimeName, patchedRuntime, 'runtime.js');
+unlinkSync(build + '/' + heatmapName);
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
-unlinkSync(build + '/' + original);
 
 const indexPath = '/usr/share/grafana/public/views/index.html';
 const index = readFileSync(indexPath, 'utf8');
