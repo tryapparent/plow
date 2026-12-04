@@ -92,6 +92,13 @@ added to the portfolio. Each slot measures one action from one distinct
 session. A closed window with fewer eligible sessions than slots leaves
 the remaining forecasts as insufficient history.
 
+For `first-codex-wait-tool-envelope-ms`, export
+[the wait-tool capture](queries/wait-tool-latency.sql). It requires a paired
+Codex `wait` invocation directly under a completed T3 run. The same batch
+scorer verifies the tool name and preserves the exact action and evidence
+IDs. The elapsed envelope covers the agent's request through the tool's
+result. The capture does not retain the target operation or its runtime.
+
 ## Priced File inspection request
 
 Export [the spend capture](queries/file-inspection-spend.sql) through the

@@ -45,6 +45,7 @@ def supported(metric: String) -> Bool:
   match metric:
     case "first-git-inspection-session-envelope-ms": True{}
     case "first-file-inspection-session-envelope-ms": True{}
+    case "first-codex-wait-tool-envelope-ms": True{}
     case "first-completed-agent-run-elapsed-ms": True{}
     case _: False{}
 
@@ -124,6 +125,7 @@ def scored(ready: Bool, later: C.Cohort, rows: List<&2,Slot>, id: String, metric
 def evidence_snapshot(metric: String, value: V.Json) -> C.Snapshot:
   match metric:
     case "first-completed-agent-run-elapsed-ms": Runs.snapshot(In.wire(8n,value))
+    case "first-codex-wait-tool-envelope-ms": Git.wait_snapshot(In.wire(8n,value))
     case _: Git.snapshot(In.wire(8n,value),True{})
 
 def evidence_cohort(metric: String, source: C.Snapshot, from: Nat, until: Nat, excluded: Map<&2,Bool>) -> C.Cohort:
