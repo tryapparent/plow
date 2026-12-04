@@ -229,7 +229,7 @@
       "id": 56,
       "type": "xychart",
       "title": "PR delivery time and estimated spend",
-      "description": "One position per merge, oldest to newest, for the latest 10 and the selected preceding PRs. Delivery time combines both adjusted phases and excludes observed human waits. Estimated spend sums priced requests and can include partial or sequential estimates. Each line carries its last known value through later gaps. It starts at the first available value. Inspect → Data shows carried values and their source PR. Select a point to open its PR.",
+      "description": "One position per merge, oldest to newest, for the latest 10 and the selected preceding PRs. Delivery time combines both adjusted phases and excludes observed human waits. Estimated spend sums priced requests and can include partial or sequential estimates. Each line carries its last known value through later gaps. It starts at the first available value. Inspect → Data shows carried values and their source PR. Select a PR on a line to open it. Read isolated values in Inspect → Data.",
       "gridPos": {
         "h": 8,
         "w": 15,
@@ -243,11 +243,7 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
-            "show": "points+lines",
-            "pointSize": {
-              "fixed": 4
-            },
-            "fillOpacity": 100,
+            "show": "lines",
             "lineWidth": 2
           }
         },
@@ -351,10 +347,6 @@
               {
                 "id": "custom.axisSoftMin",
                 "value": 0
-              },
-              {
-                "id": "custom.pointShape",
-                "value": "square"
               }
             ]
           },
