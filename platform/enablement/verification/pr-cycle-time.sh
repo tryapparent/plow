@@ -70,9 +70,9 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
   def usage($sample; $offset; $total):
     timed($sample.start+$offset;{kind:"token_count",eventId:($sample.session+"-"+($total|tostring)),
       sessionId:$sample.session,model:(if ($sample.pr|tonumber)<=5 then "gpt-6.2-astra" else "gpt-6.2-sol" end),
-      provider:"openai",lastIncludesReasoning:true,cumulative:{total_tokens:$total},
-      last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
-        output_tokens:25,reasoning_output_tokens:18,total_tokens:150}});
+      provider:"openai",lastIncludesReasoning:true,cumulative:{total_tokens:($total*4000)},
+      last:{input_tokens:500000,cached_input_tokens:400000,cache_write_input_tokens:0,
+        output_tokens:100000,reasoning_output_tokens:72000,total_tokens:600000}});
   ($cutoff / 86400000 | floor * 86400000) as $midnight |
   [range(1;12) | . as $i |
     (if $i <= 5 then 9 else 2 end) as $days |
@@ -111,13 +111,13 @@ delivery_sample=$(postgres "SELECT elapsed_ms,human_wait_ms,adjusted_elapsed_ms
 delivery_phases=$(postgres "SELECT before_open_adjusted_ms,after_open_adjusted_ms,
   observed_before_open_usd_nano,observed_after_open_usd_nano,observed_total_usd_nano
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
-[[ $delivery_phases == '210000|90000|310000|310000|620000' ]]
+[[ $delivery_phases == '210000|90000|1980000000|1980000000|3960000000' ]]
 delivery_partial=$(postgres "SELECT merged_count,timed_count,unlinked_count,comparison_status
   FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/coverage' AND period='recent'")
 [[ $delivery_partial == '1|0|1|partial-evidence' ]]
 delivery_spend=$(postgres "SELECT period,priced_count,average_usd_nano,spend_comparison_status,spend_direction
   FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/cycles' ORDER BY period")
-[[ $delivery_spend == $'baseline|5|2480000|comparable|improved\nrecent|6|620000|comparable|improved' ]]
+[[ $delivery_spend == $'baseline|5|15840000000|comparable|improved\nrecent|6|3960000000|comparable|improved' ]]
 
 plant=$(postgres "SELECT plant_bps,quality_bps,time_before_bps,time_after_bps,spend_before_bps,spend_after_bps
   FROM plow_read.repository_plant WHERE repository='fixture/cycles'")
@@ -172,4 +172,4 @@ invoke PlowCycleTime/cycleTime "$sequence_request" plant-sequence > "$job/plant-
 sequence_spend=$(postgres "SELECT recent #>> '{spendBefore,count}',recent #>> '{spendBefore,sum}',
   recent #>> '{spendAfter,count}',recent #>> '{spendAfter,sum}'
   FROM plow_read.repository_plant WHERE repository='fixture/sequence'")
-[[ $sequence_spend == '2|620000|2|620000' ]]
+[[ $sequence_spend == '2|3960000000|2|3960000000' ]]
