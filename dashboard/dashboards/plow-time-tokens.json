@@ -107,7 +107,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No repository health publication</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'health');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'health');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "links": [
         {
@@ -577,7 +577,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No operation data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "gridPos": {
         "h": 9,
@@ -611,7 +611,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No wait or runtime comparison data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'runtime');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'runtime');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -676,7 +676,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No CI recovery publication</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       }
     },
     {
@@ -698,7 +698,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No token spend comparison data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -953,7 +953,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No observed threads in the two-hour window</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=1', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'threads');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=2', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'threads');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "targets": [
         {
