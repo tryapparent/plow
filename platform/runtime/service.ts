@@ -143,7 +143,7 @@ const threadTraces = restate.service({
       const start = cutoff - threadWindowMs;
       const observed = await ctx.date.now();
       const prepared = await ctx.run("prepare-thread-traces", () => prepareAndPublishThreadTraces(cutoff, start, observed,
-        () => readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint)), retry);
+        () => readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint, { codexCommandSyntax: true })), retry);
       // Older invocations may have journaled the compressed payload before this deployment.
       const publication = await ctx.run("publish-thread-traces", () => typeof prepared === "string" ? publishThreadTraces(prepared) : prepared, retry);
       await ctx.run("publish-operation-spend", publishOperationSpend, retry);
