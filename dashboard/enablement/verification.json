@@ -253,6 +253,12 @@
       "evidence": "Use a disposable Compose fixture and inject a failure into its first down invocation after the fixture network is allocated. Verify a later down removes only that project's bridge and the script clears the fixture credentials. Inject failures into all three down attempts and expect a cleanup diagnostic with a retained log. An original nonzero verification result stays unchanged, and an otherwise successful verifier reports persistent teardown failure."
     },
     {
+      "id": "local-dashboard-verification",
+      "name": "Quiet foreground completion of local Dashboard verification",
+      "command": "Run the foreground block in dashboard/README.md#local-dashboard-verification-on-clanker with the default verifier arguments.",
+      "evidence": "If a bounded tool wait returns before completion, expect empty output and resume the original process handle. At exit, check status 0, the private log, the fixture evidence path and successful teardown. Repeat the block with PLOW_ETL_GRAFANA_IMAGE=127.0.0.1:1/plow-dashboard-fixture:missing set for the verifier. Expect a nonzero process exit matching the terminal summary, the Grafana startup failure in verify.log, and Compose and teardown logs in the fixture evidence directory. Check that fixture credentials and Compose resources were removed."
+    },
+    {
       "id": "pr-heatmaps",
       "name": "Per-PR delivery time and API spend heatmaps",
       "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 56 and 57.",
