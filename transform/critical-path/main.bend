@@ -21,14 +21,20 @@ def add_child(found: Set & Bool, +raw_parent: String, child: Child, out: Index) 
       +parent = Bool.pick(String,known,raw_parent,"")
       (ids,Index{insert(Map.get(List<&2,Child>,[],table,parent),parent,child),lo,hi})
 
-def index(spans: List<&2,Link.Span>, state: Set & Index) -> Index:
+def append_operation(found: Map<&2,String> & String, +parent: String, child: Child, state: Set & Index) -> Map<&2,String> & (Set & Index):
+  match found child state:
+    case Tuple{operations,label} Child{id,classification,+a,+b,span,+credited_name} Tuple{ids,Index{table,lo,hi}}:
+      +named : Child = Child{id,classification,a,b,span,Bool.pick(String,String.is_empty(credited_name),label,credited_name)}
+      (operations,add_child(Set.has(ids,parent),parent,named,Index{table,Nat.min(lo,a),Nat.max(hi,b)}))
+
+def index(spans: List<&2,Link.Span>, state: Map<&2,String> & (Set & Index)) -> Index:
   match spans state:
-    case [] Tuple{_,out}: out
-    case Link.Span{+id,+raw_parent,+name,_,evidence,_,+a,+b,_,_,_,_,_,label} <> rest Tuple{ids,Index{table,lo,hi}}:
+    case [] Tuple{_,Tuple{_,out}}: out
+    case Link.Span{+id,raw_parent,name,_,evidence,_,a,b,_,_,_,_,_,label} <> rest Tuple{operations,progress}:
       +credited = String.starts_with(id,"credited-wait:")
       +span = Bool.pick(String,credited,evidence,id)
-      +operation = Bool.pick(String,credited,name,"")
-      index(rest,add_child(Set.has(ids,raw_parent),raw_parent,Child{id,label,a,b,span,operation},Index{table,Nat.min(lo,a),Nat.max(hi,b)}))
+      +child : Child = Child{id,label,a,b,span,Bool.pick(String,credited,name,"")}
+      index(rest,append_operation(Map.get(String,"",operations,id),raw_parent,child,progress))
 
 def identify(spans: List<&2,Link.Span>, +ids: Set) -> Set:
   match spans:
@@ -95,11 +101,14 @@ def indexed_intervals(value: Index, count: Nat) -> List<&2,Interval>:
   match value:
     case Index{children,lo,hi}: walk(Nat.add(Nat.mul(2n,count),1n),push(frame(Map.get(List<&2,Child>,[],children,""),"unlabeled","","",lo,hi),[],[]))
 
-def intervals(+spans: List<&2,Link.Span>) -> List<&2,Interval>:
+def intervals_with_operations(+spans: List<&2,Link.Span>, operations: Map<&2,String>) -> List<&2,Interval>:
   match spans:
     case []: []
     case Link.Span{_,_,_,_,_,_,start,_,_,_,_,_,_,_} <> _:
-      indexed_intervals(index(spans,(identify(spans,Set.new()),Index{Map.new(&2,List<&2,Child>),start,0n})),S.count(~Link.Span,spans,0n))
+      indexed_intervals(index(spans,(operations,(identify(spans,Set.new()),Index{Map.new(&2,List<&2,Child>),start,0n}))),S.count(~Link.Span,spans,0n))
+
+def intervals(spans: List<&2,Link.Span>) -> List<&2,Interval>:
+  intervals_with_operations(spans,Map.new(&2,String))
 
 def eligible_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match spans:

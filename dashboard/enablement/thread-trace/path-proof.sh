@@ -127,3 +127,8 @@ jq -e '
 [[ $(db "SELECT operation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
         WHERE thread_key = 'fixture:process-observer' AND operation IN ('GitHub Actions wait','Rollout and Viewer verification')
         GROUP BY operation ORDER BY operation") == $'GitHub Actions wait|10000\nRollout and Viewer verification|4000' ]]
+[[ $(db "SELECT span.evidence_id, time.operation, time.end_ms-time.start_ms
+        FROM plow_read.span_operation_time time
+        JOIN plow_read.thread_trace_spans span ON (span.thread_key,span.id) = (time.thread_key,time.span_id)
+        WHERE time.thread_key = 'fixture:compound-command' AND time.operation LIKE '% → %'
+        ORDER BY time.start_ms") == $'call-compound|Git checkout → sed → cat | head|212\ncall-compound-launch|Git checkout → sed → cat | head|250\ncall-compound-poll|Poll · Git checkout → sed → cat | head|1400' ]]

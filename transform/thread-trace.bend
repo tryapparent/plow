@@ -13,17 +13,15 @@ import ./runtime/evidence.bend as E
 import ./runtime/json.bend as W
 import ./runtime/pair.bend as P
 import ./runtime/transform-v1.bend as V
+import ./thread-trace/command-stages.bend as Stages
 import ./thread-trace/timing-gaps.bend as Gaps
 
-type CommandStages is Data:
-  CommandStages{spanId: String, outline: String}
-
 type ThreadTrace is Data:
-  ThreadTrace{threadKey: String, spans: List<&2, Link.Span>, gaps: Gaps.TimingGaps, commandStages: List<&2,CommandStages>}
+  ThreadTrace{threadKey: String, spans: List<&2, Link.Span>, gaps: Gaps.TimingGaps, commandStages: List<&2,Stages.Entry>}
 
 type PublishedThread is Data:
   PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>, timingGaps: List<&2,Gaps.TimingGap>,
-    commandStages: List<&2,CommandStages>}
+    commandStages: List<&2,Stages.Entry>}
 
 type PreparedRows is Data:
   PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool, context: Map<&2,List<&2,S.Evidence>>}
@@ -158,10 +156,9 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +has_tool = named(tool)
       +input = Bool.pick(String,has_tool,P.preview_value(input_claim),"")
       +outline = Bool.pick(String,has_tool,P.preview_stages(input_claim),"")
-      +compound = named(outline)
       +placed = add(Link.codex_command(id,invocation,a,b,tool,input,outline,P.fingerprint_value(match_claim),
         P.text_value(actions),P.text_value(request),rows),from,to,spans)
-      +attached = Bool.pick(List<&2,CommandStages>,Bool.and(compound,within(a,b,from,to)),CommandStages{id,outline} <> stages,stages)
+      +attached = Stages.attach(within(a,b,from,to),id,outline,input_claim,stages)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,Gaps.count(gaps,Gaps.codex(False{},P.Known{a},P.Known{b})),attached})
     case _ _ _ Tuple{table, ThreadTrace{_,spans,gaps,stages}}:
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Gaps.count(gaps,Gaps.codex(conflict,start,end)),stages})
@@ -194,13 +191,14 @@ def empty_codex() -> V.Input:
 def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   project(row,from,to,out)
 
-def finish_thread(key: String, unknown: Nat, reasons: Map<&2,Gaps.TimingGap>, stages: List<&2,CommandStages>,
+def finish_thread(key: String, unknown: Nat, reasons: Map<&2,Gaps.TimingGap>, +stages: List<&2,Stages.Entry>,
     value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, from: Nat, to: Nat) -> PublishedThread:
   match value:
     case Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
-      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,Critical.intervals(S.concat(~Link.Span,[path,eligible])),
+      +intervals = Critical.intervals_with_operations(S.concat(~Link.Span,[path,eligible]),Stages.operations(stages,Map.new(&2,String)))
+      PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,intervals,
         Map.values(&2,Gaps.TimingGap,reasons),stages}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
