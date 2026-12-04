@@ -1,4 +1,4 @@
-jq '.queries[0].rawSql |= sub("Rust test"; "Compound shell invocation")' \
+jq '.queries[0].rawSql |= gsub("Rust test"; "Compound shell invocation")' \
   "$job/operation-spans-scale-query.json" > "$job/command-stages-query.json"
 api --json @"$job/command-stages-query.json" "$origin/api/ds/query" > "$job/command-stages-result.json"
 jq -e '
@@ -15,7 +15,7 @@ jq -e '
   map(select(.[0] | endswith("Git checkout → sed → cat | head")) | .[:3]) ==
   [["Poll · Git checkout → sed → cat | head", 1400, 1], ["Git checkout → sed → cat | head", 462, 2]]
 ' "$job/compound-operation-ranking-result.json" > /dev/null
-jq --arg label 'Git checkout → sed → cat | head' '.queries[0].rawSql |= sub("Rust test"; $label)' \
+jq --arg label 'Git checkout → sed → cat | head' '.queries[0].rawSql |= gsub("Rust test"; $label)' \
   "$job/operation-spans-scale-query.json" > "$job/compound-time-spans-query.json"
 api --json @"$job/compound-time-spans-query.json" "$origin/api/ds/query" > "$job/compound-time-spans-result.json"
 jq -se '
