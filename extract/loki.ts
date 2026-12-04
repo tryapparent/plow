@@ -212,8 +212,8 @@ export function readPullRequestLinks(input: Window, endpoint: LokiEndpoint, merg
   return readCycleLinks(readCycleSource, input, endpoint, merges);
 }
 
-export function readPullRequestThreadEvidence(input: Window, endpoint: LokiEndpoint, threads: string[]) {
-  return readCycleThreads(readCycleSource, input, endpoint, threads);
+export function readPullRequestThreadEvidence(input: Window, endpoint: LokiEndpoint, threads: string[], recovery = false) {
+  return readCycleThreads(readCycleSource, input, endpoint, threads, recovery);
 }
 
 export function readPullRequestUsage(input: Window, endpoint: LokiEndpoint, sessions: string[]) {

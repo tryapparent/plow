@@ -7,7 +7,7 @@ export type CycleReader = (input: Window, endpoint: LokiEndpoint, selector: stri
 
 // Start with complete UTC day slices nearest the cutoff so an older busy
 // interval cannot consume the entire scan before recent evidence is visited.
-async function readBatch(read: CycleReader, input: Window, endpoint: LokiEndpoint, selector: string,
+async function readBatch(read: CycleReader, input: Window, endpoint: LokiEndpoint, selectors: string[],
     deadline: AbortSignal, project: (rows: Evidence[]) => CycleEvidence[]) {
   const start = BigInt(input.startNs);
   const dayNs = 86_400_000_000_000n;
@@ -21,15 +21,17 @@ async function readBatch(read: CycleReader, input: Window, endpoint: LokiEndpoin
   const evidence: CycleEvidence[] = [];
   let partial = false;
   for (let offset = 0; offset < days.length; offset += 2) {
-    if (deadline.aborted) return { evidence, partial: true };
-    const pair = await Promise.all(days.slice(offset, offset + 2).map(async day => {
-      const { evidence, partial } = await read(day, endpoint, selector, deadline)
-        .catch(() => ({ evidence: [], partial: true }));
-      return { evidence: project(evidence), partial };
-    }));
-    for (const result of pair) {
-      evidence.push(...result.evidence);
-      partial ||= result.partial;
+    for (const selector of selectors) {
+      if (deadline.aborted) return { evidence, partial: true };
+      const pair = await Promise.all(days.slice(offset, offset + 2).map(async day => {
+        const { evidence, partial } = await read(day, endpoint, selector, deadline)
+          .catch(() => ({ evidence: [], partial: true }));
+        return { evidence: project(evidence), partial };
+      }));
+      for (const result of pair) {
+        evidence.push(...result.evidence);
+        partial ||= result.partial;
+      }
     }
   }
   return { evidence, partial };
@@ -74,7 +76,7 @@ export async function readPullRequestLinks(read: CycleReader, input: Window, end
       const selector = `{plow_source="t3_history"} |= "t3_pr_link" |= ${repo}`
         + ' | json cycle_kind="kind", cycle_repository="repository", cycle_pr="prNumber"'
         + ` | (cycle_kind="t3_pr_link" and cycle_repository=${repo} and cycle_pr=~${pr}) or __error__!=""`;
-      const page = await readBatch(read, input, endpoint, selector, deadline, compactT3);
+      const page = await readBatch(read, input, endpoint, [selector], deadline, compactT3);
       evidence.push(...page.evidence);
       partial ||= page.partial;
     }
@@ -83,30 +85,26 @@ export async function readPullRequestLinks(read: CycleReader, input: Window, end
 }
 
 async function readByKey(read: CycleReader, input: Window, endpoint: LokiEndpoint, keys: string[],
-    stream: string, predicate: string, project: (rows: Evidence[]) => CycleEvidence[]) {
-  const evidence: CycleEvidence[] = [];
-  let partial = false;
-  const deadline = AbortSignal.timeout(45_000);
-  for (let offset = 0; offset < keys.length; offset += 256) {
-    if (deadline.aborted) return { evidence, partial: true };
-    const batch = keys.slice(offset, offset + 256);
+    stream: string, predicate: string, project: (rows: Evidence[]) => CycleEvidence[], batchSize = 256) {
+  const selectors: string[] = [];
+  for (let offset = 0; offset < keys.length; offset += batchSize) {
+    const batch = keys.slice(offset, offset + batchSize);
     const literals = batch.map(key => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const pattern = JSON.stringify(literals);
-    const selector = `${stream} |~ ${pattern} ${predicate} and cycle_key=~${pattern} or __error__!=""`;
-    const page = await readBatch(read, input, endpoint, selector, deadline, project);
-    evidence.push(...page.evidence);
-    partial ||= page.partial;
+    selectors.push(`${stream} |~ ${pattern} ${predicate} and cycle_key=~${pattern} or __error__!=""`);
   }
-  return { evidence, partial };
+  // Give every key batch the recent slices before any batch can spend the
+  // remaining scan budget on older evidence.
+  return readBatch(read, input, endpoint, selectors, AbortSignal.timeout(45_000), project);
 }
 
 export async function readPullRequestThreadEvidence(read: CycleReader, input: Window, endpoint: LokiEndpoint,
-    threads: string[]) {
+    threads: string[], recovery = false) {
   const result = await readByKey(read, input, endpoint, threads,
     '{plow_source="t3_history"}', '| json cycle_kind="kind", cycle_key="threadKey", cycle_pr_thread="threadId"'
     + ' | label_format cycle_key="{{if .cycle_key}}{{.cycle_key}}{{else}}{{.cycle_pr_thread}}{{end}}"'
     + ' | cycle_kind=~"t3_pr_link|t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff"',
-    compactT3);
+    compactT3, recovery ? 8 : 256);
   return { evidence: compactT3(result.evidence), partial: result.partial };
 }
 

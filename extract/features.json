@@ -26,7 +26,7 @@
       "id": "pr-cycle-evidence-read",
       "name": "Bounded repository PR-cycle evidence",
       "entryPoint": "Run the scheduled PR cycle and spend publication against retained Loki evidence.",
-      "expectedResult": "Exact PR, thread and session reads use UTC day slices, retain the original locators for distinct T3 claims and flag partial coverage when a scan cannot finish.",
+      "expectedResult": "Exact PR, thread and session reads use UTC day slices and retain the original locators for distinct T3 claims. Thread and session lookups visit recent day slices across key batches before searching older slices. Missing thread starts trigger a narrower key read. A scan that cannot finish keeps its partial coverage flag.",
       "verification": "platform/enablement/verification.json"
     },
     {

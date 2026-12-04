@@ -1,5 +1,6 @@
 sql < load/postgres/migrations/pr-cycle-time/034-pr-phase-evidence.sql > /dev/null
 sql < load/postgres/migrations/pr-cycle-time/036-pr-observed-spend-total.sql > /dev/null
+sql < load/postgres/migrations/pr-cycle-time/038-pr-sequential-spend-estimate.sql > /dev/null
 sql <<'SQL' > /dev/null
 WITH samples AS (
   SELECT jsonb_build_object(
@@ -9,11 +10,13 @@ WITH samples AS (
     'afterOpenAdjustedMs', CASE WHEN n = 2 THEN 0 ELSE n * 60000 END,
     'adjustedElapsedMs', CASE WHEN n = 2 THEN 0 ELSE (n + 1) * 60000 END,
     'status', 'measured',
-    'observedBeforeOpenUsdNano', CASE WHEN n = 1 THEN NULL ELSE 0 END,
-    'observedAfterOpenUsdNano', CASE WHEN n = 2 THEN 0 ELSE n * 250000000::bigint END,
-    'observedTotalUsdNano', CASE WHEN n IN (1, 5) THEN NULL WHEN n = 2 THEN 0 ELSE n * 250000000::bigint END,
+    'observedBeforeOpenUsdNano', CASE WHEN n IN (1, 4) THEN NULL ELSE 0 END,
+    'observedAfterOpenUsdNano', CASE WHEN n = 4 THEN NULL WHEN n = 2 THEN 0 ELSE n * 250000000::bigint END,
+    'observedTotalUsdNano', CASE WHEN n IN (1, 4, 5) THEN NULL WHEN n = 2 THEN 0 ELSE n * 250000000::bigint END,
+    'sequentialSpendUsdNano', CASE WHEN n = 4 THEN 625000000 END,
+    'sequentialSpendCoverage', CASE WHEN n = 4 THEN 'partial-sequential-estimate' END,
     'estimatedUsdNano', CASE WHEN n = 5 THEN n * 250000000::bigint END,
-    'spendStatus', CASE WHEN n = 5 THEN 'measured' ELSE 'partial-usage' END) AS sample
+    'spendStatus', CASE n WHEN 4 THEN 'ambiguous' WHEN 5 THEN 'measured' ELSE 'partial-usage' END) AS sample
   FROM generate_series(1, 512) AS n
   UNION ALL
   SELECT '{"repository":"fixture/heatmaps-single","prNumber":"91","mergedMs":1796335200000,
@@ -58,11 +61,11 @@ jq -e '
   def values($id): .results[$id] | select(.status == 200) | .frames[0].data.values;
   (values("56") as $time | values("57") as $spend |
     $time[0] == [range(1;61)] and $time[0] == $spend[0]
-    and $time[2] == $spend[2] and $time[2][:4] == ["#1","#3","#2","#5"]
+    and $time[2] == $spend[2] and $time[2][:5] == ["#1","#3","#2","#5","#4"]
     and $time[1][:4] == [null,240000,0,360000]
-    and $spend[1][:4] == [null,0.75,0,1.25]
+    and $spend[1][:5] == [null,0.75,0,1.25,0.625]
     and $spend[3][1] == "https://github.com/fixture/heatmaps/pull/3"
-    and $spend[5][:4] == ["partial-usage","partial-usage","partial-usage","measured"])
+    and $spend[5][:5] == ["partial-usage","partial-usage","partial-usage","measured","partial-sequential-estimate"])
 ' "$job/pr-heatmaps.json" > /dev/null
 jq -e '.results["56"].frames[0].data.values[:3] == [[1,2],[42000,null],["#91",null]]
   and .results["57"].frames[0].data.values == []' "$job/pr-heatmaps-single.json" > /dev/null

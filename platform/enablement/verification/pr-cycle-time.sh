@@ -156,34 +156,8 @@ jq '
 loki_http loki/api/v1/push --json @"$job/pr-shared-thread-evidence.json"
 shared_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 2))" '{cutoffMs:$cutoff}')
 invoke PlowCycleTime/cycleTime "$shared_request" delivery-cycle-shared > "$job/pr-delivery-cycle-shared.json"
-delivery_shared=$(postgres "SELECT adjusted_elapsed_ms,estimated_usd_nano IS NULL,spend_status
+delivery_shared=$(postgres "SELECT adjusted_elapsed_ms,estimated_usd_nano IS NULL,spend_status,sequential_spend_usd_nano IS NULL
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
-[[ $delivery_shared == '300000|t|ambiguous' ]]
+[[ $delivery_shared == '300000|t|ambiguous|t' ]]
 
-jq '
-  def for_sequence:
-    if .kind == "github_pr" then .repository = "fixture/sequence" | .eventId += "-sequence"
-    elif .kind == "token_count" then .sessionId += "-sequence" | .eventId += "-sequence"
-    else
-      .eventId += "-sequence" |
-      if .kind == "t3_pr_link" then .threadId = "fixture:sequence" | .repository = "fixture/sequence"
-      else
-        .threadKey = "fixture:sequence" |
-        if .kind == "t3_activity_run" then .run.sessionId += "-sequence" | .run.id += "-sequence"
-        else .t3RunId += "-sequence" end
-      end
-    end;
-  .streams |= map(.stream.fixture = "plant-sequence" |
-    .values |= map(.[1] as $line | ($line | fromjson) as $record |
-      select((($record.repository == "fixture/cycles" and ($record.prNumber == "10" or $record.prNumber == "11")) or
-        (($record.threadKey // $record.sessionId // "") | test("-(10|11)$")))
-        and $record.observedMs <= $limit) |
-      .[1] = ($record | for_sequence | tojson)))
-' --argjson limit "$cycle_cutoff" "$job/pr-delivery-cycle-evidence.json" > "$job/plant-sequence.json"
-loki_http loki/api/v1/push --json @"$job/plant-sequence.json"
-sequence_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 3))" '{cutoffMs:$cutoff}')
-invoke PlowCycleTime/cycleTime "$sequence_request" plant-sequence > "$job/plant-sequence-receipt.json"
-sequence_spend=$(postgres "SELECT recent #>> '{spendBefore,count}',recent #>> '{spendBefore,sum}',
-  recent #>> '{spendAfter,count}',recent #>> '{spendAfter,sum}'
-  FROM plow_read.repository_plant WHERE repository='fixture/sequence'")
-[[ $sequence_spend == '2|3960000000|2|3960000000' ]]
+source platform/enablement/verification/pr-cycle/sequence.sh
