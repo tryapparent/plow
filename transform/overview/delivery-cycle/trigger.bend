@@ -14,7 +14,7 @@ def qualified(scores: List<&2,Score>, +repository: String) -> Bool:
     case []: False{}
     case Score{repo,"50",Some{plant},quality} <> rest:
       Bool.pick(Bool,String.eq(repo,repository),
-        Bool.and(Nat.is_lt(plant,5000n),Nat.is_eq(quality,10000n)),qualified(rest,repository))
+        Bool.and(Nat.is_lt(plant,5000n),Nat.is_gt(quality,7500n)),qualified(rest,repository))
     case _ <> rest: qualified(rest,repository)
 
 def delivery(report: MergeTrigger, allowed: Bool) -> MergeTrigger:
