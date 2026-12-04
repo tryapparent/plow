@@ -282,7 +282,7 @@
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#92A5D5"
+                  "fixedColor": "#FFF4DF"
                 }
               },
               {
@@ -351,16 +351,6 @@
               {
                 "id": "custom.axisSoftMin",
                 "value": 0
-              },
-              {
-                "id": "custom.lineStyle",
-                "value": {
-                  "fill": "dash",
-                  "dash": [
-                    6,
-                    4
-                  ]
-                }
               },
               {
                 "id": "custom.pointShape",
