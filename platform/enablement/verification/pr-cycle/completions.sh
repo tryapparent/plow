@@ -40,7 +40,7 @@ for ((offset=0; offset<128; offset+=16)); do
           run:{id:"fixture:recover-completion",sessionId:"fixture:recover-completion",status:"running",
             requestedMs:($day-60000),startedMs:($day-60000)},padding:$padding}|tojson)]]}]}
   ' > "$job/pr-completion-noise.json"
-  loki_http loki/api/v1/push --json @"$job/pr-completion-noise.json"
+  loki_http loki/api/v1/push --retry 3 --retry-delay 1 --json @"$job/pr-completion-noise.json"
 done
 
 completion_request=$(jq -nc --argjson cutoff "$completion_cutoff" '{cutoffMs:$cutoff}')
