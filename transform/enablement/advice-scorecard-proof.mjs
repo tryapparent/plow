@@ -93,7 +93,7 @@ function guardGroup(session, offset, spacing, mixed) {
   const start = clock + offset;
   const id = `group-${session}-${offset}`;
   const actions = Array.from({ length: Math.ceil(300_000 / spacing) }, (_, index) => ({
-    id: `${id}-action-${index}`,
+    id: `codex:${id}-action-${index}`,
     evidence_id: `call-${offset}-${index}`,
     start_ms: start + index * spacing,
     end_ms: start + (index + 1) * spacing,
@@ -210,3 +210,29 @@ assert.equal(gitReplay(gitSnapshot(1000, gitLater), gitSnapshot(10, gitBaseline.
 assert.equal(gitReplay(gitSnapshot(1000, Array.from({ length: 81 }, (_, i) =>
   gitAction(`later-${i}`, 20 + i, 50)))).status, "insufficient_session_history");
 console.log("Native Git envelope scorecard verified earliest observations, exact threshold, miss, and coverage");
+
+const portfolioBinary = process.argv[5];
+const gitMiss = gitReplay(gitSnapshot(1000, [gitAction("f", 20, 250), gitAction("g", 21, 251)]));
+const gitPending = gitReplay(gitSnapshot(999, gitLater));
+
+function portfolio(rows) {
+  return JSON.parse(execFileSync(portfolioBinary, { input: JSON.stringify(rows), encoding: "utf8" }));
+}
+
+const counted = portfolio([sessionResult, gitMet, { ...gitMiss, trialId: "miss" },
+  { ...gitPending, trialId: "pending" }, { ...report, scope: "ci_component" }]);
+assert.equal(counted.verified, 3);
+assert.equal(counted.met, 2);
+assert.equal(counted.missed, 1);
+assert.deepEqual(counted.results.map(row => row.disposition),
+  ["met", "met", "missed", "pending", "supporting_evidence"]);
+const overlap = portfolio([gitMet, { ...gitMet, trialId: "new-name" }]);
+assert.equal(overlap.verified, 0);
+assert.deepEqual(overlap.results.map(row => row.disposition), ["reused_outcome_action", "reused_outcome_action"]);
+assert.equal(portfolio([gitMet, gitMiss]).results[0].disposition, "duplicate_trial");
+const noReceipts = { ...gitMet, outcome: { ...gitMet.outcome, sessions: [] } };
+assert.equal(portfolio([noReceipts]).results[0].disposition, "invalid_evidence");
+const premature = { ...gitMet, outcome: { ...gitMet.outcome, cutoffMs: gitMet.outcomeToMs - 1 } };
+assert.equal(portfolio([premature]).verified, 0);
+assert.equal(portfolio([premature]).results[0].inputStatus, "met");
+console.log("Native prediction portfolio verified misses, evidence gates, and duplicate-credit rejection");

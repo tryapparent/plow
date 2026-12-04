@@ -5,6 +5,20 @@ comparable windows. The CI verifier replay measures a component clock and
 has its own `ci_component` scope. Count scored prospective session trials
 toward the agent prediction total.
 
+## Portfolio accounting
+
+Replay each trial with its original frozen registration and baseline. Combine
+the resulting JSON files in an array with `jq -s` and pass it to
+`prediction-portfolio`. It counts closed, covered prospective session
+verdicts with exact outcome actions. A miss counts as a verified prediction.
+A pending window, insufficient outcome or historical or CI component replay
+stays visible. Repeated trial IDs and reused outcome actions withhold credit
+from all affected entries.
+
+The portfolio audits scorer output from private local replays. Keep the
+input hash checks in the replay workflow. The portfolio verifies the reported
+cutoff and evidence shape using the scorecards and has no source access.
+
 ## Guarded push observation
 
 Use [the bounded session query](session-evidence.sql) through the same Viewer

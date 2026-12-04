@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "prediction-portfolio",
+      "name": "Audit verified agent predictions across scorecards",
+      "entryPoint": "Pass a JSON array of privately replayed scorecards to prediction-portfolio.",
+      "expectedResult": "Count distinct prospective session verdicts, including misses, while retaining pending and insufficient outcomes. Reject repeated trial IDs and reuse of the same outcome actions.",
+      "verification": "transform/enablement/verification.json#prediction-portfolio"
+    },
+    {
       "id": "git-envelope-scorecard",
       "name": "Replay a Git status latency prediction across agent sessions",
       "entryPoint": "Run git-envelope-scorecard with a frozen forecast and prepared Git status invocation envelopes.",
