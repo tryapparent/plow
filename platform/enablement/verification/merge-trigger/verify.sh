@@ -61,16 +61,41 @@ JS
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$second,\"scheduled\":true}" merge-trigger-replay >"$job/merge-trigger-replay.json"
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$third}" merge-trigger-backfill >"$job/merge-trigger-backfill.json"
   invoke PlowCycleTime/cycleTime "{\"cutoffMs\":$third,\"scheduled\":true}" merge-trigger-ten >"$job/merge-trigger-ten.json"
+
+  # The Loki fixture has no scores. Exercise the score gate at the real
+  # observe entry point with published-score shapes and later merge clocks.
+  observe_scored_merges fixture/trigger "$base" 1 15 5000 10000 true
+  observe_scored_merges fixture/trigger "$base" 16 20 5001 10000 true
+  observe_scored_merges fixture/trigger "$base" 21 25 4999 9999 true
+  observe_scored_merges fixture/trigger "$base" 26 30 4999 10000 false
+  observe_scored_merges fixture/trigger "$base" 31 34 4999 10000 true
+  observe_scored_merges fixture/trigger "$base" 35 35 4999 10000 true
+  observe_scored_merges fixture/trigger "$base" 35 35 4999 10000 true
+  observe_scored_merges fixture/trigger-second "$base" 1 5 null 10000 true
+  observe_scored_merges fixture/trigger-second "$base" 6 10 0 10000 true
   for ((attempt=0; attempt<30; attempt++)); do
-    if (( $(wc -l <"$job/merge-trigger-deliveries.log") >= 4 )); then break; fi
+    if (( $(wc -l <"$job/merge-trigger-deliveries.log") >= 3 )); then break; fi
     sleep 1
   done
   sed -n '2,$p' "$job/merge-trigger-deliveries.log" | jq -se '
-    length == 3 and (map(.batchId)|unique|length) == 3 and
+    length == 2 and (map(.batchId)|unique|length) == 2 and
     all(.[]; (.batchId|test("^[a-f0-9]{64}$"))) and
-    (map(select(.repository == "fixture/trigger" and .path == "/test")|.pullRequests)|sort) ==
-      ["1, 2, 3, 4, 5", "6, 7, 8, 9, 10"] and
+    any(.[]; .repository == "fixture/trigger" and .path == "/test" and
+      .pullRequests == "31, 32, 33, 34, 35") and
     any(.[]; .repository == "fixture/trigger-second" and .path == "/second" and
-      .pullRequests == "1, 2, 3, 4, 5")'
+      .pullRequests == "6, 7, 8, 9, 10")'
   rm "$PLOW_ETL_MERGE_TRIGGER_DIR/target.json"
+}
+
+observe_scored_merges() {
+  local repository=$1 base=$2 first=$3 last=$4 score=$5 quality=$6 covered=$7 request key
+  request=$(jq -nc --arg repository "$repository" --argjson base "$base" --argjson first "$first" \
+    --argjson last "$last" --argjson score "$score" --argjson quality "$quality" --argjson covered "$covered" '
+      {repository:$repository,enabledAtMs:$base,start:($base-1),cutoff:($base+$last+101),
+        samples:[range($first;$last+1)|{repository:$repository,prNumber:tostring,mergedMs:($base+100+.)}],
+        scores:[{repository:$repository,preceding:"100",plantBps:0,qualityBps:10000},
+          {repository:$repository,preceding:"50",plantBps:$score,qualityBps:$quality}],
+        scoreCovered:$covered}')
+  key=$(jq -rn --arg name "$repository:$base" '$name|@uri')
+  invoke "PlowMergeTrigger/$key/observe" "$request" "score-$repository-$last" >/dev/null
 }

@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
 import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestLinks, readPullRequestMerges, readPullRequestThreadEvidence, readPullRequestUsage, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishOperationSpend, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
+import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishOperationSpend, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces, type PlantScore } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 import { mergeBatch, mergeTrigger, mergeTriggerTargets } from "./merge-trigger.ts";
 
@@ -108,6 +108,7 @@ const cycleTime = restate.service({
         type CyclePreparation = {
           partial?: boolean;
           deliveryCycle?: { usageSessions?: string[]; missingStartThreads?: string[]; threadPartial?: boolean;
+            usagePartial?: boolean; plant?: PlantScore[];
             samples?: { repository: string; prNumber: string; mergedMs: number }[] } | null;
         };
         let time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
@@ -138,6 +139,8 @@ const cycleTime = restate.service({
         for (const { repository, enabledAtMs } of scopes) {
           ctx.objectSendClient(mergeTrigger, `${repository}:${enabledAtMs}`).observe({
             repository, enabledAtMs, start, cutoff, samples,
+            scores: prepared.deliveryCycle.plant ?? [],
+            scoreCovered: prepared.deliveryCycle.threadPartial === false && prepared.deliveryCycle.usagePartial === false,
           });
         }
       }

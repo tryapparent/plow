@@ -4,7 +4,14 @@ The hourly PR cycle publication already reads and reconciles GitHub merge
 evidence. The trigger consumes its complete merge samples after publication.
 This keeps merge identity and timing aligned with Plow's evidence and uses the
 existing collector and worker. Each configured repository accumulates its
-own five distinct merges and queues its own Plow task.
+own five distinct merges. The batch queues a T3 task only when the
+repository's published Plant score is below 50% and has measured coverage.
+
+The trigger uses the dashboard's default comparison of the latest ten
+merges against the preceding fifty. Measured coverage requires 100% data
+quality and complete merge, thread, and usage reads. A missing score,
+provisional coverage, or score at or above 50% skips the batch. Skipped
+batches consume their five merges, so a later score only governs later batches.
 
 ## Enable on Clanker
 
@@ -29,7 +36,7 @@ own five distinct merges and queues its own Plow task.
 3. Enable the T3 webhook tasks and pause any hourly agent task they replace.
    Inspect the next scheduled PR publication and its `PlowMergeTrigger`
    invocation for each repository.
-   At the fifth observed merge, check `PlowMergeBatch` and the T3 delivery
+   At the fifth observed merge with a qualifying score, check `PlowMergeBatch` and the T3 delivery
    and run records. A T3 Connect receipt confirms admission. The run record
    confirms that the agent started.
 
