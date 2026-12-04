@@ -51,7 +51,7 @@ jq -ce --slurpfile ci "$job/ci-dashboard.json" \
   --arg from "$((cutoff-86400000))" --arg to "$cutoff" --arg repo "'fixture/plow'" --arg preceding "'50'" '
   ($ci[0] | select(.meta.provisioned) | .dashboard.panels[] | select(.id == 45) | .targets[0]) as $recovery |
   {from:$from,to:$to,queries:([.dashboard.panels[] | .id as $panel | .targets[]?
-    | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))
+    | select(.datasource.uid=="plow-runtime-postgres") | .refId += ($panel | tostring)
     | .rawSql |= (split("${repository:sqlstring}") | join($repo)
       | split("${preceding:sqlstring}") | join($preceding))] + [$recovery | .refId = "A45"])}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
@@ -69,6 +69,7 @@ jq -e --argjson cutoff "$cutoff" '
     rows($query) | map(. as $row | [range($names|length) | {key:$names[.],value:$row[.]}] | from_entries);
   (rows("A13") | map(.[2:4])) as $blocks |
   if all($r[]; .status == 200 and .error == null) then {
+    prChartTargets: ($r | has("A56") and has("B56")),
     prCoverage: (rows("A11") == [[1,0,0,0,"0 of 1 PRs","0 of 0 PRs"]] and rows("A32") == rows("A11")),
     prRegressions: (all(["A16","A44"][]; rows(.) == [["Insufficient PR evidence",null,null,null,null,null,null,0,0]])),
     threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
