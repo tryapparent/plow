@@ -10,7 +10,7 @@ FROM build AS native-source
 RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=12288 node transform/cli/main.ts --compile-native-source policy
 
 FROM native-source AS thread-trace
-RUN NODE_OPTIONS=--max-old-space-size=6144 node transform/cli/main.ts --compile-thread-trace policy
+RUN NODE_OPTIONS=--max-old-space-size=10240 node transform/cli/main.ts --compile-thread-trace policy
 
 FROM native-source AS native-transform
 RUN node transform/cli/main.ts --link-native policy

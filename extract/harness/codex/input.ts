@@ -4,7 +4,7 @@ import { count } from "../wire.ts";
 import { waitOutput } from "./results/input.ts";
 
 type Fields = Record<string, unknown>;
-type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[]; parallel?: number; polls?: string[] };
+type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[]; parallel?: number; polls?: string[]; singleLaunch?: boolean };
 type NestedCalls = (input: unknown) => NestedCall | undefined;
 
 type ShellDetails = {
@@ -195,13 +195,21 @@ function waitInput(name: string, values: Fields | undefined, nested: NestedCall 
   const ci = /^python3 [^\s]+\/gh_owned_wait\.py "\$run" --repo ([A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}) --head "\$landed" --attempt "\$attempt" /m.exec(command)?.[1];
   if (head && ci && /^bash [^\s]+\/observe-rollout\.sh "\$landed" /m.test(command) &&
       / timeout [0-9]+ python3 "\$proof\/verify-delivered\.py" /m.test(command)) return ["post-merge", ci, head].join("|");
-  if (/^.*\/t3-build [^\r\n]* -- bash platform\/enablement\/git\/transport\/push\.sh(?= )/m.test(command)) {
+  if (/^(?:[\w./-]*\/)?t3-build(?: [^\r\n]*?)? -- bash platform\/enablement\/git\/transport\/push\.sh(?= |$)/m.test(command) ||
+      /^(?:exec )?bash platform\/enablement\/git\/transport\/push\.sh(?:[ \t]+[A-Za-z0-9_./:-]+)*$/.test(command.trim())) {
     return "command|platform/enablement/git/transport/push.sh";
   }
-  if (/^.*\/t3-build [^\r\n]* -- bash "\$proof\/(?:dashboard-)?verify\.sh"(?= |$)/m.test(command)) {
+  if (/^(?:[\w./-]*\/)?t3-build(?: [^\r\n]*?)? -- bash "\$proof\/(?:dashboard-)?verify\.sh"(?= |$)/m.test(command)) {
     return "command|dashboard/enablement/verify.sh";
   }
-  return literalCiObserver(command);
+  if (/^(?:exec )?gh run watch [1-9][0-9]{0,19}(?: [A-Za-z0-9_./-]+)*$/.test(command.trim())) return "command|github-actions-wait";
+  return literalCiObserver(command) || (nested?.singleLaunch ? "command" : "");
+}
+
+function parallelInput(commands: string[]) {
+  const slots = commands.map(command => waitInput("exec_command", undefined, undefined, command) || "command");
+  const batch = "parallel|" + commands.length;
+  return slots.some(slot => slot !== "command") ? [batch, ...slots].join(";") : batch;
 }
 
 function codexToolInput(payload: Fields, match: (command?: string) => string,
@@ -222,7 +230,7 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
     shell: wireList(commands.map(shellDetails)),
     stdin: typeof chars !== "string" ? "" : chars.length === 0 ? "empty" : "nonempty",
     commandMatch: [...new Set(commands.map(match).filter(Boolean))].sort().join(","),
-    waitRequest: nested?.parallel ? "parallel|" + nested.parallel : waitInput(name, values, nested, shell ? command : undefined),
+    waitRequest: nested?.parallel ? parallelInput(commands) : waitInput(name, values, nested, shell ? command : undefined),
     waitResult: "",
     waitPhase: "",
   };

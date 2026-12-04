@@ -139,7 +139,7 @@ def clipped(rows: List<&2,C.Interval>, +at: Nat, +until: Nat, +thread: String, +
     +out: List<&2,Segment>) -> List<&2,Segment>:
   match rows:
     case []: List.reverse(&2,Segment,out)
-    case C.Interval{+label,start,end,_} <> tail:
+    case C.Interval{+label,start,end,_,_} <> tail:
       +lo = Nat.max(at,start)
       +hi = Nat.min(until,end)
       +credit = Bool.pick(String,String.eq(label,"model_call"),selected(credit_label(credits,thread,run,lo,hi,Missing{})),"")

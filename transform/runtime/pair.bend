@@ -28,7 +28,7 @@ type Identity is Data:
 type Call is Data:
   Call{id: Identity, thread: TextClaim, clockKind: TextClaim, category: TextClaim, plan: Plan,
     start: Claim, end: Claim, reported: Claim, eventConflict: Bool, visible: Bool, receipts: Map<&2, E.Receipt>,
-    toolName: TextClaim, toolInput: Preview, commandMatch: TextClaim, waitRequest: TextClaim, waitResult: TextClaim, waitPhase: TextClaim}
+    toolName: TextClaim, toolInput: Preview, commandMatch: TextClaim, waitRequest: TextClaim, waitResult: TextClaim, waitPhase: TextClaim, operations: TextClaim}
 
 def claim(+previous: Claim, +next: Maybe<&2, Nat>) -> Claim:
   match previous next:
@@ -155,17 +155,24 @@ def invocation_key(+id: Identity) -> String:
 
 def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
-    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}}
+    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}, Absent{}}
+
+def wait_claim(prior: TextClaim, +next: String) -> TextClaim:
+  match prior:
+    case AssertedText{+old}:
+      Bool.pick(TextClaim,W.parallel_extension(old,next),AssertedText{next},
+        Bool.pick(TextClaim,W.parallel_extension(next,old),AssertedText{old},text_claim(AssertedText{old},next)))
+    case _: text_claim(prior,next)
 
 def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
   match prior event:
-    case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts, tool_name, tool_input, command_match, request, result, phase}
-         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input, fingerprint, revision, request_value, result_value, phase_value}}:
+    case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts, tool_name, tool_input, command_match, request, result, phase, operations}
+         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input, fingerprint, revision, request_value, result_value, phase_value, operation_values}}:
       Call{key, text_claim(thread, owner), text_claim(clock, kind), text_claim(category, label), plan(facts, syntax),
         endpoint(began, source_clock(start, to), conflict), endpoint(ended, source_clock(end, to), conflict),
         endpoint(duration, reported, conflict), Bool.or(collided, conflict), Bool.or(visible, in_window(at, from, to)),
         Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref), text_claim(tool_name, name), preview_claim(tool_input, revision, input), text_claim(command_match, fingerprint),
-        text_claim(request,request_value),text_claim(result,result_value),text_claim(phase,phase_value)}
+        wait_claim(request,request_value),text_claim(result,result_value),text_claim(phase,phase_value),text_claim(operations,operation_values)}
 
 type PairEvent is Data:
   PairEvent{event: E.InvocationEvent, conflict: Bool}
@@ -204,7 +211,7 @@ def fold_invocation(events: List<&2, PairEvent>, call: Call, +from: Nat, +to: Na
 def cell_boundary(events: List<&2,PairEvent>, +cutoff: Nat, +boundary: CellBoundary) -> CellBoundary:
   match events boundary:
     case [] _: boundary
-    case PairEvent{E.InvocationEvent{_,_,_,_,_,_,_,Some{+at},_,_,_,_,E.ToolDetail{_,_,_,_,_,+handle,_}},False{}} <> rest
+    case PairEvent{E.InvocationEvent{_,_,_,_,_,_,_,Some{+at},_,_,_,_,E.ToolDetail{_,_,_,_,_,+handle,_,_}},False{}} <> rest
          CellBoundary{first,yielded,seen}:
       +visible = Nat.is_le(at,cutoff)
       +cell = Bool.and(visible,String.starts_with(handle,"cell|"))
@@ -216,16 +223,16 @@ def cell_boundary(events: List<&2,PairEvent>, +cutoff: Nat, +boundary: CellBound
 
 def use_cell_boundary(+call: Call, boundary: CellBoundary) -> Call:
   match call boundary:
-    case Call{id,thread,clock,category,facts,Known{+start},Disputed{},duration,False{},visible,receipts,name,input,match_claim,request,_,phase}
+    case Call{id,thread,clock,category,facts,Known{+start},Disputed{},duration,False{},visible,receipts,name,input,match_claim,request,_,phase,operations}
          CellBoundary{first,Known{+at},AssertedText{handle}}:
       +valid = Bool.and(Nat.is_le(start,at),Nat.is_eq(first,at))
-      +paired : Call = Call{id,thread,clock,category,facts,Known{start},Known{at},duration,False{},visible,receipts,name,input,match_claim,request,AssertedText{handle},phase}
+      paired : Call = Call{id,thread,clock,category,facts,Known{start},Known{at},duration,False{},visible,receipts,name,input,match_claim,request,AssertedText{handle},phase,operations}
       Bool.pick(Call,valid,paired,call)
     case _ _: call
 
 def pair_invocation(+call: Call, events: List<&2,PairEvent>, +cutoff: Nat) -> Call:
   match call:
-    case Call{Identity{"codex_history",_,_},_,_,_,_,Known{_},Disputed{},_,False{},_,_,name,_,_,AssertedText{request},_,_}:
+    case Call{Identity{"codex_history",_,_},_,_,_,_,Known{_},Disputed{},_,False{},_,_,name,_,_,AssertedText{request},_,_,_}:
       +exec = C.tool_leaf(text_value(name))
       +observer = Bool.and(String.eq(exec,"exec"),Bool.or(String.starts_with(request,"process|"),String.starts_with(request,"processes|")))
       Bool.pick(Call,observer,use_cell_boundary(call,cell_boundary(events,cutoff,CellBoundary{cutoff,Missing{},Absent{}})),call)

@@ -54,6 +54,11 @@ test("Codex reader replays only the allowlisted push-result observations at exac
       request("exact-observer", `text(await tools.exec_command(${JSON.stringify({cmd: launch})}))`),
       request("observer-in-quote", `text(await tools.exec_command(${JSON.stringify({cmd: "cat <<'EOF'\n" + launch + "\nEOF"})}))`),
       request("mapped-polls", map),
+      request("literal-polls", 'text(await Promise.allSettled([tools.write_stdin({session_id:501,chars:""}),tools.write_stdin({session_id:502,chars:""})]))'),
+      request("typed-parallel", 'text(await Promise.allSettled([' +
+        'tools.exec_command(' + JSON.stringify({
+          cmd: "set -e\n/fixture/t3-build --jobs 1 -- bash platform/enablement/git/transport/push.sh",
+        }) + '),tools.exec_command({cmd:"cargo check"})]))'),
       request("dynamic-polls", map.replace("502", "other")),
       row("custom_tool_call_output", "unsupported", [wrapped[1]], timestamp),
       row("function_call_output", "unknown-scope", direct(`pre-push: verifying ignored at ${head}`), timestamp),
@@ -86,8 +91,11 @@ test("Codex reader replays only the allowlisted push-result observations at exac
     assert.equal(detail("exact-observer")?.waitRequest, "ci-observer|fixture/repo|410|1|" + head);
     assert.doesNotMatch(JSON.stringify(detail("exact-observer")), /\/tmp\/|gh_owned_wait|ci[.]log/);
     assert.equal(detail("mapped-polls")?.waitRequest, "processes|501|502");
+    assert.equal(detail("literal-polls")?.waitRequest, "processes|501|502");
+    assert.equal(detail("literal-polls")?.nestedOperations, "empty_process_poll,empty_process_poll");
+    assert.equal(detail("typed-parallel")?.waitRequest, "parallel|2;command|platform/enablement/git/transport/push.sh;command");
     assert.equal(detail("dynamic-polls")?.waitRequest, undefined);
-    assert.equal(detail("observer-in-quote")?.waitRequest, undefined);
+    assert.equal(detail("observer-in-quote")?.waitRequest, "command");
     const receipts = read("fixture-plain");
     assert.equal(receipts.length, 2);
     const [processResult, observation] = receipts;

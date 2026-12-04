@@ -152,29 +152,30 @@ def parent_for(rows: List<&2,S.Evidence>, +a: Nat, +b: Nat, +prior: P.TextClaim)
       parent_for(rest,a,b,Bool.pick(P.TextClaim,contains,P.text_claim(prior,t3_key(run)),prior))
 
 def codex_span(+key: String, +session: String, +invocation: String, start: P.Claim, end: P.Claim, conflict: Bool,
-    name_claim: P.TextClaim, input_claim: P.Preview, match_claim: P.TextClaim,
+    name_claim: P.TextClaim, input_claim: P.Preview, match_claim: P.TextClaim, actions: P.TextClaim, request: P.TextClaim,
     rows: List<&2,S.Evidence>, from: Nat, to: Nat, entry: Map<&2,ThreadTrace> & ThreadTrace) -> Map<&2,ThreadTrace>:
   match start end conflict entry:
     case P.Known{+a} P.Known{+b} False{} Tuple{table, ThreadTrace{_,spans,gaps}}:
       +id = String.concat(["codex:",W.key(session,invocation)])
       +tool = P.text_value(name_claim)
       +input = Bool.pick(String,named(tool),P.preview_value(input_claim),"")
-      +placed = add(Link.codex_row(Link.script_call(tool,input),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
-        P.fingerprint_value(match_claim)),from,to,spans)
+      +operations = P.text_value(actions)
+      +placed = add(Link.codex_row(Link.script_call(tool,input,operations,P.text_value(request)),id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,
+        P.fingerprint_value(match_claim),operations),from,to,spans)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,Gaps.count(gaps,Gaps.codex(False{},P.Known{a},P.Known{b}))})
     case _ _ _ Tuple{table, ThreadTrace{_,spans,gaps}}:
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Gaps.count(gaps,Gaps.codex(conflict,start,end))})
 
 def codex_bound(found: Map<&2,Session> & Session, call: P.Call, from: Nat, to: Nat, out: Timelines) -> Timelines:
   match found call out:
-    case Tuple{_, Session{P.AssertedText{+key},runs}} P.Call{P.Identity{_,session,invocation},_,_,_,_,a,b,_,conflict,_,_,name,input,match_claim,_,_,_} Timelines{table,unlinked}:
-      Timelines{codex_span(key,session,invocation,a,b,conflict,name,input,match_claim,runs,from,to,
+    case Tuple{_, Session{P.AssertedText{+key},runs}} P.Call{P.Identity{_,session,invocation},_,_,_,_,a,b,_,conflict,_,_,name,input,match_claim,request,_,_,actions} Timelines{table,unlinked}:
+      Timelines{codex_span(key,session,invocation,a,b,conflict,name,input,match_claim,actions,request,runs,from,to,
         Map.get(ThreadTrace,ThreadTrace{key,[],Gaps.empty()},table,key)),unlinked}
     case _ _ Timelines{table,unlinked}: Timelines{table,Nat.add(unlinked,1n)}
 
 def codex_call(+call: P.Call, owners: Map<&2,Session>, +from: Nat, +to: Nat, +out: Timelines) -> Timelines:
   match call:
-    case P.Call{P.Identity{_,session,_},_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
+    case P.Call{P.Identity{_,session,_},_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
       Bool.pick(Timelines,V.visible(call,from,to),
         codex_bound(Map.get(Session,Session{P.Absent{},[]},owners,session),call,from,to,out),out)
 

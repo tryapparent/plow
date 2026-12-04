@@ -104,7 +104,7 @@ def codex_commands(rows: List<&2,P.Call>, state: Map<&2,Origin> & List<&2,A.Obse
   match rows state:
     case [] state: state
     case P.Call{P.Identity{"codex_history",session,invocation},_,_,_,P.Plan{C.Syntax{"single",[C.Command{label,_}]},_},
-        P.Known{start},P.Known{+end},_,False{},_,_,_,_,_,_,_,_} <> rest Tuple{table,out}:
+        P.Known{start},P.Known{+end},_,False{},_,_,_,_,_,_,_,_,_} <> rest Tuple{table,out}:
       +key = W.key("codex_history",String.append("codex:",W.key(session,invocation)))
       codex_commands(rest,append(Map.get(Origin,NoOrigin{},table,key),"tool_call_elapsed_ms","command_execution",label,
         end,Nat.sub(end,start),out))

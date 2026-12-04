@@ -414,7 +414,7 @@
       "id": 12,
       "type": "marcusolsson-treemap-panel",
       "title": "Critical-path time by operation",
-      "description": "Spans grouped by their waterfall names over the shared published window, up to 24 hours. Tile area is credited time. Open a tile for its contributing spans.",
+      "description": "Fleet-wide credited time by operation over the shared published window, up to 24 hours. Resolved waits use the operation they block on. Open a tile for its contributing spans.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"

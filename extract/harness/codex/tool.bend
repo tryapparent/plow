@@ -169,11 +169,17 @@ def first_shell(details: List<&2,ShellDetails>) -> String:
     case detail <> _: shell_detail(detail)
     case []: ""
 
+def one_line(lines: List<&2,String>) -> String:
+  match lines:
+    case []: ""
+    case line <> []: line
+    case line <> rest: String.concat([line," ⏎ ",one_line(rest)])
+
 def previews(details: List<&2,ShellDetails>) -> String:
   match details:
     case []: ""
     case detail <> rest:
-      +preview = shell_detail(detail)
+      +preview = one_line(String.split(shell_detail(detail),'\n'))
       +text = Bool.pick(String,String.is_empty(preview),"[input redacted]",preview)
       String.concat(["\n",text,previews(rest)])
 
@@ -225,14 +231,21 @@ def operation_names(items: List<&2,String>) -> String:
     case []: ""
     case value <> rest: append_operation(tool_name(value),operation_names(rest))
 
+def preview_fields(revised: Bool, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
+  match revised:
+    case True{}: P.clock_field("toolInputRevision",1n) <> tail
+    case False{}: tail
+
 def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match kind details:
     case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,+request,_,_}:
       +name = tool_name(raw)
       +preview = Bool.pick(String,String.starts_with(request,"ci-observer|"),"",tool_input(name,nested,details,stdin))
+      +multiline_batch = Bool.and(String.starts_with(preview,"exec_commands:"),String.contains(preview," ⏎ "))
+      fields = preview_fields(multiline_batch,tail)
       optional_tool_field("toolName",name,optional_tool_field("toolInput",preview,
         optional_tool_field("nestedOperations",operation_names(String.split(operations,',')),
-          optional_tool_field("commandMatch",commandMatch,optional_tool_field("waitRequest",request,tail)))))
+          optional_tool_field("commandMatch",commandMatch,optional_tool_field("waitRequest",request,fields)))))
     case "function_call_output" ToolDetails{_,_,_,_,_,_,_,result,phase}:
       optional_tool_field("waitResult",result,optional_tool_field("waitPhase",phase,tail))
     case _ _: tail

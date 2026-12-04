@@ -41,20 +41,21 @@ def call_preview(+name: String, input: String, operations: String, request: Stri
       (Bool.pick(String,String.eq(C.tool_leaf(name),"exec"),wrapper_summary(operations,request,fingerprint),""),0n)
     case _ _: (input,Nat.add(revision,1n))
 
-def request_detail(name: String, fingerprint: String, wait: String, preview: String & Nat) -> E.ToolDetail:
+def request_detail(name: String, fingerprint: String, wait: String, operations: String, preview: String & Nat) -> E.ToolDetail:
   match preview:
-    case (input,revision): E.ToolDetail{name,input,fingerprint,revision,wait,"",""}
+    case (input,revision): E.ToolDetail{name,input,fingerprint,revision,wait,"","",operations}
 
 def codex_tool(request: Bool, +row: W.Value) -> E.ToolDetail:
   match request:
-    case False{}: E.ToolDetail{"", "", "", 0n, "", bounded(W.field(row,"waitResult"),160n), bounded(W.field(row,"waitPhase"),300n)}
+    case False{}: E.ToolDetail{"", "", "", 0n, "", bounded(W.field(row,"waitResult"),160n), bounded(W.field(row,"waitPhase"),300n), ""}
     case True{}:
       +name = bounded(W.field(row, "toolName"), 128n)
       +fingerprint = bounded(W.field(row, "commandMatch"), 519n)
-      +wait = bounded(W.field(row,"waitRequest"),300n)
+      +wait = bounded(W.field(row,"waitRequest"),2400n)
+      +operations = bounded(W.field(row,"nestedOperations"),1031n)
       +revision = preview_revision(W.nat(W.at(row,"toolInputRevision")))
-      request_detail(name,fingerprint,wait,
-        call_preview(name,bounded(W.field(row,"toolInput"),1038n),bounded(W.field(row,"nestedOperations"),1038n),wait,fingerprint,revision))
+      request_detail(name,fingerprint,wait,operations,
+        call_preview(name,bounded(W.field(row,"toolInput"),1038n),operations,wait,fingerprint,revision))
 
 def codex_event(+row: W.Value, +kind: String, ref: E.Reference, syntax: C.Syntax, +clock: Maybe<&2, Nat>) -> E.Row:
   +is_end = String.eq(kind, "end")

@@ -109,7 +109,10 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
     mergedPrCount: any(rows("A19")[]; .[1] == 1),
     operationTime: ((records("A12") | length > 0) and
       all(records("A12")[]; .["Source cutoff (UTC)"] == $cutoff) and
-      any(records("A12")[]; .Operation == "Rust test" and .Spans >= 2)),
+      any(records("A12")[]; .Operation == "Rust test" and .Spans >= 2) and
+      any(records("A12")[]; .Operation == "Guarded push" and .["Credited time"] == 3000) and
+      any(records("A12")[]; .Operation == "GitHub Actions wait" and .["Credited time"] == 10000) and
+      any(records("A12")[]; .Operation == "Parallel process poll" and .["Credited time"] == 1000)),
     operationSpend: (records("A31") | length == 1 and
       .[0].Operation == "Unmatched to a span" and .[0]["Priced requests"] == 3 and
       .[0]["Source cutoff (UTC)"] == $cutoff and .[0]["Estimated API cost"] == 0.00093),

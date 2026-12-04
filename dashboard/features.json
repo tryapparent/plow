@@ -138,7 +138,7 @@
       "id": "parallel-command-waits",
       "name": "Parallel command labels in Thread Details",
       "entryPoint": "Open a thread waterfall that contains process waits from a supported parallel command launch.",
-      "expectedResult": "The wait group and its polls name the command tied to each returned process handle. Open Span attributes on the group to see the full retained command preview.",
+      "expectedResult": "The wait group and its polls name the command tied to each returned process handle. Open Span attributes on the group to see the full retained command preview. The time treemap distinguishes Guarded push, GitHub Actions and rollout time when the wait target is known.",
       "verification": "dashboard/enablement/verification.json"
     }
   ]

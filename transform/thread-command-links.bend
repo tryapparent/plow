@@ -1,5 +1,6 @@
 import Base
 import ./runtime/classify.bend as C
+import ./runtime/harness/codex-wrapper.bend as Wrapper
 import ./runtime/pair.bend as P
 import ./runtime/json.bend as W
 
@@ -14,12 +15,14 @@ type Matches is Data:
   Matches{fingerprints: P.TextClaim, exact: P.TextClaim, feasible: P.TextClaim, opaque: Bool}
 
 def codex_row(label: C.CodexLabel, id: String, parent: String, invocation: String, a: Nat, b: Nat,
-    +tool: String, +input: String, +fingerprint: String) -> Span:
+    +tool: String, +input: String, +fingerprint: String, +operations: String) -> Span:
   match label:
-    case C.CodexLabel{name,classification}:
-      +activity = C.codex_activity(tool,input,fingerprint)
+    case C.CodexLabel{+name,classification}:
+      +poll = Bool.or(String.eq(name,"Parallel process poll"),String.eq(name,"Wait for process output"))
+      +activity = Bool.pick(String,poll,"process_wait",C.codex_activity(tool,input,fingerprint))
       +command = Bool.pick(String,String.eq(activity,"command_execution"),classification,"")
-      Span{id,parent,name,"codex_history",invocation,"",a,b,"",tool,input,fingerprint,command,activity}
+      +preview = Bool.pick(String,Bool.and(String.is_empty(input),W.named(operations)),String.append("Nested calls: ",operations),input)
+      Span{id,parent,name,"codex_history",invocation,"",a,b,"",tool,preview,fingerprint,command,activity}
 
 def retained(+input: String) -> String:
   +omitted = Bool.or(String.contains(input,"[arguments omitted]"),
@@ -37,15 +40,16 @@ def shell(+tool: String, input: String) -> Bool:
   Bool.or(Bool.or(String.eq(tool,"exec_command"),String.eq(tool,"shell_command")),
     Bool.and(String.eq(tool,"exec"),String.starts_with(input,"exec_command: ")))
 
-def script_call(+tool: String, +input: String) -> C.CodexLabel:
+def script_call(+tool: String, +input: String, operations: String, request: String) -> C.CodexLabel:
   +leaf = C.tool_leaf(tool)
   +arguments = Bool.pick(String,String.eq(leaf,"exec"),String.drop(input,14n),input)
   +path = C.timed_script(String.split(command(arguments),' '))
   +known = Bool.and(shell(leaf,input),W.named(path))
-  Bool.pick(C.CodexLabel,known,C.CodexLabel{String.append("bash ",path),C.script_category(path)},C.codex_call(tool,input))
+  Bool.pick(C.CodexLabel,known,C.CodexLabel{String.append("bash ",path),C.script_category(path)},Wrapper.trace_call(tool,input,operations,request))
 
 def opaque(+tool: String, +input: String) -> Bool:
-  Bool.or(String.is_empty(tool),Bool.and(String.eq(tool,"exec"),String.is_empty(input)))
+  +missing = Bool.or(String.is_empty(input),Bool.or(String.starts_with(input,"Nested calls: "),String.starts_with(input,"Wrapper details: ")))
+  Bool.or(String.is_empty(tool),Bool.and(String.eq(tool,"exec"),missing))
 
 def hex(text: String) -> Bool:
   match text:

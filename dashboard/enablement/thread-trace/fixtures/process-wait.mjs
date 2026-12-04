@@ -41,7 +41,7 @@ export function processWaitFixture(start, codexCall, criticalThread) {
   const renderOutput = (id, at) => ({ ...renderPoll[1], eventId: id, timestampMs: start + at, waitResult: '' });
   return { github: receipts, t3: [previous, criticalThread(observer, 'completed', 7_000, 8_000, 38_000),
     criticalThread(exact, 'completed', 7_000, 8_000, 38_000),
-    criticalThread(render, 'completed', 7_000, 8_000, 60_000)], codex: [
+    criticalThread(render, 'completed', 7_000, 8_000, 70_000)], codex: [
     ...exactCall('exact-command', 9_000, 10_000, 'ci-observer|fixture/repo|410|1|' + observerHead, 'process|42'),
     ...exactCall('exact-render', 11_000, 12_000, 'command', 'process|43'),
     { ...exactPoll[0], waitRequest: undefined },
@@ -83,5 +83,12 @@ export function processWaitFixture(start, codexCall, criticalThread) {
       toolName: 'exec', nestedOperations: 'mcp__plow_grafana__grafana_api_request',
     }, render),
     ...codexCall('render-git-stage', 58_300, 58_400, { toolName: 'exec_command', toolInput: 'git add fixture.txt' }, render),
+    ...renderCall('render-guarded-launch', 59_000, 60_000, 'command|platform/enablement/git/transport/push.sh',
+      'cell|g4:3', 'exec', 'exec_command: bash platform/enablement/git/transport/push.sh'),
+    ...renderCall('render-guarded-wait', 61_000, 64_000, 'cell|g4:3', '', 'wait'),
+    ...codexCall('render-untyped-polls', 65_000, 66_000, {
+      toolName: 'exec', nestedOperations: 'empty_process_poll,empty_process_poll',
+    }, render),
+    ...renderCall('render-patch', 67_000, 68_000, '', '', 'exec', 'apply_patch (arguments omitted)'),
   ] };
 }
