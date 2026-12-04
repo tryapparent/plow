@@ -21,7 +21,7 @@ Call `GET /api/plow/session-decision?thread=KEY1&thread=KEY2&from=START_MS&to=EN
 
 Read the live **plow** dashboard at `GET /api/dashboards/uid/plow-time-tokens`. This is Time and Tokens, the successor to Plow Overview. Use its saved datasource targets with `POST /api/ds/query`, keeping each target's datasource and `refId` and passing `from` and `to` as epoch-millisecond strings. For the PR panels, substitute the SQL-quoted repository and preceding PR count (`50`, `100`, `500`, or `all`). Use the requested scope or the saved default. Query underlying targets for panels that reuse another panel's results. Read selected and complete PR counts before interpreting the operation results. The live thread timeline uses its separate publication.
 
-- For **time**, start with Critical-path time by operation (12), Delivery time coverage (11), and Recent regressions · wait & runtime (16). Panel 12 also feeds Persistent bottlenecks · repeated operations (53).
+- For **time**, start with Time by identified operation (12), Timing and attribution coverage (11), and Recent regressions · wait & runtime (16). Panel 12 also feeds Persistent bottlenecks · repeated operations (53).
 - For **spend**, start with Estimated API spend by operation (31), Token spend coverage (32), and Recent regressions · operation spend (44). CI/CD panel 45 reports recurring CI recoveries in a separate publication.
 - Follow operation spans, Thread Details and pinned CI attempts or source receipts. For an exact GitHub repository, `GET /api/plow/repository-readout?repository=OWNER%2FREPO` also provides repository health, recoveries and runtime leads. Match receipts to the target scope before attributing fleet-wide results to a repository.
 

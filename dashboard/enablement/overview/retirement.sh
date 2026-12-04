@@ -3,7 +3,7 @@ jq -e '.meta.provisioned
   and .dashboard.time == {from:"now-24h",to:"now"}
   and all(.dashboard.panels[]; .timeFrom == null or .id == 13)
   and any(.dashboard.panels[]; .id == 50 and .title == "Plow or Plant" and .type == "gauge" and .gridPos.y == 3)
-  and any(.dashboard.panels[]; .id == 11 and .title == "Delivery time coverage")
+  and any(.dashboard.panels[]; .id == 11 and .title == "Timing and attribution coverage")
   and any(.dashboard.panels[]; .id == 32 and .title == "Token spend coverage")
   and all(.dashboard.panels[]; .id != 20 and .id != 24 and .id != 42 and .id != 43)
   and ([.dashboard.panels[] | select(.id == 53 or .id == 16) | .gridPos] as $findings

@@ -30,20 +30,21 @@ cutoff, and the source PR for each carried value. Select a PR on a line to
 open it. Through Grafana MCP, send both saved targets from panel 56 with the
 same repository and baseline substitutions as panel 50.
 
-**Critical-path time by operation** and **Estimated API spend by operation**
-total retained contributions from the selected merged PRs. Time excludes
-human waits and scheduled gaps. Spend requires an exact operation match.
-Time groups supported compound shell calls by individual command. Sequential stages divide the credited time evenly. Commands in the same pipeline share that stage’s time. **Estimated time** shows how much of a tile’s credited time came from these estimates. Resolved polls show the launch sequence as their wait target. Estimated spend groups matched receipts
-for these calls under **Compound shell invocation**.
-Select a tile or a ranked operation to open an example contributing
-thread. In Thread Details, open **Operation spans** to inspect exact calls.
+**Time by identified operation** ranks specific commands, named CI steps,
+and waits with an identified target across the selected merged PRs.
+For compound calls, sequential stages divide the credited time evenly and
+commands in a pipeline share their stage. Command names preserve reviewed
+subcommands such as `git switch` and `git checkout`. **Estimated time** is
+included in each tile’s credited time. Open a tile’s example span to check
+the original command, timing and evidence. **Estimated API spend by operation**
+continues to show exact price matches at the call level.
 
-**Delivery time coverage** and **Token spend coverage** count selected PRs
-and those with complete evidence, including counts for each cohort. Trace
-and spend data can expire before the retained merge records. An older merge
-remains in the cohort even when its operation evidence is unavailable.
-Spend coverage also requires the attributed operation totals to reconcile
-with the PR’s measured cost.
+**Timing and attribution coverage** shows PR completeness, the share of
+retained time tied to identified operations and the amount that remains
+unattributed. This includes generic agent time, sleeps without a known
+target and waits with unresolved or ambiguous targets. The ranking and
+coverage reconcile across the same selected PRs. **Token spend coverage**
+continues to count PRs with complete reconciled price evidence.
 
 **Persistent bottlenecks** ranks operations with time attributed to at least
 two selected PRs. Both recent regression panels compare means per merged PR

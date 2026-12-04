@@ -70,7 +70,8 @@ jq -e --argjson cutoff "$cutoff" '
   (rows("A13") | map(.[2:4])) as $blocks |
   if all($r[]; .status == 200 and .error == null) then {
     prChartTargets: ($r | has("A56") and has("B56")),
-    prCoverage: (rows("A11") == [[1,0,0,0,"0 of 1 PRs","0 of 0 PRs"]] and rows("A32") == rows("A11")),
+    prCoverage: (rows("A11") == [[1,0,0,0,"0 of 1 PRs","0 of 0 PRs",null,0]]
+      and rows("A32") == [rows("A11")[0][:6]]),
     prRegressions: (all(["A16","A44"][]; rows(.) == [["Insufficient PR evidence",null,null,null,null,null,null,0,0]])),
     threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
       and ([$blocks[] | select(.[0] == "fixture:critical-overlap") | .[1]] | unique

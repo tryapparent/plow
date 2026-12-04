@@ -427,8 +427,8 @@
     {
       "id": 12,
       "type": "marcusolsson-treemap-panel",
-      "title": "Critical-path time by operation",
-      "description": "Credited time across the selected merged PRs. Compound calls estimate individual command shares by splitting sequential stages, then sharing pipeline time. Estimated time is included in credited time. Select an operation to open an example contributing thread.",
+      "title": "Time by identified operation",
+      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Attribution coverage shows the time that could not be tied to a specific operation.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -474,8 +474,8 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "Open example thread",
-                    "url": "d/plow-thread-details/plow-thread-details?var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                    "title": "Open an exact contributing span",
+                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-span=${__data.fields[\"_span\"]}&var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_span_from\"]}&to=${__data.fields[\"_span_to\"]}"
                   }
                 ]
               }
@@ -520,7 +520,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'time')\n  GROUP BY operation\n), estimates AS (\n  SELECT operation, sum(amount) AS amount\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'estimated_time')\n  GROUP BY operation\n)\nSELECT totals.operation AS \"Operation\", totals.amount::double precision AS \"Credited time\",\n       observations AS \"Spans\", prs AS \"PRs\",\n       totals.amount::double precision / nullif(sum(totals.amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*))\n        FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       coalesce(estimates.amount, 0)::double precision AS \"Estimated time\"\nFROM totals LEFT JOIN estimates USING (operation)\nWHERE totals.amount > 0\nORDER BY totals.amount DESC, totals.operation",
+          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation')\n  GROUP BY operation\n), estimates AS (\n  SELECT operation, sum(amount) AS amount\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation_estimated')\n  GROUP BY operation\n)\nSELECT totals.operation AS \"Operation\", totals.amount::double precision AS \"Credited time\",\n       observations AS \"Spans\", prs AS \"PRs\",\n       totals.amount::double precision / nullif(sum(totals.amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*))\n        FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       coalesce(estimates.amount, 0)::double precision AS \"Estimated time\",\n       encode(substring(sha256(convert_to(example.span_id, 'UTF8')) FOR 8), 'hex') AS \"_span\",\n       example.span_start_ms / 1000 * 1000 AS \"_span_from\",\n       (example.span_end_ms / 1000 + 1) * 1000 AS \"_span_to\"\nFROM totals LEFT JOIN estimates USING (operation)\nLEFT JOIN LATERAL (\n    SELECT t.span_id, t.span_start_ms, t.span_end_ms\n    FROM plow_read.span_operation_time t\n    WHERE t.thread_key = totals.thread_key AND t.investigation = totals.operation\n      AND t.span_id IS NOT NULL AND t.start_ms < totals.to_ms AND t.end_ms > totals.from_ms\n    ORDER BY least(t.end_ms, totals.to_ms) - greatest(t.start_ms, totals.from_ms) DESC,\n             t.start_ms, t.span_id\n    LIMIT 1\n) example ON true\nWHERE totals.amount > 0\nORDER BY totals.amount DESC, totals.operation",
           "editorMode": "code"
         }
       ]
@@ -622,11 +622,37 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Trace and receipt retention can leave some selected merges without complete evidence. Coverage counts use the same PR selection as the operation charts.",
+      "description": "Trace and receipt retention can leave some selected merges without complete evidence. Coverage counts use the same PR selection as the operation charts. Unattributed time includes generic activity and waits without a specific target.",
       "fieldConfig": {
         "defaults": {
           "decimals": 0
-        }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Attributed share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Unattributed time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 4,
@@ -648,7 +674,7 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "/^(Recent|Preceding)$/"
+          "fields": "/^(Recent|Preceding|Attributed share|Unattributed time)$/"
         },
         "text": {
           "titleSize": 12,
@@ -664,11 +690,11 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT count(*) AS \"Selected PRs\",\n       count(*) FILTER (WHERE complete_time) AS \"Complete PRs\",\n       count(*) FILTER (WHERE merge_rank <= 10 AND complete_time) AS \"Complete recent PRs\",\n       count(*) FILTER (WHERE merge_rank > 10 AND complete_time) AS \"Complete preceding PRs\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank <= 10 AND complete_time),\n         count(*) FILTER (WHERE merge_rank <= 10)) AS \"Recent\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank > 10 AND complete_time),\n         count(*) FILTER (WHERE merge_rank > 10)) AS \"Preceding\"\nFROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})",
+          "rawSql": "WITH credit AS (\n  SELECT coalesce(sum(amount), 0)::double precision AS named_ms\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation')\n), missing AS (\n  SELECT coalesce(sum(amount), 0)::double precision AS unattributed_ms\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation_missing')\n), prs AS (\nSELECT count(*) AS \"Selected PRs\",\n       count(*) FILTER (WHERE complete_time) AS \"Complete PRs\",\n       count(*) FILTER (WHERE merge_rank <= 10 AND complete_time) AS \"Complete recent PRs\",\n       count(*) FILTER (WHERE merge_rank > 10 AND complete_time) AS \"Complete preceding PRs\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank <= 10 AND complete_time),\n         count(*) FILTER (WHERE merge_rank <= 10)) AS \"Recent\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank > 10 AND complete_time),\n         count(*) FILTER (WHERE merge_rank > 10)) AS \"Preceding\"\nFROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n)\nSELECT prs.*, named_ms / nullif(named_ms + unattributed_ms, 0) AS \"Attributed share\",\n       unattributed_ms AS \"Unattributed time\"\nFROM prs CROSS JOIN credit CROSS JOIN missing",
           "editorMode": "code"
         }
       ],
-      "title": "Delivery time coverage",
+      "title": "Timing and attribution coverage",
       "type": "stat",
       "transformations": [
         {
@@ -818,7 +844,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete_time) AS recent,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete_time) AS prior\n  FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n), totals AS (\n  SELECT operation,\n         coalesce(sum(amount) FILTER (WHERE merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(amount) FILTER (WHERE merge_rank > 10), 0) AS prior_total,\n         (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'time') WHERE complete\n  GROUP BY operation\n), means AS (\n  SELECT operation, recent_total / nullif(counts.recent, 0) / 1 AS latest,\n         prior_total / nullif(counts.prior, 0) / 1 AS previous, from_ms, to_ms, thread_key\n  FROM totals CROSS JOIN counts WHERE counts.recent >= 5 AND counts.prior >= 5\n), outliers AS (\n  SELECT * FROM means WHERE latest > 0 AND latest >= previous * 1.5\n)\nSELECT operation AS \"Operation\", latest::double precision AS \"Recent mean\",\n       previous::double precision AS \"Prior mean\", (latest - previous)::double precision AS \"Increase\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\", counts.recent AS \"Recent PRs\", counts.prior AS \"Prior PRs\"\nFROM outliers CROSS JOIN counts\nUNION ALL\nSELECT CASE WHEN recent < 5 OR prior < 5 THEN 'Insufficient PR evidence' ELSE 'No PR regressions' END,\n       NULL, NULL, NULL, NULL, NULL, NULL, recent, prior FROM counts WHERE NOT EXISTS (SELECT FROM outliers)\nORDER BY \"Increase\" DESC NULLS LAST, \"Operation\"",
+          "rawSql": "WITH counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete_time) AS recent,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete_time) AS prior\n  FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n), totals AS (\n  SELECT operation,\n         coalesce(sum(amount) FILTER (WHERE merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(amount) FILTER (WHERE merge_rank > 10), 0) AS prior_total,\n         (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation') WHERE complete\n  GROUP BY operation\n), means AS (\n  SELECT operation, recent_total / nullif(counts.recent, 0) / 1 AS latest,\n         prior_total / nullif(counts.prior, 0) / 1 AS previous, from_ms, to_ms, thread_key\n  FROM totals CROSS JOIN counts WHERE counts.recent >= 5 AND counts.prior >= 5\n), outliers AS (\n  SELECT * FROM means WHERE latest > 0 AND latest >= previous * 1.5\n)\nSELECT operation AS \"Operation\", latest::double precision AS \"Recent mean\",\n       previous::double precision AS \"Prior mean\", (latest - previous)::double precision AS \"Increase\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\", counts.recent AS \"Recent PRs\", counts.prior AS \"Prior PRs\"\nFROM outliers CROSS JOIN counts\nUNION ALL\nSELECT CASE WHEN recent < 5 OR prior < 5 THEN 'Insufficient PR evidence' ELSE 'No PR regressions' END,\n       NULL, NULL, NULL, NULL, NULL, NULL, recent, prior FROM counts WHERE NOT EXISTS (SELECT FROM outliers)\nORDER BY \"Increase\" DESC NULLS LAST, \"Operation\"",
           "editorMode": "code"
         }
       ]
