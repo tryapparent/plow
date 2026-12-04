@@ -38,8 +38,8 @@ def admit(rows: List<&2,Merge>, +repository: String, +enabled: Nat, +cutoff: Nat
 
 def batches(rows: List<&2,String>, seen: List<&2,Merge>, output: List<&2,List<&2,String>>) -> MergeTrigger:
   match rows:
-    case a <> b <> c <> d <> e <> f <> g <> h <> i <> j <> tail:
-      batches(tail,seen,[a,b,c,d,e,f,g,h,i,j] <> output)
+    case a <> b <> c <> d <> e <> tail:
+      batches(tail,seen,[a,b,c,d,e] <> output)
     case rest: MergeTrigger{seen,rest,List.reverse(&2,List<&2,String>,output)}
 
 def plan(admitted: Map<&2,Merge> & List<&2,String>, remainder: List<&2,String>) -> MergeTrigger:
