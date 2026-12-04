@@ -22,6 +22,7 @@ import ../spend/retries/opportunities.bend as Opportunities
 import ./spend-output.bend as S
 import ../spend/retries/child-evidence.bend as Children
 import ./output.bend as Out
+import ../overview/operation-spend/comparison.bend as OperationSpend
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "./stdin.c"
@@ -92,6 +93,8 @@ def dispatch(mode: String, +doc: W.Value, items: V.Json, ci: V.Json, usage: V.Js
       spend_request(doc,I.rows(False{},J.items(V.JArr{items})),ci)
     case "transform-spend-v2":
       spend_request(doc,SpendWire.rows(I.rows(False{},J.items(V.JArr{items}))),ci)
+    case "transform-operation-spend":
+      report(OperationSpend.evaluate(doc,items))
     case "transform-spend-child-evidence":
       report(Out.array(~V.Json,~Children.identity_json,
         Children.report(J.items(ci),J.items(V.JArr{items}),W.flag(doc,"partial"))))
