@@ -74,7 +74,7 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
       last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
         output_tokens:25,reasoning_output_tokens:18,total_tokens:150}});
   ($cutoff / 86400000 | floor * 86400000) as $midnight |
-  [range(1;11) | . as $i |
+  [range(1;12) | . as $i |
     (if $i <= 5 then 9 else 2 end) as $days |
     ($midnight-$days*86400000+43200000+$i*3600000) as $merged |
     {pr:($i|tostring), thread:("fixture:cycle-"+($i|tostring)), session:("fixture-cycle-session-"+($i|tostring)),
@@ -104,7 +104,7 @@ invoke PlowCycleTime/cycleTime "$delivery_request" delivery-cycle-replay > "$job
 diff -u "$job/pr-delivery-cycle-first.json" "$job/pr-delivery-cycle-replay.json"
 delivery_periods=$(postgres "SELECT period,merged_count,timed_count,average_elapsed_ms,comparison_status,direction
   FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/cycles' ORDER BY period")
-[[ $delivery_periods == $'baseline|5|5|540000|comparable|improved\nrecent|5|5|300000|comparable|improved' ]]
+[[ $delivery_periods == $'baseline|5|5|540000|comparable|improved\nrecent|6|6|300000|comparable|improved' ]]
 delivery_sample=$(postgres "SELECT elapsed_ms,human_wait_ms,adjusted_elapsed_ms
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
 [[ $delivery_sample == '480000|180000|300000' ]]
@@ -117,7 +117,21 @@ delivery_partial=$(postgres "SELECT merged_count,timed_count,unlinked_count,comp
 [[ $delivery_partial == '1|0|1|partial-evidence' ]]
 delivery_spend=$(postgres "SELECT period,priced_count,average_usd_nano,spend_comparison_status,spend_direction
   FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/cycles' ORDER BY period")
-[[ $delivery_spend == $'baseline|5|2480000|comparable|improved\nrecent|5|620000|comparable|improved' ]]
+[[ $delivery_spend == $'baseline|5|2480000|comparable|improved\nrecent|6|620000|comparable|improved' ]]
+
+plant=$(postgres "SELECT plant_bps,quality_bps,time_before_bps,time_after_bps,spend_before_bps,spend_after_bps
+  FROM plow_read.repository_plant WHERE repository='fixture/cycles'")
+[[ $plant == '5964|1833|5952|5000|6452|6452' ]]
+plant_missing=$(postgres "SELECT plant_bps IS NULL,quality_bps
+  FROM plow_read.repository_plant WHERE repository='fixture/coverage'")
+[[ $plant_missing == 't|0' ]]
+jq --arg variable '${repository:sqlstring}' --arg repository "'fixture/cycles'" '
+  [.panels[] | select(.id==50) | .targets[] | .rawSql |= (split($variable) | join($repository))] |
+  {from:"now-24h",to:"now",queries:.}
+' dashboard/dashboards/plow-time-tokens.json > "$job/plant-query.json"
+grafana_api ds/query --json @"$job/plant-query.json" | jq -e '
+  .results.A.frames[0].data.values[:3] ==
+    [["Plant score · Provisional","Data quality"],[59.64,18.33],["Provisional","Provisional"]]'
 
 jq '
   [.streams[].values[] | . as [$at,$line] | ($line|fromjson) |
@@ -131,3 +145,31 @@ invoke PlowCycleTime/cycleTime "$shared_request" delivery-cycle-shared > "$job/p
 delivery_shared=$(postgres "SELECT adjusted_elapsed_ms,estimated_usd_nano IS NULL,spend_status
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
 [[ $delivery_shared == '300000|t|ambiguous' ]]
+
+jq '
+  def for_sequence:
+    if .kind == "github_pr" then .repository = "fixture/sequence" | .eventId += "-sequence"
+    elif .kind == "token_count" then .sessionId += "-sequence" | .eventId += "-sequence"
+    else
+      .eventId += "-sequence" |
+      if .kind == "t3_pr_link" then .threadId = "fixture:sequence" | .repository = "fixture/sequence"
+      else
+        .threadKey = "fixture:sequence" |
+        if .kind == "t3_activity_run" then .run.sessionId += "-sequence" | .run.id += "-sequence"
+        else .t3RunId += "-sequence" end
+      end
+    end;
+  .streams |= map(.stream.fixture = "plant-sequence" |
+    .values |= map(.[1] as $line | ($line | fromjson) as $record |
+      select(($record.prNumber == "10" or $record.prNumber == "11" or
+        (($record.threadKey // $record.sessionId // "") | test("-(10|11)$")))
+        and $record.observedMs <= $limit) |
+      .[1] = ($record | for_sequence | tojson)))
+' --argjson limit "$cycle_cutoff" "$job/pr-delivery-cycle-evidence.json" > "$job/plant-sequence.json"
+loki_http loki/api/v1/push --json @"$job/plant-sequence.json"
+sequence_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 3))" '{cutoffMs:$cutoff}')
+invoke PlowCycleTime/cycleTime "$sequence_request" plant-sequence > "$job/plant-sequence-receipt.json"
+sequence_spend=$(postgres "SELECT recent #>> '{spendBefore,count}',recent #>> '{spendBefore,sum}',
+  recent #>> '{spendAfter,count}',recent #>> '{spendAfter,sum}'
+  FROM plow_read.repository_plant WHERE repository='fixture/sequence'")
+[[ $sequence_spend == '2|620000|2|620000' ]]

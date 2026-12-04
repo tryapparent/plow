@@ -3,17 +3,14 @@
 ## Time and Tokens
 
 Open the **plow** dashboard at UID `plow-time-tokens` and choose the
-repository in **Repository health scope**. **Repository health** compares
-average PR cycle time and estimated token cost per merged PR across two
-adjacent seven-day periods of complete UTC days. Time starts with the
-first observed run start of the linked delivery thread and ends at confirmed
-merge, less observed waits for human input. Estimated token cost uses linked
-requests in the same interval. Separate paired bar charts give time and cost
-their own scales. Each week shows the measured subset of merged PRs and each
-chart shows whether the comparison is usable. An unavailable value has no
-bar. Open **PR cycle evidence** to see
-the raw elapsed, excluded human wait, adjusted elapsed, estimate and evidence
-status for individual PRs.
+repository in **Repository health scope**. **Plow or Plant** shows two
+gauges for the latest 10 merged PRs and the 50 immediately before them.
+Plant is the equal-weight average of four mean comparisons. A score of
+50% means unchanged. Data quality is the number of available measurements
+out of 240, with four possible measurements per PR. A partial cohort leaves
+Plant provisional, and a missing component leaves the Plant gauge unavailable.
+Spend attributed between consecutive merges can include the previous PR's
+post-merge work. Use **Open PR cycle evidence** to inspect individual PRs.
 
 **Total PR delivery time** and **Total estimated PR spend** sit side by side
 and use the selected repository's latest 60 published merges regardless of
@@ -54,11 +51,12 @@ PostgreSQL targets remain available to machine readers. The spend regression cha
 exact priced request match enter the sample. Each linked label opens the
 operation’s contributing spans.
 
-For repository health through Grafana MCP, send the saved panel 50 target
-after replacing `${repository:sqlstring}` with the SQL string literal for the selected
-repository. Read both sample counts, the numeric adjusted averages, the
-comparison status and cutoff. The **PR cycle evidence** dashboard
-(`plow-pr-cycle-evidence`, panel 1) returns individual PR details.
+For Plow or Plant through Grafana MCP, send the saved panel 50 target after
+replacing `${repository:sqlstring}` with the SQL string literal for the selected
+repository. Read the ordered gauge values with their status, cohort sums and
+counts, component scores, and cutoff. Read per-PR timing in **PR cycle
+evidence** (`plow-pr-cycle-evidence`, panel 1), and use the repository readout
+for the separate seven-day comparison.
 
 Through Grafana MCP, send the saved target from panel 11 to
 `POST /api/ds/query` to read the hourly model-share trend and delivery

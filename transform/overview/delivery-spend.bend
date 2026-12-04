@@ -13,7 +13,7 @@ type Run is Data:
   Run{key: String, thread: String, session: String, start: Nat, end: Nat, exact: Bool}
 
 type Tally is Data:
-  Tally{priced: Nat, unpriced: Nat, spend: Nat, beforeOpen: Nat, gap: Bool, ambiguous: Bool}
+  Tally{priced: Nat, unpriced: Nat, spend: Nat, beforeOpen: Nat, beforeCount: Nat, gap: Bool, ambiguous: Bool}
 
 type Cost is Data:
   Cost{estimatedUsdNano: Maybe<&2,Nat>, pricedRequests: Nat, unpricedRequests: Nat, status: String, observedBeforeOpen: Maybe<&2,Nat>, observedAfterOpen: Maybe<&2,Nat>}
@@ -96,16 +96,16 @@ def at_time(rows: List<&2,Run>, +at: Nat) -> List<&2,Run>:
           Bool.pick(List<&2,Run>,inside(at,start,end),run <> tail,tail)
 
 def empty() -> Tally:
-  Tally{0n,0n,0n,0n,False{},False{}}
+  Tally{0n,0n,0n,0n,0n,False{},False{}}
 
-def add(tally: Tally, decision: Reconcile.Decision, before: Bool, exact: Bool) -> Tally:
+def add(tally: Tally, decision: Reconcile.Decision, +before: Bool, exact: Bool) -> Tally:
   match tally decision exact:
     case tally Reconcile.Repeated{} _: tally
-    case Tally{paid,unknown,cost,prior,gap,_} _ False{}: Tally{paid,unknown,cost,prior,gap,True{}}
-    case Tally{paid,unknown,cost,prior,gap,ambiguous} Reconcile.Count{Price.Estimated{+amount},missing} True{}:
-      Tally{Nat.add(paid,1n),unknown,Nat.add(cost,amount),Nat.add(prior,Bool.pick(Nat,before,amount,0n)),Bool.or(gap,missing),ambiguous}
-    case Tally{paid,unknown,cost,prior,gap,ambiguous} _ True{}:
-      Tally{paid,Nat.add(unknown,1n),cost,prior,gap,ambiguous}
+    case Tally{paid,unknown,cost,prior,n,gap,_} _ False{}: Tally{paid,unknown,cost,prior,n,gap,True{}}
+    case Tally{paid,unknown,cost,prior,n,gap,ambiguous} Reconcile.Count{Price.Estimated{+amount},missing} True{}:
+      Tally{Nat.add(paid,1n),unknown,Nat.add(cost,amount),Nat.add(prior,Bool.pick(Nat,before,amount,0n)),Nat.add(n,Bool.pick(Nat,before,1n,0n)),Bool.or(gap,missing),ambiguous}
+    case Tally{paid,unknown,cost,prior,n,gap,ambiguous} _ True{}:
+      Tally{paid,Nat.add(unknown,1n),cost,prior,n,gap,ambiguous}
 
 def put_tally(found: Map<&2,Tally> & Tally, key: String, decision: Reconcile.Decision, before: Bool, exact: Bool) -> Map<&2,Tally>:
   match found:
@@ -159,9 +159,9 @@ def tally(rows: List<&2,Usage.Sample>, +sessions: Map<&2,List<&2,Run>>, +targets
 
 def combine(total: Tally, current: Tally, exact: Bool) -> Tally:
   match total current:
-    case Tally{p,u,c,b,g,a} Tally{+priced,unknown,cost,before,gap,ambiguous}:
+    case Tally{p,u,c,b,n,g,a} Tally{+priced,unknown,cost,before,before_count,gap,ambiguous}:
       +incomplete = Bool.or(gap,Bool.or(Nat.is_eq(priced,0n),Bool.not(exact)))
-      Tally{Nat.add(p,priced),Nat.add(u,unknown),Nat.add(c,cost),Nat.add(b,before),Bool.or(g,incomplete),Bool.or(a,ambiguous)}
+      Tally{Nat.add(p,priced),Nat.add(u,unknown),Nat.add(c,cost),Nat.add(b,before),Nat.add(n,before_count),Bool.or(g,incomplete),Bool.or(a,ambiguous)}
 
 def add_run(found: Map<&2,Tally> & Tally, current: Tally, exact: Bool) -> Tally:
   match found:
@@ -177,15 +177,16 @@ def total(rows: List<&2,Run>, +pr: String, +lo: Nat, +hi: Nat, +table: Map<&2,Ta
 
 def result(tally: Tally, opened: Maybe<&2,Nat>, +shared: Bool, +partial: Bool) -> Cost:
   match tally:
-    case Tally{+priced,+unknown,+amount,+before,+gap,ambiguous}:
+    case Tally{+priced,+unknown,+amount,+before,+before_count,+gap,ambiguous}:
       +conflicted = Bool.or(shared,ambiguous)
       +status = Bool.pick(String,conflicted,"ambiguous",
         Bool.pick(String,Nat.is_eq(Nat.add(priced,unknown),0n),"missing-usage",
           Bool.pick(String,Bool.or(partial,Bool.or(gap,Nat.is_gt(unknown,0n))),"partial-usage","measured")))
-      +phase_known = Bool.and(Bool.not(conflicted),Bool.and(Nat.is_gt(priced,0n),has_open(opened)))
-      Cost{Bool.pick(Maybe<&2,Nat>,String.eq(status,"measured"),Some{amount},None{}),priced,unknown,status,
-        Bool.pick(Maybe<&2,Nat>,phase_known,Some{before},None{}),
-        Bool.pick(Maybe<&2,Nat>,phase_known,Some{Nat.sub(amount,before)},None{})}
+      +complete = String.eq(status,"measured")
+      +phase_known = Bool.and(Bool.not(conflicted),has_open(opened))
+      Cost{Bool.pick(Maybe<&2,Nat>,complete,Some{amount},None{}),priced,unknown,status,
+        Bool.pick(Maybe<&2,Nat>,Bool.and(phase_known,Bool.or(complete,Nat.is_gt(before_count,0n))),Some{before},None{}),
+        Bool.pick(Maybe<&2,Nat>,Bool.and(phase_known,Bool.or(complete,Nat.is_gt(priced,before_count))),Some{Nat.sub(amount,before)},None{})}
 
 def settle(found: Map<&2,List<&2,Run>> & List<&2,Run>, pr: String, start: Nat, end: Nat, opened: Maybe<&2,Nat>, shared: Bool, partial: Bool,
     table: Map<&2,Tally>) -> Cost:
