@@ -65,6 +65,8 @@ def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,S
     case "first-completed-agent-run-observed-wait-ms": run_key(doc) <> collected
     case "first-priced-file-inspection-request-usd-nano":
       standalone_key(doc) <> usage_key(doc) <> collected
+    case "first-priced-wait-request-usd-nano":
+      standalone_key(doc) <> usage_key(doc) <> collected
     case _: "" <> collected
 
 def session_keys(+metric: String, sessions: List<&2,W.Value>, collected: List<&2,String>) -> List<&2,String>:

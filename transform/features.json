@@ -17,8 +17,8 @@
     },
     {
       "id": "spend-envelope-scorecard",
-      "name": "Replay a priced File inspection request forecast",
-      "entryPoint": "Run spend-envelope-scorecard with a frozen trial and prepared requests linked to File inspection actions.",
+      "name": "Replay a priced request forecast linked to exact tool actions",
+      "entryPoint": "Run spend-envelope-scorecard with a frozen trial and prepared requests linked to File inspection or typed Codex wait actions.",
       "expectedResult": "Compare the first exact priced request per eligible session against the frozen median estimate. Preserve testable misses and reject changes to the pricing or attribution revision, incomplete coverage and insufficient later sessions.",
       "verification": "transform/enablement/verification.json#spend-envelope-scorecard"
     },

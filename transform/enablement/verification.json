@@ -21,9 +21,9 @@
     },
     {
       "id": "spend-envelope-scorecard",
-      "name": "Priced File inspection request forecast",
+      "name": "Priced File inspection and Codex wait request forecasts",
       "command": "bash transform/enablement/verify.sh --advice-scorecard",
-      "expectedResult": "Replay exact priced request and action receipts with one sample per disjoint session. Verify half-nano threshold misses, rejection of pricing and attribution revision changes, and portfolio deduplication by billed request as well as action."
+      "expectedResult": "Replay exact priced request and action receipts with one sample per disjoint session. Verify half-nano threshold misses, mistyped wait rejection, rejection of pricing and attribution revision changes, and portfolio deduplication by billed request as well as action."
     },
     {
       "id": "prediction-portfolio",

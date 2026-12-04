@@ -273,9 +273,9 @@ const spendBaseline = spendSnapshot(9, [spendAction("a", 1, 200), spendAction("b
 const spendLater = [spendAction("r", 20, 200), spendAction("s", 21, 300),
   spendAction("r", 20, 500, "z-later-sort"), spendAction("a", 22, 400)];
 
-function spendReplay(outcome, baseline = spendBaseline) {
+function spendReplay(outcome, baseline = spendBaseline, trial = spendTrial) {
   return JSON.parse(execFileSync(spendBinary, {
-    input: JSON.stringify({ trial: spendTrial, baseline, outcome }), encoding: "utf8",
+    input: JSON.stringify({ trial, baseline, outcome }), encoding: "utf8",
   }));
 }
 
@@ -297,6 +297,18 @@ const reusedCharge = { ...spendMet, trialId: "other-spend",
   outcome: { ...spendMet.outcome, sessions: spendMet.outcome.sessions.map(row =>
     ({ ...row, actionSpanId: `${row.actionSpanId}-alternative` })) } };
 assert.equal(portfolio([spendMet, reusedCharge]).verified, 0);
+const waitSpendTrial = { ...spendTrial, id: "synthetic-priced-wait", metric: "first-priced-wait-request-usd-nano" };
+const typedWaitSpend = snapshot => ({ ...snapshot,
+  actions: snapshot.actions.map(row => ({ ...row, tool_name: "wait" })),
+});
+const waitSpendOutcome = typedWaitSpend(spendSnapshot(1000, spendLater));
+const waitSpendMet = spendReplay(waitSpendOutcome, typedWaitSpend(spendBaseline), waitSpendTrial);
+assert.equal(waitSpendMet.status, "met");
+assert.equal(waitSpendMet.metric, waitSpendTrial.metric);
+assert.equal(portfolio([waitSpendMet]).verified, 1);
+assert.equal(portfolio([spendMet, waitSpendMet]).verified, 0);
+waitSpendOutcome.actions.find(row => row.event_id === "event-s-21").tool_name = "exec";
+assert.equal(spendReplay(waitSpendOutcome, typedWaitSpend(spendBaseline), waitSpendTrial).status, "insufficient_session_history");
 console.log("Native spend scorecard verified revision drift, exact receipts, distinct sessions and fractional medians");
 
 verifyInspectionBatch(process.argv[7], { clock, envelopeTrial, gitAction, gitSnapshot, gitBaseline, portfolio });
