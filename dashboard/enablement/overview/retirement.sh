@@ -1,7 +1,7 @@
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens.json"
 jq -e '.meta.provisioned
   and .dashboard.time == {from:"now-24h",to:"now"}
-  and ([.dashboard.panels[] | select(.timeFrom != null and .id != 13) | .timeFrom] | length > 0 and all(. == "24h"))
+  and all(.dashboard.panels[]; .timeFrom == null or .id == 13)
   and any(.dashboard.panels[]; .id == 50 and .title == "Plow or Plant" and .type == "gauge" and .gridPos.y == 3)
   and any(.dashboard.panels[]; .id == 11 and .title == "Delivery time coverage")
   and any(.dashboard.panels[]; .id == 32 and .title == "Token spend coverage")
@@ -9,7 +9,7 @@ jq -e '.meta.provisioned
   and ([.dashboard.panels[] | select(.id == 53 or .id == 16) | .gridPos] as $findings
     | ($findings | map(.x)) == [0,12] and ($findings | map(.y) | unique | length) == 1)
   and any(.dashboard.panels[]; .id == 53 and .targets[0].panelId == 12)
-  and any(.dashboard.panels[]; .id == 19 and .title == "PRs merged per hour")
+  and any(.dashboard.panels[]; .id == 19 and .title == "Time between merged PRs")
   and (.dashboard.panels[] | select(.id == 13) |
   [.transformations[].id] == ["filterByValue","filterFieldsByName","partitionByValues"]
   and .transformations[0].options.type == "include"
