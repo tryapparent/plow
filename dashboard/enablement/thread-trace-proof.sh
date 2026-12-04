@@ -83,9 +83,9 @@ api --json @"$job/reads-thread-picker-query.json" "$origin/api/ds/query" > "$job
 jq -e '.results.A.frames[0].data.values == [["fixture:file-reads"], ["fixture:file-reads"]]' \
   "$job/reads-thread-picker.json" > /dev/null
 
-api "$origin/api/dashboards/uid/plow-ci-file-revisits" > "$job/revisit-dashboard.json"
+api "$origin/api/dashboards/uid/plow-ci-verifier" > "$job/revisit-dashboard.json"
 jq -e --arg from "$start" --arg to "$cutoff" '
-  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id == 2) | .targets[0]]}
+  {from:$from,to:$to,queries:[.dashboard.panels[].panels[]? | select(.id == 42) | .targets[0]]}
 ' "$job/revisit-dashboard.json" > "$job/revisit-query.json"
 api --json @"$job/revisit-query.json" "$origin/api/ds/query" > "$job/revisit-result.json"
 jq -e --argjson start "$start" '

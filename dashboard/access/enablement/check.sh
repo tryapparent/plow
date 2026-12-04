@@ -74,14 +74,19 @@ for uid in "${retired[@]}"; do
   jq -nc --arg uid "$uid" '{uid:$uid,title:$uid,panels:[]}' > "$PLOW_LGTM_WORKDIR/retiring-dashboards/$uid.json"
 done
 retired_runtime=(plow-overview plow-pr-cycle-time plow-runtime-ranking)
+retired_ci=(plow-ci-verifier-clock plow-ci-recovery-evidence plow-ci-investigation-coverage plow-ci-file-revisits)
 cp -R dashboard/dashboards "$PLOW_LGTM_WORKDIR/previous-dashboards"
 cp dashboard/fixtures/archived-dashboards/*.json "$PLOW_LGTM_WORKDIR/previous-dashboards/"
+for uid in "${retired_ci[@]}"; do
+  jq -nc --arg uid "$uid" '{uid:$uid,title:$uid,panels:[]}' \
+    > "$PLOW_LGTM_WORKDIR/previous-dashboards/Drill-downs/$uid.json"
+done
 jq '
   (.templating.list[] | select(.name == "traceId").datasource) =
     {uid:"plow-agent-observability",type:"plow-agent-observability-datasource"}
-' "$PLOW_LGTM_WORKDIR/previous-dashboards/Drill-downs/plow-thread-details.json" \
+' "$PLOW_LGTM_WORKDIR/previous-dashboards/plow-thread-details.json" \
   > "$PLOW_LGTM_WORKDIR/retiring-dashboards/plow-thread-details.json"
-rm "$PLOW_LGTM_WORKDIR/previous-dashboards/Drill-downs/plow-thread-details.json"
+rm "$PLOW_LGTM_WORKDIR/previous-dashboards/plow-thread-details.json"
 cat > "$PLOW_LGTM_WORKDIR/retiring-provider.yaml" <<'YAML'
 apiVersion: 1
 providers:
@@ -168,14 +173,14 @@ jq -nc --argjson now "$now" '
 compose up -d --no-build --wait --wait-timeout 120 alloy grafana
 assert_retired() {
   local uid
-  for uid in "${retired[@]}" "${retired_runtime[@]}"; do
+  for uid in "${retired[@]}" "${retired_runtime[@]}" "${retired_ci[@]}"; do
     [[ $(grafana_admin "$api/dashboards/uid/$uid" --no-fail -o /dev/null -w '%{http_code}') == 404 ]]
   done
   for uid in plow-agent-observability plow-mimir; do
     [[ $(grafana_admin "$api/datasources/uid/$uid" --no-fail -o /dev/null -w '%{http_code}') == 404 ]]
   done
   grafana_admin "$api/dashboards/uid/plow-thread-details" |
-    jq -e '.meta.provisioned and .meta.folderTitle == "Drill-downs" and
+    jq -e '.meta.provisioned and .meta.folderId == 0 and
       any(.dashboard.templating.list[]; .datasource.uid == "plow-thread-trace")' > /dev/null
 }
 assert_retired

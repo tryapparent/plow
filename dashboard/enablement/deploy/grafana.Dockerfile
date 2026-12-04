@@ -165,6 +165,24 @@ if (index.split(boot).length !== 2) {
 }
 writeFileSync(indexPath, index.replace(boot, `      {
         const url = new URL(window.location.href);
+        const ci = new URL('d/plow-ci-verifier/ci-cd', document.baseURI);
+        const previousCiPanels = {
+          'plow-ci-verifier-clock': { default: 12, 2: 12, 3: 13 },
+          'plow-ci-recovery-evidence': { default: 24, 1: 21, 2: 22, 3: 23, 4: 24 },
+          'plow-ci-investigation-coverage': { default: 31, 1: 31 },
+          'plow-ci-file-revisits': { default: 42, 1: 41, 2: 42 },
+        };
+        const dashboardPrefix = new URL('d/', document.baseURI).pathname;
+        const ciUid = url.pathname.startsWith(dashboardPrefix)
+          ? url.pathname.slice(dashboardPrefix.length).split('/')[0] : '';
+        if (Object.hasOwn(previousCiPanels, ciUid)) {
+          const panels = previousCiPanels[ciUid];
+          const focused = url.searchParams.get('viewPanel')?.replace(/^panel-/, '');
+          const panel = focused && Object.hasOwn(panels, focused) ? panels[focused] : panels.default;
+          url.pathname = ci.pathname;
+          url.searchParams.set('viewPanel', 'panel-' + panel);
+          window.history.replaceState(window.history.state, '', url);
+        }
         const dashboard = new URL('d/plow-time-tokens/plow', document.baseURI);
         if (url.pathname === dashboard.pathname && url.searchParams.get('viewPanel') === 'panel-13' &&
             (url.searchParams.get('from') !== 'now-2h' || url.searchParams.get('to') !== 'now')) {

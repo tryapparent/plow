@@ -3,7 +3,8 @@ node dashboard/enablement/ci-verifier/fixture.mjs "$job"
 compose up -d --wait --wait-timeout 60 loki
 verifier_loki=$(compose port loki 3100)
 [[ $verifier_loki == 127.0.0.1:* ]]
-curl -fsS --max-time 40 --retry 15 --retry-all-errors --retry-delay 1 "http://$verifier_loki/ready" > /dev/null
+curl -fsS --max-time 40 --retry 30 --retry-max-time 40 --retry-all-errors --retry-delay 1 \
+  "http://$verifier_loki/ready" > /dev/null
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: application/json' \
   --data-binary @"$job/ci-verifier-loki.json" "http://$verifier_loki/loki/api/v1/push"
 node --input-type=module - "$job/ci-verifier-request.json" "$verifier_loki" <<'JS'
@@ -60,7 +61,7 @@ verifier_query() {
   jq -e '.meta.provisioned' "$job/$uid.json" > /dev/null
   jq --arg ids "$*" --arg run "${verifier_run:-101}" --arg attempt "${verifier_attempt:-1}" '
     ($ids | split(" ") | map(tonumber)) as $ids
-    | {from:"now-7d",to:"now",queries:[.dashboard.panels[] | .id as $panel
+    | {from:"now-7d",to:"now",queries:[(.dashboard.panels[] | ., .panels[]?) | .id as $panel
       | select($ids | index($panel)) | .targets[0] | .refId = ($panel | tostring)
       | .rawSql |= (gsub("\\$\\{run:sqlstring\\}"; "\u0027" + $run + "\u0027")
                  | gsub("\\$\\{attempt:sqlstring\\}"; "\u0027" + $attempt + "\u0027"))]}
@@ -108,19 +109,20 @@ verifier_frames verifier-inventory A | jq -e '
 verifier_query plow-ci-verifier verifier-history 2 3 4 5
 verifier_frames verifier-history 3 | jq -e '.Samples == ["0","2","2","0","0","0","0"] or .Samples == [0,2,2,0,0,0,0]' > /dev/null
 verifier_frames verifier-history 5 | jq -e '.Value[0] == "Retained observations · total coverage unknown"' > /dev/null
-verifier_query plow-ci-verifier-clock verifier-exact 2 3
-verifier_frames verifier-exact 2 | jq -e --slurpfile ref "$job/ci-verifier-pin.json" '
+verifier_query plow-ci-verifier verifier-exact 12 13
+verifier_frames verifier-exact 12 | jq -e --slurpfile ref "$job/ci-verifier-pin.json" '
   .["CI run"] == ["101"] and .Job == ["10101"] and ( .Step == [5] or .Step == ["5"] )
   and .["Head SHA"] == ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]
   and (.["Receipt path"][0] | endswith("&hour=" + $ref[0].labels.plow_hour))
   and .["Loki nanoseconds"] == [$ref[0].timestampNs] and .["Receipt SHA-256"] == [$ref[0].lineSha256]
 ' > /dev/null
-verifier_frames verifier-exact 3 | jq -e '
+verifier_frames verifier-exact 13 | jq -e '
   .["Clock or interval"] as $names | ( .["Elapsed (s)"] | map(if . == null then null else tonumber end) ) as $ms |
   $ms[$names | index("Whole job")] == 430 and $ms[$names | index("Step execution")] == 400
 ' > /dev/null
-verifier_run=103 verifier_attempt=2 verifier_query plow-ci-verifier-clock verifier-missing 2
-verifier_frames verifier-missing 2 | jq -e '.Status == ["No retained observation"]' > /dev/null
+verifier_run=103 verifier_attempt=2 verifier_query plow-ci-verifier verifier-missing 12 13
+verifier_frames verifier-missing 12 | jq -e '.Status == ["No retained observation"]' > /dev/null
+verifier_frames verifier-missing 13 | jq -e '.["Clock or interval"] == ["No retained observation"]' > /dev/null
 jq '{from:((.timestampNs | .[0:-6] | tonumber) - 1 | tostring),
      to:((.timestampNs | .[0:-6] | tonumber) + 1 | tostring),
      queries:[{refId:"A",datasource:{uid:"plow-source-evidence",type:"loki"},
@@ -132,9 +134,7 @@ api -H 'Content-Type: application/json' --data-binary @"$job/verifier-pin-reques
 jq -er '.results.A.frames[] | .data.values[2][] | select(type == "string")' "$job/verifier-pin.json" |
   tr -d '\n' | sha256sum | cut -d ' ' -f1 | cmp <(jq -r .lineSha256 "$job/ci-verifier-pin.json") -
 for view in history exact pin inventory; do
-  uid=plow-ci-verifier
-  if [[ $view != history ]]; then uid=plow-ci-verifier-clock; fi
-  PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="$uid" \
+  PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID=plow-ci-verifier \
     bash dashboard/enablement/verify.sh --mcp-probe "$job/verifier-$view-request.json" "$job/verifier-$view.json" \
     "$job/verifier-$view-mcp.json" --ignore-query-stats -p "$project" -f "$job/compose.yaml"
 done

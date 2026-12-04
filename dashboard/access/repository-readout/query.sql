@@ -22,7 +22,7 @@ recovery_candidates AS (
   SELECT workflow_id, recovered_runs, recovered_at_ms AS latest_recovery_ms, matched_requests,
          priced_requests, priced_runs, associated_usd_nano AS estimated_usd_nano,
          CASE WHEN workflow_id ~ '^[0-9]+$' THEN
-           format('https://plow.tryapparent.com/app/d/plow-ci-recovery-evidence/ci-recovery-evidence?var-repository=%s&var-workflow=%s&var-cutoff=%s',
+           format('https://plow.tryapparent.com/app/d/plow-ci-verifier/ci-cd?viewPanel=panel-24&var-repository=%s&var-workflow=%s&var-cutoff=%s',
                   replace(repository, '/', '%2F'), workflow_id, cutoff_ms)
          END AS evidence_url,
          CASE WHEN example_run_id ~ '^[0-9]+$' AND failed_attempt > 0 THEN
