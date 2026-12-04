@@ -448,7 +448,7 @@
       "id": 12,
       "type": "marcusolsson-treemap-panel",
       "title": "Critical-path time by operation",
-      "description": "Fleet-wide credited time by operation over the shared published window, up to 24 hours. Resolved waits use the operation they block on. Open a tile for its contributing spans.",
+      "description": "Fleet-wide credited time by operation over the shared published window, up to 24 hours. Compound shell labels show the parsed command sequence and count the call's credited time once. Resolved waits use their target. Open a tile for its contributing spans.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"

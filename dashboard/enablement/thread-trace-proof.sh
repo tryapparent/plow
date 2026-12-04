@@ -107,7 +107,7 @@ db() {
          FROM plow_read.thread_trace_spans span
          JOIN plow_read.thread_trace_command_stages stages
            ON (stages.thread_key, stages.span_id) = (span.thread_key, span.id)
-         WHERE span.thread_key = 'fixture:compound-command'") == \
+         WHERE span.thread_key = 'fixture:compound-command' AND span.evidence_id = 'call-compound'") == \
   "Compound shell invocation|212|1. git switch -c fixture"$'\n'"2. sed -n '2,4p' notes.md"$'\n'"3. cat notes.md → head -15" ]]
 [[ $(db "SELECT parent, name, end_ms-start_ms, tool_name, tool_input, classification
         FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-digest'") == 'run:fixture-run|Shell command · preview unavailable|37|exec|Wrapper details: Shell command · preview unavailable|' ]]

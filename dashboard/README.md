@@ -97,9 +97,14 @@ Panels 12 and 31 use the overlap of the trace and spend publications, up to
 available data uses that publication’s window. They group repeated occurrences by
 their operation labels. Time uses resolved wait targets and observed CI or rollout
 phases. Each interval retains the poll span as its drill-down target. A batch
-with one wrapper clock contributes once. The drill-down joins spend and time
-by both span and operation so a phase split cannot duplicate a price. The time
-tile sums only credited intervals and excludes
+with one wrapper clock contributes once. The drill-down matches spend and time
+by span and operation so a phase split cannot duplicate a price. A compound
+call can show the same receipt under either ranking label because both labels
+refer to one measured span. The time
+ranking groups supported compound shell calls by their parsed sequence, such
+as **Git checkout → sed → cat | head**. The arrow separates stages and the pipe
+groups commands in one stage. A resolved poll uses the same sequence after
+**Poll ·**. The time tile sums only credited intervals and excludes
 scheduled gaps and human waits. A credited poll slice retains the original
 poll span. Older or unlinked intervals appear as **Time without a span**.
 The spend tile groups priced receipts with a unique exact action and run match.
@@ -114,8 +119,9 @@ the contributing-spans table, including a keyboard path to the waterfall.
 The table shows full duration alongside credited time, any exactly matched
 estimated API cost, and the available tool input or enclosing wait target.
 For a supported compound Codex shell call, the input cell lists the numbered
-Bash stages. An arrow connects commands in a pipeline. The call has one row
-with its measured elapsed time and matched price. Use the cell inspector for
+Bash stages. An arrow connects commands in a pipeline. The time tile credits
+the call once and the **Compound shell invocation** spend tile carries the
+matched price. Both show the same call details and open its measured span. Use the cell inspector for
 long previews. Opening the operation links to the matching
 span in its thread waterfall. The link bounds span at least a full second so
 Tempo can retrieve subsecond spans. The selected span still uses its exact ID. The waterfall panel also has a link to browse
