@@ -174,7 +174,7 @@ jq '
     end;
   .streams |= map(.stream.fixture = "plant-sequence" |
     .values |= map(.[1] as $line | ($line | fromjson) as $record |
-      select(($record.prNumber == "10" or $record.prNumber == "11" or
+      select((($record.repository == "fixture/cycles" and ($record.prNumber == "10" or $record.prNumber == "11")) or
         (($record.threadKey // $record.sessionId // "") | test("-(10|11)$")))
         and $record.observedMs <= $limit) |
       .[1] = ($record | for_sequence | tojson)))
