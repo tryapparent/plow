@@ -1,6 +1,6 @@
 # CI investigation coverage
 
-Open **CI investigation coverage** in **Drill-downs**. The table reads the
+Expand **CI investigation coverage** on **CI/CD**. The table reads the
 latest prepared 24-hour spend publication. The displayed UTC clocks identify
 the window, source cutoff and publication. The time picker cannot change
 those bounds.
@@ -37,12 +37,12 @@ stay unknown until a publication supplies them.
 ## Viewer and MCP replay
 
 1. Find the dashboard in `GET /api/search?type=dash-db` and read
-   `GET /api/dashboards/uid/plow-ci-investigation-coverage` as a Viewer.
-2. Send panel 1 target A unchanged in `queries` to `POST /api/ds/query`,
+   `GET /api/dashboards/uid/plow-ci-verifier` as a Viewer.
+2. Find panel 31 in the coverage row and send target A unchanged in `queries` to `POST /api/ds/query`,
    with a range such as `from: "now-24h"` and `to: "now"`. The same
    request works through the Grafana MCP Viewer bridge.
 3. Read the match counts, observed reasons, collection flags and UTC window
-   on the same frame. Use **Spend opportunities** to return to the shortlist.
+   on the same frame. Return to **Recurring CI recoveries** for the shortlist.
 
 The Dashboard verification fixture includes three matches across two
 repositories, of which two match Plow and one of those two is priced.

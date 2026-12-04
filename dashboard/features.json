@@ -18,7 +18,7 @@
     {
       "id": "repository-file-revisits",
       "name": "File revisits in CI investigations",
-      "entryPoint": "Open File revisits in CI investigations from Wait & runtime anomalies on Time and Tokens.",
+      "entryPoint": "Open File revisits in CI investigations on CI/CD.",
       "expectedResult": "See paths with rereads in at least two Plow CI-linked threads in the saved 48-hour window. Sort by independent threads, runs or rereads. Open the latest example with surrounding calls in the waterfall. The publication panel shows the window and flags partial or unavailable evidence.",
       "verification": "dashboard/enablement/verification.json#repository-file-revisits"
     },
@@ -31,22 +31,22 @@
     },
     {
       "id": "ci-verifier-history",
-      "name": "CI verifier execution and exact clock evidence",
-      "entryPoint": "Search Grafana for CI verifier execution or open it from Time and Tokens.",
+      "name": "CI/CD dashboard and exact workflow attempt evidence",
+      "entryPoint": "Open CI/CD from Overview. Select a run from Recent workflow attempts to open its source clocks, then follow the panel link to its receipt.",
       "expectedResult": "Read daily medians, sample counts, observed bounds and coverage. Open a CI run to see its attempt, job, verifier step and pinned source receipt. The saved targets return the same evidence through Grafana MCP. The Viewer investigation query returns exact main push cohorts with coverage, end-to-last-job timing and reviewed job and step inventories, including exact native policy compile outcomes when source logs support them.",
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
       "id": "ci-recovery-child-receipts",
       "name": "Failed attempt jobs and steps",
-      "entryPoint": "From Spend opportunities, open the pinned CI recovery evidence dashboard. Use panel 4 target A as a Viewer or in Grafana MCP.",
+      "entryPoint": "Open a workflow from Recurring CI recoveries on CI/CD. The focused panel shows jobs and steps. Saved panel 24 target A works as a Viewer or in Grafana MCP.",
       "expectedResult": "See retained jobs and numbered steps, missing or partial evidence, and unknown GitHub clocks. Verify a receipt and copy its bounded Viewer query. The receipt page labels the Loki clock and shows the exact digest and event ID.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
       "id": "ci-investigation-coverage",
       "name": "CI investigation coverage",
-      "entryPoint": "Find CI investigation coverage in the Drill-downs folder. Query its saved panel 1 target A as a Viewer or through Grafana MCP.",
+      "entryPoint": "Expand CI investigation coverage on CI/CD. Query saved panel 31 target A as a Viewer or through Grafana MCP.",
       "expectedResult": "Read the latest 24-hour UTC publication. Compare observed usage, its priced subset, exact actions, known targets, matches and priced matches across the retained population. Exact tryapparent/plow matches have unknown preceding denominators. Read the reasons for excluded receipts, ambiguous IDs outside the counted population, nullable API cost, and CI, usage and target coverage. A complete window can have zero matches.",
       "verification": "dashboard/enablement/verification.json"
     },
@@ -54,7 +54,7 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens dashboard",
       "entryPoint": "Open the plow dashboard by UID plow-time-tokens.",
-      "expectedResult": "Select a repository to compare average adjusted PR time and estimated linked cost per merged PR in separate paired charts against the preceding seven-day baseline. Inspect the cohort counts and comparison state. Open PR cycle evidence for first observed thread start, confirmed merge, observed human waits and adjusted cycle time. The fleet operation time and spend treemaps retain the same shared scope, per-operation links and exact span evidence. Priced polls can link through their wait group or phase. The operation drill-down exposes the retained tool input or wait target, and exact-span waterfall links open calls shorter than one second. Compare repeated operations and CI recovery with recent time and spend regressions using up to three ranked bars per panel, and follow their labels to exact evidence. Coverage and empty states remain visible. Read wait and runtime evidence through exact receipts. Compare mean spend for the latest 10 spans of each treemap operation with the preceding 50. Only exact span matches from the shared window enter the comparison. A matching run head is a lead to inspect. Supporting PR and thread evidence shows hourly open-to-merge percentiles, confirmed merges and the two-hour timeline with one row per thread, separate activity bands, gaps and Last seen running. Read full thread titles and observed run duration in the Threads chart and open an exact run from its linked label. The saved Viewer and Grafana MCP targets retain trend, coverage, timeline and ranking fields with their original publication cutoffs.",
+      "expectedResult": "Select a repository to compare average adjusted PR time and estimated linked cost per merged PR in separate paired charts against the preceding seven-day baseline. Inspect the cohort counts and comparison state. Open PR cycle evidence for first observed thread start, confirmed merge, observed human waits and adjusted cycle time. The fleet operation time and spend treemaps retain the same shared scope, per-operation links and exact span evidence. Priced polls can link through their wait group or phase. The operation drill-down exposes the retained tool input or wait target, and exact-span waterfall links open calls shorter than one second. Compare repeated operations with recent time and spend regressions using up to three ranked bars per panel, and follow their labels to exact evidence. Coverage and empty states remain visible. Read wait and runtime evidence through exact receipts. Compare mean spend for the latest 10 spans of each treemap operation with the preceding 50. Only exact span matches from the shared window enter the comparison. A matching run head is a lead to inspect. Supporting PR and thread evidence shows hourly open-to-merge percentiles, confirmed merges and the two-hour timeline with one row per thread, separate activity bands, gaps and Last seen running. Read full thread titles and observed run duration in the Threads chart and open an exact run from its linked label. The saved Viewer and Grafana MCP targets retain trend, coverage, timeline and ranking fields with their original publication cutoffs. Open CI/CD, Thread Details and Plow health from the dashboard links.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

@@ -4,14 +4,20 @@
   "links": [
     {
       "type": "link",
-      "title": "Plow health",
-      "url": "d/plow-health/plow-health",
+      "title": "CI/CD",
+      "url": "d/plow-ci-verifier/ci-cd",
       "keepTime": false
     },
     {
       "type": "link",
-      "title": "CI verifier execution",
-      "url": "d/plow-ci-verifier/ci-verifier-execution",
+      "title": "Thread Details",
+      "url": "d/plow-thread-details/plow-thread-details",
+      "keepTime": false
+    },
+    {
+      "type": "link",
+      "title": "Plow health",
+      "url": "d/plow-health/plow-health",
       "keepTime": false
     }
   ],
@@ -107,7 +113,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No repository health publication</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'health');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=5', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'health');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "links": [
         {
@@ -801,7 +807,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No operation data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=5', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "gridPos": {
         "h": 9,
@@ -819,12 +825,6 @@
         "y": 33
       },
       "title": "Recent regressions · wait & runtime",
-      "links": [
-        {
-          "title": "File revisits in CI investigations",
-          "url": "d/plow-ci-file-revisits/file-revisits-in-ci-investigations"
-        }
-      ],
       "type": "marcusolsson-dynamictext-panel",
       "description": "Ranked by added wait or runtime in the latest hour compared with an average hour in the preceding 23 hours. Requires at least five prior observations, complete source coverage, and a 50% increase. Bar length shows added time. An activity link opens its representative receipt. Recent and prior observation counts and per-occurrence means are available in the saved result. A linked commit is the head observed on the representative CI receipt and gives a lead to inspect.",
       "options": {
@@ -835,7 +835,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No wait or runtime comparison data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'runtime');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=5', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'runtime');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -856,60 +856,12 @@
       ]
     },
     {
-      "id": 45,
-      "type": "marcusolsson-dynamictext-panel",
-      "title": "Persistent bottlenecks · CI recovery",
-      "links": [
-        {
-          "title": "CI investigation coverage",
-          "url": "d/plow-ci-investigation-coverage/ci-investigation-coverage",
-          "keepTime": false,
-          "includeVars": false,
-          "targetBlank": false
-        }
-      ],
-      "description": "Repeated same-commit CI recoveries, ordered by estimated spend on linked Codex requests, then by recovered runs. Estimates describe observed API usage. Savings are unknown. Partial estimates omit unpriced requests or runs without priced matches. Bar length shows how many runs recovered. Open the workflow to inspect attempts and linked requests. Usage collection describes source completeness. The usage publication can still be partial when collected receipts remain unresolved.",
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 42
-      },
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_opportunities WHERE cutoff_ms - window_start_ms = 86400000\n), state AS (\n SELECT ranked.*, coverage.spend_source_partial, spend.unresolved_receipts,\n        ranked.partial_ci OR ranked.partial_targets OR ranked.unverified_runs > 0 OR ranked.ambiguous_requests > 0 AS other_partial\n FROM published AS ranked\n LEFT JOIN plow_read.spend_investigation_coverage AS coverage USING (cutoff_ms)\n LEFT JOIN plow_read.spend_latest AS spend USING (cutoff_ms)\n LIMIT 1\n), display AS (\n SELECT position, repository, workflow_id, cutoff_ms,\n        split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        CASE WHEN associated_usd_nano IS NULL THEN 'Unknown'\n             ELSE '$' || trim_scale(associated_usd_nano / 1000000000.0)::text ||\n                  CASE WHEN priced_runs < recovered_runs OR priced_requests < matched_requests THEN ' (partial)' ELSE '' END\n        END AS \"Est. spend\",\n        'View receipts'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\",\n        associated_usd_nano, matched_requests, priced_requests, priced_runs\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, NULL, NULL, NULL, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI ranking'\n    ELSE concat_ws(' · ', CASE WHEN state.candidate_count < 3 THEN format('%s of 3 candidates', state.candidate_count) END,\n       CASE WHEN state.partial_usage OR state.spend_source_partial IS DISTINCT FROM false THEN\n         concat_ws(' · ',\n           CASE WHEN state.partial_usage THEN 'Usage publication partial' ELSE 'Usage publication complete' END,\n           CASE WHEN state.unresolved_receipts = 1 THEN '1 unresolved receipt'\n                WHEN state.unresolved_receipts > 1 THEN format('%s unresolved receipts', state.unresolved_receipts) END,\n           CASE state.spend_source_partial WHEN true THEN 'Usage collection partial' WHEN false THEN 'Usage collection complete'\n                ELSE 'Usage collection unknown' END)\n       END,\n       CASE WHEN state.other_partial THEN 'Partial evidence' END)\n    END, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available\n    OR state.partial_usage OR state.spend_source_partial IS DISTINCT FROM false\n    OR state.other_partial OR state.candidate_count < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Est. spend\", display.\"Evidence\",\n       display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial_ci AS \"Partial CI coverage\", state.partial_usage AS \"Partial usage coverage\",\n       state.partial_targets AS \"Partial lookup coverage\", state.unverified_runs AS \"Unverified CI runs\",\n       state.ambiguous_requests AS \"Ambiguous request IDs\", state.candidate_count AS \"Recurring workflows\",\n       display.associated_usd_nano AS \"Associated estimated USD nano\", display.matched_requests AS \"Matched requests\",\n       display.priced_requests AS \"Priced requests\", display.priced_runs AS \"Recovered runs with priced requests\",\n       state.attribution_revision AS \"Attribution revision\", state.pricing_revision AS \"Pricing revision\",\n       state.ranking_revision AS \"Ranking revision\",\n       display.repository AS \"Repository\", display.workflow_id AS \"Workflow ID\", display.cutoff_ms AS \"Cutoff ms\",\n       CASE WHEN display.repository ~ '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' AND display.workflow_id ~ '^[0-9]+$'\n            THEN format('d/plow-ci-recovery-evidence/ci-recovery-evidence?var-repository=%s&var-workflow=%s&var-cutoff=%s',\n                        display.repository, display.workflow_id, display.cutoff_ms) END AS \"Evidence path\",\n       state.partial_usage AS \"Partial usage publication\", state.spend_source_partial AS \"Partial usage collection\",\n       state.unresolved_receipts AS \"Unresolved usage receipts\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
-          "refId": "A"
-        }
-      ],
-      "options": {
-        "editor": {
-          "format": "html"
-        },
-        "renderMode": "data",
-        "content": "<div class=\"plow-overview-plot\"></div>",
-        "defaultContent": "<p>No CI recovery publication</p>",
-        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
-      }
-    },
-    {
       "id": 44,
       "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 42
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 9
       },
       "title": "Recent regressions · operation spend",
       "type": "marcusolsson-dynamictext-panel",
@@ -922,7 +874,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No token spend comparison data</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=5', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -1177,7 +1129,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No observed threads in the two-hour window</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=4', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'threads');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=5', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'threads');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "targets": [
         {

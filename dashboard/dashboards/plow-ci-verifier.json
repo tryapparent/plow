@@ -1,0 +1,1600 @@
+{
+  "uid": "plow-ci-verifier",
+  "title": "CI/CD",
+  "description": "Compare retained verifier execution on Plow main pushes and inspect recurring CI recoveries. Each panel identifies its own publication window and coverage.",
+  "tags": [
+    "plow",
+    "ci"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 42,
+  "editable": false,
+  "timepicker": {
+    "hidden": true
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Overview",
+      "url": "d/plow-time-tokens/plow",
+      "keepTime": false
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "run",
+        "label": "CI run",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "type": "textbox",
+        "name": "attempt",
+        "label": "Attempt",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "type": "textbox",
+        "name": "repository",
+        "hide": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "query": "",
+        "options": []
+      },
+      {
+        "type": "textbox",
+        "name": "workflow",
+        "hide": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "query": "",
+        "options": []
+      },
+      {
+        "type": "textbox",
+        "name": "cutoff",
+        "hide": 2,
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "query": "",
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Daily median verifier execution",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "time_series",
+          "rawSql": "SELECT to_timestamp(\"dayMs\" / 1000.0) AS time, \"medianMs\" / 1000.0 AS \"Median\"\nFROM plow_read.ci_verifier_days ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "description": "Daily median for successful Platform verifier steps on first attempts of repository-policy pushes to Plow main. Days use workflow creation in UTC. Empty days have no measured sample. See Verifier coverage for retained samples and publication bounds.",
+      "links": [
+        {
+          "type": "link",
+          "title": "Daily samples and coverage",
+          "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-3",
+          "keepTime": false
+        },
+        {
+          "type": "link",
+          "title": "Publication bounds",
+          "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-5",
+          "keepTime": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Recent workflow attempts",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "WITH recent AS (\n  SELECT * FROM plow_read.ci_verifier_receipts ORDER BY \"runCreatedMs\" DESC, \"runId\" DESC, attempt DESC LIMIT 100\n)\nSELECT to_char(to_timestamp(\"runCreatedMs\" / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Run created (UTC)\", \"runId\" AS \"CI run\", attempt AS \"Attempt\",\n       NULLIF(\"jobConclusion\", '') AS \"Job outcome\", \"stepRuntimeMs\" / 1000.0 AS \"Step (s)\",\n       CASE WHEN \"sampleMs\" IS NOT NULL THEN 'In trend'\n            WHEN attempt > 1 THEN 'Rerun'\n            WHEN \"jobEvidence\" <> 'identified' THEN 'Job ' || \"jobEvidence\"\n            WHEN \"jobConclusion\" = 'skipped' THEN 'Skipped job'\n            WHEN \"jobConclusion\" <> 'success' THEN 'Job outcome outside cohort'\n            WHEN \"stepEvidence\" <> 'identified' THEN 'Step ' || \"stepEvidence\"\n            WHEN \"stepRuntimeMs\" IS NULL THEN 'Step clock missing'\n            ELSE 'Step outcome outside cohort' END AS \"Cohort\"\nFROM recent ORDER BY \"runCreatedMs\" DESC, \"runId\" DESC, attempt DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CI run"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open exact clock evidence",
+                    "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-13&var-run=${__value.raw}&var-attempt=${__data.fields[\"Attempt\"]}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "description": "Open a CI run to see its source clocks for the selected attempt. The panel link opens the original receipt and GitHub identifiers."
+    },
+    {
+      "id": 45,
+      "type": "marcusolsson-dynamictext-panel",
+      "title": "Recurring CI recoveries",
+      "description": "Repeated same-commit CI recoveries, ordered by estimated spend on linked Codex requests, then by recovered runs. Estimates describe observed API usage. Savings are unknown. Partial estimates omit unpriced requests or runs without priced matches. Bar length shows how many runs recovered. Open the workflow to inspect attempts and linked requests. Usage collection describes source completeness. The usage publication can still be partial when collected receipts remain unresolved.",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH published AS (\n SELECT * FROM plow_read.spend_opportunities WHERE cutoff_ms - window_start_ms = 86400000\n), state AS (\n SELECT ranked.*, coverage.spend_source_partial, spend.unresolved_receipts,\n        ranked.partial_ci OR ranked.partial_targets OR ranked.unverified_runs > 0 OR ranked.ambiguous_requests > 0 AS other_partial\n FROM published AS ranked\n LEFT JOIN plow_read.spend_investigation_coverage AS coverage USING (cutoff_ms)\n LEFT JOIN plow_read.spend_latest AS spend USING (cutoff_ms)\n LIMIT 1\n), display AS (\n SELECT position, repository, workflow_id, cutoff_ms,\n        split_part(repository, '/', 2) || ' · #' || workflow_id AS \"Workflow\", recovered_runs AS \"Reruns\",\n        CASE WHEN associated_usd_nano IS NULL THEN 'Unknown'\n             ELSE '$' || trim_scale(associated_usd_nano / 1000000000.0)::text ||\n                  CASE WHEN priced_runs < recovered_runs OR priced_requests < matched_requests THEN ' (partial)' ELSE '' END\n        END AS \"Est. spend\",\n        'View receipts'::text AS \"Evidence\",\n        format('https://github.com/%s/actions/runs/%s/attempts/%s', repository, example_run_id, failed_attempt) AS \"CI URL\",\n        to_timestamp(recovered_at_ms / 1000.0) AS \"Latest recovery (UTC)\",\n        associated_usd_nano, matched_requests, priced_requests, priced_runs\n FROM published\n WHERE position <= 3\n UNION ALL\n SELECT 4, NULL, NULL, NULL, CASE\n    WHEN state.cutoff_ms IS NULL THEN 'Awaiting spend publication'\n    WHEN NOT state.available THEN 'Awaiting CI ranking'\n    ELSE concat_ws(' · ', CASE WHEN state.candidate_count < 3 THEN format('%s of 3 candidates', state.candidate_count) END,\n       CASE WHEN state.partial_usage OR state.spend_source_partial IS DISTINCT FROM false THEN\n         concat_ws(' · ',\n           CASE WHEN state.partial_usage THEN 'Usage publication partial' ELSE 'Usage publication complete' END,\n           CASE WHEN state.unresolved_receipts = 1 THEN '1 unresolved receipt'\n                WHEN state.unresolved_receipts > 1 THEN format('%s unresolved receipts', state.unresolved_receipts) END,\n           CASE state.spend_source_partial WHEN true THEN 'Usage collection partial' WHEN false THEN 'Usage collection complete'\n                ELSE 'Usage collection unknown' END)\n       END,\n       CASE WHEN state.other_partial THEN 'Partial evidence' END)\n    END, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL\n FROM (VALUES (1)) AS seed(n) LEFT JOIN state ON true\n WHERE state.cutoff_ms IS NULL OR NOT state.available\n    OR state.partial_usage OR state.spend_source_partial IS DISTINCT FROM false\n    OR state.other_partial OR state.candidate_count < 3\n)\nSELECT display.\"Workflow\", display.\"Reruns\", display.\"Est. spend\", display.\"Evidence\",\n       display.\"CI URL\", display.\"Latest recovery (UTC)\",\n       to_timestamp(state.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(state.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\", state.published_at AS \"Published (UTC)\",\n       state.partial_ci AS \"Partial CI coverage\", state.partial_usage AS \"Partial usage coverage\",\n       state.partial_targets AS \"Partial lookup coverage\", state.unverified_runs AS \"Unverified CI runs\",\n       state.ambiguous_requests AS \"Ambiguous request IDs\", state.candidate_count AS \"Recurring workflows\",\n       display.associated_usd_nano AS \"Associated estimated USD nano\", display.matched_requests AS \"Matched requests\",\n       display.priced_requests AS \"Priced requests\", display.priced_runs AS \"Recovered runs with priced requests\",\n       state.attribution_revision AS \"Attribution revision\", state.pricing_revision AS \"Pricing revision\",\n       state.ranking_revision AS \"Ranking revision\",\n       display.repository AS \"Repository\", display.workflow_id AS \"Workflow ID\", display.cutoff_ms AS \"Cutoff ms\",\n       CASE WHEN display.repository ~ '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' AND display.workflow_id ~ '^[0-9]+$'\n            THEN format('d/plow-ci-verifier/ci-cd?viewPanel=panel-24&var-repository=%s&var-workflow=%s&var-cutoff=%s',\n                        display.repository, display.workflow_id, display.cutoff_ms) END AS \"Evidence path\",\n       state.partial_usage AS \"Partial usage publication\", state.spend_source_partial AS \"Partial usage collection\",\n       state.unresolved_receipts AS \"Unresolved usage receipts\"\nFROM display LEFT JOIN state ON true ORDER BY display.position",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>No CI recovery publication</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=3', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+      },
+      "links": [
+        {
+          "type": "link",
+          "title": "CI investigation coverage",
+          "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-31",
+          "keepTime": false
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "title": "Verifier coverage",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 3,
+          "type": "table",
+          "title": "Daily samples and coverage",
+          "description": "Missing counts absent earlier attempts implied by an observed rerun. No job includes ambiguous identities. Other includes failed, cancelled and unknown job outcomes. No clock counts successful jobs with missing or ambiguous verifier step clocks.",
+          "gridPos": {
+            "x": 0,
+            "y": 27,
+            "w": 12,
+            "h": 10
+          },
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "rawQuery": true,
+              "format": "table",
+              "rawSql": "SELECT to_char(to_timestamp(\"dayMs\" / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS \"UTC day\",\n       \"medianMs\" / 1000.0 AS \"Median (s)\", \"sampleCount\" AS \"Samples\", \"observedAttempts\" AS \"Attempts\",\n       \"reruns\" AS \"Reruns\", \"missingEarlierAttempts\" AS \"Missing\", \"noJob\" AS \"No job\",\n       \"skippedJobs\" AS \"Skipped\", \"failedJobs\" AS \"Other\", \"missingStepClock\" AS \"No clock\"\nFROM plow_read.ci_verifier_days ORDER BY \"UTC day\" DESC"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "—"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "UTC day"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 116
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Median (s)"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 94
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Samples"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 80
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Attempts"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 85
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Reruns"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Missing"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 80
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "No job"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 70
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Skipped"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Other"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 70
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "No clock"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 82
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          }
+        },
+        {
+          "id": 5,
+          "type": "table",
+          "title": "Publication bounds and coverage",
+          "gridPos": {
+            "x": 12,
+            "y": 27,
+            "w": 12,
+            "h": 10
+          },
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "rawQuery": true,
+              "format": "table",
+              "rawSql": "WITH state AS (SELECT * FROM plow_read.ci_verifier_days LIMIT 1)\nSELECT evidence AS \"Evidence\", value AS \"Value\"\nFROM (VALUES (1)) seed(n) LEFT JOIN state ON true\nCROSS JOIN LATERAL (VALUES\n  (1, 'Coverage', CASE WHEN cutoff_ms IS NULL THEN 'Awaiting publication'\n                      WHEN read_partial THEN 'Partial Loki read'\n                      WHEN observed_from_ms IS NULL THEN 'No verifier observations retained'\n                      ELSE 'Retained observations · total coverage unknown' END),\n  (2, 'Window start (UTC)', to_char(to_timestamp(window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (3, 'Source cutoff (UTC)', to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (4, 'Earliest observed run (UTC)', to_char(to_timestamp(observed_from_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (5, 'Latest observed run (UTC)', to_char(to_timestamp(observed_through_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (6, 'Published (UTC)', to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (7, 'Disputed attempts', conflicts::text),\n  (8, 'Invalid receipts', rejected::text)\n) AS coverage(position, evidence, value)\nORDER BY position"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "—"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Evidence"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 215
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          }
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "title": "Workflow attempt evidence",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 12,
+          "type": "table",
+          "title": "Selected run and receipt",
+          "gridPos": {
+            "x": 0,
+            "y": 28,
+            "w": 24,
+            "h": 4
+          },
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "rawQuery": true,
+              "format": "table",
+              "rawSql": "WITH exact AS (\n    SELECT * FROM plow_read.ci_verifier_receipts\n    WHERE \"runId\" = ${run:sqlstring} AND attempt::text = ${attempt:sqlstring}\n)\nSELECT CASE WHEN e.\"runId\" IS NULL THEN 'No retained observation' ELSE 'Receipt retained' END AS \"Status\",\n       e.\"runId\" AS \"CI run\", e.attempt AS \"Attempt\", NULLIF(e.\"jobId\", '') AS \"Job\",\n       e.\"stepNumber\" AS \"Step\", left(e.\"headSha\", 12) AS \"Revision\", e.\"headSha\" AS \"Head SHA\",\n       CASE WHEN e.\"sourceDigest\" ~ '^[0-9a-f]{64}$' AND e.\"sourceClock\" ~ '^[0-9]{16,19}$'\n              AND e.\"sourceHour\" ~ '^([0-9]{1,10}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2})$'\n            THEN 'd/plow-wait-receipt/source-receipt?source=github_history&digest=' || e.\"sourceDigest\" ||\n                '&clock=' || e.\"sourceClock\" || '&hour=' || e.\"sourceHour\" END AS \"Receipt path\",\n       CASE WHEN e.\"runId\" ~ '^[0-9]+$' THEN\n              format('https://github.com/tryapparent/plow/actions/runs/%s/attempts/%s', e.\"runId\", e.attempt) END AS \"GitHub path\",\n       CASE WHEN e.\"runId\" ~ '^[0-9]+$' AND e.\"jobId\" ~ '^[0-9]+$' THEN\n              format('https://github.com/tryapparent/plow/actions/runs/%s/job/%s', e.\"runId\", e.\"jobId\") ||\n              CASE WHEN e.\"stepNumber\" IS NULL THEN '' ELSE format('#step:%s:1', e.\"stepNumber\") END END AS \"Job path\",\n       e.\"sourceHour\" AS \"Loki hour\", e.\"sourceClock\" AS \"Loki nanoseconds\", e.\"sourceDigest\" AS \"Receipt SHA-256\",\n       to_char(to_timestamp(e.cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Cutoff\", to_char(to_timestamp(e.\"observedMs\" / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Collected (UTC)\"\nFROM (VALUES (1)) seed(n) LEFT JOIN exact e ON true"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "—"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "CI run"
+                },
+                "properties": [
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Open exact GitHub attempt",
+                        "url": "${__data.fields[\"GitHub path\"]}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Job"
+                },
+                "properties": [
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Open exact GitHub job and step",
+                        "url": "${__data.fields[\"Job path\"]}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Revision"
+                },
+                "properties": [
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Check pinned Loki receipt",
+                        "url": "${__data.fields[\"Receipt path\"]}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Receipt path"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "GitHub path"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Job path"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Loki hour"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Loki nanoseconds"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Receipt SHA-256"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Cutoff"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Collected (UTC)"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Head SHA"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          },
+          "description": "Open the revision to verify the retained source receipt. Select a run and attempt above, or follow a run from Recent workflow attempts.",
+          "links": [
+            {
+              "type": "link",
+              "title": "Source clocks and measured intervals",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-13&${run:queryparam}&${attempt:queryparam}",
+              "keepTime": false
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "type": "table",
+          "title": "Source clocks and measured intervals",
+          "gridPos": {
+            "x": 0,
+            "y": 32,
+            "w": 24,
+            "h": 17
+          },
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "rawQuery": true,
+              "format": "table",
+              "rawSql": "WITH exact AS (\n    SELECT * FROM plow_read.ci_verifier_receipts\n    WHERE \"runId\" = ${run:sqlstring} AND attempt::text = ${attempt:sqlstring}\n)\nSELECT section AS \"Evidence\", field AS \"Clock or interval\",\n       CASE WHEN clock IS NULL AND kind = 'clock' THEN 'Unknown' ELSE to_char(to_timestamp(clock / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') END AS \"Clock (UTC)\",\n       duration / 1000.0 AS \"Elapsed (s)\",\n       CASE WHEN duration IS NULL AND kind = 'duration' THEN 'Unknown' ELSE state END AS \"Source status\"\nFROM (VALUES (1)) seed(n) LEFT JOIN exact e ON true\nCROSS JOIN LATERAL (VALUES\n  (0, 'Workflow attempt', 'No retained observation', 'status', NULL::bigint, NULL::bigint, NULL::text),\n  (1, 'Workflow attempt', 'Outcome', 'status', NULL::bigint, NULL::bigint, NULLIF(e.\"attemptConclusion\", '')),\n  (2, 'Workflow attempt', 'Creation', 'clock', e.\"attemptCreatedMs\", NULL, NULL),\n  (3, 'Workflow attempt', 'Start', 'clock', e.\"attemptStartedMs\", NULL, NULL),\n  (4, 'Workflow attempt', 'Queue', 'duration', NULL, e.\"attemptQueueMs\", NULL),\n  (5, 'Workflow attempt', 'Last completed job (lower bound)', 'clock', e.\"lastJobCompletedMs\", NULL, NULL),\n  (6, 'Workflow attempt', 'GitHub metadata updated', 'clock', e.\"attemptUpdatedMs\", NULL, NULL),\n  (7, 'Platform job', 'Outcome', 'status', NULL, NULL, NULLIF(COALESCE(NULLIF(e.\"jobConclusion\", ''), e.\"jobEvidence\"), '')),\n  (8, 'Platform job', 'Creation', 'clock', e.\"jobCreatedMs\", NULL, NULL),\n  (9, 'Platform job', 'Start', 'clock', e.\"jobStartedMs\", NULL, NULL),\n  (10, 'Platform job', 'Completion', 'clock', e.\"jobCompletedMs\", NULL, NULL),\n  (11, 'Platform job', 'Queue', 'duration', NULL, e.\"jobQueueMs\", NULL),\n  (12, 'Platform job', 'Whole job', 'duration', NULL, e.\"jobRuntimeMs\", NULL),\n  (13, 'Verifier step', 'Outcome', 'status', NULL, NULL, NULLIF(COALESCE(NULLIF(e.\"stepConclusion\", ''), e.\"stepEvidence\"), '')),\n  (14, 'Verifier step', 'Start', 'clock', e.\"stepStartedMs\", NULL, NULL),\n  (15, 'Verifier step', 'Completion', 'clock', e.\"stepCompletedMs\", NULL, NULL),\n  (16, 'Verifier step', 'Step execution', 'duration', NULL, e.\"stepRuntimeMs\", NULL)\n) AS evidence(position, section, field, kind, clock, duration, state)\nWHERE (position = 0) = (e.\"runId\" IS NULL)\nORDER BY CASE section WHEN 'Verifier step' THEN 0 WHEN 'Platform job' THEN 1 ELSE 2 END, position"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "—"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Evidence"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 150
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Clock or interval"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 242
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          },
+          "description": "The last completed job gives a lower bound on attempt completion. Rerun creation and start, exact attempt completion, and release waits remain unknown.",
+          "links": [
+            {
+              "type": "link",
+              "title": "Selected run and receipt",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-12&${run:queryparam}&${attempt:queryparam}",
+              "keepTime": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "title": "Recovery evidence for the selected workflow",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 21,
+          "type": "table",
+          "title": "Comparison window and coverage",
+          "description": "This is the published UTC window for the selected workflow. Reruns use later attempts on the same commit. Open a workflow from Recurring CI recoveries to select its publication.",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "WITH candidate AS (\n  SELECT retry.*, coverage.available AS investigation_available, coverage.ci_source_partial,\n         coverage.spend_source_partial, coverage.target_partial\n  FROM plow_read.spend_ci_retries retry\n  LEFT JOIN plow_read.spend_ci_investigation_coverage coverage USING (cutoff_ms)\n  WHERE repository = ${repository:sqlstring} AND workflow_id = ${workflow:sqlstring}\n  AND cutoff_ms = (CASE WHEN pg_input_is_valid(${cutoff:sqlstring}, 'bigint') THEN ${cutoff:sqlstring} END)::bigint\n), rows AS (\n  SELECT field.* FROM candidate c CROSS JOIN LATERAL (VALUES\n    (1, 'Workflow', c.repository || ' · #' || c.workflow_id),\n    (2, 'Window start (UTC)', to_char(to_timestamp(c.window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n    (3, 'Source cutoff (UTC)', to_char(to_timestamp(c.cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n    (4, 'Observed recoveries', c.recovered_runs::text),\n    (5, 'CI coverage', CASE WHEN c.partial THEN format('Partial · %s conflicting attempts · %s missing clocks',\n      c.conflicting_attempts, c.attempts_without_completion_clock) ELSE 'Complete' END),\n    (6, 'Request evidence', CASE WHEN c.investigation_available THEN format('CI source %s · usage %s · lookup targets %s',\n      CASE c.ci_source_partial WHEN true THEN 'partial' WHEN false THEN 'complete' ELSE 'unknown' END,\n      CASE c.spend_source_partial WHEN true THEN 'partial' WHEN false THEN 'complete' ELSE 'unknown' END,\n      CASE c.target_partial WHEN true THEN 'partial' WHEN false THEN 'complete' ELSE 'unknown' END)\n      ELSE 'Unavailable at this cutoff' END),\n    (7, 'Published (UTC)', to_char(c.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))\n  ) AS field(position, \"Field\", \"Value\")\n  UNION ALL\n  SELECT 0, 'Selection', CASE WHEN ${repository:sqlstring} = ''\n    THEN 'Open a workflow from Spend opportunities.'\n    ELSE 'The selected publication is unavailable. Reopen this workflow from Spend opportunities.' END\n  WHERE NOT EXISTS (SELECT 1 FROM candidate)\n)\nSELECT \"Field\", \"Value\" FROM rows ORDER BY position"
+            }
+          ],
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 29
+          },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "Unknown",
+              "custom": {
+                "minWidth": 90
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Field"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 220
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Value"
+                },
+                "properties": [
+                  {
+                    "id": "custom.inspect",
+                    "value": true
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "auto",
+                      "wrapText": true
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "md"
+          },
+          "transformations": [],
+          "links": [
+            {
+              "type": "link",
+              "title": "Attempt receipts",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-22&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Failed attempt jobs and steps",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-24&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Investigation receipts",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-23&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "type": "table",
+          "title": "Attempt receipts",
+          "description": "The same run and commit identify each pair. The UTC clock is the last observed job completion. Open an inspected cell to copy the full source receipt. Open a workflow from Recurring CI recoveries to select its publication.",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "WITH selected AS (\n  SELECT * FROM plow_read.spend_ci_recovery_receipts\n  WHERE repository = ${repository:sqlstring} AND workflow_id = ${workflow:sqlstring}\n  AND cutoff_ms = (CASE WHEN pg_input_is_valid(${cutoff:sqlstring}, 'bigint') THEN ${cutoff:sqlstring} END)::bigint\n), display AS (\n  SELECT run_id AS \"Run\", head_sha AS \"Commit\", attempt AS \"Attempt\", initcap(outcome) AS \"Outcome\",\n         to_char(to_timestamp(last_job_completed_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS \"Last job completed (UTC)\",\n         source_receipt AS \"Source receipt\"\n  FROM selected\n  UNION ALL\n  SELECT NULL, NULL, NULL, 'No receipts', NULL, NULL\n  WHERE NOT EXISTS (SELECT 1 FROM selected)\n)\nSELECT * FROM display ORDER BY \"Run\", \"Attempt\""
+            }
+          ],
+          "gridPos": {
+            "h": 14,
+            "w": 24,
+            "x": 0,
+            "y": 41
+          },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "",
+              "custom": {
+                "minWidth": 70
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Run"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 105
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Commit"
+                },
+                "properties": [
+                  {
+                    "id": "custom.inspect",
+                    "value": true
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "auto",
+                      "wrapText": true
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Attempt"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 75
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Outcome"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 115
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Last job completed (UTC)"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 190
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Source receipt"
+                },
+                "properties": [
+                  {
+                    "id": "custom.inspect",
+                    "value": true
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "auto",
+                      "wrapText": true
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "md"
+          },
+          "transformations": [],
+          "links": [
+            {
+              "type": "link",
+              "title": "Comparison window and coverage",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-21&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Failed attempt jobs and steps",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-24&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Investigation receipts",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-23&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "type": "table",
+          "title": "Failed attempt jobs and steps",
+          "description": "Open a retained receipt to verify it and copy its Viewer query. Partial coverage can include a bounded scan or conflicting terminal receipts. GitHub step inventory completeness is unknown. Open a workflow from Recurring CI recoveries to select its publication.",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "gridPos": {
+            "h": 14,
+            "w": 24,
+            "x": 0,
+            "y": 55
+          },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "",
+              "custom": {
+                "minWidth": 72,
+                "cellOptions": {
+                  "type": "auto",
+                  "wrapText": true
+                }
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Run / attempt"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 114
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Job or step"
+                },
+                "properties": [
+                  {
+                    "id": "custom.inspect",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "GitHub end (UTC)"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 178
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Receipt"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 115
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Verify receipt",
+                        "url": "${__value.raw:raw}"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "data-links"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Receipt evidence"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "md"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "WITH selected AS (\n  SELECT * FROM plow_read.spend_ci_child_receipts\n  WHERE repository = ${repository:sqlstring} AND workflow_id = ${workflow:sqlstring}\n  AND cutoff_ms = (CASE WHEN pg_input_is_valid(${cutoff:sqlstring}, 'bigint') THEN ${cutoff:sqlstring} END)::bigint\n), linked AS (\n  SELECT s.*,\n    CASE WHEN reference#>>'{labels,plow_source}' = 'github_history'\n           AND reference->>'timestampNs' ~ '^[0-9]{16,19}$'\n           AND reference->>'lineSha256' ~ '^[a-f0-9]{64}$'\n           AND length(event_id) BETWEEN 1 AND 512\n           AND octet_length(locator) <= 6144\n         THEN 'd/plow-wait-receipt/source-receipt?source=github_history&clock=' || (reference->>'timestampNs')\n           || '&digest=' || (reference->>'lineSha256')\n           || '&locator=' || translate(replace(encode(convert_to(locator,'UTF8'),'base64'), chr(10), ''), '+/', '-_')\n    END AS receipt_path\n  FROM selected s\n  CROSS JOIN LATERAL (VALUES (jsonb_build_object('labels', reference->'labels', 'eventId', event_id)::text)) AS target(locator)\n)\nSELECT concat_ws(' / ', run_id, attempt) AS \"Run / attempt\",\n       CASE WHEN job_id IS NULL THEN ''\n            WHEN step_number IS NULL THEN coalesce(nullif(hosted_label,''),'Job') || ' · #' || job_id\n            ELSE 'Step ' || step_number || ' · ' || coalesce(nullif(hosted_label,''),'Label unavailable') || ' · job #' || job_id\n       END AS \"Job or step\",\n       CASE WHEN run_id IS NULL THEN 'No failed attempt in this selection'\n            WHEN NOT child_read_available THEN 'Evidence unavailable at this cutoff'\n            WHEN scan_partial IS NULL THEN 'Evidence read unavailable or outside read limit'\n            WHEN job_id IS NULL THEN 'Missing child receipts' || CASE WHEN scan_partial THEN ' · partial scan'\n                 WHEN conflicting_children > 0 THEN ' · conflicting revisions' ELSE '' END\n            ELSE initcap(conclusion) || CASE WHEN job_inventory_complete THEN ''\n                 WHEN conflicting_children > 0 THEN ' · partial (conflicting revisions)' ELSE ' · partial coverage' END\n       END AS \"Result\",\n       CASE WHEN completed_ms IS NOT NULL THEN to_char(to_timestamp(completed_ms/1000.0) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS.MS')\n            WHEN job_id IS NOT NULL THEN 'Unknown · see receipt clock'\n       END AS \"GitHub end (UTC)\",\n       receipt_path AS \"Receipt\",\n       (to_jsonb(linked) - 'receipt_path')::text AS \"Receipt evidence\"\nFROM (VALUES (1)) seed(row) LEFT JOIN linked ON true\nORDER BY run_id, attempt, job_id, step_number NULLS FIRST"
+            }
+          ],
+          "transformations": [],
+          "links": [
+            {
+              "type": "link",
+              "title": "Comparison window and coverage",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-21&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Attempt receipts",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-22&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Investigation receipts",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-23&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "type": "table",
+          "title": "Investigation receipts",
+          "description": "Estimated API cost for exact lookups between the failed and recovered attempts. Open either receipt to verify its source. Open a workflow from Recurring CI recoveries to select its publication.",
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "editorMode": "code",
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "WITH selected AS (\n  SELECT * FROM plow_read.spend_ci_investigation_receipts\n  WHERE repository = ${repository:sqlstring} AND workflow_id = ${workflow:sqlstring}\n  AND cutoff_ms = (CASE WHEN pg_input_is_valid(${cutoff:sqlstring}, 'bigint') THEN ${cutoff:sqlstring} END)::bigint\n), linked AS (\n  SELECT r.*, links.usage_url, links.action_url\n  FROM selected r\n  CROSS JOIN LATERAL (\n    SELECT max(url) FILTER (WHERE kind = 'usage') AS usage_url,\n           max(url) FILTER (WHERE kind = 'action') AS action_url\n    FROM (\n      SELECT kind,\n        'd/plow-wait-receipt/source-receipt?source=codex_history&digest=' || (locator->>'lineSha256') ||\n          '&clock=' || (locator->>'timestampNs') ||\n          CASE WHEN locator->>'plowHour' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}$'\n               THEN '&hour=' || (locator->>'plowHour') ELSE '' END AS url\n      FROM (VALUES ('usage', r.reference), ('action', r.source_action->'reference')) AS source(kind, locator)\n      WHERE locator->>'plowSource' = 'codex_history'\n        AND locator->>'timestampNs' ~ '^[0-9]{16,19}$' AND pg_input_is_valid(locator->>'timestampNs', 'bigint')\n        AND locator->>'lineSha256' ~ '^[a-f0-9]{64}$'\n    ) evidence\n  ) links\n)\nSELECT coalesce(run_id, 'No matches') AS \"Run\",\n       to_char(to_timestamp(action_timestamp_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS \"Lookup (UTC)\",\n       CASE WHEN run_id IS NULL THEN NULL WHEN estimated_usd_nano IS NULL THEN 'Unknown'\n            ELSE '$' || trim_scale(estimated_usd_nano::numeric / 1000000000)::text END AS \"Estimated API cost\",\n       usage_url AS \"Usage receipt\", action_url AS \"Action receipt\",\n       concat_ws(' → ', failed_attempt, recovered_attempt) AS \"Attempts\",\n       (to_jsonb(linked) - ARRAY['usage_url','action_url'])::text AS \"Receipt evidence\"\nFROM (VALUES (1)) seed(row) LEFT JOIN linked ON true\nORDER BY action_timestamp_ms, session_id, event_id"
+            }
+          ],
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 69
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Lookup (UTC)"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 186
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Estimated API cost"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 146
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Usage receipt"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 140
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Verify usage",
+                        "url": "${__value.raw:raw}"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "data-links"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Action receipt"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 140
+                  },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Verify lookup",
+                        "url": "${__value.raw:raw}"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "data-links"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Receipt evidence"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              }
+            ]
+          },
+          "links": [
+            {
+              "type": "link",
+              "title": "Comparison window and coverage",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-21&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Attempt receipts",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-22&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            },
+            {
+              "type": "link",
+              "title": "Failed attempt jobs and steps",
+              "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-24&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
+              "keepTime": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "title": "CI investigation coverage",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 31,
+          "type": "table",
+          "title": "CI investigation requests",
+          "gridPos": {
+            "x": 0,
+            "y": 30,
+            "w": 24,
+            "h": 25
+          },
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "plow-runtime-postgres"
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Evidence"
+                },
+                "properties": [
+                  {
+                    "id": "custom.width",
+                    "value": 240
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Retained population"
+                },
+                "properties": [
+                  {
+                    "id": "custom.minWidth",
+                    "value": 240
+                  }
+                ]
+              }
+            ]
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "grafana-postgresql-datasource",
+                "uid": "plow-runtime-postgres"
+              },
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "WITH current AS (\n  SELECT *\n  FROM plow_read.spend_investigation_coverage\n  WHERE cutoff_ms - window_start_ms = 86400000\n)\nSELECT metric.label AS \"Evidence\", metric.retained AS \"Retained population\", metric.plow AS \"Exact Plow\"\nFROM (VALUES (1)) AS anchor(id)\nLEFT JOIN current ON true\nCROSS JOIN LATERAL (VALUES\n  (1, 'Match status',\n    CASE WHEN cutoff_ms IS NULL THEN 'No 24-hour publication'\n         WHEN matched_requests IS NULL THEN 'Coverage unavailable'\n         WHEN matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END,\n    CASE WHEN plow_matched_requests IS NULL THEN 'Unknown'\n         WHEN plow_matched_requests = 0 THEN 'No matches observed'\n         ELSE 'Matches observed' END),\n  (2, 'Source cutoff (UTC)', to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (3, 'Observed usage receipts', coalesce(observed_receipts::text, 'Unknown'), 'Unknown'),\n  (4, 'Priced usage receipts', coalesce(priced_receipts::text, 'Unknown'), 'Unknown'),\n  (5, 'Exact-action requests', coalesce(exact_action_requests::text, 'Unknown'), 'Unknown'),\n  (6, 'Requests with known CI target', coalesce(known_run_target_requests::text, 'Unknown'), 'Unknown'),\n  (7, 'Matched requests', coalesce(matched_requests::text, 'Unknown'), coalesce(plow_matched_requests::text, 'Unknown')),\n  (8, 'Priced matches', coalesce(priced_match_requests::text, 'Unknown'), coalesce(plow_priced_match_requests::text, 'Unknown')),\n  (9, 'Estimated API cost (USD)',\n    coalesce(trim_scale(estimated_usd_nano::numeric / 1000000000)::text, 'Unknown'),\n    coalesce(trim_scale(plow_estimated_usd_nano::numeric / 1000000000)::text, 'Unknown')),\n  (10, 'Receipt exclusions', CASE\n    WHEN match_exclusions IS NULL THEN 'Unknown'\n    WHEN match_exclusions = '{}'::jsonb THEN 'None observed'\n    ELSE 'By reason below' END, NULL),\n  (11, 'Usage gap', match_exclusions->>'no_reconciled_request', NULL),\n  (12, 'No exact action', match_exclusions->>'no_exact_action', NULL),\n  (13, 'No literal CI target', match_exclusions->>'unknown_literal_target', NULL),\n  (14, 'CI run unavailable', match_exclusions->>'unknown_ci_run', NULL),\n  (15, 'CI completion unavailable', match_exclusions->>'unknown_ci_clock', NULL),\n  (16, 'Conflicting CI attempts', match_exclusions->>'ambiguous_attempt', NULL),\n  (17, 'Conflicting CI run identity', match_exclusions->>'ambiguous_run', NULL),\n  (18, 'Conflicting CI clocks', match_exclusions->>'ambiguous_ci_clock', NULL),\n  (19, 'Outside verified recovery', match_exclusions->>'outside_recovery', NULL),\n  (20, 'Requested attempt unverified', match_exclusions->>'unverified_attempt', NULL),\n  (21, 'Ambiguous receipt IDs', coalesce(ambiguous_receipt_ids::text, 'Unknown'), NULL),\n  (25, 'Window start (UTC)', to_char(to_timestamp(window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (26, 'Published (UTC)', to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS'), NULL),\n  (27, 'CI collection', CASE ci_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (28, 'Usage collection', CASE spend_source_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (29, 'Usage publication', CASE usage_publication_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (30, 'Unresolved usage receipts', coalesce(unresolved_receipts::text, 'Unknown'), NULL),\n  (31, 'Target evidence', CASE target_partial WHEN true THEN 'Partial' WHEN false THEN 'Complete' ELSE 'Unknown' END, NULL),\n  (32, 'Attribution revision', attribution_revision, NULL),\n  (33, 'Pricing revision', pricing_revision, NULL)\n) AS metric(position, label, retained, plow)\nWHERE metric.position NOT BETWEEN 11 AND 20 OR metric.retained IS NOT NULL\nORDER BY metric.position"
+            }
+          ],
+          "description": "Retained counts span all repositories, including unassigned receipts. Exact Plow covers verified matches to tryapparent/plow. Pricing covers a subset of observed receipts. Unpriced receipts can match."
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "title": "File revisits in CI investigations",
+      "type": "row",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 41,
+          "type": "table",
+          "title": "Evidence window",
+          "description": "Shows the bounds and availability of the saved 48-hour trace publication.",
+          "gridPos": {
+            "x": 0,
+            "y": 31,
+            "w": 24,
+            "h": 4
+          },
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": {
+              "show": false
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "SELECT\n  CASE WHEN NOT coalesce(available, false) THEN 'Awaiting file revisit publication'\n       WHEN partial OR ci_partial THEN 'Partial evidence'\n       ELSE 'Available' END AS \"Evidence\",\n  to_timestamp(window_start_ms / 1000.0) AS \"Window start\",\n  to_timestamp(cutoff_ms / 1000.0) AS \"Through\"\nFROM (SELECT 1) AS anchor LEFT JOIN plow_read.repository_file_revisit_publication ON true"
+            }
+          ]
+        },
+        {
+          "id": 42,
+          "type": "table",
+          "title": "Repeated reads across threads",
+          "description": "Threads have a linked failed GitHub Actions attempt for tryapparent/plow. Paths are literal command arguments. Each row has at least two threads that revisited the file within a run. Select a path to inspect the most recent example and its surrounding calls.",
+          "gridPos": {
+            "x": 0,
+            "y": 35,
+            "w": 24,
+            "h": 12
+          },
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "File"
+                },
+                "properties": [
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Open example run",
+                        "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-thread=${__data.fields[\"Thread key\"]:percentencode}&var-run=${__data.fields[\"Run selection\"]:percentencode}&from=${__data.fields[\"From\"]}&to=${__data.fields[\"To\"]}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Threads"
+                },
+                "properties": [
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 104
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Runs"
+                },
+                "properties": [
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 104
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Rereads"
+                },
+                "properties": [
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.width",
+                    "value": 104
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Thread key"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Run selection"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "From"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "To"
+                },
+                "properties": [
+                  {
+                    "id": "custom.hidden",
+                    "value": true
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": {
+              "show": false
+            }
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "postgres",
+                "uid": "plow-runtime-postgres"
+              },
+              "format": "table",
+              "rawQuery": true,
+              "rawSql": "SELECT path AS \"File\", thread_count AS \"Threads\", run_count AS \"Runs\",\n       reread_count AS \"Rereads\", thread_key AS \"Thread key\",\n       thread_key || '|' || run_key AS \"Run selection\",\n       greatest(1, read_start_ms - 300000) AS \"From\", read_end_ms + 300000 AS \"To\"\nFROM plow_read.repository_file_revisits\nWHERE repository = 'tryapparent/plow'\nORDER BY thread_count DESC, reread_count DESC, path COLLATE \"C\"\nLIMIT 50"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

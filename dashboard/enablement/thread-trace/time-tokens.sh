@@ -40,10 +40,13 @@ jq -e '.dashboard |
     and any(.panels[]; .id == 13 and any(.transformations[];
       .id == "partitionByValues" and .options.fields == ["Thread key","Thread"]))
   ' "$job/time-tokens-dashboard.json" > /dev/null
-jq -c --arg from "$((cutoff-86400000))" --arg to "$cutoff" --arg repo "'fixture/plow'" '
-  {from:$from,to:$to,queries:[.dashboard.panels[] | .id as $panel | .targets[]?
+api "$origin/api/dashboards/uid/plow-ci-verifier" > "$job/ci-dashboard.json"
+jq -ce --slurpfile ci "$job/ci-dashboard.json" \
+  --arg from "$((cutoff-86400000))" --arg to "$cutoff" --arg repo "'fixture/plow'" '
+  ($ci[0] | select(.meta.provisioned) | .dashboard.panels[] | select(.id == 45) | .targets[0]) as $recovery |
+  {from:$from,to:$to,queries:([.dashboard.panels[] | .id as $panel | .targets[]?
     | select(.datasource.uid=="plow-runtime-postgres") | .refId=("A"+($panel|tostring))
-    | .rawSql |= gsub("\\$\\{repository:sqlstring\\}"; $repo)]}
+    | .rawSql |= gsub("\\$\\{repository:sqlstring\\}"; $repo)] + [$recovery | .refId = "A45"])}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
 published_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
@@ -118,6 +121,7 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
       .Workflow == "plow · #11" and .Reruns == 2 and .["Est. spend"] == "Unknown"
       and .["Associated estimated USD nano"] == null
       and .["CI URL"] == "https://github.com/fixture/plow/actions/runs/20/attempts/1"
+      and .["Evidence path"] == ("d/plow-ci-verifier/ci-cd?viewPanel=panel-24&var-repository=fixture/plow&var-workflow=11&var-cutoff=" + ($cutoff|tostring))
       and .["Window start (UTC)"] == $cutoff-86400000 and .["Source cutoff (UTC)"] == $cutoff)
   } else error("Time and Tokens query errors: " + ($r|map_values(select(.status != 200 or .error != null)|.error)|tostring)) end |
   with_entries(select(.value == false)) | keys |
