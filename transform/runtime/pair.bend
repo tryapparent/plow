@@ -15,7 +15,7 @@ type TextClaim is Data:
   Clash{}
 
 type Preview is Data:
-  Preview{revision: Nat, claim: TextClaim}
+  Preview{revision: Nat, claim: TextClaim, commandStages: TextClaim}
 
 type Plan is Data:
   NoPlan{}
@@ -54,16 +54,21 @@ def text_value(claim: TextClaim) -> String:
     case AssertedText{value}: value
     case _: ""
 
-def preview_claim(previous: Preview, +revision: Nat, +input: String) -> Preview:
+def preview_claim(previous: Preview, +revision: Nat, +input: String, +stages: String) -> Preview:
   match previous input:
     case _ "": previous
-    case Preview{+prior,+claim} _:
-      Bool.pick(Preview,Nat.is_lt(prior,revision),Preview{revision,AssertedText{input}},
-        Bool.pick(Preview,Nat.is_eq(prior,revision),Preview{prior,text_claim(claim,input)},Preview{prior,claim}))
+    case Preview{+prior,+claim,+outline} _:
+      Bool.pick(Preview,Nat.is_lt(prior,revision),Preview{revision,AssertedText{input},text_claim(Absent{},stages)},
+        Bool.pick(Preview,Nat.is_eq(prior,revision),Preview{prior,text_claim(claim,input),text_claim(outline,stages)},Preview{prior,claim,outline}))
 
 def preview_value(preview: Preview) -> String:
   match preview:
-    case Preview{_,claim}: text_value(claim)
+    case Preview{_,claim,_}: text_value(claim)
+
+def preview_stages(preview: Preview) -> String:
+  match preview:
+    case Preview{_,AssertedText{_},stages}: text_value(stages)
+    case _: ""
 
 def fingerprint_value(claim: TextClaim) -> String:
   match claim:
@@ -126,12 +131,6 @@ def event_key(event: E.InvocationEvent) -> String:
   match event:
     case E.InvocationEvent{source, _, _, _, E.Receipt{id, _, _}, _, _, _, _, _, _, _, _}: W.key(String.reverse(id), source)
 
-def receipt_key(receipt: E.Receipt) -> String:
-  match receipt:
-    case E.Receipt{id, kind, Some{E.Reference{_, source, hour, timestamp, digest}}}:
-      String.concat([W.key_part(id), W.key_part(kind), W.key_part(source), W.key_part(hour), W.key_part(timestamp), digest])
-    case E.Receipt{id, kind, None{}}: W.key(id, kind)
-
 def update_index(found: Map<&2, TextClaim> & TextClaim, key: String, value: String) -> Map<&2, TextClaim>:
   match found:
     case (index, Absent{}): Map.set(&2, TextClaim, index, key, text_claim(Absent{}, value))
@@ -155,7 +154,7 @@ def invocation_key(+id: Identity) -> String:
 
 def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
-    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}, Absent{}}
+    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{},Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}, Absent{}}
 
 def wait_claim(prior: TextClaim, +next: String) -> TextClaim:
   match prior:
@@ -167,11 +166,11 @@ def wait_claim(prior: TextClaim, +next: String) -> TextClaim:
 def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
   match prior event:
     case Call{key, thread, clock, category, facts, began, ended, duration, collided, visible, receipts, tool_name, tool_input, command_match, request, result, phase, operations}
-         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input, fingerprint, revision, request_value, result_value, phase_value, operation_values}}:
+         E.InvocationEvent{_, _, _, owner, +ref, at, start, end, reported, kind, label, syntax, E.ToolDetail{name, input, fingerprint, revision, request_value, result_value, phase_value, operation_values, stages}}:
       Call{key, text_claim(thread, owner), text_claim(clock, kind), text_claim(category, label), plan(facts, syntax),
         endpoint(began, source_clock(start, to), conflict), endpoint(ended, source_clock(end, to), conflict),
         endpoint(duration, reported, conflict), Bool.or(collided, conflict), Bool.or(visible, in_window(at, from, to)),
-        Map.set(&2, E.Receipt, receipts, receipt_key(ref), ref), text_claim(tool_name, name), preview_claim(tool_input, revision, input), text_claim(command_match, fingerprint),
+        Map.set(&2, E.Receipt, receipts, E.receipt_key(ref), ref), text_claim(tool_name, name), preview_claim(tool_input, revision, input, stages), text_claim(command_match, fingerprint),
         wait_claim(request,request_value),text_claim(result,result_value),text_claim(phase,phase_value),text_claim(operations,operation_values)}
 
 type PairEvent is Data:
@@ -211,7 +210,7 @@ def fold_invocation(events: List<&2, PairEvent>, call: Call, +from: Nat, +to: Na
 def cell_boundary(events: List<&2,PairEvent>, +cutoff: Nat, +boundary: CellBoundary) -> CellBoundary:
   match events boundary:
     case [] _: boundary
-    case PairEvent{E.InvocationEvent{_,_,_,_,_,_,_,Some{+at},_,_,_,_,E.ToolDetail{_,_,_,_,_,+handle,_,_}},False{}} <> rest
+    case PairEvent{E.InvocationEvent{_,_,_,_,_,_,_,Some{+at},_,_,_,_,E.ToolDetail{_,_,_,_,_,+handle,_,_,_}},False{}} <> rest
          CellBoundary{first,yielded,seen}:
       +visible = Nat.is_le(at,cutoff)
       +cell = Bool.and(visible,String.starts_with(handle,"cell|"))

@@ -3,6 +3,7 @@ import ./runtime/classify.bend as C
 import ./runtime/harness/codex-wrapper.bend as Wrapper
 import ./runtime/pair.bend as P
 import ./runtime/json.bend as W
+import ./activity-spans.bend as S
 
 type Span is Data:
   Span{id: String, parent: String, name: String, source: String, evidenceId: String, status: String,
@@ -46,6 +47,19 @@ def script_call(+tool: String, +input: String, operations: String, request: Stri
   +path = C.timed_script(String.split(command(arguments),' '))
   +known = Bool.and(shell(leaf,input),W.named(path))
   Bool.pick(C.CodexLabel,known,C.CodexLabel{String.append("bash ",path),C.script_category(path)},Wrapper.trace_call(tool,input,operations,request))
+
+def parent_for(rows: List<&2,S.Evidence>, +a: Nat, +b: Nat, +prior: P.TextClaim) -> String:
+  match rows:
+    case []: P.text_value(prior)
+    case S.Evidence{_,_,_,_,run,_,_,_,_,_,_,_,+s,+e,_,_,_,_,_,_} <> rest:
+      +contains = Bool.and(S.valid(s,e),Bool.and(Nat.is_le(s,a),Nat.is_le(b,e)))
+      parent_for(rest,a,b,Bool.pick(P.TextClaim,contains,P.text_claim(prior,String.append("run:",run)),prior))
+
+def codex_command(+id: String, invocation: String, +a: Nat, +b: Nat, +tool: String, +input: String, outline: String,
+    fingerprint: String, +operations: String, request: String, rows: List<&2,S.Evidence>) -> Span:
+  +label = Bool.pick(C.CodexLabel,W.named(outline),C.CodexLabel{"Compound shell invocation",""},
+    script_call(tool,input,operations,request))
+  codex_row(label,id,parent_for(rows,a,b,P.Absent{}),invocation,a,b,tool,input,fingerprint,operations)
 
 def opaque(+tool: String, +input: String) -> Bool:
   +missing = Bool.or(String.is_empty(input),Bool.or(String.starts_with(input,"Nested calls: "),String.starts_with(input,"Wrapper details: ")))
