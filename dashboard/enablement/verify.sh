@@ -71,7 +71,6 @@ compose_command=(docker compose -p "$project" -f "$job/compose.yaml")
 compose() { "${compose_command[@]}" "$@"; }
 compose config -q
 if [[ ${1:-} == --push ]]; then
-  bash dashboard/enablement/demo/verify.sh --push
   exec node --check dashboard/enablement/grafana-mcp.ts
 fi
 
@@ -247,4 +246,3 @@ source dashboard/enablement/overview/coverage.sh
 trap - EXIT
 cleanup 0
 trap - INT TERM
-PLOW_DEMO_GRAFANA_IMAGE="$PLOW_ETL_GRAFANA_IMAGE" bash dashboard/enablement/demo/verify.sh

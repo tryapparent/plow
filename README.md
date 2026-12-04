@@ -19,7 +19,7 @@
 
 **See where your coding agents spend time waiting.** Plow brings run, tool, and CI timing into Grafana so you can follow a slowdown back to the evidence.
 
-[Website](https://plow.tryapparent.com/) · [Self-host Plow](#self-host-plow) · [Try the local demo](#try-the-local-demo)
+[Website](https://plow.tryapparent.com/) · [Self-host Plow](#self-host-plow)
 
 ## What you can see
 
@@ -46,20 +46,9 @@ docker compose exec grafana cat /credentials/grafana-admin/password
 
 The first start builds the Plow images, initializes PostgreSQL, and starts the time, spend, thread trace, and PR cycle time schedules. Connect a source to populate the dashboards. See the [self-hosting guide](platform/self-host/README.md) for Codex setup and persistence.
 
-## Try the local demo
+## Verify the dashboard
 
-Use the [synthetic delivery demo](dashboard/enablement/demo/README.md) to follow an agent change from its first thread to verified customer access. Compare the effect of a shorter CI queue and open the underlying delivery evidence in a local Grafana instance.
-
-From the repository root with Docker Compose, run:
-
-```sh
-docker compose -f dashboard/enablement/demo/compose.yaml up -d --build --wait
-docker compose -f dashboard/enablement/demo/compose.yaml port grafana 3000
-```
-
-Open `http://127.0.0.1:<port>/d/plow-vision-demo/delivery-demo` with the reported port.
-
-For the broader Dashboard integration check, run the following with Node 22.18+, Docker Compose, curl, jq, and OpenSSL. It verifies prepared results through Grafana and Grafana MCP and cleans up the isolated stack.
+Run the Dashboard integration check with Node 22.18+, Docker Compose, curl, jq, and OpenSSL. It verifies prepared results through Grafana and Grafana MCP and cleans up the isolated stack.
 
 ```sh
 bash dashboard/enablement/verify.sh

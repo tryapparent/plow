@@ -1,8 +1,0 @@
-apiVersion: 1
-datasources:
-  - name: Synthetic delivery fixtures
-    uid: plow-demo-fixtures
-    type: grafana-testdata-datasource
-    access: proxy
-    editable: false
-    isDefault: true
