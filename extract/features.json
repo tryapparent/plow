@@ -82,7 +82,7 @@
       "id": "github-pr-merge-readback",
       "name": "Bounded pull request cycle evidence",
       "entryPoint": "Run the scheduled pull request cycle publication.",
-      "expectedResult": "Read confirmed GitHub PR merges and explicit T3 associations for those repository and PR identities. Read lifecycle receipts and other PR links only for the selected thread keys, and Codex usage only for exact selected sessions. Report partial source coverage independently.",
+      "expectedResult": "Read confirmed GitHub PR merges and explicit T3 associations for those repository and PR identities. Read lifecycle receipts and other PR links only for the selected thread keys. If lifecycle coverage is partial, read observed completion records for those same keys in a separate bounded scan. Read Codex usage only for exact selected sessions. Report partial source coverage independently.",
       "verification": "platform/enablement/verification.json"
     },
     {
