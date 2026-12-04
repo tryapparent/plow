@@ -1,0 +1,55 @@
+# Run Plow after ten merged pull requests
+
+The hourly PR cycle publication already reads and reconciles GitHub merge
+evidence. The trigger consumes its complete merge samples after publication.
+This keeps merge identity and timing aligned with Plow's evidence and uses the
+existing collector and worker. The agent starts only when ten new distinct
+merges have accumulated for the configured repository.
+
+## Enable on Clanker
+
+1. In the Plow project's T3 environment, create an **On webhook** scheduled
+   task with a fresh session per run. Set its prompt to run `$plow` for the
+   exact repository. Include `{{body.pullRequests}}` and `{{body.batchId}}`
+   as batch context. Filter `body.repository` to that repository and require
+   `body.batchId`. Set the **Replay key** to `{{body.batchId}}`.
+2. The normal Time and Tokens rollout mounts the private
+   `$PLOW_LGTM_WORKDIR/merge-trigger` directory. Atomically install an
+   owner-readable `target.json` there with the following fields.
+
+   | Field | Value |
+   | --- | --- |
+   | `repository` | Lowercase GitHub owner and repository, such as `tryapparent/plow` |
+   | `enabledAtMs` | Activation time in UTC Unix milliseconds. Preserve it when rotating credentials. |
+   | `url` | The HTTPS URL issued by T3 for the task. Treat the whole URL as a credential. |
+
+3. Enable the T3 webhook task and pause the hourly agent task. Inspect the
+   next scheduled PR publication and its `PlowMergeTrigger` invocation.
+   At the tenth observed merge, check `PlowMergeBatch` and the T3 delivery
+   and run records. A T3 Connect receipt confirms admission. The run record
+   confirms that the agent started.
+
+Other production installs can attach [the Compose override](merge-trigger.compose.yaml)
+to the existing worker. Set `PLOW_ETL_MERGE_TRIGGER_DIR` to the private
+configuration directory and make it readable by the worker's UID. Removing
+the configuration file pauses new admissions. Pause the T3 task to prevent
+pending deliveries from starting a run during a hold.
+
+## Coverage and replay
+
+The activation time excludes historical merges. A Restate object per
+repository and activation remembers PR identities in the rolling publication
+window and carries the unused remainder into the next publication. Late
+arrivals inside that window can fill a subsequent batch. Manual cycle
+publications and partial merge publications do not advance the count.
+A coverage gap beyond the rolling window fails visibly for operator review.
+
+Restate durably schedules a delivery for each group of ten. Both systems
+use a stable batch ID so retrying the same delivery does not consume another
+batch. Delivery retries stop after one day, inside T3's seven-day replay
+key retention on the verified server version. Inspect the matching T3
+delivery before recovering an expired batch. Keep the same activation time
+and task for credential rotation so the counter and replay keys stay intact.
+
+Run `bash platform/enablement/verify.sh --etl` for an isolated
+Loki, Restate, worker and HTTPS webhook proof.

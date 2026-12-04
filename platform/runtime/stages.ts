@@ -108,6 +108,16 @@ export function transformCiVerifier(windowStartMs: number, cutoffMs: number, sli
   }));
 }
 
+type Merge = { repository: string; prNumber: string; mergedMs: number };
+export type MergeTriggerScan = { repository: string; enabledAtMs: number; start: number; cutoff: number; samples: Merge[] };
+type MergeTriggerDecision = { seen: Merge[]; remainder: string[]; batches: string[][] };
+
+export function transformMergeTrigger(scan: MergeTriggerScan, previous: Pick<MergeTriggerDecision, "seen" | "remainder">) {
+  return stage(process.execPath, ["transform/cli/main.ts"], JSON.stringify({
+    mode: "transform-merge-trigger", ...scan, ...previous,
+  })) as Promise<MergeTriggerDecision>;
+}
+
 type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
 
 export function spendInput(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries?: SpendSlice) {
