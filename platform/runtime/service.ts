@@ -110,17 +110,18 @@ const cycleTime = restate.service({
         let time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
         // A broad partial read can miss clocks that are retrievable by a smaller key set.
         const missing = [...new Set(time.deliveryCycle?.missingStartThreads)].slice(0, 64);
-        if (time.deliveryCycle?.threadPartial && missing.length) {
-          const recovery = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing, true)
-            .catch(() => ({ evidence: [], partial: true }))));
-          threads.push(...recovery);
-          time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
+        const recovery = time.deliveryCycle?.threadPartial && missing.length
+          ? await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing, true)
+            .catch(() => ({ evidence: [], partial: true }))))
+          : [];
+        if (recovery.length) {
+          time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads, undefined, recovery) as CyclePreparation;
         }
         const sessions = time.deliveryCycle?.usageSessions ?? [];
         if (!sessions.length) return time;
         const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
           .catch(() => ({ evidence: [], partial: true }))));
-        return transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage);
+        return transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage, recovery);
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       const verifierStart = Math.floor(cutoff / dayMs) * dayMs - 6 * dayMs;
