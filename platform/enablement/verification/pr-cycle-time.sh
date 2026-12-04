@@ -1,6 +1,8 @@
 cycle_cutoff=$(( ($(date +%s%3N) / 3600000 + 1) * 3600000 + 1 ))
 cycle_request=$(jq -nc --argjson cutoff "$cycle_cutoff" '{cutoffMs:$cutoff}')
-cycle_fixture_day=$((cycle_cutoff / 86400000 * 86400000 - 4 * 86400000))
+# Anchor the samples to the ETL proof's start day. The publication cutoff can
+# cross midnight, and the preceding merge-trigger proof writes current-day PRs.
+cycle_fixture_day=$((cutoff / 86400000 * 86400000 - 4 * 86400000))
 jq -nc --argjson day "$cycle_fixture_day" '
   def receipt($repo; $number; $at; $elapsed; $status; $id):
     [($at|tostring)+"000000",
