@@ -1,6 +1,6 @@
 import * as restate from "@restatedev/restate-sdk";
 import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestLinks, readPullRequestMerges, readPullRequestThreadEvidence, readPullRequestUsage, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
-import { transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
+import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 
 const intervalMs = 5 * 60 * 1000;
@@ -133,9 +133,10 @@ const threadTraces = restate.service({
       if (cutoff < threadWindowMs + threadLookbackMs) throw new restate.TerminalError("Cutoff precedes the thread trace window", { errorCode: 400 });
       const start = cutoff - threadWindowMs;
       const observed = await ctx.date.now();
-      const prepared = await ctx.run("prepare-thread-traces", () => transformThreadTraces(cutoff, start, observed,
-        readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint)), retry);
-      return ctx.run("publish-thread-traces", () => publishThreadTraces(prepared), retry);
+      const prepared = await ctx.run("prepare-thread-traces", () => prepareAndPublishThreadTraces(cutoff, start, observed,
+        () => readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint)), retry);
+      // Older invocations may have journaled the compressed payload before this deployment.
+      return ctx.run("publish-thread-traces", () => typeof prepared === "string" ? publishThreadTraces(prepared) : prepared, retry);
     },
   },
 });

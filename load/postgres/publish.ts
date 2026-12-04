@@ -11,9 +11,10 @@ const writer = new Map([
   ["publish-critical-path-summary", "publish_critical_path_summary"],
   ["publish-thread-metadata", "publish_thread_metadata"],
   ["publish-thread-traces", "publish_thread_traces"],
+  ["read-thread-trace-receipt", "read_thread_trace_receipt"],
 ]).get(process.argv[2]);
 if (!writer) {
-  console.error("Usage: node load/postgres/publish.ts upsert|publish|publish-ci-verifier|publish-overview|publish-spend|publish-critical-path-summary|publish-thread-traces|publish-thread-metadata|publish-pr-cycle-time < prepared.json");
+  console.error("Usage: node load/postgres/publish.ts <publication operation> < prepared.json");
   process.exit(2);
 }
 
