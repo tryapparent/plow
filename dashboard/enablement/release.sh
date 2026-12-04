@@ -10,6 +10,28 @@ case "${1:-}" in
   *) exit 2 ;;
 esac
 
+# Retry the jobs inventory for the same run so an outage cannot select an older release.
+dashboard_jobs() (
+  local run=$1 diagnostic delay jobs
+  diagnostic=$(mktemp "$PLOW_LGTM_WORKDIR/.dashboard-jobs-XXXXXX") || return
+  trap 'rm -f -- "$diagnostic"' EXIT
+
+  for delay in 2 5 0; do
+    if jobs=$(timeout --kill-after=5s 30s gh run view "$run" --repo tryapparent/plow --json jobs 2>"$diagnostic"); then
+      cat "$diagnostic" >&2
+      printf '%s\n' "$jobs"
+      return
+    fi
+    cat "$diagnostic" >&2
+    if [[ $delay == 0 ]] || ! grep -Eq '^HTTP (502|503|504):' "$diagnostic"; then
+      printf 'Could not verify Dashboard jobs for run %s.\n' "$run" >&2
+      return 1
+    fi
+    printf 'Retrying Dashboard jobs for run %s in %ss.\n' "$run" "$delay" >&2
+    sleep "$delay" || return
+  done
+)
+
 exec 8>"$PLOW_LGTM_WORKDIR/dashboard-delivery.lock"
 flock -n 8 || exit 0
 git -C "$PLOW_GRAFANA_SOURCE" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
@@ -21,8 +43,15 @@ revision=
 while IFS=$'\t' read -r run candidate; do
   [[ $run =~ ^[0-9]+$ && $candidate =~ ^[0-9a-f]{40}$ ]] || exit 1
   git -C "$PLOW_GRAFANA_SOURCE" merge-base --is-ancestor "$candidate" "$main" || continue
-  jobs=$(gh run view "$run" --repo tryapparent/plow --json jobs)
-  if jq -e 'any(.jobs[]; .name == "dashboard / dashboard" and .conclusion == "success")' <<< "$jobs" >/dev/null; then
+  jobs=$(dashboard_jobs "$run")
+  dashboard_passed=$(jq -er '
+    if (.jobs | type == "array" and length > 0 and
+        all(.[]; (.name | type == "string" and length > 0) and
+                 (.conclusion | type == "string" and length > 0))) then
+      any(.jobs[]; .name == "dashboard / dashboard" and .conclusion == "success") | tostring
+    else error("Incomplete Dashboard jobs inventory")
+    end' <<< "$jobs")
+  if [[ $dashboard_passed == true ]]; then
     revision=$candidate
     break
   fi

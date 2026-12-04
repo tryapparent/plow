@@ -85,6 +85,12 @@
       "fixture": "dashboard/README.md#protected-deployment"
     },
     {
+      "name": "Dashboard release selection with GitHub errors",
+      "command": "bash dashboard/enablement/deploy/verification/release.sh",
+      "evidence": "Run the controller with --check in an isolated runtime and synthetic Git history and GitHub responses. The clean and transient HTTP 502 cases select the same newest landed revision with an exact successful Dashboard job. Persistent HTTP 502 stops after three attempts. HTTP 403 stops after one attempt and an incomplete jobs inventory fails. The controller never selects the older eligible run in these failure cases. Check mode writes no delivery receipt.",
+      "fixture": "dashboard/enablement/deploy/verification/release.sh"
+    },
+    {
       "name": "Dashboard recovery boundaries",
       "command": "python3 platform/enablement/verification/dashboard-recovery.py",
       "evidence": "Synthetic Docker state checks exact duplicate-ID recovery, operator stops, volume identity and repeat execution. Real loopback Unix sockets and kernel PID handles verify that active managed and unrecognized peers are preserved, a retired orphan receives graceful shutdown, and a socket without a listener is cleared. Docker and orphan identity data are fixture inputs.",
