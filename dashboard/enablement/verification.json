@@ -202,6 +202,12 @@
       "fixture": "dashboard/README.md#thread-details"
     },
     {
+      "name": "Thread waterfall lookup errors and recovery",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh",
+      "evidence": "In the native Thread Details dashboard at 1440 and 1024 pixels in Plow and Dark, select a thread with more than 1,000 spans in the selected range. Read the lookup error and its instruction to narrow the time range directly in Thread waterfall, once. Use the time picker to narrow the range. Confirm the error clears, a native waterfall opens, and the coverage line returns. Select a range without measured spans inside the publication window and verify the lookup message describes that condition.",
+      "fixture": "dashboard/README.md#thread-details"
+    },
+    {
       "name": "Parallel command waits in Thread Details",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
       "evidence": "The render-process fixture publishes two handles from one parallel launch. Check that they group under Wait for apparent video narrator and Wait for cargo check. A mismatched batch has no command attribution. In fixture:exact-ci-observer, open the 1-second poll with the original selected time bounds. Its Span attributes link run 410 attempt 1. The group expands to show failed job 411 with its original clocks. The rerun job 412 is absent. The subsequent cell poll has the same target. The mixed waits remain process wait time, and the poll with two CI targets has no attempt link.",
