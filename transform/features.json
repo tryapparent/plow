@@ -9,55 +9,6 @@
       "verification": "platform/enablement/verification.json"
     },
     {
-      "id": "run-timeline-scorecard",
-      "name": "Replay completed agent-run duration and wait forecasts",
-      "entryPoint": "Pass a frozen median elapsed-time or observed-wait forecast to run-timeline-scorecard, or elapsed-time prediction slots to inspection-batch-scorecard, with prepared completed runs from the two-hour timeline.",
-      "expectedResult": "Preserve exact session and run evidence while scoring the earliest wholly observed completed run from each distinct later session. Score elapsed time or the sum of classified wait intervals from a complete timeline partition. Exclude publication boundaries and retain insufficient or pending outcomes.",
-      "verification": "transform/enablement/verification.json#run-timeline-scorecard"
-    },
-    {
-      "id": "git-inspection-batch",
-      "name": "Replay batches of exact tool actions and scoped request estimates",
-      "entryPoint": "Run inspection-batch-scorecard with frozen prediction slots and prepared Git inspection, File inspection, typed Codex wait actions, or Codex investigation requests.",
-      "expectedResult": "Assign the first eligible action in each distinct later session to one preregistered slot. Preserve misses and unfilled slots and withhold verdicts until the publication covers the outcome window.",
-      "verification": "transform/enablement/verification.json#git-inspection-batch"
-    },
-    {
-      "id": "spend-envelope-scorecard",
-      "name": "Replay a priced request forecast linked to exact tool actions",
-      "entryPoint": "Run spend-envelope-scorecard with a frozen trial and prepared requests linked to File inspection or typed Codex wait actions.",
-      "expectedResult": "Compare the first exact priced request per eligible session against the frozen median estimate. Preserve testable misses and reject changes to the pricing or attribution revision, incomplete coverage and insufficient later sessions.",
-      "verification": "transform/enablement/verification.json#spend-envelope-scorecard"
-    },
-    {
-      "id": "prediction-portfolio",
-      "name": "Audit verified agent predictions across scorecards",
-      "entryPoint": "Pass a JSON array of privately replayed scorecards to prediction-portfolio.",
-      "expectedResult": "Count distinct prospective session verdicts, including misses, while retaining pending and insufficient outcomes. Reject repeated trial IDs and reuse of the same outcome actions.",
-      "verification": "transform/enablement/verification.json#prediction-portfolio"
-    },
-    {
-      "id": "git-envelope-scorecard",
-      "name": "Replay a Git status latency prediction across agent sessions",
-      "entryPoint": "Run git-envelope-scorecard with a frozen forecast and prepared Git status invocation envelopes.",
-      "expectedResult": "Preserve exact session, run, action and evidence IDs. Score the earliest standalone Git status envelope per eligible later session against a fixed median threshold and retain insufficient history, pending windows and misses.",
-      "verification": "transform/enablement/verification.json#git-envelope-scorecard"
-    },
-    {
-      "id": "session-advice-scorecard",
-      "name": "Replay a guarded-push observation prediction for agent sessions",
-      "entryPoint": "Run session-advice-scorecard with a frozen trial and prepared guarded-push session spans.",
-      "expectedResult": "Compare observed Codex wait and poll action counts in equal session observation windows. Preserve session, run, action and source identifiers. Score a threshold against eligible later sessions and distinguish a miss, pending window and insufficient session history.",
-      "verification": "transform/enablement/verification.json#session-advice-scorecard"
-    },
-    {
-      "id": "ci-verifier-advice-scorecard",
-      "name": "Replay a CI verifier runtime prediction",
-      "entryPoint": "Run the native advice scorecard with a trial definition and prepared CI verifier evidence for the baseline and outcome windows.",
-      "expectedResult": "Replay a median-ratio prediction with exact run, attempt, commit, job, step and pinned source receipts. Keep misses, excluded observations, pending windows and evidence gaps visible.",
-      "verification": "transform/enablement/verification.json#ci-verifier-advice-scorecard"
-    },
-    {
       "id": "repository-file-revisits",
       "name": "File revisits in CI investigations",
       "entryPoint": "Publish the scheduled thread trace report.",
