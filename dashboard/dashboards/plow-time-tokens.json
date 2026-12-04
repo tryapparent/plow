@@ -192,7 +192,7 @@
       "id": 56,
       "type": "heatmap",
       "title": "Total PR delivery time",
-      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Select a cell for its PR link or use Inspect → Data for exact values and coverage.",
+      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,
@@ -249,10 +249,11 @@
           "unit": "ms"
         },
         "color": {
-          "mode": "scheme",
-          "scheme": "Plow Slate",
-          "reverse": false,
-          "steps": 7,
+          "mode": "opacity",
+          "fill": "#92A5D5",
+          "scale": "exponential",
+          "exponent": 0.35,
+          "steps": 128,
           "min": 0
         },
         "filterValues": {
@@ -302,7 +303,7 @@
       "id": 57,
       "type": "heatmap",
       "title": "Total estimated PR spend",
-      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Spend combines both observed phase estimates for priced requests. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Select a cell for its PR link or use Inspect → Data for exact values and coverage.",
+      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Spend combines both observed phase estimates for priced requests. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,
@@ -359,10 +360,11 @@
           "unit": "currencyUSD"
         },
         "color": {
-          "mode": "scheme",
-          "scheme": "Plow Meadow",
-          "reverse": false,
-          "steps": 7,
+          "mode": "opacity",
+          "fill": "#6A934F",
+          "scale": "exponential",
+          "exponent": 0.35,
+          "steps": 128,
           "min": 0
         },
         "filterValues": {
