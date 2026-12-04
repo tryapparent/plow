@@ -82,7 +82,9 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
   {streams:[
     {stream:{plow_source:"github_history",fixture:"delivery-cycles"},values:
       ([$pr[] | merge("fixture/cycles";.pr;.merged)] +
-       [merge("fixture/coverage";"1";$midnight-3600000)] | sort_by(.[0]))},
+       [merge("fixture/coverage";"1";$midnight-3600000)] +
+       [range(1;513) as $number | merge("fixture/merge-count";($number|tostring);$midnight-$number)]
+       | sort_by(.[0]))},
     {stream:{plow_source:"t3_history",fixture:"delivery-cycles"},values:
       ([$pr[] as $sample |
         timed($sample.start+240000;{kind:"t3_human_input",eventId:($sample.thread+"-human"),
@@ -125,13 +127,24 @@ plant=$(postgres "SELECT plant_bps,quality_bps,time_before_bps,time_after_bps,sp
 plant_missing=$(postgres "SELECT plant_bps IS NULL,quality_bps
   FROM plow_read.repository_plant WHERE repository='fixture/coverage'")
 [[ $plant_missing == 't|0' ]]
-jq --arg variable '${repository:sqlstring}' --arg repository "'fixture/cycles'" '
-  [.panels[] | select(.id==50) | .targets[] | .rawSql |= (split($variable) | join($repository))] |
-  {from:"now-24h",to:"now",queries:.}
-' dashboard/dashboards/plow-time-tokens.json > "$job/plant-query.json"
-grafana_api ds/query --json @"$job/plant-query.json" | jq -e '
-  .results.A.frames[0].data.values[:3] ==
-    [["Plant score · Provisional","Data quality"],[59.64,18.33],["Provisional","Provisional"]]'
+plant_counts=$(postgres "SELECT preceding,recent->>'prs',prior->>'prs',quality_bps
+  FROM plow_read.repository_plant_cohorts WHERE repository='fixture/merge-count' ORDER BY preceding")
+[[ $plant_counts == $'100|10|100|0\n50|10|50|0\n500|10|500|0\nall|10|502|0' ]]
+for preceding in 50 100 500 all; do
+  jq --arg repository "'fixture/cycles'" --arg preceding "'$preceding'" '
+    [.panels[] | select(.id==50) | .targets[] | .rawSql |= (
+      split("${repository:sqlstring}") | join($repository)
+      | split("${preceding:sqlstring}") | join($preceding))] |
+    {from:"now-24h",to:"now",queries:.}
+  ' dashboard/dashboards/plow-time-tokens.json > "$job/plant-query.json"
+  grafana_api ds/query --json @"$job/plant-query.json" | jq -e --arg preceding "$preceding" '
+    .results.A.frames[0].data.values as $values |
+    ({"50":18.33,"100":10,"500":2.16,"all":100}[$preceding]) as $quality |
+    $values[1] == [59.64,$quality]
+      and ($values[3][0] | fromjson | .prs) == 10
+      and ($values[4][0] | fromjson | .prs) == 1
+      and $values[6] == [$preceding,$preceding]'
+done
 
 jq '
   [.streams[].values[] | . as [$at,$line] | ($line|fromjson) |
