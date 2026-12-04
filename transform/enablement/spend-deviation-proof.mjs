@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 export function verifyLargeDeviations({ base, baseline, recentAction, contextReceipt, run, transform }) {
   const large = contextReceipt("ff", 3, 900000, "gpt-6.2-astra");
   large.record.sessionId = "session-a";
+  large.record.last.cached_input_tokens = 0;
   large.record.cumulative.total_tokens += 750;
   const largeReport = run([...baseline, recentAction, large], base+100-86400000);
   const largeAnomaly = largeReport.summary.anomalies[0];
