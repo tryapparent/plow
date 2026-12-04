@@ -3,8 +3,9 @@ jq '.queries[0].rawSql |= gsub("Rust test"; "Compound shell invocation")' \
 api --json @"$job/command-stages-query.json" "$origin/api/ds/query" > "$job/command-stages-result.json"
 jq -e '
   .results.A.frames[0].data.values | transpose |
-  map(select(.[7] == "fixture:compound-command") | .[2:6]) ==
-  [["1. git switch -c fixture\n2. sed -n \u00272,4p\u0027 notes.md\n3. cat notes.md → head -15", 212, 212, 0.00031]]
+  map(select(.[7] == "fixture:compound-command") | .[2:6]) as $rows |
+  if $rows == [["1. git switch -c fixture\n2. sed -n \u00272,4p\u0027 notes.md\n3. cat notes.md → head -15", 212, 212, 0.00031]]
+  then true else error("Expected one priced compound span, got " + ($rows|tojson)) end
 ' "$job/command-stages-result.json" > /dev/null
 jq --arg from "$start" --arg to "$cutoff" '
   {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==12) | .targets[0]]}
