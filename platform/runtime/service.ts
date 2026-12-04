@@ -112,20 +112,21 @@ const cycleTime = restate.service({
             samples?: { repository: string; prNumber: string; mergedMs: number }[] } | null;
         };
         let time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
-        // A broad partial read can miss clocks that are retrievable by a smaller key set.
         const missing = [...new Set(time.deliveryCycle?.missingStartThreads)].slice(0, 64);
-        const recovery = time.deliveryCycle?.threadPartial && missing.length
-          ? await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing, true)
-            .catch(() => ({ evidence: [], partial: true }))))
-          : [];
-        if (recovery.length) {
-          time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads, undefined, recovery) as CyclePreparation;
+        const [recovery, completions] = time.deliveryCycle?.threadPartial ? await Promise.all([
+          Promise.all(missing.length ? windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing, true)
+            .catch(() => ({ evidence: [], partial: true }))) : []),
+            Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys, "completions")
+            .catch(() => ({ evidence: [], partial: true })))),
+        ]) : [[], []];
+        if (recovery.length || completions.length) {
+          time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads, undefined, recovery, completions) as CyclePreparation;
         }
         const sessions = time.deliveryCycle?.usageSessions ?? [];
         if (!sessions.length) return time;
         const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
           .catch(() => ({ evidence: [], partial: true }))));
-        return await transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage, recovery) as CyclePreparation;
+        return await transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage, recovery, completions) as CyclePreparation;
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       if (input.scheduled && prepared.partial === false && prepared.deliveryCycle?.samples) {
