@@ -132,6 +132,16 @@ Freeze the slot IDs, ordinal order and elapsed-time threshold using the same
 fields as the inspection latency batch. Each populated slot carries its
 original completed run key and paired clocks.
 
+For `first-completed-agent-run-observed-wait-ms`, use the
+[timeline capture with classified segments](queries/run-timeline-wait.sql)
+and the median scorer. A run must have a contiguous, ordered partition of
+its elapsed interval, with paired clocks for every segment. The metric sums
+published `process_wait` and `wait_group` segments and preserves both clocks
+and the classification of every counted interval. A fully partitioned run
+can have zero classified wait time. The interval projection measures observed
+waits but carries no command or tool receipt IDs. Both timeline metrics use
+the same run identity for portfolio deduplication.
+
 ## CI verifier component replay
 
 Replay one prediction about the elapsed Platform verifier step on Plow's
