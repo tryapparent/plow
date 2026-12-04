@@ -34,9 +34,11 @@ def operation_field(operation: String) -> List<&1,String & V.Json>:
 
 def interval(value: Critical.Interval) -> V.Json:
   match value:
-    case Critical.Interval{classification,start,end,span,operation}:
+    case Critical.Interval{classification,start,end,span,operation,estimated}:
       J.obj(("classification",J.str(classification)) <> ("start",O.number(start)) <>
-        ("end",O.number(end)) <> ("spanId",J.str(span)) <> operation_field(operation))
+        ("end",O.number(end)) <> ("spanId",J.str(span)) <>
+        List.append(&1,String & V.Json,operation_field(operation),
+          Bool.pick(List<&1,String & V.Json>,estimated,[("estimated",J.bool(True{}))],[])))
 
 def file_read(value: Reads.ReadTotal) -> V.Json:
   match value:
