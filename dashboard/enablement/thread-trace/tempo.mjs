@@ -18,8 +18,8 @@ and all($spans[]; (attribute("plow.evidence.id") // "" | startswith("command-") 
 and ([$spans[] | select(attribute("plow.evidence.id") == "call-digest")] | length == 1)
 and all($spans[]; .parentSpanId != $exec.spanId)
 and all($spans[]; .name != "T3 admission wait" and attribute("plow.activity.classification") != "admission_wait")
-and ($exec | .name == "exec" and timing(46000; 46037)
-  and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == null
+and ($exec | .name == "Shell command · preview unavailable" and timing(46000; 46037)
+  and attribute("plow.tool.name") == "exec" and attribute("plow.tool.input") == "Wrapper details: Shell command · preview unavailable"
   and attribute("plow.command.classification") == null)
 and all($spans[]; (attribute("plow.evidence.id") // "" | endswith("-clock") | not))
 and ([$spans[] | select(attribute("plow.source") == "codex_history")] | length == 9 and all(.parentSpanId == $run))

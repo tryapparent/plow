@@ -104,7 +104,7 @@ db() {
 [[ $(db "SELECT count(DISTINCT source) FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:thread-selected'") == 4 ]]
 [[ $(db "SELECT parent, name, tool_name, tool_input FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-local'") == 'run:fixture-run|Rust test|exec_command|cargo test' ]]
 [[ $(db "SELECT parent, name, end_ms-start_ms, tool_name, tool_input, classification
-        FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-digest'") == 'run:fixture-run|exec|37|exec||' ]]
+        FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-digest'") == 'run:fixture-run|Shell command · preview unavailable|37|exec|Wrapper details: Shell command · preview unavailable|' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans WHERE evidence_id LIKE 'call-no-%-clock'") == 0 ]]
 [[ $(db "SELECT unknown FROM plow_read.thread_trace_threads WHERE thread_key = 'fixture:thread-selected'") == 2 ]]
 [[ $(db "SELECT string_agg(DISTINCT classification, ',' ORDER BY classification)
@@ -166,7 +166,7 @@ after_exec_id=$(jq -er '.results.A.frames[0].data.values[0][0] | select(test("^[
 curl -fsS --max-time 10 "http://$tempo/api/traces/$after_exec_id" > "$job/after-exec-tempo.json"
 jq -e '
   [.batches[].scopeSpans[].spans[]] |
-  any(.name == "Agent run") and all(.name != "exec")
+  any(.name == "Agent run") and all(.name != "Shell command · preview unavailable")
 ' "$job/after-exec-tempo.json" > /dev/null
 jq '.queries[0].threadId = "fixture:missing"' "$job/lookup.json" > "$job/empty.json"
 status=$(curl -sS --max-time 20 -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \

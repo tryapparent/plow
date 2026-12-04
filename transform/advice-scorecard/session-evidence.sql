@@ -17,7 +17,7 @@ WITH groups AS (
             SELECT s.id, s.evidence_id, s.start_ms, s.end_ms, s.tool_name
             FROM plow_read.thread_trace_spans s
             WHERE s.thread_key = g.thread_key AND s.parent = g.id AND s.source = 'codex_history'
-              AND s.name = 'Wait for process output'
+              AND s.name IN ('Wait for process output', 'Poll · guarded push')
             ORDER BY s.start_ms, s.id
             LIMIT 64
         ) a

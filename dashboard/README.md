@@ -90,15 +90,17 @@ available data uses that publication’s window. They group repeated occurrences
 their waterfall names. The time tile sums only credited intervals and excludes
 scheduled gaps and human waits. A credited poll slice retains the original
 poll span. Older or unlinked intervals appear as **Time without a span**.
-The spend tile groups priced receipts with a unique exact action match. Usage
-that cannot be linked remains in **Unmatched to a span**. The trend targets
+The spend tile groups priced receipts with a unique exact action and run match.
+Polls retain their original Codex span through a wait group or phase. Usage
+that cannot be linked remains in **Unmatched to a span**. Spend coverage reports
+publication completeness independently of exact attribution. The trend targets
 in panels 11 and 32 retain their separate publication windows and measures.
 
 Open a tile to see the individual spans for that operation. The
 **Browse operation spans** panel link also opens the operation picker and
 the contributing-spans table, including a keyboard path to the waterfall.
-The table shows full duration alongside credited time, plus any exactly
-matched estimated API cost. Opening the operation links to the matching
+The table shows full duration alongside credited time, any exactly matched
+estimated API cost, and the available tool input or enclosing wait target. Opening the operation links to the matching
 span in its thread waterfall. The link bounds span at least a full second so
 Tempo can retrieve subsecond spans. The selected span still uses its exact ID. The waterfall panel also has a link to browse
 spans scoped to its selected thread or exact run.
@@ -393,7 +395,7 @@ Lifecycle markers show the end of a T3 run and recorded human input or T3 notifi
 
 PostgreSQL supplies the prepared spans and their hierarchy. Grafana sends the selected spans to Tempo through OTLP and opens the resulting trace in the native panel. Filter or group classified spans with `plow.command.classification`, for example `File inspection`. Unclassified spans omit the attribute. Codex span labels describe the observed action when the source evidence supports it. Select a Codex span and expand **Span attributes** to see `plow.tool.name` and `plow.tool.input` when retained. Older timing-only records still appear as **Codex tool call**. Codex model and internal instrumentation spans remain in their native traces.
 
-Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise all three inputs through Restate and PostgreSQL. The proof stops Loki before resolving the thread as a Grafana Viewer, checks replay, and reads the resulting trace through the native Tempo datasource. In Plow and Dark at 1440 and 1024 pixels wide, select **Rust test** and expand **Span attributes**. Check that the tool name is `exec_command` and the input is `cargo test`. Find the single **exec** row at 37 ms and open its attributes. Its input is absent and it has no child rows. Narrow the range to the exec call and check that the agent run remains visible. Check **Wait for process output** for the empty input marker and **Codex tool call** for a timing-only span.
+Run `bash dashboard/enablement/thread-trace-proof.sh` to exercise all three inputs through Restate and PostgreSQL. The proof stops Loki before resolving the thread as a Grafana Viewer, checks replay, and reads the resulting trace through the native Tempo datasource. In Plow and Dark at 1440 and 1024 pixels wide, select **Rust test** and expand **Span attributes**. Check that the tool name is `exec_command` and the input is `cargo test`. Find the single **Shell command · preview unavailable** row at 37 ms and open its attributes. It identifies the observed shell invocation and has no child rows. Narrow the range to the exec call and check that the agent run remains visible. Check **Wait for process output** for the empty input marker and **Codex tool call** for a timing-only span.
 
 Open the latest run from its label in the Time and Tokens **Threads** chart, then scroll below the waterfall to **Run spend**. The subtotal is the estimated API cost of matched requests. **Shared window** shows where the latest spend and trace publications overlap in UTC. **Covered run** shows the part of the selected run within that window. The subtotal follows the exact run when you zoom the waterfall. An estimate can be partial even with complete source scans because some usage receipts have no exact action or run link. If exact requests are unpriced or ownership is ambiguous, their costs remain unknown. For Viewer replay, discover the saved Run spend and Request receipts targets from **Thread Details** (UID `plow-thread-details`, panels 4 and 5). Replace `${thread:sqlstring}` with the SQL-quoted scoped thread key and `${run:sqlstring}` with the SQL-quoted `threadKey|runKey` selection from the dashboard URL. Submit the targets to `POST /api/ds/query` with their saved PostgreSQL datasource. The receipt response includes the original usage locator and, when available, the exact action locator.
 

@@ -28,6 +28,12 @@ def git_category(action: String) -> String:
     case "diff": "Git inspection"
     case "show": "Git inspection"
     case "rev-parse": "Git inspection"
+    case "ls-remote": "Git remote refs"
+    case "add": "Git staging"
+    case "merge": "Git merge"
+    case "checkout": "Git checkout"
+    case "switch": "Git checkout"
+    case "worktree": "Git worktree"
     case _: "Other Git command"
 
 def sed_edit(+flag: String) -> Bool:
@@ -45,6 +51,12 @@ def category(program: String, +action: String) -> String:
       Bool.pick(String, Bool.or(String.eq(action, "test"), String.eq(action, "run test")), "JavaScript test",
         Bool.pick(String, String.eq(action, "ci"), "Install dependencies", "Package command"))
     case "docker": "Container operation"
+    case "jq": "jq processing"
+    case "python3": "Python command"
+    case "python": "Python command"
+    case "date": "Date command"
+    case "systemctl": "System service operation"
+    case "curl": "curl command"
     case "t3-build": "Build runner"
     case "mkdir": "File preparation"
     case "mktemp": "File preparation"
@@ -243,14 +255,22 @@ type CodexLabel is Data:
 def call_label(+classification: String, fallback: String) -> CodexLabel:
   CodexLabel{Wire.prefer(classification,fallback),classification}
 
+def shell_label(+input: String) -> CodexLabel:
+  call_label(shell_call(input,""),Bool.pick(String,String.contains(input,"\n"),"Shell script","Shell command"))
+
+def wrapper_label(+input: String, fallback: String) -> String:
+  Bool.pick(String,String.starts_with(input,"exec_commands:"),"Shell command batch",
+    Bool.pick(String,String.starts_with(input,"Wrapper details: "),String.drop(input,17n),
+      Bool.pick(String,String.is_empty(input),"Tool wrapper · details unavailable",fallback)))
+
 def exec_call(+input: String, fallback: String) -> CodexLabel:
   Bool.pick(CodexLabel, String.starts_with(input, "exec_command: "),
-    call_label(shell_call(String.drop(input, 14n), ""), "Shell command"),
-    call_label(process_io(input, ""), fallback))
+    shell_label(String.drop(input, 14n)),
+    call_label(process_io(input, ""), wrapper_label(input,fallback)))
 
 def codex_label(shell: Bool, stdin: Bool, wrapper: Bool, +input: String, leaf: String, +fallback: String) -> CodexLabel:
   match shell stdin wrapper:
-    case True{} _ _: call_label(shell_call(input, ""), "Shell command")
+    case True{} _ _: shell_label(input)
     case _ True{} _: call_label(process_io(input, ""), "Process input/output")
     case _ _ True{}: exec_call(input, fallback)
     case _ _ _: call_label(tool_category("",leaf), fallback)
@@ -264,7 +284,8 @@ def codex_call(+tool: String, input: String) -> CodexLabel:
   +shell = Bool.or(String.eq(leaf, "exec_command"), String.eq(leaf, "shell_command"))
   +stdin = String.eq(leaf, "write_stdin")
   +wrapper = String.eq(leaf, "exec")
-  codex_label(shell, stdin, wrapper, input, leaf, Wire.prefer(tool, "Codex tool call"))
+  +fallback = Bool.pick(String,String.eq(leaf,"wait_agent"),"Wait for agent update",Wire.prefer(tool,"Codex tool call"))
+  codex_label(shell,stdin,wrapper,input,leaf,fallback)
 
 def codex_activity(tool: String, +input: String, +fingerprint: String) -> String:
   +leaf = tool_leaf(tool)

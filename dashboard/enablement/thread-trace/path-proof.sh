@@ -65,6 +65,10 @@ jq -e '.results.A.frames[0].data.values[0] |
         ORDER BY child.start_ms") == $'Poll · render.sh|Wait for render.sh|12000|15000\nPoll · render.sh|Wait for render.sh|18000|19000\nPoll · render.sh|Wait for render.sh|21000|26000\nPoll · render.sh|Wait for render.sh|29000|38000\nPoll · cargo build|Wait for cargo build|43000|47000\nPoll · apparent video narrator|Wait for apparent video narrator|50000|52000\nPoll · cargo check|Wait for cargo check|53000|55000' ]]
 [[ $(db "SELECT tool_input FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:render-process' AND name = 'Wait for render.sh'") == 'exec_command: kill -TERM 100 && /fixture/bin/t3-build --jobs 1 -- bash /fixture/render.sh' ]]
+[[ $(db "SELECT evidence_id, name FROM plow_read.thread_trace_spans
+        WHERE evidence_id IN ('render-grafana-wrapper','render-git-stage','render-parallel-command')
+        ORDER BY evidence_id") == \
+  $'render-git-stage|Git staging\nrender-grafana-wrapper|Grafana API request\nrender-parallel-command|Shell command batch' ]]
 [[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
         FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
           ON child.thread_key = parent.thread_key AND child.parent = parent.id
@@ -80,7 +84,7 @@ jq -e '
   [.batches[].scopeSpans[].spans[]] as $spans |
   first($spans[] | select(.name | startswith("Post-merge verification"))) as $group |
   first($spans[] | select(.name == "Main CI")) as $ci |
-  first($spans[] | select(.name == "Wait for process output")) as $poll |
+  first($spans[] | select(.name == "Poll · post-merge verification")) as $poll |
   first($spans[] | select(.name == "CI job · Verify main #311")) as $job |
   first($spans[] | select(.name == "Verify source")) as $step |
   $job.parentSpanId == $ci.spanId and $step.parentSpanId == $job.spanId
@@ -110,7 +114,7 @@ curl -fsS --max-time 10 "http://$tempo/api/traces/$exact_observer_id" > "$job/ex
 jq -e '
   [.batches[].scopeSpans[].spans[]] as $spans |
   first($spans[] | select(.name == "Wait for GitHub Actions · 410/1")) as $group |
-  first($spans[] | select(.name == "Wait for process output")) as $poll |
+  first($spans[] | select(.name == "Poll · GitHub Actions")) as $poll |
   first($spans[] | select(.name == "CI job · Verify main #411")) as $job |
   $poll.parentSpanId == $group.spanId and $job.parentSpanId == $group.spanId
   and ($poll.attributes | any(.key == "plow.source.url" and (.value.stringValue | endswith("/runs/410/attempts/1"))))

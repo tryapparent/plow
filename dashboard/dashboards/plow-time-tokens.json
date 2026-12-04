@@ -453,7 +453,7 @@
       "id": 31,
       "type": "marcusolsson-treemap-panel",
       "title": "Estimated API spend by operation",
-      "description": "Priced Codex requests in the same published window as critical-path time. Exact matches use the waterfall span name. Other priced requests appear under Unmatched to a span.",
+      "description": "Estimated Codex API spend across collected repositories in the shared publication window. Open a named operation to see its contributing spans. Unmatched to a span includes requests without an exact waterfall link. Coverage describes the spend publication.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"

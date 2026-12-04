@@ -72,17 +72,20 @@ def title(+preview: String) -> String:
   +line = C.first(String.split(input,'\n'))
   +short = script(line)
   +available = Bool.and(Bool.not(String.is_empty(fallback)),Bool.not(String.starts_with(fallback,"[")))
-  +label = Bool.pick(String,String.is_empty(short),fallback,short)
+  +inspection = String.eq(C.shell_call(fallback,""),"File inspection")
+  +plain = Bool.pick(String,String.starts_with(fallback,"set -"),"shell script",
+    Bool.pick(String,inspection,"file inspection",fallback))
+  +label = W.prefer(short,plain)
   Bool.pick(String,available,
     Bool.pick(String,Nat.is_le(String.length(label),44n),label,String.append(String.take(label,43n),"…")),"")
 
 def target_parts(parts: List<&2,String>, id: String, +preview: String, request: String) -> WaitTarget:
   match parts:
     case "ci-observer" <> repository <> run <> attempt <> head <> []:
-      WaitTarget{id,String.concat(["Wait for GitHub Actions · ",run,"/",attempt]),repository,head,"Wait for process output",preview,request}
-    case "post-merge" <> repository <> +head <> []: WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head,"Wait for process output",preview,""}
-    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","","","Wait for process output",preview,""}
-    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","","","Wait for process output",preview,""}
+      WaitTarget{id,String.concat(["Wait for GitHub Actions · ",run,"/",attempt]),repository,head,"Poll · GitHub Actions",preview,request}
+    case "post-merge" <> repository <> +head <> []: WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head,"Poll · post-merge verification",preview,""}
+    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","","","Poll · guarded push",preview,""}
+    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","","","Poll · dashboard verification",preview,""}
     case _:
       +command = title(preview)
       +known = W.named(command)
