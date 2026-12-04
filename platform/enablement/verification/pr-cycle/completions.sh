@@ -2,6 +2,7 @@ completion_day=$((cycle_fixture_day + 86400000))
 completion_cutoff=$((cycle_cutoff + 9))
 jq -nc --argjson day "$completion_day" --argjson cutoff "$completion_cutoff" '
   def timed($at; $row): [($at|tostring)+"000000", ($row | tojson)];
+  ($day+3600000) as $work |
   def run($thread; $seen; $end):
     {kind:"t3_activity_run", eventId:$thread, threadKey:$thread, observedMs:$seen, revisionMs:$seen,
      timestampMs:($end // ($day-60000)),
@@ -13,28 +14,32 @@ jq -nc --argjson day "$completion_day" --argjson cutoff "$completion_cutoff" '
       last:{input_tokens:500000,cached_input_tokens:400000,cache_write_input_tokens:0,
         output_tokens:100000,total_tokens:600000},
       cumulative:{total_tokens:$total}});
-  [{pr:"1",thread:"fixture:recover-completion",seen:($day+120001)},
+  [{pr:"1",thread:"fixture:recover-completion",seen:($work+120001)},
    {pr:"2",thread:"fixture:unobserved-completion",seen:($cutoff+1)}] as $prs |
   {streams:[
     {stream:{plow_source:"github_history",fixture:"pr-completions"}, values:[$prs[] |
-      timed($day+180000; {kind:"github_pr",repository:"fixture/completions",prNumber:.pr,eventId:.thread,
-        status:"merged",timestampMs:($day+180000),openedMs:($day+60000),mergedMs:($day+180000)})]},
+      timed($work+180000; {kind:"github_pr",repository:"fixture/completions",prNumber:.pr,eventId:.thread,
+        status:"merged",timestampMs:($work+180000),openedMs:($work+60000),mergedMs:($work+180000)})]},
+    {stream:{plow_source:"t3_history",fixture:"pr-completion-starts"}, values:[$prs[] |
+      timed($day-60000; run(.thread;$day-60000;null))]},
+    {stream:{plow_source:"t3_history",fixture:"pr-completion-gap"}, values:
+      [[(($day-61000)|tostring)+"000000", "{\"kind\":\"t3_activity_run\",\"threadKey\":\"fixture:recover-completion\","]]},
     {stream:{plow_source:"t3_history",fixture:"pr-completions"}, values:([$prs[] |
-      timed($day-60000; run(.thread;$day-60000;null)),
-      timed($day+60000; {kind:"t3_pr_link",repository:"fixture/completions",prNumber:.pr,eventId:(.thread+"-pr"),
-        threadId:.thread,observedMs:($day+60000),threadCreatedMs:($day-60000)}),
-      timed($day+120000; run(.thread;.seen;$day+120000))] | sort_by(.[0]))},
+      timed($work+60000; {kind:"t3_pr_link",repository:"fixture/completions",prNumber:.pr,eventId:(.thread+"-pr"),
+        threadId:.thread,observedMs:($work+60000),threadCreatedMs:($day-60000)}),
+      timed($work+120000; run(.thread;.seen;$work+120000))] | sort_by(.[0]))},
     {stream:{plow_source:"codex_history",fixture:"pr-completions"}, values:([$prs[] |
-      usage(.thread;$day+30000;600000), usage(.thread;$day+90000;1200000)] | sort_by(.[0]))}
+      usage(.thread;$work+30000;600000), usage(.thread;$work+90000;1200000)] | sort_by(.[0]))}
   ]}' > "$job/pr-completions.json"
 loki_http loki/api/v1/push --json @"$job/pr-completions.json"
 
-# Fill the broad reader's 16 MiB response on the completion day only.
+# Saturate the broad read on the completion day. The malformed row on the
+# previous day gives the broad reader an independent, observable source gap.
 for ((offset=0; offset<128; offset+=16)); do
   jq -nc --argjson day "$completion_day" --argjson offset "$offset" '
     ("x" * 140000) as $padding |
     {streams:[{stream:{plow_source:"t3_history",fixture:"pr-completion-noise"},values:
-      [range($offset;$offset+16) as $n | ($day+$n) as $at |
+      [range($offset;$offset+16) as $n | ($day+3600000+$n) as $at |
         [($at|tostring)+"000000",({kind:"t3_activity_run",eventId:"fixture:recover-completion",
           threadKey:"fixture:recover-completion",observedMs:$at,revisionMs:$at,timestampMs:($day-60000),
           run:{id:"fixture:recover-completion",sessionId:"fixture:recover-completion",status:"running",
