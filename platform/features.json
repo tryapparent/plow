@@ -58,6 +58,13 @@
       "verification": "platform/enablement/verification.json"
     },
     {
+      "id": "prepared-platform-verification",
+      "name": "Platform verification with prepared images",
+      "entryPoint": "Run the hosted Platform job or run PLOW_VERIFY_PREPARED_IMAGES=1 bash platform/enablement/verify.sh --etl with both verification images loaded.",
+      "expectedResult": "The standalone and loopback ETL proofs run concurrently in isolated Compose projects. Verification succeeds after both proofs and teardowns succeed. Cancellation stops both proofs and waits for cleanup.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "standalone-github",
       "name": "GitHub collection in standalone Plow",
       "entryPoint": "Configure repository aliases and credential files, then run docker compose --profile github up -d --wait.",
