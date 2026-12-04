@@ -9,6 +9,13 @@
       "verification": "dashboard/enablement/verification.json#session-plow-or-plant"
     },
     {
+      "id": "plow-opportunity-skill",
+      "name": "Plow decision and delegated improvement skill",
+      "entryPoint": "Invoke the Codex plow skill with a Plow Viewer MCP connection and an optional repository or workflow scope.",
+      "expectedResult": "Get a current Plow, Plant, or Abstain decision from representative observed sessions. When Plow is supported, get up to three distinct opportunities ranked for time, estimated API spend, and either, with one subagent assigned to investigate and improve each supported opportunity.",
+      "verification": "dashboard/enablement/verification.json#plow-opportunity-skill"
+    },
+    {
       "id": "repository-decision-readout",
       "name": "Repository decision readout through Grafana MCP",
       "entryPoint": "Call grafana_api_request with GET /api/plow/repository-readout?repository=owner%2Frepo through the Plow Viewer MCP.",
