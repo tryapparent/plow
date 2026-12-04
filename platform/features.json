@@ -89,7 +89,7 @@
       "id": "loopback-stack",
       "name": "Loopback evidence stack",
       "entryPoint": "Run bash platform/enablement/legacy.sh from the repository root.",
-      "expectedResult": "Verify synthetic evidence through Alloy and Loki, plus Tempo and Mimir readback. A fresh compiler bundle download retries a transient connection timeout once within the existing deadline and checks the pinned digest.",
+      "expectedResult": "Verify synthetic evidence through Alloy and Loki, plus Tempo traces and Mimir collector metrics readback. A fresh compiler bundle download retries a transient connection timeout once within the existing deadline and checks the pinned digest.",
       "verification": "platform/enablement/verification.json"
     },
     {

@@ -6,7 +6,7 @@ From the repository root, run the end-to-end fixture check with Docker Compose, 
 bash platform/enablement/legacy.sh
 ```
 
-The check starts an isolated Compose project, validates Alloy, checks evidence in Loki, checks traces in Tempo and host metrics in Mimir, and verifies replay after recreating Alloy. It removes the candidate services and volumes and prints the private evidence path.
+The check starts an isolated Compose project, validates Alloy, checks evidence in Loki, checks traces in Tempo and collector metrics in Mimir, and verifies replay after recreating Alloy. It removes the candidate services and volumes and prints the private evidence path.
 
 For Grafana, use the [dashboard candidate checks](../../dashboard/README.md#verification). The existing telemetry deployment uses its own named volumes and keeps its Loki, Tempo, Mimir and Alloy ports on IPv4 loopback.
 
@@ -49,21 +49,16 @@ Deployment seeds Time and Tokens and Plow health in the Viewer’s **Starred** m
 
 The [GitHub collector deployment](../../extract/readers/github/README.md#compose-deployment) runs continuous polling and historical backfill in one worker. Set `PLOW_GITHUB_CREDENTIAL_LAYOUT=per-alias` and provision a separate repository-scoped credential file for each configured alias. Existing single-repository deployments can keep the default legacy layout. Use `bash platform/enablement/deploy/legacy.sh --github-only` for worker-only activation or set `PLOW_GITHUB_ENABLED=true` to include it when reapplying the whole stack.
 
-### Host and capture aliases
+### Capture aliases
 
-Set these independent mappings in the same private Compose environment used for reapply. Use stable, non-sensitive aliases. For production, set a unique host alias for each measured host in the Mimir deployment and keep one writer per alias. Preserve the alias for the same host across container recreation.
+Use stable, non-sensitive aliases in the private Compose environment used for reapply.
 
 | Measured or captured source | Compose input | Published alias |
 | --- | --- | --- |
-| Linux Docker host supplying the read-only `/proc/stat` and `/proc/meminfo` binds | `PLOW_HOST_ALIAS`, defaults to `loopback-fixture` for local candidates | Mimir `plow_host` and `instance` on the allowlisted node metrics |
 | Configured Codex sessions and archives | `PLOW_CODEX_SCOPE` | Codex capture and health scope |
 | Configured T3 endpoint | `PLOW_T3_SCOPE` | T3 capture and health scope |
 
-Host aliases use 1–64 ASCII letters, digits, underscores or hyphens and start with a letter or digit. The host scrape drops samples with an invalid alias. The Compose binds refer to the machine running the Docker daemon. On Clanker, verify the daemon host, compare the CPU counters and RAM total with that host's procfs, and check fresh samples under the configured alias. `PLOW_HOST_PROCFS` points Alloy at the directory holding those two files and is set by Compose.
-
-Capture scope identifies an input. T3 may report remote work, and Codex archives may have been copied from elsewhere. Equal aliases or overlapping timestamps cannot establish the execution host. Run context requires a verified source and execution host plus a UTC run window covered by that host's samples. Query the host series in Mimir. Keep private alias values and any source attestations outside Git.
-
-New samples carry `plow_host_source="host-proc"`. Existing samples remain queryable in Mimir under their original labels.  The existing Mimir writer and Loki and Tempo routing continue unchanged.
+Capture scope identifies an input. T3 may report remote work, and Codex archives may have been copied from elsewhere. Equal aliases or overlapping timestamps cannot establish the execution host. Alloy sends its own collector diagnostics to Mimir. Historical host CPU and memory samples remain queryable until their existing retention expires.
 
 ### Optional Codex trace fan-out
 

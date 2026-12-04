@@ -27,8 +27,6 @@ services:
     extends:
       file: extract/enablement/deploy/alloy.compose.yaml
       service: alloy
-    environment:
-      PLOW_HOST_ALIAS: ${PLOW_HOST_ALIAS:-self-host}
     volumes:
       - spool:/spool:ro
   restate:

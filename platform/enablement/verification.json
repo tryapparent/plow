@@ -142,7 +142,7 @@
     {
       "name": "Standalone GitHub collection",
       "command": "bash platform/enablement/self-host/verify-github.sh",
-      "checks": ["GitHub stays disabled by default", "credentials directory mounts read-only", "the collector authenticates to a synthetic GitHub API and Alloy delivers a pull request record to Loki"]
+      "checks": ["GitHub stays disabled by default", "credentials directory mounts read-only", "the collector authenticates to a synthetic GitHub API and Alloy delivers only the confirmed merge from a mixed pull request list to Loki"]
     },
     {
       "name": "Standalone T3 collection",
@@ -152,7 +152,7 @@
     {
       "name": "Telemetry stack on loopback",
       "command": "bash platform/enablement/legacy.sh",
-      "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo and Mimir readback", "In a fresh source copy without a configured Bend2 bundle, inject one Undici connection timeout for a pinned source while running node extract/enablement/fixtures/fixture.ts WORKDIR. The fixture emits the same four synthetic records as the fault-free run. A second timeout fails within the original deadline, and a bad source digest rejects the fixture immediately."]
+      "checks": ["Compose starts from the Platform assembly", "reapply preserves service and storage identities", "Loki retains exact source records after replay", "Tempo traces and Mimir collector metrics readback", "In a fresh source copy without a configured Bend2 bundle, inject one Undici connection timeout for a pinned source while running node extract/enablement/fixtures/fixture.ts WORKDIR. The fixture emits the same four synthetic records as the fault-free run. A second timeout fails within the original deadline, and a bad source digest rejects the fixture immediately."]
     },
     {
       "name": "Cached Platform verification images",
