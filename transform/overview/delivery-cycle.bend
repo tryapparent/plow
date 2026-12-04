@@ -237,7 +237,7 @@ def report_compared(+rows: List<&2,C.Cycle>, +end: Nat, +floor: Nat, +t3_partial
         C.compare_rows(enriched,start,split,end,
           Bool.or(Bool.or(partial,t3_partial),Nat.is_gt(floor,start)),usage_partial),sessions,C.recovery_threads(enriched,floor),usage_start,usage_partial,Plant.report(rows,values)}
 
-def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, floor: Nat, t3_partial: Bool, partial: Bool,
+def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, +floor: Nat, t3_partial: Bool, partial: Bool,
     +runs: List<&2,S.Evidence>, threads: Map<&2,Link.Link>, usage: Spend.Input) -> Report:
   +split = Nat.sub(end,604800000n)
   +start = Nat.sub(split,604800000n)
