@@ -703,7 +703,9 @@
             "include": {
               "names": [
                 "Recent",
-                "Preceding"
+                "Preceding",
+                "Attributed share",
+                "Unattributed time"
               ]
             }
           }
