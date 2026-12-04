@@ -14,7 +14,7 @@ WITH samples AS (
     'observedTotalUsdNano', CASE WHEN n IN (1, 5) THEN NULL WHEN n = 2 THEN 0 ELSE n * 250000000::bigint END,
     'estimatedUsdNano', CASE WHEN n = 5 THEN n * 250000000::bigint END,
     'spendStatus', CASE WHEN n = 5 THEN 'measured' ELSE 'partial-usage' END) AS sample
-  FROM generate_series(1, 62) AS n
+  FROM generate_series(1, 512) AS n
   UNION ALL
   SELECT '{"repository":"fixture/heatmaps-single","prNumber":"91","mergedMs":1796335200000,
     "beforeOpenAdjustedMs":20000,"afterOpenAdjustedMs":22000,"adjustedElapsedMs":42000,
@@ -27,14 +27,32 @@ FROM plow_load.pr_cycle_time;
 SQL
 
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/pr-heatmaps-dashboard.json"
-for scope in heatmaps heatmaps-single heatmaps-absent; do
-  jq -e --arg repo "'fixture/$scope'" '
+jq -e '.dashboard.templating.list[] | select(.name == "preceding")
+  | .current.value == "50" and [.options[].value] == ["50","100","500","all"]' \
+  "$job/pr-heatmaps-dashboard.json" > /dev/null
+query_heatmaps() {
+  local scope=$1 preceding=$2
+  jq -e --arg repo "'fixture/$scope'" --arg preceding "'$preceding'" '
     {from:"now-1h",to:"now",queries:[.dashboard.panels[] |
       select(.type == "heatmap" and (.id == 56 or .id == 57)) |
       (.id | tostring) as $id | .targets[0] |
-      .refId = $id | .rawSql |= (split("${repository:sqlstring}") | join($repo))]}
+      .refId = $id | .rawSql |= (split("${repository:sqlstring}") | join($repo)
+        | split("${preceding:sqlstring}") | join($preceding))]}
     | select(.queries | length == 2)' "$job/pr-heatmaps-dashboard.json" > "$job/pr-heatmaps-query.json"
-  api --json @"$job/pr-heatmaps-query.json" "$origin/api/ds/query" > "$job/pr-$scope.json"
+  api --json @"$job/pr-heatmaps-query.json" "$origin/api/ds/query"
+}
+for scope in heatmaps heatmaps-single heatmaps-absent; do
+  query_heatmaps "$scope" 50 > "$job/pr-$scope.json"
+done
+for size in 100 500 all; do
+  case $size in
+    all) length=512 ;;
+    *) length=$((10+size)) ;;
+  esac
+  query_heatmaps heatmaps "$size" | jq -e --argjson length "$length" '
+    all(.results[]; .status == 200 and .frames[0].data.values[0] == [range(1; $length+1)])
+    and (.results["56"].frames[0].data.values[2] == .results["57"].frames[0].data.values[2])
+  ' > /dev/null
 done
 jq -e '
   def values($id): .results[$id] | select(.status == 200) | .frames[0].data.values;
