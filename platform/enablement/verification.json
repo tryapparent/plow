@@ -131,7 +131,7 @@
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
       "checks": ["the fixture allocates its project network before either image build", "ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic thread trace, PR cycle time, spend, timeline and critical-path summary publication with no new Overview or ranking snapshots", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent",
-        "synthetic screened thread observation appears in the saved timeline query without an Overview publication", "reapply preserves credentials, published evidence and all seven Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
+        "publish the synthetic Codex rollout atomically after the live collector has completed its first scan", "synthetic screened thread observation appears in the saved timeline query without an Overview publication", "reapply preserves credentials, published evidence and all seven Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
     },
     {
       "name": "Standalone fixture network allocation and cleanup",
