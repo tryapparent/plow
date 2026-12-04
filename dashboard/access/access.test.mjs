@@ -212,7 +212,9 @@ test('Grafana 12.3.0 candidate serves only verified Viewer requests through both
       assert.equal(await websocket(entry), 101)
 
       const provisioned = await call(entry, '/app/api/dashboards/uid/plow-time-tokens')
-      const query = JSON.parse(provisioned.body).dashboard.panels.find(panel => panel.id === 19).targets[0]
+      const { datasource } = JSON.parse(provisioned.body).dashboard.panels.find(panel => panel.id === 19).targets[0]
+      const query = { refId: 'A', datasource, format: 'table', rawQuery: true,
+        rawSql: 'SELECT merged_count FROM plow_read.pr_cycle_time_by_hour' }
       const payload = JSON.stringify({ from: 'now-24h', to: 'now', queries: [query] })
       const post = { ...entry, headers: { ...entry.headers, 'content-type': 'application/json',
         'content-length': Buffer.byteLength(payload) } }
