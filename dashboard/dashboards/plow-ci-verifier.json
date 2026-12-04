@@ -240,7 +240,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>No CI recovery publication</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=3', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=5', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "links": [
         {
