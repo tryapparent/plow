@@ -252,7 +252,7 @@
           "mode": "opacity",
           "fill": "#92A5D5",
           "scale": "exponential",
-          "exponent": 0.35,
+          "exponent": 0.16,
           "steps": 128,
           "min": 0
         },
@@ -363,7 +363,7 @@
           "mode": "opacity",
           "fill": "#6A934F",
           "scale": "exponential",
-          "exponent": 0.35,
+          "exponent": 0.16,
           "steps": 128,
           "min": 0
         },
