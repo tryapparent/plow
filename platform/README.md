@@ -35,7 +35,7 @@ The critical-path roll reads a five-minute observation-only slice through its cu
 
 Run `bash platform/enablement/verify.sh` from a checkout containing the stage entry points. Docker Compose, Node, curl, jq, and OpenSSL are required. The script creates an isolated project, provisions ephemeral local credentials, and exercises source acknowledgement, reconciliation, publication retry and replay, and the provisioned Grafana query. It removes the candidate containers and volumes on exit and reports the private evidence directory.
 
-On GitHub Actions, the Platform job runs `verify.sh --etl` so standalone startup and the loopback ETL proof can reuse the same local image layers. The telemetry job runs the standalone GitHub and T3 collector proofs and the legacy loopback proof while the ETL and Grafana jobs run.
+On GitHub Actions, the Platform job runs `verify.sh --etl`. Once the worker and Grafana images are ready, standalone startup and the loopback ETL proof run concurrently. Each uses its own Compose project, credentials and storage, so the ETL outage and replay checks cannot interrupt the standalone schedules. The verifier waits for both results and both teardowns. Local verification that builds its own images runs the proofs in sequence to keep build resource use bounded. The telemetry job runs the standalone GitHub and T3 collector proofs and the legacy loopback proof while the ETL and Grafana jobs run.
 
 A fresh Bend2 compiler bundle download retries a connection timeout once for the affected file within the original 30-second deadline. This covers the transient timeout observed in CI while keeping the pinned source digest and deadline in force. A persistent timeout fails the build with its transport error.
 
