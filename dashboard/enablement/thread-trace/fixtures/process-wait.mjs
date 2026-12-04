@@ -79,5 +79,9 @@ export function processWaitFixture(start, codexCall, criticalThread) {
     ...renderCall('render-parallel-incomplete', 55_000, 56_000, 'parallel|3', 'parallel|46,-', 'exec',
       'exec_commands:\ncargo test\ncargo fmt'),
     ...renderCall('render-parallel-unresolved', 57_000, 58_000, 'process|46', '', 'write_stdin', 'write_stdin (empty input)'),
+    ...codexCall('render-grafana-wrapper', 58_100, 58_200, {
+      toolName: 'exec', nestedOperations: 'mcp__plow_grafana__grafana_api_request',
+    }, render),
+    ...codexCall('render-git-stage', 58_300, 58_400, { toolName: 'exec_command', toolInput: 'git add fixture.txt' }, render),
   ] };
 }
