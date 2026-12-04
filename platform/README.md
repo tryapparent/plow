@@ -155,8 +155,12 @@ serial path.
 
 The preparation job seeds the compiler layer cache on main. BuildKit checks
 input compatibility, and the cache scope includes the compiler inputs and
-runner architecture. The previous shared worker scope can still provide
-compatible layers. The artifact expires after one day. A later rerun with no
+runner architecture. Preparation also reads the first parent's existing
+scope when it differs, so a changed policy can reuse the parent's compatible
+dependency layers. The first parent comes from the actual checkout, including
+on pull request merge builds. No cache index is written for that parent.
+The legacy shared scope can still provide compatible layers. The artifact
+expires after one day. A later rerun with no
 available artifact builds from source through the ordinary Dockerfile path.
 The runner finishes that worker build before starting Grafana to avoid
 competing with native compilation. Local and production builds use the same
