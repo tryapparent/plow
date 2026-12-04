@@ -7,6 +7,7 @@ import type { Evidence, readThreadTraceHours } from "../../extract/loki.ts";
 import { criticalPathStageTimeoutMs } from "./critical-path-limits.ts";
 
 const threadTraceOutputLimit = 32 * 1024 * 1024;
+const detailedTraceOutputLimit = 64 * 1024 * 1024;
 const spendOutputLimit = 64 * 1024 * 1024;
 
 function stage(program: string, args: string[], input: string | AsyncIterable<string>, env = process.env,
@@ -149,7 +150,7 @@ export async function transformSpend(windowStartMs: number, cutoffMs: number, sl
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
 
-export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
+function prepareThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
     hours: ReturnType<typeof readThreadTraceHours>, spending?: {evidence: unknown[]; partial: boolean}) {
   async function* frames() {
     yield JSON.stringify({ cutoffMs, windowStartMs, observedMs }) + "\n";
@@ -160,9 +161,24 @@ export async function transformThreadTraces(cutoffMs: number, windowStartMs: num
   const args = spending
     ? ["--max-old-space-size=7168", "transform/cli/main.ts", "--critical-path-summary-stream"]
     : ["transform/cli/main.ts", "--thread-trace-stream"];
-  const prepared = await stage(process.execPath, args, frames(), process.env,
-    threadTraceOutputLimit, spending ? criticalPathStageTimeoutMs : undefined);
+  return stage(process.execPath, args, frames(), process.env,
+    spending ? threadTraceOutputLimit : detailedTraceOutputLimit,
+    spending ? criticalPathStageTimeoutMs : undefined);
+}
+
+export async function transformThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
+    hours: ReturnType<typeof readThreadTraceHours>, spending: {evidence: unknown[]; partial: boolean}) {
+  const prepared = await prepareThreadTraces(cutoffMs, windowStartMs, observedMs, hours, spending);
   return gzipSync(JSON.stringify(prepared)).toString("base64");
+}
+
+export async function prepareAndPublishThreadTraces(cutoffMs: number, windowStartMs: number, observedMs: number,
+    hours: () => ReturnType<typeof readThreadTraceHours>) {
+  // A retry after a committed transaction can return its receipt without reading Loki again.
+  const receipt = await publish("read-thread-trace-receipt", { cutoffMs });
+  if (receipt !== null) return receipt;
+  const prepared = await prepareThreadTraces(cutoffMs, windowStartMs, observedMs, hours());
+  return publish("publish-thread-traces", prepared);
 }
 
 export function publishThreadTraces(compressed: string, summary = false) {
@@ -175,7 +191,7 @@ export function publishSpend(compressed: string) {
   return publish("publish-spend", JSON.parse(prepared.toString("utf8")));
 }
 
-export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "publish-thread-metadata" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
+export function publish(operation: "publish-ci-verifier" | "upsert" | "publish" | "publish-overview" | "publish-spend" | "publish-thread-traces" | "read-thread-trace-receipt" | "publish-thread-metadata" | "publish-critical-path-summary" | "publish-pr-cycle-time", prepared: unknown) {
   const passwordFile = process.env.PLOW_ETL_WRITER_PASSWORD_FILE;
   const env = passwordFile
     ? { ...process.env, PGPASSWORD: readFileSync(passwordFile, "utf8").trimEnd() }
