@@ -101,13 +101,13 @@ verifier_frames verifier-unpublished 5 | jq -e '.Value[0] == "Awaiting publicati
 jq 'del(.runCohorts) | .cutoffMs -= 2' "$job/ci-verifier-publication.json" > "$job/ci-verifier-before-cohorts.json"
 verifier_publish "$job/ci-verifier-before-cohorts.json" > /dev/null
 verifier_query plow-ci-verifier verifier-legacy-batches 2 3
-jq -e 'all(.results[]; all(.frames[]?.data.values[]?; length == 0))' "$job/verifier-legacy-batches.json" >/dev/null
+jq -e 'all(.results[]; .status == 200 and all(.frames[]?.data.values[]?; length == 0))' "$job/verifier-legacy-batches.json" >/dev/null
 jq '.evidence = [] | .partial = true | .cutoffMs -= 1' "$job/ci-verifier-request.json" |
   node transform/cli/main.ts > "$job/ci-verifier-partial-publication.json"
 verifier_publish "$job/ci-verifier-partial-publication.json" > /dev/null
 verifier_query plow-ci-verifier verifier-partial 3 5
 verifier_frames verifier-partial 5 | jq -e '.Value[0] == "Partial Loki read" and .Value[3] == null' > /dev/null
-jq -e '.results["3"].frames // [] | all(.data.values[]?; length == 0)' "$job/verifier-partial.json" > /dev/null
+jq -e '.results["3"] | .status == 200 and all(.frames[]?.data.values[]?; length == 0)' "$job/verifier-partial.json" > /dev/null
 
 verifier_publish "$job/ci-verifier-publication.json" > "$job/verifier-publish.log"
 verifier_publish "$job/ci-verifier-publication.json" | cmp "$job/verifier-publish.log" -
