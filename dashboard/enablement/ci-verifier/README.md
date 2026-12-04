@@ -1,6 +1,6 @@
-# CI verifier execution
+# CI verifier execution on CI/CD
 
-Search for **CI verifier execution** as a Viewer or open it from Time and Tokens. The
+Search for **CI/CD** as a Viewer or open it from Overview. The
 daily point is the median elapsed time of the exact Platform verifier step on a
 successful Platform job with a successful step in attempt 1 of a
 `tryapparent/plow` repository-policy push to `main`. Days use workflow creation
@@ -15,8 +15,9 @@ latest retained workflow creation clocks. GitHub retention and entirely missing 
 leave total source coverage unknown. A higher observed attempt number with absent
 earlier receipts gives a lower bound on missing attempts. It does not imply failure.
 
-Open a CI run to see its exact run/attempt, job and step IDs, clocks, outcomes and
-intervals. Open the revision link to check the pinned Loki clock and SHA-256 and
+Open a CI run to inspect its measured intervals. Follow **Selected run and
+receipt** for the exact run, attempt, job and step IDs. Open the revision link to
+check the pinned Loki clock and SHA-256 and
 copy its bounded Viewer request. The workflow queue uses first-attempt creation and
 start. The job queue uses job creation and start. Whole-job time includes setup and
 teardown. Step execution is the difference of the GitHub step clocks and may include
@@ -96,6 +97,6 @@ and its BuildKit elapsed time. Inspect each entry in `jobs::text` and compare
 Platform and Grafana integration on the same first attempt. A cache hit has
 no compile duration. A missing, conflicting, or out-of-window log marker
 leaves both fields unknown. A duplicate cold compile requires two compiled
-outcomes on the same attempt. Use the run’s pinned evidence in **CI verifier
-execution** to verify the source receipt. The source log is linked by the exact GitHub run, attempt and
+outcomes on the same attempt. Use the run’s pinned evidence on **CI/CD**
+to verify the source receipt. The source log is linked by the exact GitHub run, attempt and
 job identity in the inventory.

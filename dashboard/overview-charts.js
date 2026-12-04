@@ -170,7 +170,7 @@ function recoveries(root, rows) {
       continue;
     }
     const item = mark(root, { title: row.Workflow, value: row.Reruns,
-      href: localLink(row['Evidence path'], 'plow-ci-recovery-evidence'),
+      href: localLink(row['Evidence path'], 'plow-ci-verifier'),
       detail: `${integer.format(row.Reruns)} recoveries` }, maximum);
     context(item, `Estimated API spend: ${text(row['Est. spend'])}`);
   }

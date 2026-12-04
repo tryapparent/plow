@@ -3,10 +3,10 @@ sql < load/postgres/migrations/spend/010-spend.sql > /dev/null
 sql < load/postgres/migrations/spend/022-spend-investigation-coverage.sql > /dev/null
 sql < load/postgres/migrations/ci-recovery/027-spend-investigation-stages.sql > /dev/null
 
-coverage_uid=plow-ci-investigation-coverage
+coverage_uid=plow-ci-verifier
 api "$origin/api/dashboards/uid/$coverage_uid" > "$job/ci-investigation-coverage-dashboard.json"
 jq -e '.meta.provisioned' "$job/ci-investigation-coverage-dashboard.json" > /dev/null
-jq '{from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==1)|.targets[0]]}' \
+jq '{from:"now-24h",to:"now",queries:[.dashboard.panels[].panels[]?|select(.id==31)|.targets[0]]}' \
   "$job/ci-investigation-coverage-dashboard.json" > "$job/ci-investigation-coverage-request.json"
 
 coverage_query() {
@@ -127,7 +127,7 @@ coverage_publish 1796242500003 '{
     "candidates":[{"repository":"example/app","workflowId":"11","recoveredRuns":5,"exampleRunId":"20",
       "failedAttempt":1,"recoveredAtMs":1796242499000,"matchedRequests":0,"pricedRequests":0,"pricedRuns":0}]}
 }' 2
-api "$origin/api/dashboards/uid/plow-time-tokens" | jq '{
+api "$origin/api/dashboards/uid/$coverage_uid" | jq '{
   from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==45)|.targets[0]]
 }' > "$job/spend-opportunities-request.json"
 api --json @"$job/spend-opportunities-request.json" "$origin/api/ds/query" > "$job/spend-opportunities-response.json"
@@ -139,7 +139,7 @@ jq -e '.results.A.frames[0] | .data.values as $values |
   and .["Partial usage publication"] == [true,true]
   and .["Partial usage collection"] == [false,false]
   and .["Unresolved usage receipts"] == [2,2]' "$job/spend-opportunities-response.json" > /dev/null
-PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID=plow-time-tokens \
+PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp PLOW_MCP_VERIFY_DASHBOARD_UID="$coverage_uid" \
   node dashboard/enablement/grafana-mcp.ts "$job/spend-opportunities-request.json" \
   "$job/spend-opportunities-response.json" "$job/spend-opportunities-mcp.json" \
   --ignore-query-stats -p "$project" -f "$job/compose.yaml"
