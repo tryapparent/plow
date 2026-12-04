@@ -22,7 +22,7 @@ Platform owns the shared repository checks and changed-path planner used by Git 
 ```text
 Harness receipts, T3 evidence, GitHub CI → Alloy → Loki
 Live Codex OTLP spans                 → Alloy → Tempo
-Host and collector metrics            → Alloy → Mimir
+Collector diagnostics                 → Alloy → Mimir
 
 Grafana / Grafana MCP → PostgreSQL published views
 Plow health           → Loki collector reports
@@ -49,7 +49,7 @@ Sources → Extract / Alloy → Loki evidence
                            Dashboard
 ```
 
-The Restate handler uses a bounded Loki reference and retries if the acknowledged evidence is temporarily unavailable. The [Extract readback interface](extract/README.md#evidence-readback) supplies exact references, and a replayable scan reconciles missed triggers. Tree-sitter supplies syntax facts when needed. Bend2 decides which actions and clocks the evidence supports. Alloy also sends native traces to Tempo and host metrics to Mimir.
+The Restate handler uses a bounded Loki reference and retries if the acknowledged evidence is temporarily unavailable. The [Extract readback interface](extract/README.md#evidence-readback) supplies exact references, and a replayable scan reconciles missed triggers. Tree-sitter supplies syntax facts when needed. Bend2 decides which actions and clocks the evidence supports. Alloy sends native traces to Tempo and collector diagnostics to Mimir. Plow’s prepared views use source evidence for run timing and attribution. They have no dependency on host CPU or memory samples.
 
 Load publishes a snapshot with its source cutoff, coverage, and policy revision in one transaction. Stable execution identities make repeated publication safe. Time and Tokens uses scheduled critical-path, timeline and spend publications, and reads screened titles from the separate thread observation read model. Historical rankings and Overview are retained for saved queries and on-demand replay. Grafana opens execution evidence through source references.
 
