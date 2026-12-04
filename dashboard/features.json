@@ -135,6 +135,13 @@
       "verification": "dashboard/enablement/verification.json#dashboard-fixture-teardown"
     },
     {
+      "id": "local-dashboard-verification",
+      "name": "Local Dashboard verification",
+      "entryPoint": "Run the foreground recipe in dashboard/README.md#local-dashboard-verification-on-clanker.",
+      "expectedResult": "Wait on one foreground process through build admission, verification and teardown. At exit, read the status and evidence locations and inspect detailed output in the private job log as needed.",
+      "verification": "dashboard/enablement/verification.json#local-dashboard-verification"
+    },
+    {
       "id": "parallel-command-waits",
       "name": "Parallel command labels in Thread Details",
       "entryPoint": "Open a thread waterfall that contains process waits from a supported parallel command launch.",
