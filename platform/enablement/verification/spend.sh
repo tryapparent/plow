@@ -80,9 +80,9 @@ viewer_api() {
   shift
   curl -fsS --max-time 15 -H "Authorization: Bearer $viewer_token" "http://$grafana/api/$endpoint" "$@"
 }
-viewer_api dashboards/uid/plow-ci-recovery-evidence > "$job/ci-child-dashboard.json"
+viewer_api dashboards/uid/plow-ci-verifier > "$job/ci-child-dashboard.json"
 jq --arg cutoff "'$spend_cutoff'" --arg repository "'example/app'" --arg workflow "'11'" '{from:"now-24h",to:"now",queries:[
-  .dashboard.panels[]|select(.id==4)|.targets[0] |
+  .dashboard.panels[].panels[]?|select(.id==24)|.targets[0] |
   .rawSql |= (split("${repository:sqlstring}") | join($repository)) |
   .rawSql |= (split("${workflow:sqlstring}") | join($workflow)) |
   .rawSql |= (split("${cutoff:sqlstring}") | join($cutoff))
@@ -115,11 +115,11 @@ replayed_digest=$(jq -jer '.results.A.frames[0] | .data.values[.schema.fields | 
   "$job/ci-child-replay.json" | sha256sum | cut -d' ' -f1)
 [[ $replayed_digest == "$(jq -er '.results.A.frames[0].data.values[5][1]|fromjson|.reference.lineSha256' "$job/ci-child-grafana.json")" ]]
 
-grafana_api dashboards/uid/plow-time-tokens > "$job/spend-dashboard.json"
+grafana_api dashboards/uid/plow-ci-verifier > "$job/spend-dashboard.json"
 jq '{from:"now-24h",to:"now",queries:[.dashboard.panels[]|select(.id==45)|.targets[0]]}' \
   "$job/spend-dashboard.json" > "$job/ci-retry-query.json"
 grafana_api ds/query --json @"$job/ci-retry-query.json" > "$job/ci-retry-grafana.json"
-jq -e --arg path "d/plow-ci-recovery-evidence/ci-recovery-evidence?var-repository=example/app&var-workflow=11&var-cutoff=$spend_cutoff" '
+jq -e --arg path "d/plow-ci-verifier/ci-cd?viewPanel=panel-24&var-repository=example/app&var-workflow=11&var-cutoff=$spend_cutoff" '
   .results.A.frames[0] | .data.values as $v | $v[0] == ["app · #11","1 of 3 candidates"] and $v[1] == [2,null]
   and $v[2] == ["$0.00031 (partial)",null]
   and $v[4] == ["https://github.com/example/app/actions/runs/20/attempts/1",null]
