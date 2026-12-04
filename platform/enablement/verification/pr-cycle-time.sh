@@ -163,3 +163,4 @@ delivery_shared=$(postgres "SELECT adjusted_elapsed_ms,estimated_usd_nano IS NUL
 source platform/enablement/verification/pr-cycle/sequence.sh
 source platform/enablement/verification/pr-cycle/ownership.sh
 source platform/enablement/verification/pr-cycle/completions.sh
+source platform/enablement/verification/pr-cycle/execution.sh
