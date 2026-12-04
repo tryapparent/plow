@@ -46,7 +46,7 @@ function compactT3(rows: CycleEvidence[]) {
     const { observedMs, ...body } = row.record;
     const seen = typeof observedMs === "number" && Number.isSafeInteger(observedMs) && observedMs > 0 ? observedMs : 0;
     const key = body.kind === "t3_pr_link"
-      ? JSON.stringify([body.kind, body.repository, body.prNumber, body.threadId, body.threadCreatedMs])
+      ? JSON.stringify([body.kind, body.repository, body.prNumber, body.threadId, body.threadCreatedMs, body.linkSource])
       : JSON.stringify(body);
     const prior = claims.get(key);
     if (!prior || seen < prior.seen) claims.set(key, { row: { reference: row.reference, record: row.record }, seen });

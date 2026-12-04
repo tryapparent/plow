@@ -222,7 +222,7 @@ def pr_link(+scope: String,+thread: String,host: String,+repo: String,+number: S
   +started_thread = value(created)
   +created_clock = Bool.pick(Nat,Nat.is_le(started_thread,at),started_thread,0n)
   row : J.Val = J.Obj{[str("kind","t3_pr_link"),str("eventId",key),str("threadId",fresh_identity(scope,thread)),
-    str("repository",String.to_lower(repo)),str("prNumber",number),ms(at),num("revisionMs",at),num("observedMs",value(observed)),
+    str("repository",String.to_lower(repo)),str("prNumber",number),str("linkSource",origin),ms(at),num("revisionMs",at),num("observedMs",value(observed)),
     num("threadCreatedMs",created_clock)]}
   Bool.pick(String,Bool.and(valid,Bool.and(repo_chars(repo),Bool.and(Nat.is_gt(value(number),0n),Nat.is_gt(at,0n)))),P.render(row),"")
 
