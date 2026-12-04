@@ -109,9 +109,9 @@ delivery_sample=$(postgres "SELECT elapsed_ms,human_wait_ms,adjusted_elapsed_ms
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
 [[ $delivery_sample == '480000|180000|300000' ]]
 delivery_phases=$(postgres "SELECT before_open_adjusted_ms,after_open_adjusted_ms,
-  observed_before_open_usd_nano,observed_after_open_usd_nano
+  observed_before_open_usd_nano,observed_after_open_usd_nano,observed_total_usd_nano
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
-[[ $delivery_phases == '210000|90000|310000|310000' ]]
+[[ $delivery_phases == '210000|90000|310000|310000|620000' ]]
 delivery_partial=$(postgres "SELECT merged_count,timed_count,unlinked_count,comparison_status
   FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/coverage' AND period='recent'")
 [[ $delivery_partial == '1|0|1|partial-evidence' ]]
