@@ -51,13 +51,6 @@
       "verification": "extract/enablement/verification.json"
     },
     {
-      "id": "historical-trace-replay",
-      "name": "Retained Codex trace replay",
-      "entryPoint": "Run extract/harness/codex/trace-replay/main.ts with a verified private manifest.",
-      "expectedResult": "Retained native trace coordinates are replayed to Tempo without duplicating observed evidence or inventing missing fields.",
-      "verification": "extract/harness/codex/trace-replay/README.md#verification"
-    },
-    {
       "id": "evidence-replay",
       "name": "Evidence replay and handoff",
       "entryPoint": "Submit a bounded recent or historical window with extract/handoff.ts.",

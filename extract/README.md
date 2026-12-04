@@ -17,7 +17,7 @@ Alloy owns file positions, OTLP routing and durable Loki export. Harness-specifi
 | `t3_file_actions` | Provider command lifecycle frames with thread, turn and item IDs, structured actions and native item clocks. The provider log clock supplies indexed time when the item clock is unavailable. |
 | `github_history` | The [GitHub collector's](readers/github/README.md) scoped workflow, attempt and pull request evidence. Records with unknown source clocks retain null and use Alloy's observation clock for indexing. |
 
-Collector health remains on its separate tenant, and Codex live spans and retained trace replay continue through Tempo. Source windows describe acknowledged Loki entries. They cannot establish which native events were never emitted, retained or collected. The original record, clock fields and available structured metadata determine what the caller can infer about provenance and coverage.
+Collector health remains on its separate tenant, and Tempo retains live Codex spans. Source windows describe acknowledged Loki entries. They cannot establish which native events were never emitted, retained or collected. The original record, clock fields and available structured metadata determine what the caller can infer about provenance and coverage.
 
 The scheduled PR-cycle read scans exact PR, thread, and session keys in UTC
 day slices, newest first. Larger pages amortize Loki requests on dense
