@@ -1,6 +1,8 @@
-cycle_cutoff=$(( ($(date +%s%3N) / 3600000 + 1) * 3600000 + 1 ))
+cycle_now=$(date +%s%3N)
+cycle_cutoff=$(( (cycle_now / 3600000 + 1) * 3600000 + 1 ))
 cycle_request=$(jq -nc --argjson cutoff "$cycle_cutoff" '{cutoffMs:$cutoff}')
-cycle_fixture_day=$((cycle_cutoff / 86400000 * 86400000 - 4 * 86400000))
+# Leave a full UTC day between the chart and the live merge-trigger fixtures so a midnight crossing cannot mix them.
+cycle_fixture_day=$((cycle_now / 86400000 * 86400000 - 5 * 86400000))
 jq -nc --argjson day "$cycle_fixture_day" '
   def receipt($repo; $number; $at; $elapsed; $status; $id):
     [($at|tostring)+"000000",
