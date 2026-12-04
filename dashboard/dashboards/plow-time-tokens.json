@@ -446,7 +446,7 @@
       "id": 12,
       "type": "marcusolsson-treemap-panel",
       "title": "Critical-path time by operation",
-      "description": "Totals across the selected merged PRs. Coverage shows how many selected PRs have complete evidence from the retained publications. Select an operation to open an example contributing thread.",
+      "description": "Credited time across the selected merged PRs. Compound calls estimate individual command shares by splitting sequential stages, then sharing pipeline time. Estimated time is included in credited time. Select an operation to open an example contributing thread.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -464,6 +464,7 @@
         "tiling": "treemapSquarify",
         "labelFields": [
           "Spans",
+          "Estimated time",
           "PRs",
           "Share",
           "Coverage"
@@ -501,6 +502,18 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Estimated time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Share"
             },
             "properties": [
@@ -525,7 +538,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'time')\n  GROUP BY operation\n)\nSELECT operation AS \"Operation\", amount::double precision AS \"Credited time\",\n       observations AS \"Spans\", prs AS \"PRs\",\n       amount::double precision / nullif(sum(amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*))\n        FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\"\nFROM totals\nWHERE amount > 0\nORDER BY amount DESC, operation",
+          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'time')\n  GROUP BY operation\n), estimates AS (\n  SELECT operation, sum(amount) AS amount\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'estimated_time')\n  GROUP BY operation\n)\nSELECT totals.operation AS \"Operation\", totals.amount::double precision AS \"Credited time\",\n       observations AS \"Spans\", prs AS \"PRs\",\n       totals.amount::double precision / nullif(sum(totals.amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*))\n        FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       coalesce(estimates.amount, 0)::double precision AS \"Estimated time\"\nFROM totals LEFT JOIN estimates USING (operation)\nWHERE totals.amount > 0\nORDER BY totals.amount DESC, totals.operation",
           "editorMode": "code"
         }
       ]

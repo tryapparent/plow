@@ -1,5 +1,5 @@
 [[ $(db "WITH ordered AS (
-  SELECT thread_key, classification, start_ms, end_ms, span_id,
+  SELECT thread_key, classification, start_ms, end_ms, span_id, estimated,
          lag(end_ms) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_end,
          lag(classification) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_class,
          lag(span_id) OVER (PARTITION BY thread_key ORDER BY start_ms) AS prior_span
@@ -17,7 +17,7 @@ SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
   AND EXISTS (SELECT FROM ordered WHERE classification <> 'unlabeled')
   AND NOT EXISTS (SELECT FROM ordered WHERE classification IN ('File inspection', 'Rust test', 'Rust build'))
   AND NOT EXISTS (SELECT FROM ordered WHERE prior_end IS NOT NULL
-                  AND (prior_end <> start_ms OR (prior_class = classification AND prior_span IS NOT DISTINCT FROM span_id)))
+                  AND (prior_end <> start_ms OR (NOT estimated AND prior_class = classification AND prior_span IS NOT DISTINCT FROM span_id)))
   AND NOT EXISTS (SELECT FROM bounds FULL JOIN path USING (thread_key, start_ms, end_ms) WHERE bounds.thread_key IS NULL OR path.thread_key IS NULL)") == t ]]
 [[ $(db "SELECT classification, min(start_ms) - $start, max(end_ms) - $start FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:critical-a' GROUP BY classification ORDER BY min(start_ms)") == $'command_execution|8000|30000\nmodel_call|30000|38000' ]]
@@ -130,5 +130,5 @@ jq -e '
 [[ $(db "SELECT span.evidence_id, time.operation, time.end_ms-time.start_ms
         FROM plow_read.span_operation_time time
         JOIN plow_read.thread_trace_spans span ON (span.thread_key,span.id) = (time.thread_key,time.span_id)
-        WHERE time.thread_key = 'fixture:compound-command' AND time.operation LIKE '% → %'
-        ORDER BY time.start_ms") == $'call-compound|Git checkout → sed → cat | head|212\ncall-compound-launch|Git checkout → sed → cat | head|250\ncall-compound-poll|Poll · Git checkout → sed → cat | head|1400' ]]
+        WHERE time.thread_key = 'fixture:compound-command' AND time.estimated
+        ORDER BY time.start_ms") == $'call-compound|Git checkout|71\ncall-compound|sed|71\ncall-compound|cat|35\ncall-compound|head|35\ncall-compound-launch|Git checkout|84\ncall-compound-launch|sed|83\ncall-compound-launch|cat|42\ncall-compound-launch|head|41' ]]

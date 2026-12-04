@@ -375,7 +375,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH RECURSIVE bounds AS (\n  SELECT greatest(window_start_ms, ${__from}::bigint) AS window_start_ms,\n         least(cutoff_ms, ${__to}::bigint) AS cutoff_ms\n  FROM plow_read.span_operation_window\n  WHERE least(cutoff_ms, ${__to}::bigint) > greatest(window_start_ms, ${__from}::bigint)\n), owned(id) AS (\n  SELECT id FROM plow_read.thread_trace_spans\n  WHERE thread_key = ${thread:sqlstring} AND id = split_part(${run:sqlstring}, '|', 2) AND parent = '' AND source = 't3_history'\n  UNION\n  SELECT child.id FROM plow_read.thread_trace_spans child JOIN owned parent ON child.parent = parent.id\n  WHERE child.thread_key = ${thread:sqlstring}\n), contributions AS (\nSELECT coalesce(t.operation, 'Time without a span') AS operation,\n       t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms,\n       bool_or(stages.span_id IS NOT NULL) AS compound,\n       sum(least(t.end_ms, b.cutoff_ms) - greatest(t.start_ms, b.window_start_ms))::bigint AS credited_ms\nFROM plow_read.span_operation_time t JOIN bounds b\n  ON t.end_ms > b.window_start_ms AND t.start_ms < b.cutoff_ms\nLEFT JOIN plow_read.thread_trace_command_stages stages ON (stages.thread_key, stages.span_id) = (t.thread_key, t.span_id)\nWHERE (${thread:sqlstring} = '' OR t.thread_key = ${thread:sqlstring})\n  AND (${run:sqlstring} = '' OR t.span_id IN (SELECT id FROM owned))\nGROUP BY t.operation, t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms\n), receipts AS (\nSELECT s.*\nFROM plow_read.span_operation_spend s JOIN bounds b\n  ON s.timestamp_ms >= b.window_start_ms AND s.timestamp_ms < b.cutoff_ms\nWHERE (${thread:sqlstring} = '' OR s.thread_key = ${thread:sqlstring})\n  AND (${run:sqlstring} = '' OR s.run_key = split_part(${run:sqlstring}, '|', 2))\n), span_spend AS (\n  SELECT thread_key, span_id, operation, span_start_ms, span_end_ms,\n         sum(estimated_usd_nano)::double precision / 1000000000 AS estimated_usd\n  FROM receipts WHERE span_id IS NOT NULL\n  GROUP BY thread_key, span_id, operation, span_start_ms, span_end_ms\n), spans AS (\n  SELECT coalesce(t.operation, s.operation) AS time_operation, s.operation AS spend_operation,\n         coalesce(t.thread_key, s.thread_key) AS thread_key,\n         coalesce(t.span_id, s.span_id) AS span_id, coalesce(t.span_start_ms, s.span_start_ms) AS span_start_ms,\n         coalesce(t.span_end_ms, s.span_end_ms) AS span_end_ms, t.credited_ms, s.estimated_usd\n  FROM contributions t FULL JOIN span_spend s\n    ON (t.thread_key, t.span_id) = (s.thread_key, s.span_id)\n   AND (t.operation = s.operation OR t.compound)\n  WHERE coalesce(t.span_id, s.span_id) IS NOT NULL\n), selected AS (\n  SELECT *, CASE WHEN spend_operation = ${operation:sqlstring} THEN spend_operation ELSE time_operation END AS operation,\n         encode(substring(sha256(convert_to(span_id, 'UTF8')) FOR 8), 'hex') AS fingerprint\n  FROM spans WHERE (${operation:sqlstring}) = 'plow:all' OR ${operation:sqlstring} IN (time_operation, spend_operation)\n)\nSELECT operation AS \"Operation\", to_timestamp(span_start_ms / 1000.0) AS \"Started (UTC)\",\n       coalesce(CASE WHEN parent.activity_classification = 'wait_group' THEN parent.name END, stages.outline, nullif(detail.tool_input,''), nullif(detail.tool_name,'')) AS \"Tool or wait target\",\n       credited_ms AS \"Credited time\", span_end_ms - span_start_ms AS \"Full duration\",\n       estimated_usd AS \"Estimated API cost\",\n       operation || ' · ' || to_char(to_timestamp(span_start_ms / 1000.0) AT TIME ZONE 'UTC', 'HH24:MI:SS')\n         || CASE WHEN count(*) OVER same_second > 1 THEN ' · ' ||\n              row_number() OVER (same_second ORDER BY span_start_ms, selected.thread_key, selected.span_id)\n            ELSE '' END AS \"Span\",\n       selected.thread_key AS \"_thread\", span_start_ms / 1000 * 1000 AS \"_from\",\n       (span_end_ms / 1000 + 1) * 1000 AS \"_to\", fingerprint AS \"_span\", 0 AS \"_color\"\nFROM selected\nLEFT JOIN plow_read.thread_trace_spans detail ON detail.thread_key = selected.thread_key AND detail.id = selected.span_id\nLEFT JOIN plow_read.thread_trace_spans parent ON parent.thread_key = detail.thread_key AND parent.id = detail.parent\nLEFT JOIN plow_read.thread_trace_command_stages stages ON stages.thread_key = selected.thread_key AND stages.span_id = selected.span_id\nWINDOW same_second AS (PARTITION BY operation, span_start_ms / 1000)\nORDER BY span_start_ms DESC, selected.thread_key, selected.span_id",
+          "rawSql": "WITH RECURSIVE bounds AS (\n  SELECT greatest(window_start_ms, ${__from}::bigint) AS window_start_ms,\n         least(cutoff_ms, ${__to}::bigint) AS cutoff_ms\n  FROM plow_read.span_operation_window\n  WHERE least(cutoff_ms, ${__to}::bigint) > greatest(window_start_ms, ${__from}::bigint)\n), owned(id) AS (\n  SELECT id FROM plow_read.thread_trace_spans\n  WHERE thread_key = ${thread:sqlstring} AND id = split_part(${run:sqlstring}, '|', 2) AND parent = '' AND source = 't3_history'\n  UNION\n  SELECT child.id FROM plow_read.thread_trace_spans child JOIN owned parent ON child.parent = parent.id\n  WHERE child.thread_key = ${thread:sqlstring}\n), contributions AS (\nSELECT coalesce(t.operation, 'Time without a span') AS operation,\n       t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms,\n       bool_or(stages.span_id IS NOT NULL) AS compound,\n       sum(least(t.end_ms, b.cutoff_ms) - greatest(t.start_ms, b.window_start_ms))::bigint AS credited_ms,\n       sum(least(t.end_ms, b.cutoff_ms) - greatest(t.start_ms, b.window_start_ms)) FILTER (WHERE t.estimated)::bigint AS estimated_ms\nFROM plow_read.span_operation_time t JOIN bounds b\n  ON t.end_ms > b.window_start_ms AND t.start_ms < b.cutoff_ms\nLEFT JOIN plow_read.thread_trace_command_stages stages ON (stages.thread_key, stages.span_id) = (t.thread_key, t.span_id)\nWHERE (${thread:sqlstring} = '' OR t.thread_key = ${thread:sqlstring})\n  AND (${run:sqlstring} = '' OR t.span_id IN (SELECT id FROM owned))\nGROUP BY t.operation, t.thread_key, t.span_id, t.span_start_ms, t.span_end_ms\n), receipts AS (\nSELECT s.*\nFROM plow_read.span_operation_spend s JOIN bounds b\n  ON s.timestamp_ms >= b.window_start_ms AND s.timestamp_ms < b.cutoff_ms\nWHERE (${thread:sqlstring} = '' OR s.thread_key = ${thread:sqlstring})\n  AND (${run:sqlstring} = '' OR s.run_key = split_part(${run:sqlstring}, '|', 2))\n), span_spend AS (\n  SELECT thread_key, span_id, operation, span_start_ms, span_end_ms,\n         sum(estimated_usd_nano)::double precision / 1000000000 AS estimated_usd\n  FROM receipts WHERE span_id IS NOT NULL\n  GROUP BY thread_key, span_id, operation, span_start_ms, span_end_ms\n), spans AS (\n  SELECT coalesce(t.operation, s.operation) AS time_operation, s.operation AS spend_operation,\n         coalesce(t.thread_key, s.thread_key) AS thread_key,\n         coalesce(t.span_id, s.span_id) AS span_id, coalesce(t.span_start_ms, s.span_start_ms) AS span_start_ms,\n         coalesce(t.span_end_ms, s.span_end_ms) AS span_end_ms, t.credited_ms, t.estimated_ms, s.estimated_usd\n  FROM contributions t FULL JOIN span_spend s\n    ON (t.thread_key, t.span_id) = (s.thread_key, s.span_id)\n   AND (t.operation = s.operation OR (t.compound AND t.estimated_ms IS NULL))\n  WHERE coalesce(t.span_id, s.span_id) IS NOT NULL\n), selected AS (\n  SELECT *, CASE WHEN spend_operation = ${operation:sqlstring} THEN spend_operation ELSE time_operation END AS operation,\n         encode(substring(sha256(convert_to(span_id, 'UTF8')) FOR 8), 'hex') AS fingerprint\n  FROM spans WHERE (${operation:sqlstring}) = 'plow:all' OR ${operation:sqlstring} IN (time_operation, spend_operation)\n)\nSELECT operation AS \"Operation\", to_timestamp(span_start_ms / 1000.0) AS \"Started (UTC)\",\n       coalesce(CASE WHEN parent.activity_classification = 'wait_group' THEN parent.name END, stages.outline, nullif(detail.tool_input,''), nullif(detail.tool_name,'')) AS \"Tool or wait target\",\n       credited_ms AS \"Credited time\", span_end_ms - span_start_ms AS \"Full duration\",\n       estimated_usd AS \"Estimated API cost\",\n       operation || ' · ' || to_char(to_timestamp(span_start_ms / 1000.0) AT TIME ZONE 'UTC', 'HH24:MI:SS')\n         || CASE WHEN count(*) OVER same_second > 1 THEN ' · ' ||\n              row_number() OVER (same_second ORDER BY span_start_ms, selected.thread_key, selected.span_id)\n            ELSE '' END AS \"Span\",\n       selected.thread_key AS \"_thread\", span_start_ms / 1000 * 1000 AS \"_from\",\n       (span_end_ms / 1000 + 1) * 1000 AS \"_to\", fingerprint AS \"_span\", 0 AS \"_color\", estimated_ms AS \"Estimated time\"\nFROM selected\nLEFT JOIN plow_read.thread_trace_spans detail ON detail.thread_key = selected.thread_key AND detail.id = selected.span_id\nLEFT JOIN plow_read.thread_trace_spans parent ON parent.thread_key = detail.thread_key AND parent.id = detail.parent\nLEFT JOIN plow_read.thread_trace_command_stages stages ON stages.thread_key = selected.thread_key AND stages.span_id = selected.span_id\nWINDOW same_second AS (PARTITION BY operation, span_start_ms / 1000)\nORDER BY span_start_ms DESC, selected.thread_key, selected.span_id",
           "editorMode": "code"
         }
       ],
@@ -398,7 +398,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 204
+                "value": 160
               },
               {
                 "id": "custom.wrapText",
@@ -423,7 +423,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 200
+                "value": 194
               }
             ]
           },
@@ -462,6 +462,22 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Estimated time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "custom.width",
+                "value": 108
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Full duration"
             },
             "properties": [
@@ -483,7 +499,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 142
+                "value": 130
               },
               {
                 "id": "unit",
