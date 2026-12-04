@@ -3,7 +3,8 @@ node dashboard/enablement/ci-verifier/fixture.mjs "$job"
 compose up -d --wait --wait-timeout 60 loki
 verifier_loki=$(compose port loki 3100)
 [[ $verifier_loki == 127.0.0.1:* ]]
-curl -fsS --max-time 40 --retry 15 --retry-all-errors --retry-delay 1 "http://$verifier_loki/ready" > /dev/null
+curl -fsS --max-time 40 --retry 30 --retry-max-time 40 --retry-all-errors --retry-delay 1 \
+  "http://$verifier_loki/ready" > /dev/null
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: application/json' \
   --data-binary @"$job/ci-verifier-loki.json" "http://$verifier_loki/loki/api/v1/push"
 node --input-type=module - "$job/ci-verifier-request.json" "$verifier_loki" <<'JS'
