@@ -5,6 +5,7 @@ import ../overview/pr-cycle-time.bend as T
 import ../overview/delivery-cycle.bend as D
 import ../overview/delivery-cycle/cohorts.bend as C
 import ../overview/delivery-cycle/plant.bend as P
+import ../overview/delivery-cycle/overview.bend as Overview
 import ../overview/delivery-spend.bend as S
 import ./output.bend as O
 
@@ -74,13 +75,21 @@ def plant(row: P.Report) -> V.Json:
         ("spendBeforeBps",O.optional(Nat,O.number,c)),("spendAfterBps",O.optional(Nat,O.number,d)),
         ("plantBps",O.optional(Nat,O.number,score)),("qualityBps",O.number(quality))])
 
+def overview(row: Overview.Sample) -> V.Json:
+  match row:
+    case Overview.Sample{repo,pr,rank,start,open_to_merge,gap}:
+      J.obj([("repository",J.str(repo)),("prNumber",J.str(pr)),("rank",O.number(rank)),
+        ("startMs",O.optional(Nat,O.number,start)),("openToMergeMs",O.optional(Nat,O.number,open_to_merge)),
+        ("mergeGapMs",O.optional(Nat,O.number,gap))])
+
 def delivery(value: D.Report) -> V.Json:
   match value:
-    case D.Report{revision,start,partial,samples,comparisons,sessions,missing,usage_start,usage_partial,scores}:
+    case D.Report{revision,start,partial,+samples,comparisons,sessions,missing,usage_start,usage_partial,scores}:
       J.obj([("revision",J.str(revision)),("threadWindowStartMs",O.number(start)),("threadPartial",J.bool(partial)),
         ("samples",O.array(~C.Cycle,~sample,samples)),("comparisons",O.array(~C.Comparison,~comparison,comparisons)),
         ("usageSessions",O.array(~String,~J.str,sessions)),("missingStartThreads",O.array(~String,~J.str,missing)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
-        ("usagePartial",J.bool(usage_partial)),("plant",O.array(~P.Report,~plant,scores))])
+        ("usagePartial",J.bool(usage_partial)),("plant",O.array(~P.Report,~plant,scores)),
+        ("overviewSamples",O.array(~Overview.Sample,~overview,Overview.report(samples)))])
 
 def report(value: T.Report) -> V.Json:
   match value:
