@@ -255,6 +255,12 @@ Use [Plow or Plant for observed sessions](access/session-decision/README.md)
 for a next-working-day decision from selected coding-agent sessions and an
 evidence window.
 
+Install the [Codex `plow` skill](enablement/skills/plow/SKILL.md) by placing its
+`plow` directory in `${CODEX_HOME:-$HOME/.codex}/skills/`. Invoke `$plow` with
+the repository or workflow you want to improve. When the observed sessions
+support Plow, the skill ranks time and API spend opportunities on Time and
+Tokens and delegates investigation and fixes.
+
 Use the [repository decision readout](access/repository-readout/README.md)
 to compare repository health, recurring CI recoveries and recent runtime
 leads in one Viewer call.

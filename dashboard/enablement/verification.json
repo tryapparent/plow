@@ -26,6 +26,13 @@
       "evidence": "Read five synthetic cohorts through fresh Viewer MCP sessions. Confirm repeated exact PR waits support Plow, two quiet sessions with linked merges support Plant, and unknown sessions for the same repository, a clipped window and a conflicting repository link produce abstentions. After rollout repeat with real covered, unobserved and partial cohorts and have a fresh reader trace the decisive source."
     },
     {
+      "id": "plow-opportunity-skill",
+      "name": "Plow decision and delegated improvement skill",
+      "command": "Invoke $plow against a Viewer with covered Plow and Plant cohorts and an unobserved cohort. Use an isolated implementation workspace for the Plow case.",
+      "fixture": "dashboard/enablement/skills/plow/SKILL.md",
+      "evidence": "Plant and unresolved Abstain end without delegates. For Plow, the skill reads the current saved time and spend targets and cites the evidence window and receipts. With three supported distinct causes, it assigns one child each for time, spend, and the strongest remaining opportunity and reviews the fixes and verification. With fewer supported causes, it reports the unfilled slots and why."
+    },
+    {
       "id": "repository-decision-readout",
       "name": "Repository decision readout through Grafana MCP",
       "command": "bash dashboard/enablement/verify.sh --repository-readout",
