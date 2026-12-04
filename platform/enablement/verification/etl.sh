@@ -206,6 +206,7 @@ done
 source platform/enablement/verification/retired-schedules.sh
 verify_merge_trigger
 source platform/enablement/verification/pr-cycle-time.sh
+source platform/enablement/verification/pr-cycle/ownership.sh
 source platform/enablement/verification/spend.sh
 source platform/enablement/verification/spend-fork.sh
 source platform/enablement/verification/spend-windows.sh

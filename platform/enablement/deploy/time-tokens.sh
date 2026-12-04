@@ -122,6 +122,25 @@ for lane in live backfill; do
     [[ $? == 1 ]]
   fi
 done
+t3=()
+for lane in live backfill; do
+  if ! record=$(container plow-grafana "t3-$lane" 2>/dev/null); then continue; fi
+  if image_needed "$record" plow-capture extract/readers extract/enablement/Dockerfile platform/enablement/bend package.json package-lock.json .dockerignore; then
+    scope=$(setting "$record" PLOW_CAPTURE_SCOPE)
+    origin=$(setting "$record" PLOW_T3_ORIGIN)
+    token_file=$(mount_source "$record" /run/plow-t3-bearer bind)
+    network=$(jq -er .HostConfig.NetworkMode <<< "$record")
+    [[ -s $token_file && $(mount_source "$record" /spool bind) == "$PLOW_LGTM_WORKDIR/spool" ]]
+    if (( ${#t3[@]} )); then
+      [[ $scope == "$PLOW_T3_SCOPE" && $origin == "$PLOW_T3_ORIGIN" &&
+         $token_file == "$PLOW_T3_READ_TOKEN_FILE" && $network == "$PLOW_T3_NETWORK_MODE" ]]
+    fi
+    export PLOW_T3_SCOPE="$scope" PLOW_T3_ORIGIN="$origin" PLOW_T3_READ_TOKEN_FILE="$token_file" PLOW_T3_NETWORK_MODE="$network"
+    t3+=("t3-$lane")
+  else
+    [[ $? == 1 ]]
+  fi
+done
 update_worker=false
 if image_needed "$worker" plow-etl-production extract transform load/postgres platform/runtime platform/enablement/bend package.json package-lock.json .dockerignore; then
   update_worker=true
@@ -173,15 +192,16 @@ run=$(jq -er --arg sha "$landed" '[.[] | select(.headSha == $sha and .headBranch
   and .event == "push" and .status == "completed" and .conclusion == "success")][0].url' <<< "$runs")
 [[ $run =~ ^https://github\.com/tryapparent/plow/actions/runs/[0-9]+$ ]]
 "${legacy[@]}" -f dashboard/access/enablement/compose.yaml build grafana-mcp
-if (( ${#codex[@]} )); then "${legacy[@]}" build "${codex[0]}"; fi
+capture=("${codex[@]}" "${t3[@]}")
+if (( ${#capture[@]} )); then "${legacy[@]}" build "${capture[0]}"; fi
 if [[ $update_worker == true ]] && ! build_worker_from_ci; then
   printf 'Building the worker policies from source.\n'
   "${etl[@]}" build plow-etl
 fi
 if (( ${#github_compose[@]} )); then "${github_compose[@]}" build github-collector; fi
 bash load/enablement/deploy/migrate.sh --schema-only "${load[@]}"
-if (( ${#codex[@]} )); then
-  "${legacy[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 "${codex[@]}"
+if (( ${#capture[@]} )); then
+  "${legacy[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 "${capture[@]}"
 fi
 if [[ $update_worker == true ]]; then
   "${etl[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 plow-etl
