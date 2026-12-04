@@ -20,8 +20,8 @@ const style = `
 .ci-visual .ci-batches { display:grid; gap:5px; margin-top:10px; }
 .ci-visual .ci-batches .ci-track { min-height:15px; }
 .ci-visual .ci-batch-picker { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:5px 0 12px; }
-.ci-visual .ci-batch-picker select { background:transparent; color:inherit; font:inherit; border:1px solid currentColor; border-radius:4px; padding:3px 6px; max-width:100%; color-scheme:dark; }
-.ci-visual .ci-trend { position:relative; height:200px; margin:0 12px 26px 62px; font-size:12px; }
+.ci-visual .ci-batch-picker select { background:transparent; color:inherit; font:inherit; border:1px solid currentColor; border-radius:4px; padding:3px 6px; height:28px; max-width:100%; color-scheme:dark; }
+.ci-visual .ci-trend { position:relative; height:182px; margin:0 12px 26px 62px; font-size:12px; }
 .ci-visual .ci-trend svg { display:block; position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .ci-visual .ci-trend .ci-axis-y { position:absolute; right:100%; padding-right:8px; transform:translateY(-50%); white-space:nowrap; }
 .ci-visual .ci-trend .ci-axis-x { position:absolute; top:calc(100% + 6px); transform:translateX(-50%); white-space:nowrap; }
@@ -110,7 +110,7 @@ function batchTrend(root, rows) {
   const svg = svgElement(plot, 'svg', {viewBox:'0 0 100 100', preserveAspectRatio:'none'});
   const maximum = Math.max(1, ...points.map(point => point.duration ?? 0));
   const magnitude = 10 ** Math.floor(Math.log10(maximum / 4));
-  const step = Math.ceil(maximum / 4 / magnitude) * magnitude;
+  const step = Math.ceil(maximum / (2 * magnitude)) * magnitude / 2;
   const ceiling = step * 4;
   const x = index => points.length === 1 ? 50 : 100 * index / (points.length - 1);
   const y = duration => 100 - 100 * duration / ceiling;
