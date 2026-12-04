@@ -22,6 +22,9 @@ RUN mkdir policy && node transform/cli/main.ts --compile-ci-verifier policy
 FROM build AS thread-metadata
 RUN mkdir policy && node transform/cli/main.ts --compile-thread-metadata policy
 
+FROM build AS merge-trigger
+RUN mkdir policy && node transform/cli/main.ts --compile-merge-trigger policy
+
 FROM scratch AS compiled-policies
 COPY --from=native-transform /opt/plow/policy/transform /transform
 COPY --from=thread-trace /opt/plow/policy/thread-trace.mjs /thread-trace.mjs
@@ -33,9 +36,8 @@ WORKDIR /opt/plow
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
-COPY --from=compiled-policies --chmod=0755 /transform ./policy/
-# Restore readable modules when a release downloads its artifacts with a private umask.
-COPY --from=compiled-policies --chmod=0644 /thread-trace.mjs /ci-verifier.mjs /thread-metadata.mjs ./policy/
+COPY --from=compiled-policies /transform /thread-trace.mjs /ci-verifier.mjs /thread-metadata.mjs ./policy/
+COPY --from=merge-trigger /opt/plow/policy/merge-trigger.mjs ./policy/
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/loki-trace.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
@@ -48,6 +50,7 @@ ENV PLOW_TRANSFORM_BINARY=/opt/plow/policy/transform \
     PLOW_THREAD_TRACE_MODULE=/opt/plow/policy/thread-trace.mjs \
     PLOW_CI_VERIFIER_MODULE=/opt/plow/policy/ci-verifier.mjs \
     PLOW_THREAD_METADATA_MODULE=/opt/plow/policy/thread-metadata.mjs \
+    PLOW_MERGE_TRIGGER_MODULE=/opt/plow/policy/merge-trigger.mjs \
     BENDRTS="--threads 2"
 USER postgres
 ENTRYPOINT ["node"]
