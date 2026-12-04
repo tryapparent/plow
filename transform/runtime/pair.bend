@@ -15,7 +15,7 @@ type TextClaim is Data:
   Clash{}
 
 type Preview is Data:
-  Preview{revision: Nat, claim: TextClaim, summary: TextClaim}
+  Preview{revision: Nat, claim: TextClaim}
 
 type Plan is Data:
   NoPlan{}
@@ -57,15 +57,13 @@ def text_value(claim: TextClaim) -> String:
 def preview_claim(previous: Preview, +revision: Nat, +input: String) -> Preview:
   match previous input:
     case _ "": previous
-    case Preview{+prior,+claim,+summary} _:
-      Bool.pick(Preview,String.starts_with(input,"Wrapper details: "),Preview{prior,claim,text_claim(summary,input)},
-        Bool.pick(Preview,Nat.is_lt(prior,revision),Preview{revision,AssertedText{input},summary},
-          Bool.pick(Preview,Nat.is_eq(prior,revision),Preview{prior,text_claim(claim,input),summary},Preview{prior,claim,summary})))
+    case Preview{+prior,+claim} _:
+      Bool.pick(Preview,Nat.is_lt(prior,revision),Preview{revision,AssertedText{input}},
+        Bool.pick(Preview,Nat.is_eq(prior,revision),Preview{prior,text_claim(claim,input)},Preview{prior,claim}))
 
 def preview_value(preview: Preview) -> String:
   match preview:
-    case Preview{_,Absent{},summary}: text_value(summary)
-    case Preview{_,claim,_}: text_value(claim)
+    case Preview{_,claim}: text_value(claim)
 
 def fingerprint_value(claim: TextClaim) -> String:
   match claim:
@@ -157,7 +155,7 @@ def invocation_key(+id: Identity) -> String:
 
 def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
-    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{},Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}}
+    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}}
 
 def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
   match prior event:

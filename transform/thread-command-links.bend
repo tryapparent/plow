@@ -37,15 +37,61 @@ def shell(+tool: String, input: String) -> Bool:
   Bool.or(Bool.or(String.eq(tool,"exec_command"),String.eq(tool,"shell_command")),
     Bool.and(String.eq(tool,"exec"),String.starts_with(input,"exec_command: ")))
 
+def shell_operation(program: String, verb: String) -> String:
+  match program verb:
+    case "git" "ls-remote": "Git remote refs"
+    case "git" "add": "Git staging"
+    case "git" "merge": "Git merge"
+    case "git" "checkout": "Git checkout"
+    case "git" "switch": "Git checkout"
+    case "git" "worktree": "Git worktree"
+    case "jq" _: "jq processing"
+    case "python3" _: "Python command"
+    case "python" _: "Python command"
+    case "date" _: "Date command"
+    case "systemctl" _: "System service operation"
+    case "curl" _: "curl command"
+    case _ _: ""
+
+def shell_display(parts: List<&2,String>, label: String, +classification: String) -> C.CodexLabel:
+  match parts:
+    case +program <> words:
+      +operation = shell_operation(program,C.action(program,words))
+      C.call_label(W.prefer(operation,classification),label)
+    case []: C.CodexLabel{label,classification}
+
+def wrapped_display(+input: String, fallback: C.CodexLabel) -> C.CodexLabel:
+  match input:
+    case "": C.CodexLabel{"Tool wrapper · details unavailable",""}
+    case "apply_patch (arguments omitted)": C.CodexLabel{"File editing","File editing"}
+    case _:
+      Bool.pick(C.CodexLabel,String.starts_with(input,"exec_commands:"),C.CodexLabel{"Shell command batch",""},
+        Bool.pick(C.CodexLabel,String.starts_with(input,"Wrapper details: "),C.CodexLabel{String.drop(input,17n),""},fallback))
+
+def tool_display(leaf: String, input: String, fallback: C.CodexLabel) -> C.CodexLabel:
+  match leaf:
+    case "exec": wrapped_display(input,fallback)
+    case "wait_agent": C.CodexLabel{"Wait for agent update",""}
+    case _: fallback
+
+def operation_label(leaf: String, +input: String, arguments: String, fallback: C.CodexLabel) -> C.CodexLabel:
+  match fallback:
+    case C.CodexLabel{"Shell command",""}:
+      shell_display(String.split(arguments,' '),Bool.pick(String,String.contains(input,"\n"),"Shell script","Shell command"),"")
+    case C.CodexLabel{"Other Git command",classification}:
+      shell_display(String.split(arguments,' '),"Other Git command",classification)
+    case _: tool_display(leaf,input,fallback)
+
 def script_call(+tool: String, +input: String) -> C.CodexLabel:
   +leaf = C.tool_leaf(tool)
   +arguments = Bool.pick(String,String.eq(leaf,"exec"),String.drop(input,14n),input)
   +path = C.timed_script(String.split(command(arguments),' '))
   +known = Bool.and(shell(leaf,input),W.named(path))
-  Bool.pick(C.CodexLabel,known,C.CodexLabel{String.append("bash ",path),C.script_category(path)},C.codex_call(tool,input))
+  Bool.pick(C.CodexLabel,known,C.CodexLabel{String.append("bash ",path),C.script_category(path)},operation_label(leaf,input,arguments,C.codex_call(tool,input)))
 
 def opaque(+tool: String, +input: String) -> Bool:
-  Bool.or(String.is_empty(tool),Bool.and(String.eq(tool,"exec"),String.is_empty(input)))
+  Bool.or(String.is_empty(tool),Bool.and(String.eq(tool,"exec"),
+    Bool.or(String.is_empty(input),String.starts_with(input,"Wrapper details: "))))
 
 def hex(text: String) -> Bool:
   match text:

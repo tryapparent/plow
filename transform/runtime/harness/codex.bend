@@ -34,12 +34,16 @@ def wrapper_summary(+operations: String, request: String, fingerprint: String) -
     Bool.pick(String,String.starts_with(request,"processes|"),"Poll multiple processes",known))
   Bool.pick(String,W.named(label),String.append("Wrapper details: ",label),"")
 
-def call_preview(name: String, +input: String, operations: String, request: String, fingerprint: String) -> String:
-  match name:
-    case "": ""
-    case _:
-      Bool.pick(String,Bool.and(String.eq(C.tool_leaf(name),"exec"),String.is_empty(input)),
-        wrapper_summary(operations,request,fingerprint),input)
+def call_preview(+name: String, input: String, operations: String, request: String, fingerprint: String, revision: Nat) -> String & Nat:
+  match name input:
+    case "" _: ("",0n)
+    case _ "":
+      (Bool.pick(String,String.eq(C.tool_leaf(name),"exec"),wrapper_summary(operations,request,fingerprint),""),0n)
+    case _ _: (input,Nat.add(revision,1n))
+
+def request_detail(name: String, fingerprint: String, wait: String, preview: String & Nat) -> E.ToolDetail:
+  match preview:
+    case (input,revision): E.ToolDetail{name,input,fingerprint,revision,wait,"",""}
 
 def codex_tool(request: Bool, +row: W.Value) -> E.ToolDetail:
   match request:
@@ -48,8 +52,9 @@ def codex_tool(request: Bool, +row: W.Value) -> E.ToolDetail:
       +name = bounded(W.field(row, "toolName"), 128n)
       +fingerprint = bounded(W.field(row, "commandMatch"), 519n)
       +wait = bounded(W.field(row,"waitRequest"),300n)
-      +input = call_preview(name,bounded(W.field(row,"toolInput"),1038n),bounded(W.field(row,"nestedOperations"),1038n),wait,fingerprint)
-      E.ToolDetail{name,input,fingerprint,preview_revision(W.nat(W.at(row,"toolInputRevision"))),wait,"",""}
+      +revision = preview_revision(W.nat(W.at(row,"toolInputRevision")))
+      request_detail(name,fingerprint,wait,
+        call_preview(name,bounded(W.field(row,"toolInput"),1038n),bounded(W.field(row,"nestedOperations"),1038n),wait,fingerprint,revision))
 
 def codex_event(+row: W.Value, +kind: String, ref: E.Reference, syntax: C.Syntax, +clock: Maybe<&2, Nat>) -> E.Row:
   +is_end = String.eq(kind, "end")
