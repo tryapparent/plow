@@ -5,6 +5,7 @@ import ../../runtime/json.bend as W
 import ../../native/input.bend as In
 import ../../native/output.bend as Out
 import ../git-envelope.bend as Git
+import ../run-timeline/main.bend as Runs
 import ../session-cohort/main.bend as C
 import ../score.bend as S
 import ../trial-input.bend as Dec
@@ -44,6 +45,7 @@ def supported(metric: String) -> Bool:
   match metric:
     case "first-git-inspection-session-envelope-ms": True{}
     case "first-file-inspection-session-envelope-ms": True{}
+    case "first-completed-agent-run-elapsed-ms": True{}
     case _: False{}
 
 def valid(batch: Batch) -> Bool:
@@ -85,15 +87,20 @@ def assignments(ready: Bool, coverage: String, rows: List<&2,Slot>, samples: Lis
     case True{} "unavailable": no_samples(rows,"pending")
     case True{} _: no_samples(rows,"insufficient_session_history")
 
-def sample_rows(sample: Maybe<&2,C.Action>) -> List<&2,V.Json>:
+def sample_report(metric: String, action: C.Action) -> V.Json:
+  match metric:
+    case "first-completed-agent-run-elapsed-ms": Runs.run_report(action)
+    case _: Git.action_report(action)
+
+def sample_rows(sample: Maybe<&2,C.Action>, metric: String) -> List<&2,V.Json>:
   match sample:
-    case Some{action}: [Git.action_report(action)]
+    case Some{action}: [sample_report(metric,action)]
     case None{}: []
 
 def report(assigned: Assignment, context: Context) -> V.Json:
   match assigned context:
-    case Assignment{Slot{id,ordinal},+sample,status} Context{batch_id,metric,registered,from,until,cutoff,coverage,limit}:
-      +sessions = sample_rows(sample)
+    case Assignment{Slot{id,ordinal},sample,status} Context{batch_id,+metric,registered,from,until,cutoff,coverage,limit}:
+      +sessions = sample_rows(sample,metric)
       J.obj([("schema",J.str("plow-advice-scorecard-v1")),("mode",J.str("prospective")),
         ("scope",J.str("coding_agent_session")),("metric",J.str(metric)),
         ("trialId",J.str(id)),("batchId",J.str(batch_id)),("ordinal",Out.number(ordinal)),
@@ -114,17 +121,27 @@ def scored(ready: Bool, later: C.Cohort, rows: List<&2,Slot>, id: String, metric
       Out.array(~V.Json,~(value => value),reports(assignments(ready,coverage,rows,samples,limit),
         Context{id,metric,registered,from,until,cutoff,coverage,limit}))
 
-def result(item: Batch, baseline: C.Snapshot, outcome: C.Snapshot) -> V.Json:
+def evidence_snapshot(metric: String, value: V.Json) -> C.Snapshot:
+  match metric:
+    case "first-completed-agent-run-elapsed-ms": Runs.snapshot(In.wire(8n,value))
+    case _: Git.snapshot(In.wire(8n,value),True{})
+
+def evidence_cohort(metric: String, source: C.Snapshot, from: Nat, until: Nat, excluded: Map<&2,Bool>) -> C.Cohort:
+  match metric:
+    case "first-completed-agent-run-elapsed-ms": C.cohort_for(source,"run:",from,until,161n,excluded)
+    case _: C.cohort(source,from,until,321n,excluded)
+
+def result(item: Batch, baseline: V.Json, outcome: V.Json) -> V.Json:
   match item:
-    case Batch{C.Forecast{id,registered,+baseline_cutoff,+from,+until,limit,minimum},metric,baseline_from,rows}:
-      +base = C.cohort(baseline,baseline_from,baseline_cutoff,321n,Map.new(&2,Bool))
-      scored(C.baseline_ready(base,baseline_cutoff,minimum),C.cohort(outcome,from,until,321n,C.baseline_sessions(base)),
+    case Batch{C.Forecast{id,registered,+baseline_cutoff,+from,+until,limit,minimum},+metric,baseline_from,rows}:
+      +base = evidence_cohort(metric,evidence_snapshot(metric,baseline),baseline_from,baseline_cutoff,Map.new(&2,Bool))
+      scored(C.baseline_ready(base,baseline_cutoff,minimum),
+        evidence_cohort(metric,evidence_snapshot(metric,outcome),from,until,C.baseline_sessions(base)),
         rows,id,metric,registered,from,until,limit)
 
 def evaluate(ok: Bool, item: Batch, +doc: V.Json) -> IO(Unit):
   match ok:
-    case True{}: IO.print(J.print(result(item,Git.snapshot(In.wire(8n,J.get(doc,"baseline")),True{}),
-      Git.snapshot(In.wire(8n,J.get(doc,"outcome")),True{}))))
+    case True{}: IO.print(J.print(result(item,J.get(doc,"baseline"),J.get(doc,"outcome"))))
     case False{}: IO.die(Unit,1,"Invalid inspection batch forecast")
 
 def parsed(value: Maybe<&2,V.Json>) -> IO(Unit):
