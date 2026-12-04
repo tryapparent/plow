@@ -61,7 +61,7 @@
     {
       "name": "Five merged PRs trigger one T3 webhook",
       "command": "bash platform/enablement/verify.sh --etl",
-      "evidence": "Feed synthetic merged PRs, a duplicate revision, pre-activation history and an unconfigured repository to Loki. Start with one target and add a second after the first four merges. Unscored publications, scores at or above 50%, sub-minimum data quality and partial coverage produce no delivery. The exact default comparison with a score below 50% and measured coverage produces one five-PR delivery per repository, with no replay duplicate or catch-up for skipped batches."
+      "evidence": "Feed synthetic merged PRs, a duplicate revision, pre-activation history and an unconfigured repository to Loki. Start with one target and add a second after the first four merges. Unscored publications, scores at or above 50%, data quality at or below 75% and partial coverage produce no delivery. The exact default comparison with a score below 50%, data quality above 75%, and complete reads produces one five-PR delivery per repository, with no replay duplicate or catch-up for skipped batches."
     },
     {
       "name": "Shared hosted worker policies",
