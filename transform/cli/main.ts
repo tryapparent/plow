@@ -194,8 +194,15 @@ async function mergeTrigger(request: Record<string, unknown>, module: string) {
     const row = object(value, "merge");
     return { $: "Merge", repository: field(row.repository), prNumber: field(row.prNumber), mergedMs: nat(row.mergedMs) };
   }));
+  const scores = bendList((Array.isArray(request.scores) ? request.scores : []).map(value => {
+    const row = object(value, "Plant score");
+    const plant = typeof row.plantBps === "number" && Number.isSafeInteger(row.plantBps) &&
+      row.plantBps >= 0 && row.plantBps <= 10000 ? { $: "Some", value: row.plantBps } : { $: "None" };
+    return { $: "Score", repository: field(row.repository), preceding: field(row.preceding), plant, quality: nat(row.qualityBps) };
+  }));
   const decision = policy.trigger(field(request.repository), nat(request.enabledAtMs), nat(request.start),
-    nat(request.cutoff), merges(request.seen), bendList(request.remainder as string[]), merges(request.samples));
+    nat(request.cutoff), merges(request.seen), bendList(request.remainder as string[]), merges(request.samples),
+    scores, request.scoreCovered === true);
   process.stdout.write(JSON.stringify(decision, serialize) + "\n");
 }
 

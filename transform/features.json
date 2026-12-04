@@ -5,7 +5,7 @@
       "id": "plow-merge-batches",
       "name": "Five-merge batches for Plow",
       "entryPoint": "Process a complete canonical PR merge publication with an active Plow trigger.",
-      "expectedResult": "Exclude other repositories, history before activation and replayed PRs. Group newly observed merges in deterministic batches of five and retain the remainder.",
+      "expectedResult": "Exclude other repositories, history before activation and replayed PRs. Group newly observed merges in deterministic batches of five and retain the remainder. Release a batch only when its repository's default Plant comparison scores strictly below 50% with 100% data quality and complete evidence.",
       "verification": "platform/enablement/verification.json"
     },
     {
