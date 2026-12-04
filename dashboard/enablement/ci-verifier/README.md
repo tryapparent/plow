@@ -1,24 +1,26 @@
 # CI verifier execution on CI/CD
 
-Search for **CI/CD** as a Viewer or open it from Overview. The
-daily point is the median elapsed time of the exact Platform verifier step on a
-successful Platform job with a successful step in attempt 1 of a
-`tryapparent/plow` repository-policy push to `main`. Days use workflow creation
-in UTC. Reruns, scheduled runs, PR runs, skipped jobs and missing clocks contribute
-no trend sample. Reruns remain visible in recent attempts and coverage. The median
-uses the middle two samples when the count is even.
+Open **CI/CD** from Overview. The bars group the seven-day publication into
+batches of ten retained first attempts, newest first by workflow creation.
+Equal creation clocks sort by run ID. A shorter oldest batch shows its
+actual size. Each bar reports the median elapsed time of measured successful
+Platform verifier steps within its batch. First attempts with missing clocks
+or outcomes outside the measurement cohort count toward the batch but supply
+no duration. Reruns remain visible in recent attempts and exact evidence.
+Panel 3 shows measured and unmeasured counts for each batch, and panel 5
+shows publication bounds and partial coverage. A publication from before
+the batch fields were introduced yields no batch rows until it refreshes.
 
-The graph and its counts use the same seven-day publication. Zero samples mean the
-publication contains no matching measurement for that day. A missing publication or
-incomplete Loki read is explicit. The observed bounds describe the earliest and
-latest retained workflow creation clocks. GitHub retention and entirely missing runs
-leave total source coverage unknown. A higher observed attempt number with absent
-earlier receipts gives a lower bound on missing attempts. It does not imply failure.
+Grafana reads the median and batch counts prepared by Bend2 from
+`plow_read.ci_verifier_run_cohorts`. The presentation keeps the saved
+datasource rows available through Grafana MCP. The existing
+`plow_read.ci_verifier_days` view still contains UTC-day statistics for
+readers that need them. GitHub retention and entirely missing runs leave
+total source coverage unknown.
 
 Open a CI run to inspect its measured intervals. Follow **Selected run and
-receipt** for the exact run, attempt, job and step IDs. Open the revision link to
-check the pinned Loki clock and SHA-256 and
-copy its bounded Viewer request. The workflow queue uses first-attempt creation and
+receipt** for the exact run, attempt, job and step IDs. Open **Verify source receipt** to check the pinned Loki clock and SHA-256
+and copy its bounded Viewer request. The workflow queue uses first-attempt creation and
 start. The job queue uses job creation and start. Whole-job time includes setup and
 teardown. Step execution is the difference of the GitHub step clocks and may include
 shell overhead. GitHub does not expose a measured attempt completion clock here.
@@ -47,8 +49,9 @@ Run `bash dashboard/enablement/verify.sh --ci-verifier` through the local build
 runner. The synthetic GitHub API exposes first attempts, a rerun with a missing
 preceding attempt, a skipped cohort due to event or branch, and a missing step
 clock. The Viewer queries and MCP probes use the same provisioned targets and
-expect 450 and 275 seconds with two samples per observed day, including one measured
-zero. The exact evidence target yields 400 seconds for the step, 430 for the job,
+expect a 450-second median with four measured runs out of five, including a
+measured zero. A second fixture verifies batches of ten and five and a batch
+with no measured duration. The exact evidence target yields 400 seconds for the step, 430 for the job,
 five seconds for the job queue and two for the attempt queue.
 
 At 1440 and 1024 pixels in Plow and Dark, tab to a CI run and open it with Enter.

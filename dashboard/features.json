@@ -40,7 +40,7 @@
       "id": "ci-verifier-history",
       "name": "CI/CD dashboard and exact workflow attempt evidence",
       "entryPoint": "Open CI/CD from Overview. Select a run from Recent workflow attempts to open its source clocks, then follow the panel link to its receipt.",
-      "expectedResult": "Read daily medians, sample counts, observed bounds and coverage. Open a CI run to see its attempt, job, verifier step and pinned source receipt. The saved targets return the same evidence through Grafana MCP. The Viewer investigation query returns exact main push cohorts with coverage, end-to-last-job timing and reviewed job and step inventories, including exact native policy compile outcomes when source logs support them.",
+      "expectedResult": "Compare median verifier duration by batch of ten retained first attempts. Read measurement coverage and observed bounds, and inspect recent attempt durations, recovery status and evidence through charts and cards. Open a CI run to see its attempt, job, verifier step and pinned source receipt. The saved targets return the same evidence through Grafana MCP. The Viewer investigation query returns exact main push cohorts with coverage, end-to-last-job timing and reviewed job and step inventories, including exact native policy compile outcomes when source logs support them.",
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {
