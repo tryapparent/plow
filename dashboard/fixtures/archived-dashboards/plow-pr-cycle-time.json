@@ -1,17 +1,185 @@
 {
-  "uid": "plow-pr-cycle-time",
-  "title": "PR cycle time",
-  "schemaVersion": 42,
+  "editable": false,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "type": "link",
+      "title": "Plow overview",
+      "url": "d/plow-overview/plow-overview",
+      "keepTime": false
+    }
+  ],
   "panels": [
     {
-      "id": 1,
-      "title": "PR Cycle Time (opened -> merged)",
-      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Elapsed time from PR creation to merge. Ranges up to 48 hours use UTC hours, and wider ranges use UTC days. p50, p90 and p95 use nearest rank, then a trailing mean over 10% of the selected range. Gaps indicate missing measurements. Background bars count merges per bucket.",
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "ms",
+          "decimals": 1,
+          "custom": {
+            "axisLabel": "Elapsed time",
+            "axisWidth": 92,
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 45
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^Merged PRs( \\(partial evidence\\))?$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#A3B395"
+                }
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Pull requests"
+              },
+              {
+                "id": "custom.axisWidth",
+                "value": 92
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 27
+              },
+              {
+                "id": "custom.barAlignment",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisGridShow",
+                "value": false
+              },
+              {
+                "id": "custom.barWidthFactor",
+                "value": 0.68
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#6D7FAA"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p90"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#828BAF"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "p50"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9196AE"
+                }
+              },
+              {
+                "id": "custom.fillBelowTo",
+                "value": "p90"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.axisLabel",
+                "value": ""
+              }
+            ]
+          }
+        ]
+      },
       "gridPos": {
         "h": 15,
         "w": 24,
         "x": 0,
         "y": 0
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none",
+          "hideZeros": false
+        }
       },
       "targets": [
         {
@@ -36,7 +204,21 @@
           "rawSql": "WITH days AS (\n  SELECT day_utc, merged_count, p50_ms, p90_ms, p95_ms, partial,\n         to_jsonb(daily)->'hours' AS hours\n  FROM plow_read.pr_cycle_time AS daily\n  WHERE day_utc >= date_trunc('day', $__timeFrom()::timestamptz, 'UTC')\n    AND day_utc <= $__timeTo()::timestamptz\n), buckets AS (\n  SELECT day_utc AS time, merged_count, p50_ms, p90_ms, p95_ms, partial\n  FROM days\n  WHERE $__unixEpochTo() - $__unixEpochFrom() > 172800 OR jsonb_typeof(hours) IS DISTINCT FROM 'array'\n  UNION ALL\n  SELECT to_timestamp(hour.\"hourMs\" / 1000.0), hour.\"mergedCount\", hour.\"p50Ms\", hour.\"p90Ms\", hour.\"p95Ms\", days.partial\n  FROM days\n  CROSS JOIN LATERAL jsonb_to_recordset(NULLIF(days.hours, 'null'::jsonb)) AS hour(\n    \"hourMs\" bigint, \"mergedCount\" bigint, \"p50Ms\" bigint, \"p90Ms\" bigint, \"p95Ms\" bigint\n  )\n  WHERE $__unixEpochTo() - $__unixEpochFrom() <= 172800\n)\nSELECT time,\n       CASE WHEN p50_ms IS NOT NULL THEN (avg(p50_ms) OVER trailing_window)::double precision END AS \"p50\",\n       CASE WHEN p90_ms IS NOT NULL THEN (avg(p90_ms) OVER trailing_window)::double precision END AS \"p90\",\n       CASE WHEN p95_ms IS NOT NULL THEN (avg(p95_ms) OVER trailing_window)::double precision END AS \"p95\"\nFROM buckets\nWHERE $__timeFilter(time)\nWINDOW trailing_window AS (\n  ORDER BY time\n  RANGE BETWEEN ($__unixEpochTo() - $__unixEpochFrom()) * interval '0.1 second' PRECEDING AND CURRENT ROW\n)\nORDER BY time",
           "refId": "A"
         }
-      ]
+      ],
+      "title": "PR Cycle Time (opened -> merged)",
+      "type": "timeseries"
     }
-  ]
+  ],
+  "refresh": "1h",
+  "schemaVersion": 42,
+  "tags": [
+    "plow"
+  ],
+  "time": {
+    "from": "now-28d",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "title": "PR cycle time",
+  "uid": "plow-pr-cycle-time"
 }
