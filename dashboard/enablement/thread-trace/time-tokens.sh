@@ -21,7 +21,13 @@ jq -nc --argjson start "$start" '
     timed(6000; {kind:"github_pr",eventId:"tt-merge",repository:"fixture/plow",prNumber:"15",status:"merged",
       openedMs:($start-114000),mergedMs:($start+6000)}),
     attempt("10";"1";"failure";7000), attempt("10";"2";"success";8000),
+    timed(9000; {kind:"github_pr",eventId:"tt-compound-merge",repository:"fixture/compound-operations",
+      prNumber:"16",status:"merged",openedMs:($start+2000),mergedMs:($start+9000)}),
     attempt("20";"1";"failure";9000), attempt("20";"2";"success";10000)
+  ]},{stream:{plow_source:"t3_history",fixture:"time-tokens"},values:[
+    timed(8000; {kind:"t3_pr_link",eventId:"tt-compound-link",threadId:"fixture:compound-command",
+      repository:"fixture/compound-operations",prNumber:"16",threadCreatedMs:($start+1000),
+      observedMs:($start+8000),revisionMs:($start+8000)})
   ]}]}' > "$job/time-tokens-evidence.json"
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' --json @"$job/time-tokens-evidence.json" "http://$loki/loki/api/v1/push"
 for publication in PlowSpend/roll PlowCycleTime/cycleTime; do
@@ -32,7 +38,7 @@ api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens-dashboard.
 jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]?; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
 jq -e '.dashboard |
     .time == {from:"now-24h",to:"now"}
-    and (.description | contains("24-hour time target (panel 11)") and contains("anomaly target (panel 16)"))
+    and (.description | contains("preceding PR count"))
     and all(.panels[]; .type != "table")
     and any(.panels[]; .id == 11 and .type == "stat" and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
     and any(.panels[]; .id == 50 and .type == "gauge"
@@ -50,76 +56,30 @@ jq -ce --slurpfile ci "$job/ci-dashboard.json" \
       | split("${preceding:sqlstring}") | join($preceding))] + [$recovery | .refId = "A45"])}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
-published_flags=$(db "SELECT json_build_array(partial,ci_partial) FROM plow_read.critical_path_summary")
-time_anomaly_counts=$(db "SELECT json_build_array(recent_groups,eligible_groups)
-  FROM plow_read.activity_anomaly_coverage WHERE kind = 'time'")
 [[ $(db "SELECT EXISTS (SELECT FROM plow_read.thread_critical_path WHERE classification = 'scheduled_wait')
   AND NOT EXISTS (SELECT FROM plow_read.critical_path_by_activity WHERE classification IN ('scheduled_wait','human_wait'))
   AND (SELECT sum(duration_ms) FROM plow_read.critical_path_by_activity) =
       (SELECT sum(end_ms-start_ms) FROM plow_read.thread_critical_path
        WHERE classification NOT IN ('scheduled_wait','human_wait'))") == t ]]
-spend_coverage=$(db "SELECT json_build_array(window_start_ms,partial,unresolved_receipts,
-  (totals->>'pricedRequests')::bigint,pricing_revision,attribution_revision) FROM plow_read.spend_latest")
-jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjson spend "$spend_coverage" \
-  --argjson timeAnomalyCounts "$time_anomaly_counts" '
+jq -e --argjson cutoff "$cutoff" '
   .results as $r |
   def rows($query): $r[$query].frames[0].data.values | transpose;
   def records($query):
     [$r[$query].frames[0].schema.fields[].name] as $names |
     rows($query) | map(. as $row | [range($names|length) | {key:$names[.],value:$row[.]}] | from_entries);
-  def matchShare($query; $label): rows($query) as $rows |
-    ($rows | map(select(.[0] != null)) | last | .[3]) as $latest |
-    $latest != null and $latest == ($rows | map(select(.[1] == $label)) | first | .[3]);
-  (rows("A17") | map(.[0:2])) as $cards |
   (rows("A13") | map(.[2:4])) as $blocks |
   if all($r[]; .status == 200 and .error == null) then {
-    measuredTimeShare: matchShare("A11"; "Model call"),
-    publishedTimeCoverage: all(rows("A11")[];
-      .[5] == $cutoff-86400000 and .[6] == $cutoff and (.[7] | type) == "number"
-      and .[8] == (if $published[0] or $published[1] then "Partial" else "Complete" end)
-      and .[9:11] == $published),
-    timeAnomalyCoverage: (records("A16") | length == 1 and all(.[];
-      .Activity == "Incomplete collection" and .["Coverage status"] == "incomplete_collection"
-      and .["Prior window start (UTC)"] == $cutoff-86400000
-      and .["Recent window start (UTC)"] == $cutoff-3600000
-      and .["Source cutoff (UTC)"] == $cutoff
-      and .["Published (UTC)"] == rows("A11")[0][7]
-      and [.["Recent groups"], .["Eligible groups"]] == $timeAnomalyCounts
-      and .["Eligible groups"] == 0
-      and [.["Source partial"], .["CI source partial"]] == $published
-      and .["Added time"] == null and .["Latest hour"] == null and .["Prior hourly avg"] == null
-      and .["Anomaly revision"] == "latest-hour-prior-hourly-total-5-samples-50-percent-v1-codex-command-elapsed"
-      and .["Evidence digest"] == null and .["Evidence query"] == null and has("Receipt") and .Receipt == null)),
-    implementationShare: (matchShare("A32"; "Implement") and any(rows("A32")[]; .[1] == "Implement" and .[3] == (1/3))),
-    implementationCoverage: ((rows("A32") | map(select(.[0] != null)) | last | .[5:7]) == [1,0.00031]),
-    attributedCostShare: (rows("A32") as $cost |
-      (([$cost[] | select(.[0] != null)] | last | .[15]) - (2/3) | fabs) < 0.000001
-      and all($cost[]; if .[0] == $cutoff then .[15] != null else .[15] == null end)),
-    spendPublicationCoverage: all(rows("A32")[];
-      .[7] == $spend[0] and .[8] == $cutoff and (.[9] | type) == "number"
-      and .[10] == (if $spend[1] then "Partial" else "Complete" end)
-      and .[11:15] == $spend[2:6]),
-    spendAnomalyStatus: any(rows("A44")[]; .[0] == "Incomplete collection" and .[1] == null and .[8] == "3 unresolved receipts"),
+    prCoverage: (rows("A11") == [[1,0,0,0,"0 of 1 PRs","0 of 0 PRs"]] and rows("A32") == rows("A11")),
+    prRegressions: (all(["A16","A44"][]; rows(.) == [["Insufficient PR evidence",null,null,null,null,null,null,0,0]])),
     threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
       and ([$blocks[] | select(.[0] == "fixture:critical-overlap") | .[1]] | unique
         | index("run:scheduled-run") != null and index("run:handoff-run") != null)),
     runningThread: ((rows("A13") | map(select(.[3] == "run:observed-running") | .[:6])) ==
       [[$cutoff-15000,$cutoff-7000,"fixture:observed-running","run:observed-running","Review a running thread","running"]]),
-    cardRun: (any($cards[]; .[0] == "fixture:thread-selected") and all($cards[]; . as $card | any($blocks[]; . == $card))),
-    prDurationSamples: any(rows("A15")[]; .[1:] == [120000,120000,120000,1]),
-    mergedPrCount: any(rows("A19")[]; .[1] == 1),
-    operationTime: ((records("A12") | length > 0) and
-      all(records("A12")[]; .["Source cutoff (UTC)"] == $cutoff) and
-      any(records("A12")[]; .Operation == "Rust test" and .Spans >= 2) and
-      any(records("A12")[]; .Operation == "Guarded push" and .["Credited time"] == 3000) and
-      any(records("A12")[]; .Operation == "GitHub Actions wait" and .["Credited time"] == 10000) and
-      any(records("A12")[]; .Operation == "Parallel process poll" and .["Credited time"] == 1000)),
-    operationSpend: (records("A31") | length == 1 and
-      .[0].Operation == "Unmatched to a span" and .[0]["Priced requests"] == 3 and
-      .[0]["Source cutoff (UTC)"] == $cutoff and .[0]["Estimated API cost"] == 0.00093),
-    hourlyTime: ([rows("A11")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
-    hourlySpend: ([rows("A32")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
-    hourlyPrs: (rows("A19") | length == 24 and all(.[]; .[0] % 3600000 == 0)),
+    cardRun: (rows("A17") | length == 1 and .[0][0:4] == [null,null,"Thread unavailable","#15"]),
+    prDurationSamples: (rows("A15") | length == 1 and .[0][0:2] == ["#15",120000]),
+    prCadence: (rows("A19") | length == 1 and .[0][0:2] == ["#15",null]),
+    unrelatedOperations: (rows("A12") == [] and rows("A31") == []),
     plantGauges: (records("A50") |
       map([.Gauge,.Value,.Status,.["Cutoff ms"]]) ==
         [["Plant score",null,"Insufficient evidence",$cutoff],

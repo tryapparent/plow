@@ -87,13 +87,9 @@ compose exec -T plow-etl sh -ec '
   exec node --input-type=module -e "import { publishOperationSpend } from \"./platform/runtime/stages.ts\"; console.log(JSON.stringify(await publishOperationSpend()))"
 ' > "$job/operation-spend-published.json"
 jq -e '.published' "$job/operation-spend-published.json" > /dev/null
-jq --arg from "$start" --arg to "$cutoff" '
-  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==44) | .targets[0]]}
-' "$job/time-tokens-dashboard.json" > "$job/operation-regression-query.json"
-api --json @"$job/operation-regression-query.json" "$origin/api/ds/query" > "$job/operation-regression-result.json"
+db "SELECT result FROM plow_read.operation_spend_comparison" > "$job/operation-regression-result.json"
 jq -e '
-  .results.A | select(.status == 200) | .frames[0].data.values | transpose |
-  map(.[0:6]) == [["Fixture code search", 0.00062, 0.00031, 1, 10, 50]]
+  .outliers == [{operation:"Fixture code search", recentTotal:6200000, priorTotal:15500000, increaseBps:10000}]
 ' "$job/operation-regression-result.json" > /dev/null
 compose exec -T plow-etl sh -ec '
   exec node --input-type=module -e "import { publishOperationSpend } from \"./platform/runtime/stages.ts\"; console.log(JSON.stringify(await publishOperationSpend()))"
@@ -136,14 +132,17 @@ jq -es '
   [["Unknown · no exact request receipts","Unknown",0],["Run unavailable in the trace publication",null,0],
    ["Open an exact run to see its spend.",null,0]]
 ' "$job/run-spend-empty-result.json" "$job/run-spend-missing-result.json" "$job/run-spend-thread-result.json" > /dev/null
-jq --arg from "$start" --arg to "$cutoff" '
-  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==31) | .targets[0]]}
-  | select(.queries | length == 1)
+jq --arg from "$start" --arg to "$cutoff" --arg repository "'fixture/plow'" --arg preceding "'50'" '
+  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==31 or .id==44) | .id as $panel | .targets[0] |
+    .refId = ("A" + ($panel|tostring)) |
+    .rawSql |= (split("${repository:sqlstring}") | join($repository)
+      | split("${preceding:sqlstring}") | join($preceding))]}
+  | select(.queries | length == 2)
 ' "$job/time-tokens-dashboard.json" > "$job/operation-spend-scale-query.json"
 api --max-time 5 --json @"$job/operation-spend-scale-query.json" "$origin/api/ds/query" > "$job/operation-spend-scale.json"
-jq -e '.results.A | .status == 200 and
-    (any(.frames[].data.values[0][]; . == "Unmatched to a span") and
-     any(.frames[].data.values | transpose[]; .[0] == "Poll · post-merge verification" and .[1] == 0.00031))' \
+jq -e '.results | all(.[]; .status == 200)
+    and all(.A31.frames[]; all(.data.values[]; length == 0))
+    and .A44.frames[0].data.values[0] == ["Insufficient PR evidence"]' \
   "$job/operation-spend-scale.json" > /dev/null
 api "$origin/api/dashboards/uid/plow-operation-spans" > "$job/operation-spans-dashboard.json"
 jq --arg from "$start" --arg to "$cutoff" '

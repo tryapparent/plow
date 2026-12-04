@@ -5,8 +5,6 @@ const styles = `
   .plow-chart a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
   .plow-chart a:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
   .plow-chart p { margin:0; overflow-wrap:anywhere; }
-  .plow-chart-health { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,248px),1fr)); gap:12px 26px; }
-  .plow-chart-health h3 { font:inherit; font-weight:650; margin:0 0 7px; }
   .plow-chart-row { margin:0 0 9px; }
   .plow-chart-caption { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 8px; line-height:1.35; }
   .plow-chart-caption > :first-child { overflow-wrap:anywhere; }
@@ -56,8 +54,15 @@ function localLink(value, dashboard) {
   return typeof value === 'string' && value.startsWith(`d/${dashboard}/`) ? value : null;
 }
 
-function operationLink(name, from, to) {
-  return `d/plow-operation-spans/operation-spans?var-operation=${encodeURIComponent(name)}&from=${from}&to=${to}`;
+function threadLink({ _thread, _from, _to }, run) {
+  if (!_thread || !measured(_from) || !measured(_to)) return null;
+  const params = new URLSearchParams({
+    'var-thread': _thread,
+    from: String(Math.floor(_from / 1000) * 1000),
+    to: String((Math.floor(_to / 1000) + 1) * 1000),
+  });
+  if (run) params.set('var-run', `${_thread}|${run}`);
+  return `d/plow-thread-details/plow-thread-details?${params}`;
 }
 
 function mark(parent, { title, value, detail, href, tone }, maximum) {
@@ -86,87 +91,32 @@ function empty(root, title, detail) {
   context(root, detail);
 }
 
-function repositoryHealth(root, rows) {
-  const group = element('div', null, 'plow-chart-health');
-  for (const row of rows) {
-    const section = element('section');
-    const measure = row.Measure;
-    const ms = measure === 'PR cycle time';
-    const suffix = ms ? 'average cycle ms' : 'average USD nano';
-    const count = ms ? 'timed' : 'priced';
-    const total = ms ? 'timed PRs' : 'priced PRs';
-    const maximum = limit(['Recent', 'Prior'].map(period => row[`${period} ${suffix}`]));
-    section.append(element('h3', measure));
-    for (const period of ['Recent', 'Prior']) {
-      const observed = row[`${period} merged PRs`];
-      const n = row[`${period} ${total}`];
-      const metadata = measured(observed) && measured(n) ? `${n}/${observed} ${count}` : null;
-      const value = row[`${period} ${suffix}`];
-      const displayValue = measured(value) && ms ? duration(value) : text(row[`${period} week`], 'Unavailable');
-      const item = mark(section, { title: `${period} week`, value,
-        detail: displayValue, tone: period === 'Recent' ? 'plow-chart-recent' : '' }, maximum);
-      context(item, metadata);
-    }
-    context(section, text(row.Comparison, 'Comparison unavailable'));
-    group.append(section);
-  }
-  root.append(group);
-}
-
 function repeatedOperations(root, rows) {
-  const repeated = rows.filter(row => row.Spans > 1).slice(0, rankedRowLimit);
+  const repeated = rows.filter(row => row.PRs >= 2).slice(0, rankedRowLimit);
   const maximum = limit(repeated.map(row => row['Credited time']));
   for (const row of repeated) {
     const value = row['Credited time'];
-    const href = operationLink(row.Operation, row._from, row._to);
-    const item = mark(root, { title: row.Operation, value, href, detail: duration(value) }, maximum);
-    context(item, `${integer.format(row.Spans)} spans`);
+    const item = mark(root, { title: row.Operation, value, href: threadLink(row), detail: duration(value) }, maximum);
+    context(item, `${integer.format(row.PRs)} merged PRs`);
   }
-  if (!repeated.length) empty(root, 'No repeated operations in the published window');
+  if (!repeated.length) empty(root, 'No operation with measured time on two selected PRs');
 }
 
-function regressions(root, rows) {
-  const measure = 'Added time';
+function regressions(root, rows, format) {
   const displayed = rows.slice(0, rankedRowLimit);
-  const maximum = limit(displayed.map(row => row[measure]));
+  const maximum = limit(displayed.map(row => row.Increase));
   for (const row of displayed) {
-    const value = row[measure];
-    if (!measured(value)) {
-      empty(root, text(row.Activity, 'No recent regression data'));
+    const coverage = `${row['Recent PRs']} recent · ${row['Prior PRs']} preceding PRs with complete evidence`;
+    if (!measured(row.Increase)) {
+      empty(root, row.Operation, coverage);
       continue;
     }
-    const item = mark(root, { title: row.Activity, value, href: localLink(row.Receipt, 'plow-wait-receipt'),
-      detail: `+${duration(value)}`, tone: 'plow-chart-anomaly' }, maximum);
-    const recent = row['Recent samples'];
-    const prior = row['Prior samples'];
-    context(item, measured(recent) && measured(prior) ? `${recent} recent · ${prior} prior observations` : null);
-    const recentMean = row['Recent per occurrence'];
-    const priorMean = row['Prior per occurrence'];
-    if (measured(recentMean) && measured(priorMean)) {
-      context(item, `Per occurrence: ${duration(recentMean)} recent · ${duration(priorMean)} prior`);
-    }
-    if (row['Commit lead'] && /^https:\/\/github\.com\//.test(row['Commit URL'] ?? '')) {
-      const lead = element('p', null, 'plow-chart-context');
-      lead.append('Commit lead ', label(row['Commit lead'], row['Commit URL']));
-      item.append(lead);
-    }
-  }
-}
-
-function spendRegressions(root, rows) {
-  const displayed = rows.slice(0, rankedRowLimit);
-  const maximum = limit(displayed.map(row => row['Recent mean']));
-  for (const row of displayed) {
-    const value = row['Recent mean'];
-    if (!measured(value)) {
-      empty(root, row.Operation, row.Detail);
-      continue;
-    }
-    const href = operationLink(row.Operation, row._from, row._to);
-    const item = mark(root, { title: row.Operation, value, href,
-      detail: `+${percent.format(row.Increase)}`, tone: 'plow-chart-anomaly' }, maximum);
-    context(item, `${dollars.format(value)} mean · latest ${row['Recent spans']} spans`);
-    context(item, `${dollars.format(row['Prior mean'])} mean · preceding ${row['Prior spans']} spans`);
+    const before = row['Prior mean'];
+    const change = before > 0 ? `+${percent.format(row.Increase / before)}` : 'New';
+    const item = mark(root, { title: row.Operation, value: row.Increase, href: threadLink(row),
+      detail: change, tone: 'plow-chart-anomaly' }, maximum);
+    context(item, `${format(row['Recent mean'])} recent · ${format(before)} preceding per PR`);
+    context(item, coverage);
   }
 }
 
@@ -189,11 +139,11 @@ function threads(root, rows) {
   for (const row of rows) {
     const thread = row['Thread key'];
     const run = row['Run key'];
-    const params = new URLSearchParams({ 'var-thread': thread, 'var-run': `${thread}|${run}`, from: 'now-48h', to: 'now' });
-    const href = `d/plow-thread-details/plow-thread-details?${params}`;
+    const href = threadLink({ ...row, _thread: thread }, run);
     const value = row['Observed duration'];
-    const item = mark(root, { title: row.Thread, value, href, detail: duration(value) }, maximum);
-    context(item, text(row.Status, 'Status unknown'));
+    const item = mark(root, { title: `${row.PR} · ${row.Thread}`, value,
+      href: href ?? row['PR URL'], detail: measured(value) ? duration(value) : 'Run unavailable' }, maximum);
+    context(item, run ? text(row.Status, 'Status unknown') : null);
   }
 }
 
@@ -203,15 +153,14 @@ export function renderOverviewChart(root, frames, name) {
   const style = element('style', styles);
   root.replaceChildren(style);
   if (!rows.length) {
-    empty(root, name === 'threads' ? 'No observed threads in the two-hour window' : 'No publication data');
+    empty(root, name === 'pr-threads' ? 'No merged PRs in this publication' : 'No publication data');
     return;
   }
   switch (name) {
-    case 'health': repositoryHealth(root, rows); break;
     case 'operations': repeatedOperations(root, rows); break;
-    case 'runtime': regressions(root, rows); break;
-    case 'spend': spendRegressions(root, rows); break;
+    case 'pr-time': regressions(root, rows, duration); break;
+    case 'pr-spend': regressions(root, rows, value => dollars.format(value)); break;
     case 'recoveries': recoveries(root, rows); break;
-    case 'threads': threads(root, rows); break;
+    case 'pr-threads': threads(root, rows); break;
   }
 }
