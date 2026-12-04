@@ -66,11 +66,11 @@ JS
   # observe entry point with published-score shapes and later merge clocks.
   observe_scored_merges fixture/trigger "$base" 1 15 5000 10000 true
   observe_scored_merges fixture/trigger "$base" 16 20 5001 10000 true
-  observe_scored_merges fixture/trigger "$base" 21 25 4999 9999 true
-  observe_scored_merges fixture/trigger "$base" 26 30 4999 10000 false
-  observe_scored_merges fixture/trigger "$base" 31 34 4999 10000 true
-  observe_scored_merges fixture/trigger "$base" 35 35 4999 10000 true
-  observe_scored_merges fixture/trigger "$base" 35 35 4999 10000 true
+  observe_scored_merges fixture/trigger "$base" 21 25 4999 7500 true
+  observe_scored_merges fixture/trigger "$base" 26 30 4999 7501 false
+  observe_scored_merges fixture/trigger "$base" 31 34 4999 7501 true
+  observe_scored_merges fixture/trigger "$base" 35 35 4999 7501 true
+  observe_scored_merges fixture/trigger "$base" 35 35 4999 7501 true
   observe_scored_merges fixture/trigger-second "$base" 1 5 null 10000 true
   observe_scored_merges fixture/trigger-second "$base" 6 10 0 10000 true
   for ((attempt=0; attempt<30; attempt++)); do

@@ -5,12 +5,12 @@ evidence. The trigger consumes its complete merge samples after publication.
 This keeps merge identity and timing aligned with Plow's evidence and uses the
 existing collector and worker. Each configured repository accumulates its
 own five distinct merges. The batch queues a T3 task only when the
-repository's published Plant score is below 50% and has measured coverage.
+repository's published Plant score is below 50% with data quality above 75% and complete source reads.
 
 The trigger uses the dashboard's default comparison of the latest ten
-merges against the preceding fifty. Measured coverage requires 100% data
-quality and complete merge, thread, and usage reads. A missing score,
-provisional coverage, or score at or above 50% skips the batch. Skipped
+merges against the preceding fifty. Complete merge, thread, and usage
+reads are required. A missing score, partial read, data quality at or below
+75%, or a score at or above 50% skips the batch. Skipped
 batches consume their five merges, so a later score only governs later batches.
 
 ## Enable on Clanker
