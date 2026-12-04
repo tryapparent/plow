@@ -25,7 +25,7 @@
       "name": "Visual brand guide palette",
       "command": "Open /brand/ and use the Data visualization link at desktop and narrow widths.",
       "requires": ["A browser and the candidate public site"],
-      "verifies": "The dark dashboard example shows the five summary colors and seven subtype swatches with the names and hex values in public/brand.md. The Package tile retains its orchid fill and shows the Failed label in Original Cream with Ink text and outline and an inset Signal Red side rule. Check that the evidence gap has an empty interior and a dashed Original Cream outline, with its label outside. The labels fit within the card and the section link works by keyboard. The Percentile charts section shows the three Slate Blue hex values, the rule against point markers, and the background count bars with a separate axis."
+      "verifies": "The dark dashboard example shows the five summary colors and seven subtype swatches with the names and hex values in public/brand.md. The Package tile retains its orchid fill and shows the Failed label in Original Cream with Ink text and outline and an inset Signal Red side rule. Check that the evidence gap has an empty interior and a dashed Original Cream outline, with its label outside. The labels fit within the card and the section link works by keyboard. The Line charts section calls for lines without dots or point markers. The Percentile charts section shows the three Slate Blue hex values and the background count bars with a separate axis."
     },
     {
       "name": "The Long Field artwork",

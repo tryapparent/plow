@@ -60,9 +60,13 @@ Use the family colors for summaries. Use the quieter shades below for treemap su
 
 Use the same operation color for local commands and CI jobs. Keep the queued or running phase and the exact operation or wait cause in the label or details. Use Ink for tile labels and Original Cream for group headings.
 
+### Line charts
+
+Draw line charts without dots or point markers. Show isolated measurements in the chart’s data view or details.
+
 ### Percentile charts
 
-Never draw point markers on line charts. Use solid lines for percentiles and the three Slate Blue shades in ascending order. Use `#6D7FAA` for p50, `#828BAF` for p90, and `#9196AE` for p95. Shade from zero to the lowest line and between successive percentiles. Leave gaps where no measurement exists.
+Use solid lines for percentiles and the three Slate Blue shades in ascending order. Use `#6D7FAA` for p50, `#828BAF` for p90, and `#9196AE` for p95. Shade from zero to the lowest line and between successive percentiles. Leave gaps where no measurement exists.
 
 When showing counts alongside percentiles, draw muted Pale Sage (`#A3B395`) bars behind the shaded bands. Align bars and lines to the same dates, label the count axis separately on the right, and show both measures in the tooltip.
 

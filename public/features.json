@@ -12,7 +12,7 @@
       "id": "brand-guide",
       "name": "Plow brand guide",
       "entryPoint": "Open the brand page at /brand/ on the public site.",
-      "expectedResult": "Find the Plow wordmark, typography, brand palette, and Baltic Light colors, the failure label, and the percentile chart rules for the dark dashboard.",
+      "expectedResult": "Find the Plow wordmark, typography, brand palette, and Baltic Light colors, the failure label, and the marker-free line chart and percentile rules for the dark dashboard.",
       "verification": "public/enablement/verification.json"
     }
   ]
