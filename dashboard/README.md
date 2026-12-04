@@ -112,7 +112,11 @@ Open a tile to see the individual spans for that operation. The
 **Browse operation spans** panel link also opens the operation picker and
 the contributing-spans table, including a keyboard path to the waterfall.
 The table shows full duration alongside credited time, any exactly matched
-estimated API cost, and the available tool input or enclosing wait target. Opening the operation links to the matching
+estimated API cost, and the available tool input or enclosing wait target.
+For a supported compound Codex shell call, the input cell lists the numbered
+Bash stages. An arrow connects commands in a pipeline. The call has one row
+with its measured elapsed time and matched price. Use the cell inspector for
+long previews. Opening the operation links to the matching
 span in its thread waterfall. The link bounds span at least a full second so
 Tempo can retrieve subsecond spans. The selected span still uses its exact ID. The waterfall panel also has a link to browse
 spans scoped to its selected thread or exact run.

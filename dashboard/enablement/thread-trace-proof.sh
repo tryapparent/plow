@@ -103,6 +103,12 @@ db() {
 [[ $(db "SELECT unlinked_codex FROM plow_read.thread_trace_publication") == 1 ]]
 [[ $(db "SELECT count(DISTINCT source) FROM plow_read.thread_trace_spans WHERE thread_key = 'fixture:thread-selected'") == 4 ]]
 [[ $(db "SELECT parent, name, tool_name, tool_input FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-local'") == 'run:fixture-run|Rust test|exec_command|cargo test' ]]
+[[ $(db "SELECT span.name, span.end_ms-span.start_ms, stages.outline
+         FROM plow_read.thread_trace_spans span
+         JOIN plow_read.thread_trace_command_stages stages
+           ON (stages.thread_key, stages.span_id) = (span.thread_key, span.id)
+         WHERE span.thread_key = 'fixture:compound-command'") == \
+  $"Compound shell invocation|212|1. git switch -c fixture"$'\n'"2. sed -n '2,4p' notes.md"$'\n'"3. cat notes.md → head -15" ]]
 [[ $(db "SELECT parent, name, end_ms-start_ms, tool_name, tool_input, classification
         FROM plow_read.thread_trace_spans WHERE evidence_id = 'call-digest'") == 'run:fixture-run|Shell command · preview unavailable|37|exec|Wrapper details: Shell command · preview unavailable|' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans WHERE evidence_id LIKE 'call-no-%-clock'") == 0 ]]
