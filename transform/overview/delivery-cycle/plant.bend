@@ -48,15 +48,29 @@ def gather(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) -> Cohor
     case []: out
     case row <> tail: gather(tail,costs,append(measures(row,costs),out))
 
-# Compute the mean ratio with integer cross-products to avoid rounding either mean first.
+# Compare against the half-up boundary for each candidate basis point.
+# Divide the total before scaling so the native Nat stays in range.
+def threshold(+total: Nat, +factor: Nat) -> Nat:
+  Nat.add(Nat.mul(Nat.div(total,20000n),factor),
+    Nat.div(Nat.add(Nat.mul(Nat.mod(total,20000n),factor),19999n),20000n))
+
+def search_score(steps: Nat, +base: Nat, +total: Nat, +low: Nat, +high: Nat) -> Nat:
+  match steps:
+    case 0n: low
+    case 1n+n:
+      +mid = Nat.div(Nat.add(Nat.add(low,high),1n),2n)
+      +above = Nat.is_ge(base,threshold(total,Nat.sub(Nat.mul(mid,2n),1n)))
+      search_score(n,base,total,Bool.pick(Nat,above,mid,low),
+        Bool.pick(Nat,above,high,Nat.max(low,Nat.sub(mid,1n))))
+
 def score(recent: Measure, prior: Measure) -> Maybe<&2,Nat>:
   match recent prior:
     case Measure{0n,_} _: None{}
     case _ Measure{0n,_}: None{}
+    case Measure{_,0n} Measure{_,0n}: Some{5000n}
     case Measure{rn,rs} Measure{pn,ps}:
       +base = Nat.mul(ps,rn)
-      +sum = Nat.add(base,Nat.mul(rs,pn))
-      Bool.pick(Maybe<&2,Nat>,Nat.is_eq(sum,0n),Some{5000n},Some{Nat.div(Nat.add(Nat.mul(10000n,base),Nat.div(sum,2n)),Nat.max(sum,1n))})
+      Some{search_score(14n,base,Nat.add(base,Nat.mul(rs,pn)),0n,10000n)}
 
 def average(scores: Scores) -> Maybe<&2,Nat>:
   match scores:
