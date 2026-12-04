@@ -85,7 +85,8 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
     {stream:{plow_source:"github_history",fixture:"delivery-cycles"},values:
       ([$pr[] | merge("fixture/cycles";.pr;.merged)] +
        [merge("fixture/coverage";"1";$midnight-3600000)] +
-       [range(1;513) as $number | merge("fixture/merge-count";($number|tostring);$midnight-$number)]
+       # At 23:xx UTC the cutoff can be tomorrow. Anchor these records before the current hour.
+       [range(1;513) as $number | merge("fixture/merge-count";($number|tostring);$midnight-3600000-$number)]
        | sort_by(.[0]))},
     {stream:{plow_source:"t3_history",fixture:"delivery-cycles"},values:
       ([$pr[] as $sample |
