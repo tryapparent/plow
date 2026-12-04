@@ -24,13 +24,15 @@ def day(value: T.Daily) -> V.Json:
 
 def sample(value: C.Cycle) -> V.Json:
   match value:
-    case C.Cycle{repo,pr,opened,merged,thread,started,elapsed,wait,adjusted,status,S.Cost{usd,priced,unpriced,spend_status}}:
+    case C.Cycle{repo,pr,opened,merged,thread,started,elapsed,wait,adjusted,status,C.Phases{before,after},S.Cost{usd,priced,unpriced,spend_status,before_spend,after_spend}}:
       J.obj([("repository",J.str(repo)),("prNumber",J.str(pr)),("openedMs",O.optional(Nat,O.number,opened)),
         ("mergedMs",O.number(merged)),("threadKey",O.optional(String,J.str,thread)),
         ("startedMs",O.optional(Nat,O.number,started)),("elapsedMs",O.optional(Nat,O.number,elapsed)),
         ("humanWaitMs",O.optional(Nat,O.number,wait)),("adjustedElapsedMs",O.optional(Nat,O.number,adjusted)),("status",J.str(status)),
         ("estimatedUsdNano",O.optional(Nat,O.number,usd)),("pricedRequests",O.number(priced)),("unpricedRequests",O.number(unpriced)),
-        ("spendStatus",J.str(spend_status))])
+        ("spendStatus",J.str(spend_status)),
+        ("beforeOpenAdjustedMs",O.optional(Nat,O.number,before)),("afterOpenAdjustedMs",O.optional(Nat,O.number,after)),
+        ("observedBeforeOpenUsdNano",O.optional(Nat,O.number,before_spend)),("observedAfterOpenUsdNano",O.optional(Nat,O.number,after_spend))])
 
 def period(value: C.Period) -> V.Json:
   match value:
@@ -49,10 +51,10 @@ def comparison(value: C.Comparison) -> V.Json:
 
 def delivery(value: D.Report) -> V.Json:
   match value:
-    case D.Report{revision,start,partial,samples,comparisons,sessions,usage_start,usage_partial}:
+    case D.Report{revision,start,partial,samples,comparisons,sessions,missing,usage_start,usage_partial}:
       J.obj([("revision",J.str(revision)),("threadWindowStartMs",O.number(start)),("threadPartial",J.bool(partial)),
         ("samples",O.array(~C.Cycle,~sample,samples)),("comparisons",O.array(~C.Comparison,~comparison,comparisons)),
-        ("usageSessions",O.array(~String,~J.str,sessions)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
+        ("usageSessions",O.array(~String,~J.str,sessions)),("missingStartThreads",O.array(~String,~J.str,missing)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
         ("usagePartial",J.bool(usage_partial))])
 
 def report(value: T.Report) -> V.Json:

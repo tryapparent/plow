@@ -94,7 +94,7 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
         timed($sample.merged-80000;$link),
         (timed($sample.merged-79000;$link) | .[1] |= (fromjson | .observedMs = $cutoff+5000 | tojson))] | sort_by(.[0]))},
     {stream:{plow_source:"codex_history",fixture:"delivery-cycles"},values:
-      ([$pr[] as $sample | usage($sample;30000;150), usage($sample;300000;300),
+      ([$pr[] as $sample | usage($sample;30000;150), usage($sample;$sample.merged-$sample.start-90000;300),
         usage($sample;$sample.merged-$sample.start+1000;450)] | sort_by(.[0]))}
   ]}' > "$job/pr-delivery-cycle-evidence.json"
 loki_http loki/api/v1/push --json @"$job/pr-delivery-cycle-evidence.json"
@@ -108,6 +108,10 @@ delivery_periods=$(postgres "SELECT period,merged_count,timed_count,average_elap
 delivery_sample=$(postgres "SELECT elapsed_ms,human_wait_ms,adjusted_elapsed_ms
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
 [[ $delivery_sample == '480000|180000|300000' ]]
+delivery_phases=$(postgres "SELECT before_open_adjusted_ms,after_open_adjusted_ms,
+  observed_before_open_usd_nano,observed_after_open_usd_nano
+  FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
+[[ $delivery_phases == '210000|90000|310000|310000' ]]
 delivery_partial=$(postgres "SELECT merged_count,timed_count,unlinked_count,comparison_status
   FROM plow_read.repository_pr_cycle_time WHERE repository='fixture/coverage' AND period='recent'")
 [[ $delivery_partial == '1|0|1|partial-evidence' ]]

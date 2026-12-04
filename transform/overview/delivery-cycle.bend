@@ -24,7 +24,7 @@ type Inputs is Data:
 
 type Report is Data:
   Report{revision: String, threadWindowStartMs: Nat, threadPartial: Bool, samples: List<&2,C.Cycle>,
-    comparisons: List<&2,C.Comparison>, usageSessions: List<&2,String>, usageWindowStartMs: Maybe<&2,Nat>, usagePartial: Bool}
+    comparisons: List<&2,C.Comparison>, usageSessions: List<&2,String>, missingStartThreads: List<&2,String>, usageWindowStartMs: Maybe<&2,Nat>, usagePartial: Bool}
 
 def insert_link(found: Map<&2,Link.Link> & Link.Link, key: String, thread: String) -> Map<&2,Link.Link>:
   match found:
@@ -110,16 +110,25 @@ def thread_starts(rows: List<&2,Start>, table: Map<&2,Start>) -> Map<&2,Start>:
 def missing(pr: PullRequest, thread: Maybe<&2,String>, +status: String) -> C.Cycle:
   match pr:
     case PullRequest{repo,number,opened,merged}:
-      C.Cycle{repo,number,opened,merged,thread,None{},None{},None{},None{},status,Spend.unmeasured(status)}
+      C.Cycle{repo,number,opened,merged,thread,None{},None{},None{},None{},status,C.Phases{None{},None{}},Spend.unmeasured(status)}
 
-def timed(valid: Bool, +pr: PullRequest, +thread: String, +at: Nat, waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
+def phases(opened: Maybe<&2,Nat>, +thread: String, +start: Nat, merged: Nat, total_wait: Nat,
+    waits: Map<&2,List<&2,Wait.Interval>>) -> C.Phases:
+  match opened:
+    case None{}: C.Phases{None{},None{}}
+    case Some{+at}:
+      +before_wait = Wait.elapsed(waits,thread,start,at)
+      C.Phases{Some{Nat.sub(Nat.sub(at,start),before_wait)},
+        Some{Nat.sub(Nat.sub(merged,at),Nat.sub(total_wait,before_wait))}}
+
+def timed(valid: Bool, +pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
   match valid pr:
     case False{} pr: missing(pr,Some{thread},"missing-start")
     case True{} PullRequest{repo,number,opened,+merged}:
       +elapsed = Nat.sub(merged,at)
       +waiting = Wait.elapsed(waits,thread,at,merged)
       C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{elapsed},Some{waiting},
-        Some{Nat.sub(elapsed,waiting)},"measured",Spend.unmeasured("missing-usage")}
+        Some{Nat.sub(elapsed,waiting)},"measured",phases(opened,thread,at,merged,waiting,waits),Spend.unmeasured("missing-usage")}
 
 def clock_or(clock: Maybe<&2,Nat>, fallback: Nat) -> Nat:
   match clock:
@@ -165,10 +174,10 @@ def shared(found: Map<&2,Link.Link> & Link.Link) -> Bool:
 def targets(rows: List<&2,C.Cycle>, +threads: Map<&2,Link.Link>, +from: Nat, +end: Nat) -> List<&2,Spend.Target>:
   match rows:
     case []: []
-    case C.Cycle{repo,number,_,+merged,Some{+thread},Some{at},_,_,_,"measured",_} <> rest:
+    case C.Cycle{repo,number,opened,+merged,Some{+thread},Some{at},_,_,_,"measured",_,_} <> rest:
       +tail = targets(rest,threads,from,end)
       Bool.pick(List<&2,Spend.Target>,C.inside(merged,from,end),
-        Spend.Target{W.key(repo,number),thread,at,merged,shared(Map.get(Link.Link,Link.Unlinked{},threads,thread))} <> tail,tail)
+        Spend.Target{W.key(repo,number),thread,at,merged,opened,shared(Map.get(Link.Link,Link.Unlinked{},threads,thread))} <> tail,tail)
     case _ <> rest: targets(rest,threads,from,end)
 
 def spend_result(found: Map<&2,Spend.Cost> & Spend.Cost) -> Spend.Cost:
@@ -178,9 +187,9 @@ def spend_result(found: Map<&2,Spend.Cost> & Spend.Cost) -> Spend.Cost:
 def credited(rows: List<&2,C.Cycle>, +costs: Map<&2,Spend.Cost>) -> List<&2,C.Cycle>:
   match rows:
     case []: []
-    case C.Cycle{+repo,+number,opened,merged,thread,started,elapsed,wait,adjusted,status,prior} <> rest:
+    case C.Cycle{+repo,+number,opened,merged,thread,started,elapsed,wait,adjusted,status,phases,prior} <> rest:
       +cost = spend_result(Map.get(Spend.Cost,prior,costs,W.key(repo,number)))
-      C.Cycle{repo,number,opened,merged,thread,started,elapsed,wait,adjusted,status,cost} <> credited(rest,costs)
+      C.Cycle{repo,number,opened,merged,thread,started,elapsed,wait,adjusted,status,phases,cost} <> credited(rest,costs)
 
 type Bounds is Data:
   Bounds{lo: Nat, hi: Nat}
@@ -192,7 +201,7 @@ def insert_bounds(found: Map<&2,List<&2,Bounds>> & List<&2,Bounds>, key: String,
 def cycle_bounds(rows: List<&2,Spend.Target>, table: Map<&2,List<&2,Bounds>>) -> Map<&2,List<&2,Bounds>>:
   match rows:
     case []: table
-    case Spend.Target{_,+thread,at,merged,False{}} <> rest:
+    case Spend.Target{_,+thread,at,merged,_,False{}} <> rest:
       cycle_bounds(rest,insert_bounds(Map.get(List<&2,Bounds>,[],table,thread),thread,Bounds{at,merged}))
     case _ <> rest: cycle_bounds(rest,table)
 
@@ -223,15 +232,15 @@ def report_compared(+rows: List<&2,C.Cycle>, +end: Nat, +floor: Nat, +t3_partial
   match costs:
     case Spend.Compared{usage_start,+usage_partial,values}:
       +enriched = credited(rows,values)
-      Report{"t3-start-to-pr-merge-7d-v1",floor,t3_partial,enriched,
+      Report{"t3-start-to-pr-merge-7d-v2",floor,t3_partial,enriched,
         C.compare_rows(enriched,start,split,end,
-          Bool.or(Bool.or(partial,t3_partial),Nat.is_gt(floor,start)),usage_partial),sessions,usage_start,usage_partial}
+          Bool.or(Bool.or(partial,t3_partial),Nat.is_gt(floor,start)),usage_partial),sessions,C.recovery_threads(enriched,split),usage_start,usage_partial}
 
 def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, floor: Nat, t3_partial: Bool, partial: Bool,
     +runs: List<&2,S.Evidence>, threads: Map<&2,Link.Link>, usage: Spend.Input) -> Report:
   +split = Nat.sub(end,604800000n)
   +start = Nat.sub(split,604800000n)
-  +selected = targets(rows,threads,start,end)
+  +selected = targets(rows,threads,start,cutoff)
   report_compared(rows,end,floor,t3_partial,partial,start,split,usage_sessions(selected,runs),
     Spend.analyze(usage,cutoff,selected,runs))
 

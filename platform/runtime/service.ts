@@ -104,9 +104,18 @@ const cycleTime = restate.service({
           typeof record.threadId === "string" ? [record.threadId] : [])))];
         const threads = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys)
           .catch(() => ({ evidence: [], partial: true }))));
-        const time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as {
-          deliveryCycle?: { usageSessions?: string[] } | null;
+        type CyclePreparation = {
+          deliveryCycle?: { usageSessions?: string[]; missingStartThreads?: string[]; threadPartial?: boolean } | null;
         };
+        let time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
+        // A broad partial read can miss clocks that are retrievable by a smaller key set.
+        const missing = [...new Set(time.deliveryCycle?.missingStartThreads)].slice(0, 64);
+        if (time.deliveryCycle?.threadPartial && missing.length) {
+          const recovery = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing)
+            .catch(() => ({ evidence: [], partial: true }))));
+          threads.push(...recovery);
+          time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
+        }
         const sessions = time.deliveryCycle?.usageSessions ?? [];
         if (!sessions.length) return time;
         const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
