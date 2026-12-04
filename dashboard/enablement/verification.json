@@ -236,8 +236,8 @@
       "id": "pr-heatmaps",
       "name": "Per-PR delivery time and API spend heatmaps",
       "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 56 and 57.",
-      "fixture": "Use a repository publication with recent and older merges, available phase measurements, a zero, and missing spend. Also check a repository with one PR and a repository without samples.",
-      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, compare both charts and their Inspect Data frames. Verify up to 60 matching PR identities in descending merge order regardless of the dashboard time range. Check Before open and After open values against repository_pr_cycle_samples, milliseconds and USD, and verify that zero is visible and null leaves a blank cell. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
+      "fixture": "Use a publication with measured phase totals, a zero, an unknown phase, partial observed spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the side-by-side Slate Blue and Meadow heatmaps and their Inspect Data frames. Verify up to 60 matching PR identities in descending merge order regardless of the dashboard time range. Check that time and USD values equal the two known phases combined. Verify that measured zero is visible and an unknown phase leaves the cell blank. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
     }
   ]
 }

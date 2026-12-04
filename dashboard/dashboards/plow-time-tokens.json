@@ -125,11 +125,11 @@
     {
       "id": 56,
       "type": "heatmap",
-      "title": "PR delivery time",
-      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Time excludes observed waits for human input. Blank cells indicate unavailable measurements. Select a cell for its PR link. Use Inspect → Data for PR numbers, exact values and coverage. If the chart is empty, check the selected repository and refresh.",
+      "title": "Total PR delivery time",
+      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Select a cell for its PR link or use Inspect → Data for exact values and coverage.",
       "gridPos": {
         "h": 6,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 9
       },
@@ -154,8 +154,8 @@
           },
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^(Before open|After open)$/"
+              "id": "byName",
+              "options": "Adjusted time"
             },
             "properties": [
               {
@@ -178,15 +178,15 @@
       },
       "options": {
         "calculate": false,
-        "cellGap": 2,
+        "cellGap": 1,
         "cellValues": {
           "unit": "ms"
         },
         "color": {
           "mode": "scheme",
-          "scheme": "Blues",
+          "scheme": "Plow Slate",
           "reverse": false,
-          "steps": 24,
+          "steps": 7,
           "min": 0
         },
         "filterValues": {
@@ -205,9 +205,7 @@
           "yHistogram": false
         },
         "yAxis": {
-          "axisPlacement": "left",
-          "axisWidth": 100,
-          "reverse": true
+          "axisPlacement": "hidden"
         }
       },
       "targets": [
@@ -219,7 +217,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         before_open_adjusted_ms AS before_open, after_open_adjusted_ms AS after_open,\n         status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT 60\n), chart AS (\n  SELECT * FROM latest\n  WHERE EXISTS (SELECT 1 FROM latest WHERE before_open IS NOT NULL OR after_open IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       before_open AS \"Before open\", after_open AS \"After open\",\n       '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
+          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN before_open_adjusted_ms IS NOT NULL AND after_open_adjusted_ms IS NOT NULL THEN adjusted_elapsed_ms END AS total,\n         status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT 60\n), chart AS (\n  SELECT * FROM latest WHERE EXISTS (SELECT 1 FROM latest WHERE total IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       total AS \"Adjusted time\", '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
           "editorMode": "code"
         }
       ],
@@ -237,13 +235,13 @@
     {
       "id": 57,
       "type": "heatmap",
-      "title": "PR API spend",
-      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Spend estimates cover observed, priced requests. Partial estimates can omit some requests. Blank cells indicate unavailable measurements. Select a cell for its PR link. Use Inspect → Data for PR numbers, exact values and coverage. If the chart is empty, check the selected repository and refresh.",
+      "title": "Total estimated PR spend",
+      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Spend combines both observed phase estimates for priced requests. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Select a cell for its PR link or use Inspect → Data for exact values and coverage.",
       "gridPos": {
         "h": 6,
-        "w": 24,
-        "x": 0,
-        "y": 15
+        "w": 12,
+        "x": 12,
+        "y": 9
       },
       "datasource": {
         "type": "postgres",
@@ -266,8 +264,8 @@
           },
           {
             "matcher": {
-              "id": "byRegexp",
-              "options": "/^(Before open|After open)$/"
+              "id": "byName",
+              "options": "Estimated spend"
             },
             "properties": [
               {
@@ -290,15 +288,15 @@
       },
       "options": {
         "calculate": false,
-        "cellGap": 2,
+        "cellGap": 1,
         "cellValues": {
           "unit": "currencyUSD"
         },
         "color": {
           "mode": "scheme",
-          "scheme": "Greens",
+          "scheme": "Plow Meadow",
           "reverse": false,
-          "steps": 24,
+          "steps": 7,
           "min": 0
         },
         "filterValues": {
@@ -317,9 +315,7 @@
           "yHistogram": false
         },
         "yAxis": {
-          "axisPlacement": "left",
-          "axisWidth": 100,
-          "reverse": true
+          "axisPlacement": "hidden"
         }
       },
       "targets": [
@@ -331,7 +327,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         observed_before_open_usd_nano / 1e9 AS before_open, observed_after_open_usd_nano / 1e9 AS after_open,\n         spend_status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT 60\n), chart AS (\n  SELECT * FROM latest\n  WHERE EXISTS (SELECT 1 FROM latest WHERE before_open IS NOT NULL OR after_open IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       before_open AS \"Before open\", after_open AS \"After open\",\n       '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
+          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN observed_before_open_usd_nano IS NOT NULL AND observed_after_open_usd_nano IS NOT NULL\n              THEN COALESCE(observed_total_usd_nano, estimated_usd_nano) / 1e9 END AS total,\n         spend_status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT 60\n), chart AS (\n  SELECT * FROM latest WHERE EXISTS (SELECT 1 FROM latest WHERE total IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       total AS \"Estimated spend\", '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
           "editorMode": "code"
         }
       ],
@@ -359,7 +355,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 21
+        "y": 15
       },
       "options": {
         "textField": "Operation",
@@ -456,7 +452,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 21
+        "y": 15
       },
       "options": {
         "textField": "Operation",
@@ -586,7 +582,7 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 29
+        "y": 23
       },
       "hideTimeOverride": true,
       "id": 11,
@@ -703,7 +699,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 29
+        "y": 23
       },
       "hideTimeOverride": true,
       "id": 32,
@@ -807,7 +803,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 33
+        "y": 27
       }
     },
     {
@@ -816,7 +812,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 33
+        "y": 27
       },
       "title": "Recent regressions · wait & runtime",
       "links": [
@@ -873,7 +869,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 42
+        "y": 36
       },
       "datasource": {
         "type": "postgres",
@@ -909,7 +905,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 42
+        "y": 36
       },
       "title": "Recent regressions · operation spend",
       "type": "marcusolsson-dynamictext-panel",
@@ -952,7 +948,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 51
+        "y": 45
       }
     },
     {
@@ -1061,7 +1057,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 52
+        "y": 46
       },
       "hideTimeOverride": true,
       "id": 15,
@@ -1123,7 +1119,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 52
+        "y": 46
       },
       "hideTimeOverride": true,
       "id": 19,
@@ -1166,7 +1162,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 54
       },
       "id": 17,
       "options": {
@@ -1363,7 +1359,7 @@
         "h": 15,
         "w": 24,
         "x": 0,
-        "y": 67
+        "y": 61
       },
       "id": 13,
       "interval": "1ms",

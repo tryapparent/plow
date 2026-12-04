@@ -60,8 +60,8 @@
     {
       "id": "pr-heatmaps",
       "name": "Time and spend heatmaps for merged PRs",
-      "entryPoint": "Select a repository on Time and Tokens and open PR delivery time and PR API spend.",
-      "expectedResult": "See one column per published PR, newest first. Compare adjusted time and observed estimated API spend before and after each PR opened. Blank cells mark unavailable measurements. Inspect exact values and coverage and open the underlying PR.",
+      "entryPoint": "Select a repository on Time and Tokens and open Total PR delivery time and Total estimated PR spend.",
+      "expectedResult": "Compare the same published PRs in two side-by-side heatmaps, newest first. Each PR has one total adjusted time and one total estimated API spend, combining the measurements before and after PR open. An unavailable phase leaves the total blank. Inspect exact totals and coverage or open the PR.",
       "verification": "dashboard/enablement/verification.json#pr-heatmaps"
     },
     {
