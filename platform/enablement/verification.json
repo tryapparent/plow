@@ -145,7 +145,7 @@
     {
       "name": "Independent Platform jobs in hosted CI",
       "command": "bash platform/enablement/verify.sh --etl, bash platform/enablement/verification/telemetry.sh, and bash platform/enablement/grafana.sh",
-      "checks": ["A Platform change admits all three jobs after the shared repository gate", "the Platform job runs the standalone and loopback ETL proofs", "the telemetry job runs both standalone collector profiles and the legacy telemetry stack proof", "Grafana integration exercises Viewer access and trace readback", "the run succeeds only if all three jobs pass"]
+      "checks": ["A Platform change admits all three jobs after the shared repository gate", "with both images loaded, run PLOW_VERIFY_PREPARED_IMAGES=1 bash platform/enablement/verify.sh --etl and observe that the standalone and loopback ETL proofs overlap in distinct Compose projects", "both proofs must succeed and remove their own containers, networks and volumes", "a failed child fails the verifier after both teardowns, and SIGINT or SIGTERM cancels both children and waits for their teardown", "the telemetry job runs both standalone collector profiles and the legacy telemetry stack proof", "Grafana integration exercises Viewer access and trace readback", "the run succeeds only if all three jobs pass"]
     },
     {
       "name": "Loopback ETL candidate",

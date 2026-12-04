@@ -297,8 +297,8 @@ Keep the registration's runtime inputs and include every Compose file it uses. S
 
 ## CI/CD
 
-Open **CI/CD** from Overview to compare verifier duration across batches of ten
-retained first attempts, newest first. Each batch labels its measured count.
+Open **CI/CD** from Overview to compare verifier duration on a line chart across
+batches of ten retained first attempts, newest first. Inspect a batch to see its measured count.
 Recent attempt bars open the source clocks. Recurring CI recoveries open the
 pinned workflow evidence. Expand the coverage
 and file-revisit rows when investigating a result. Selecting an attempt opens

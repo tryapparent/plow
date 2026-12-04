@@ -159,4 +159,4 @@ delivery_shared=$(postgres "SELECT adjusted_elapsed_ms,estimated_usd_nano IS NUL
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/cycles' AND pr_number='6'")
 [[ $delivery_shared == '300000|t|ambiguous|t' ]]
 
-source platform/enablement/verification/pr-sequential-spend.sh
+source platform/enablement/verification/pr-cycle/sequence.sh

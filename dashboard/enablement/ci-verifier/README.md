@@ -1,10 +1,11 @@
 # CI verifier execution on CI/CD
 
-Open **CI/CD** from Overview. The bars group the seven-day publication into
+Open **CI/CD** from Overview. The line chart groups the seven-day publication into
 batches of ten retained first attempts, newest first by workflow creation.
 Equal creation clocks sort by run ID. A shorter oldest batch shows its
-actual size. Each bar reports the median elapsed time of measured successful
-Platform verifier steps within its batch. First attempts with missing clocks
+actual size. Each point reports the median elapsed time of measured successful
+Platform verifier steps within its batch. An unmeasured batch leaves a gap.
+Use the batch picker or point at the chart to see its duration and measured count. First attempts with missing clocks
 or outcomes outside the measurement cohort count toward the batch but supply
 no duration. Reruns remain visible in recent attempts and exact evidence.
 Panel 3 shows measured and unmeasured counts for each batch, and panel 5
