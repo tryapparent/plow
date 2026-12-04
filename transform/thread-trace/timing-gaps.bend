@@ -22,14 +22,24 @@ def count(gaps: TimingGaps, +reason: String) -> TimingGaps:
     case TimingGaps{total,reasons} _:
       TimingGaps{Nat.add(total,1n),increment_gap(Map.get(TimingGap,TimingGap{"",0n},reasons,reason),reason)}
 
+def expected_missing(kind: String, status: String, start: Nat, end: Nat) -> Bool:
+  match kind:
+    case "github_actions_attempt":
+      +terminal = List.contains(~String,~String.eq,["completed","success","failure",
+        "cancelled","skipped","neutral","timed_out","action_required","startup_failure","stale"],status)
+      Bool.and(terminal,Nat.is_eq(end,0n))
+    case "github_actions_job":
+      Bool.and(String.eq(status,"skipped"),Bool.and(Nat.is_eq(start,0n),Nat.is_eq(end,0n)))
+    case _: False{}
+
 def row(row: S.Evidence, lo: Nat) -> String:
   match row:
-    case S.Evidence{_,+kind,_,_,_,_,_,_,stamp,_,_,_,+a,+b,_,_,_,_,_,_}:
+    case S.Evidence{_,+kind,_,_,_,_,_,status,stamp,_,_,_,+a,+b,_,_,_,_,_,_}:
       +timed = List.contains(~String,~String.eq,
         ["run","operation","github_actions_attempt","github_actions_job","github_actions_step"],kind)
       +missing = Bool.or(Nat.is_eq(a,0n),Nat.is_eq(b,0n))
       +reason = Bool.pick(String,missing,"_missing_clock","_reversed_clocks")
-      +invalid = Bool.or(missing,Nat.is_gt(a,b))
+      +invalid = Bool.and(Bool.or(missing,Nat.is_gt(a,b)),Bool.not(expected_missing(kind,status,a,b)))
       Bool.pick(String,Bool.and(Bool.and(timed,Nat.is_le(lo,stamp)),invalid),
         String.append(kind,reason),"")
 
