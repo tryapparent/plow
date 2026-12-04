@@ -89,7 +89,7 @@
       "id": "protected-delivery",
       "name": "Automatic protected Dashboard delivery",
       "entryPoint": "Merge a Dashboard or protected Time and Tokens producer change and let the Clanker delivery timer run once the Dashboard CI job on main passes.",
-      "expectedResult": "The protected Grafana service runs the verified revision and opens Time and Tokens for a Viewer, and retires Plow overview, PR cycle time, and Runtime ranking. The controller checks recent workflow results locally for release eligibility. The Viewer can query prepared publications. The timer can recover existing dependencies from a duplicate Docker container ID and clear a retired Grafana listener. Reapplying a healthy release preserves the service and its data. The protected Viewer can query current time, timeline, spend, trace and PR cycle time publications.",
+      "expectedResult": "The protected Grafana service runs the verified revision and opens Time and Tokens for a Viewer, and retires Plow overview, PR cycle time, and Runtime ranking. The controller checks recent workflow results locally for release eligibility, retries GitHub gateway errors on the jobs lookup, and stops selection when eligibility cannot be verified. The Viewer can query prepared publications. The timer can recover existing dependencies from a duplicate Docker container ID and clear a retired Grafana listener. Reapplying a healthy release preserves the service and its data. The protected Viewer can query current time, timeline, spend, trace and PR cycle time publications.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
