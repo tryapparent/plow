@@ -466,6 +466,10 @@
             },
             "properties": [
               {
+                "id": "displayName",
+                "value": "Estimate"
+              },
+              {
                 "id": "unit",
                 "value": "ms"
               },
