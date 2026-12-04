@@ -409,6 +409,18 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Started (UTC)"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Tool or wait target"
             },
             "properties": [
