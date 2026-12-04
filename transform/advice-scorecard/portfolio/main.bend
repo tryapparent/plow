@@ -44,16 +44,17 @@ def usage_key(+doc: W.Value) -> String:
     Nat.is_eq(String.length(W.field(doc,"sourceLineSha256")),64n)]),
     String.append("usage:",W.key(codex,event)),"")
 
+def standalone_key(+doc: W.Value) -> String:
+  exact_key(W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),W.field(doc,"actionSpanId"),W.field(doc,"evidenceId"))
+
 def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,String>:
   match metric:
     case "guarded-push-observed-polls":
       checked_polls(W.rows(W.at(doc,"actions")),W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),collected)
-    case "standalone-git-status-tool-envelope-ms":
-      exact_key(W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),W.field(doc,"actionSpanId"),
-        W.field(doc,"evidenceId")) <> collected
+    case "standalone-git-status-tool-envelope-ms": standalone_key(doc) <> collected
+    case "first-git-inspection-session-envelope-ms": standalone_key(doc) <> collected
     case "first-priced-file-inspection-request-usd-nano":
-      exact_key(W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),W.field(doc,"actionSpanId"),
-        W.field(doc,"evidenceId")) <> usage_key(doc) <> collected
+      standalone_key(doc) <> usage_key(doc) <> collected
     case _: "" <> collected
 
 def session_keys(+metric: String, sessions: List<&2,W.Value>, collected: List<&2,String>) -> List<&2,String>:

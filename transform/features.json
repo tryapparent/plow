@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "git-inspection-batch",
+      "name": "Replay a batch of distinct Git inspection predictions",
+      "entryPoint": "Run inspection-batch-scorecard with a frozen list of prediction slots and prepared Git inspection actions.",
+      "expectedResult": "Assign the first eligible action in each distinct later session to one preregistered slot. Preserve misses and unfilled slots and withhold verdicts until the publication covers the outcome window.",
+      "verification": "transform/enablement/verification.json#git-inspection-batch"
+    },
+    {
       "id": "spend-envelope-scorecard",
       "name": "Replay a priced File inspection request forecast",
       "entryPoint": "Run spend-envelope-scorecard with a frozen trial and prepared requests linked to File inspection actions.",
