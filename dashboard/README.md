@@ -21,8 +21,13 @@ dashboard time picker. Grafana remounts each heatmap when the number of ranks ch
 so its rank axis follows the new cohort. Each PR has one cell per panel, newest first. A
 cell combines the phases before and after the PR opened, and stays blank when
 either phase is unavailable. Time excludes observed waits for human input.
-Spend sums observed, priced requests and can be partial. Older publications
-can supply a complete estimate until the observed total is published.
+Spend sums observed, priced requests and can be partial. When multiple PRs
+share a thread, the heatmap can use Plant’s non-overlapping merge windows to
+estimate spend in both phases. Inspect → Data labels these sequential estimates
+and indicates partial usage. A window can include follow-up work after the
+previous merge. PR cycle evidence still reports exact attribution separately.
+Older publications can supply a complete estimate until the observed total is
+published.
 
 The native heatmaps use Plow's Slate Blue and Meadow with exponential
 opacity. Lower values gain contrast while the maximum follows the largest

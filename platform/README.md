@@ -73,7 +73,7 @@ The worker sends each UTC hour to the JavaScript build of the Bend2 thread trace
 
 ## Scheduled PR cycle time
 
-The existing worker serves `POST /PlowCycleTime/cycleTime` with a millisecond `cutoffMs` on internal port 9083. Its hourly schedule reads the current UTC merge day and the preceding 27 days in four bounded Loki windows. Extract reads merged PR records and explicit T3 links, then reads lifecycle evidence for the linked thread keys and usage for the sessions selected by Transform. Platform caps the merge, link, lifecycle, and usage inputs separately at 16 MiB of JSON rows and marks a capped input partial before passing it to the native worker. Native Bend2 calculates repository cycle time and spend alongside the open-to-merge percentiles. Load publishes the report in one transaction for Grafana.
+The existing worker serves `POST /PlowCycleTime/cycleTime` with a millisecond `cutoffMs` on internal port 9083. Its hourly schedule reads the current UTC merge day and the preceding 27 days in four bounded Loki windows. Extract reads merged PR records and explicit T3 links, then reads lifecycle evidence for the linked thread keys and usage for the sessions selected by Transform. Platform gives the first lifecycle read a 64 MiB input budget. Merge, link, recovery, and usage inputs each have a separate 16 MiB budget. Keeping recovery separate preserves the first pass’s clock evidence when a recovery scan is large. A capped input is marked partial before the native worker processes it. Native Bend2 calculates repository cycle time and spend alongside the open-to-merge percentiles. Load publishes the report in one transaction for Grafana.
 
 Apply the additive Load migration before updating the existing ETL worker. Re-run the worker registration command to register the schedule and start hourly publication. Read the cutoff, daily merge counts and hourly summaries from `plow_read.pr_cycle_time` before verifying the Grafana chart.
 
@@ -142,6 +142,9 @@ cutoffs and coverage. The retained Codex worker resumes from its persisted
 checkpoints and revisits sessions that predate the usage capture format.
 
 Hosted Platform CI compiles the four ETL worker policies once per workflow.
+Artifact downloads can have owner-only permissions. The runtime image sets
+the native executable and JavaScript module permissions explicitly so the
+`postgres` service user can run all four policies.
 The preparation job exports the policy files from the same Dockerfile that
 builds the worker. Platform and Grafana integration download the artifact for
 their exact checkout in the same workflow run. Each runner uses Docker Buildx

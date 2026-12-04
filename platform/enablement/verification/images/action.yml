@@ -80,10 +80,10 @@ runs:
       with:
         name: plow-worker-policies-${{ github.sha }}
         path: ${{ runner.temp }}/plow-worker-policies
-    - name: Restore native policy permissions
+    - name: Use private permissions for downloaded policy files
       if: steps.policies.outcome == 'success'
       shell: bash
-      run: chmod +x "$RUNNER_TEMP/plow-worker-policies/transform"
+      run: chmod 0600 "$RUNNER_TEMP/plow-worker-policies/transform" "$RUNNER_TEMP/plow-worker-policies/"*.mjs
     - name: Build verification images with layer cache
       if: inputs.suite != 'policies'
       uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4
