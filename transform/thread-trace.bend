@@ -149,7 +149,7 @@ def sessions(rows: List<&2,S.Evidence>, +table: Map<&2,Session>) -> Map<&2,Sessi
             record_session(Map.get(Session,Session{P.Absent{},[]},table,session),session,thread,row),table))
 
 def codex_span(+key: String, +session: String, +invocation: String, start: P.Claim, end: P.Claim, conflict: Bool,
-    name_claim: P.TextClaim, input_claim: P.Preview, match_claim: P.TextClaim, actions: P.TextClaim, request: P.TextClaim,
+    name_claim: P.TextClaim, +input_claim: P.Preview, match_claim: P.TextClaim, actions: P.TextClaim, request: P.TextClaim,
     rows: List<&2,S.Evidence>, +from: Nat, +to: Nat, entry: Map<&2,ThreadTrace> & ThreadTrace) -> Map<&2,ThreadTrace>:
   match start end conflict entry:
     case P.Known{+a} P.Known{+b} False{} Tuple{table, ThreadTrace{_,spans,gaps,+stages}}:
