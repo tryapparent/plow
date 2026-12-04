@@ -4,22 +4,47 @@ COPY package.json package-lock.json ./
 RUN apt-get update && apt-get install -y --no-install-recommends clang libc6-dev && rm -rf /var/lib/apt/lists/*
 RUN npm ci --ignore-scripts
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
-COPY transform/ transform/
+COPY transform/cli/main.ts transform/cli/main.ts
 
-FROM build AS native-source
+FROM build AS trace-inputs
+COPY transform/*.bend transform/
+COPY transform/runtime/ transform/runtime/
+COPY transform/thread-trace/*.bend transform/thread-trace/
+
+FROM trace-inputs AS native-source
+COPY transform/critical-path/ci-waits.bend transform/critical-path/main.bend transform/critical-path/wait-*.bend transform/critical-path/
+COPY transform/native/ transform/native/
+COPY transform/overview/ transform/overview/
+COPY transform/spend/*.bend transform/spend/
+COPY transform/spend/report/ transform/spend/report/
+COPY transform/spend/retries/ transform/spend/retries/
 RUN mkdir policy && NODE_OPTIONS="--max-old-space-size=12288 --max-semi-space-size=64" \
     node transform/cli/main.ts --compile-native-source policy
 
-FROM native-source AS thread-trace
-RUN NODE_OPTIONS=--max-old-space-size=10240 node transform/cli/main.ts --compile-thread-trace policy
+FROM native-source AS native-source-ready
+RUN touch /tmp/native-source-ready
+
+FROM trace-inputs AS thread-trace
+COPY transform/critical-path/ transform/critical-path/
+COPY transform/overview/anomalies.bend transform/overview/
+COPY transform/spend/attribution.bend transform/spend/codex.bend transform/spend/pricing.bend transform/spend/reconcile.bend transform/spend/report.bend transform/spend/votes.bend transform/spend/
+COPY transform/spend/report/claims.bend transform/spend/report/
+# Order Bend2 compiles by mounting only the stable completion marker, so native C can change without invalidating the trace cache.
+RUN --mount=type=bind,from=native-source-ready,source=/tmp/native-source-ready,target=/tmp/native-source-ready \
+    mkdir policy && NODE_OPTIONS=--max-old-space-size=10240 node transform/cli/main.ts --compile-thread-trace policy
 
 FROM native-source AS native-transform
 RUN node transform/cli/main.ts --link-native policy
 
 FROM build AS ci-verifier
+COPY transform/ci-verifier/ transform/ci-verifier/
+COPY transform/runtime/json.bend transform/runtime/
 RUN mkdir policy && node transform/cli/main.ts --compile-ci-verifier policy
 
 FROM build AS thread-metadata
+COPY transform/activity-spans.bend transform/
+COPY transform/overview/activity-input.bend transform/overview/lifecycle.bend transform/overview/stock-lifecycle.bend transform/overview/
+COPY transform/runtime/json.bend transform/runtime/
 RUN mkdir policy && node transform/cli/main.ts --compile-thread-metadata policy
 
 FROM scratch AS compiled-policies
