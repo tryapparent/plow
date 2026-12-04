@@ -132,5 +132,9 @@ jq -e '
         JOIN plow_read.thread_trace_spans span ON (span.thread_key,span.id) = (time.thread_key,time.span_id)
         WHERE time.thread_key = 'fixture:compound-command' AND time.estimated
         ORDER BY time.start_ms") == $'call-compound|git switch|71\ncall-compound|sed|71\ncall-compound|cat|35\ncall-compound|head|35\ncall-compound-launch|git checkout|84\ncall-compound-launch|sed|83\ncall-compound-launch|cat|42\ncall-compound-launch|head|41' ]]
-[[ $(db "SELECT sum(end_ms-start_ms) FROM plow_read.span_operation_time
-        WHERE thread_key = 'fixture:render-process' AND investigation = 'Guarded push'") == 3000 ]]
+[[ $(db "SELECT classification, end_ms-start_ms FROM plow_read.span_operation_time
+        WHERE thread_key = 'fixture:render-process' AND investigation = 'Guarded push'
+        ORDER BY start_ms") == $'command_execution|1000\nprocess_wait|3000' ]]
+[[ $(db "SELECT investigation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
+        WHERE thread_key = 'fixture:process-observer' AND investigation IS NOT NULL
+        GROUP BY investigation ORDER BY investigation") == $'GitHub Actions wait|10000\nRollout and Viewer verification|4000' ]]
