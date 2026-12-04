@@ -199,7 +199,7 @@ def finish_thread(key: String, unknown: Nat, reasons: Map<&2,Gaps.TimingGap>, +s
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
       +intervals = Stages.intervals(stages,S.concat(~Link.Span,[path,eligible]))
       PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,intervals,
-        Map.values(&2,Gaps.TimingGap,reasons),stages}
+        Map.values(&2,Gaps.TimingGap,reasons),Stages.compound(stages,[])}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:

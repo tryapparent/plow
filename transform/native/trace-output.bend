@@ -67,13 +67,10 @@ def command_stages(value: Stages.Entry) -> V.Json:
   match value:
     case Stages.Entry{id,outline,_}: J.obj([("spanId",J.str(id)),("outline",J.str(outline))])
 
-def stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Json>:
+def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Json>:
   match stages:
     case []: []
     case _: [("commandStages",O.array(~Stages.Entry,~command_stages,stages))]
-
-def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Json>:
-  stage_field(Stages.compound(stages,[]))
 
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
