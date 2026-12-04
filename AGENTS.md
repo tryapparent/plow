@@ -93,6 +93,10 @@ Document architectural decisions and their rationale in visible Markdown alongsi
 
 On Clanker, run CPU-heavy local builds, test suites, and pushes whose pre-push hooks run those suites through `/home/simon/.local/bin/t3-build`. Wrap the outer command once. For a guarded push, run `t3-build -- bash platform/enablement/git/transport/push.sh` with the usual push arguments and leave the hooks enabled. While the runner is at capacity, wait for admission.
 
+For a finite local command such as a guarded push or dashboard proof, keep one command session until it reports an exit status. When no independent work remains, use the host's supported bounded wait on that session to reduce model turns. Send verbose output to a private job log and read it when the outcome or an actionable failure calls for it. Inspect the terminal exit status and the required verification evidence before advancing.
+
+In T3 Code with Codex, resume an `exec_command` session with empty-input `write_stdin` and an explicit `yield_time_ms` of up to 60,000 ms, subject to the task deadline. Give the outer `functions.exec` call a matching wait budget. If it returns a cell ID, resume that cell with `functions.wait` using a matching wait budget. If the result still has a process session ID, continue waiting on that same session.
+
 - Verify the changed entry point. Record the commands, evidence, and any gaps. When user-facing behavior changes, update the owning stream’s `enablement/verification.json` in the same PR with reproduction steps and the expected result.
 - For dashboard changes, inspect the actual build at representative desktop widths, in affected themes, and with relevant keyboard paths and data states. Use the approved design reference when available. Include a screenshot in the handoff. Phone and mobile-width checks apply only when requested.
 - Merge the eligible PR and confirm CI passed on the exact commit landed on `main`.
