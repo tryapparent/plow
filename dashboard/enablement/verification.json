@@ -19,6 +19,13 @@
   ],
   "recipes": [
     {
+      "id": "repository-plant-gauges",
+      "name": "Plant and Data quality gauges",
+      "command": "bash platform/enablement/verify.sh --etl",
+      "fixture": "dashboard/README.md#time-and-tokens",
+      "evidence": "Read both saved gauge rows with component scores and cohort counts. Confirm a provisional Plant value and partial data quality from the scheduled PR fixture, and null Plant with zero coverage in the unlinked fixture. In Grafana Plow and Dark at 1440 and 1024 pixels wide, inspect populated and unavailable values and keyboard-open PR cycle evidence."
+    },
+    {
       "id": "session-plow-or-plant",
       "name": "Plow or Plant from observed agent sessions",
       "command": "bash dashboard/enablement/verify.sh --session-decision",

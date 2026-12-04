@@ -4,6 +4,7 @@ import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ../overview/pr-cycle-time.bend as T
 import ../overview/delivery-cycle.bend as D
 import ../overview/delivery-cycle/cohorts.bend as C
+import ../overview/delivery-cycle/plant.bend as P
 import ../overview/delivery-spend.bend as S
 import ./output.bend as O
 
@@ -55,13 +56,31 @@ def comparison(value: C.Comparison) -> V.Json:
         ("comparisonStatus",J.str(status)),("direction",J.str(direction)),
         ("spendComparisonStatus",J.str(spend_status)),("spendDirection",J.str(spend_direction))])
 
+def measure(row: P.Measure) -> V.Json:
+  match row:
+    case P.Measure{count,sum}: J.obj([("count",O.number(count)),("sum",O.number(sum))])
+
+def cohort(row: P.Cohort) -> V.Json:
+  match row:
+    case P.Cohort{count,a,b,c,d}:
+      J.obj([("prs",O.number(count)),("timeBefore",measure(a)),("timeAfter",measure(b)),
+        ("spendBefore",measure(c)),("spendAfter",measure(d))])
+
+def plant(row: P.Report) -> V.Json:
+  match row:
+    case P.Report{repo,recent,prior,P.Scores{a,b,c,d},score,quality}:
+      J.obj([("repository",J.str(repo)),("recent",cohort(recent)),("prior",cohort(prior)),
+        ("timeBeforeBps",O.optional(Nat,O.number,a)),("timeAfterBps",O.optional(Nat,O.number,b)),
+        ("spendBeforeBps",O.optional(Nat,O.number,c)),("spendAfterBps",O.optional(Nat,O.number,d)),
+        ("plantBps",O.optional(Nat,O.number,score)),("qualityBps",O.number(quality))])
+
 def delivery(value: D.Report) -> V.Json:
   match value:
-    case D.Report{revision,start,partial,samples,comparisons,sessions,missing,usage_start,usage_partial}:
+    case D.Report{revision,start,partial,samples,comparisons,sessions,missing,usage_start,usage_partial,scores}:
       J.obj([("revision",J.str(revision)),("threadWindowStartMs",O.number(start)),("threadPartial",J.bool(partial)),
         ("samples",O.array(~C.Cycle,~sample,samples)),("comparisons",O.array(~C.Comparison,~comparison,comparisons)),
         ("usageSessions",O.array(~String,~J.str,sessions)),("missingStartThreads",O.array(~String,~J.str,missing)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
-        ("usagePartial",J.bool(usage_partial))])
+        ("usagePartial",J.bool(usage_partial)),("plant",O.array(~P.Report,~plant,scores))])
 
 def report(value: T.Report) -> V.Json:
   match value:

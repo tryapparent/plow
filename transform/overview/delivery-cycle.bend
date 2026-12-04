@@ -5,6 +5,7 @@ import ./delivery-waits.bend as Wait
 import ./delivery-spend.bend as Spend
 import ./activity-input.bend as Input
 import ./delivery-cycle/cohorts.bend as C
+import ./delivery-cycle/plant.bend as Plant
 import ../activity-spans.bend as S
 
 type PullRequest is Data:
@@ -24,7 +25,7 @@ type Inputs is Data:
 
 type Report is Data:
   Report{revision: String, threadWindowStartMs: Nat, threadPartial: Bool, samples: List<&2,C.Cycle>,
-    comparisons: List<&2,C.Comparison>, usageSessions: List<&2,String>, missingStartThreads: List<&2,String>, usageWindowStartMs: Maybe<&2,Nat>, usagePartial: Bool}
+    comparisons: List<&2,C.Comparison>, usageSessions: List<&2,String>, missingStartThreads: List<&2,String>, usageWindowStartMs: Maybe<&2,Nat>, usagePartial: Bool, plant: List<&2,Plant.Report>}
 
 def insert_link(found: Map<&2,Link.Link> & Link.Link, key: String, thread: String) -> Map<&2,Link.Link>:
   match found:
@@ -230,17 +231,17 @@ def usage_sessions(rows: List<&2,Spend.Target>, runs: List<&2,S.Evidence>) -> Li
 def report_compared(+rows: List<&2,C.Cycle>, +end: Nat, +floor: Nat, +t3_partial: Bool, partial: Bool,
     +start: Nat, +split: Nat, sessions: List<&2,String>, costs: Spend.Compared) -> Report:
   match costs:
-    case Spend.Compared{usage_start,+usage_partial,values}:
+    case Spend.Compared{usage_start,+usage_partial,+values}:
       +enriched = credited(rows,values)
       Report{"t3-start-to-pr-merge-7d-v2",floor,t3_partial,enriched,
         C.compare_rows(enriched,start,split,end,
-          Bool.or(Bool.or(partial,t3_partial),Nat.is_gt(floor,start)),usage_partial),sessions,C.recovery_threads(enriched,split),usage_start,usage_partial}
+          Bool.or(Bool.or(partial,t3_partial),Nat.is_gt(floor,start)),usage_partial),sessions,C.recovery_threads(enriched,split),usage_start,usage_partial,Plant.report(rows,values)}
 
 def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, floor: Nat, t3_partial: Bool, partial: Bool,
     +runs: List<&2,S.Evidence>, threads: Map<&2,Link.Link>, usage: Spend.Input) -> Report:
   +split = Nat.sub(end,604800000n)
   +start = Nat.sub(split,604800000n)
-  +selected = targets(rows,threads,start,cutoff)
+  +selected = List.append(&2,Spend.Target,targets(rows,threads,start,cutoff),Plant.targets(rows))
   report_compared(rows,end,floor,t3_partial,partial,start,split,usage_sessions(selected,runs),
     Spend.analyze(usage,cutoff,selected,runs))
 

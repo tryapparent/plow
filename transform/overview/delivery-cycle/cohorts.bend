@@ -111,9 +111,14 @@ def compare_rows(rows: List<&2,Cycle>, +start: Nat, +split: Nat, +end: Nat, part
     usage_partial: Bool) -> List<&2,Comparison>:
   periods(Map.values(&2,Repository,group(rows,start,split,end,Map.new(&2,Repository))),start,split,end,partial,usage_partial)
 
+def newer_receipt(+x: Nat, +y: Nat, a: Maybe<&2,Nat>, b: Maybe<&2,Nat>) -> Bool:
+  match a b:
+    case Some{p} Some{q}: Bool.or(Nat.is_gt(x,y),Bool.and(Nat.is_eq(x,y),Nat.is_gt(p,q)))
+    case _ _: Nat.is_gt(x,y)
+
 def newer(a: Cycle, b: Cycle) -> Bool:
   match a b:
-    case Cycle{_,_,_,x,_,_,_,_,_,_,_,_} Cycle{_,_,_,y,_,_,_,_,_,_,_,_}: Nat.is_gt(x,y)
+    case Cycle{_,p,_,x,_,_,_,_,_,_,_,_} Cycle{_,q,_,y,_,_,_,_,_,_,_,_}: newer_receipt(x,y,Nat.read(p),Nat.read(q))
 
 def missing_starts(rows: List<&2,Cycle>, +earliest: Nat) -> List<&2,String>:
   match rows:
