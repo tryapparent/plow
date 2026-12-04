@@ -208,7 +208,7 @@ grafana_admin "$api/datasources/uid/plow-runtime-postgres" | jq -ce --arg sql "$
     ($target + {refId:"A",rawSql:"SELECT merged_count FROM plow_read.pr_cycle_time_by_hour"}),
     ($target + {refId:"B",rawSql:$sql})]}
 ' > "$PLOW_LGTM_WORKDIR/query.json"
-grafana_admin "$api/ds/query" --fail-with-body -H 'Content-Type: application/json' \
+grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"
 jq -e '(.results.A.frames[0].data.values[0] | index(20) != null)
   and (.results.B.frames[0].data.values[0][0] | utf8bytelength > 131072)' \

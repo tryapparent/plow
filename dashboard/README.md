@@ -73,6 +73,17 @@ intersect those bounds with independent trace and usage publications at read
 time. Trace and spend can update between PR publications, so the per-operation
 rollups and coverage read the currently retained records.
 
+### Operation spans
+
+The drill-down shows full duration alongside credited time, exactly matched
+estimated API cost, and the available tool input or enclosing wait target.
+For a supported compound Codex shell call, the input cell lists the numbered
+Bash stages. An arrow connects commands in a pipeline. The call has one row
+with its measured elapsed time and matched price. Use the cell inspector for
+long previews. The waterfall link spans at least one second so Tempo can
+retrieve subsecond calls by their exact span ID. Thread Details can also open
+Operation spans scoped to the selected thread or exact run.
+
 **Recurring CI recoveries** on CI/CD shows workflows with at least two observed runs
 that failed and passed on a later attempt against the same commit. Select
 the workflow label to open its failed jobs and steps. The panel links open
