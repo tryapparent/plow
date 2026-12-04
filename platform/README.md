@@ -139,6 +139,9 @@ cutoffs and coverage. The retained Codex worker resumes from its persisted
 checkpoints and revisits sessions that predate the usage capture format.
 
 Hosted Platform CI compiles the four ETL worker policies once per workflow.
+Artifact downloads can have owner-only permissions. The runtime image sets
+the native executable and JavaScript module permissions explicitly so the
+`postgres` service user can run all four policies.
 The preparation job exports the policy files from the same Dockerfile that
 builds the worker. Platform and Grafana integration download the artifact for
 their exact checkout in the same workflow run. Each runner uses Docker Buildx

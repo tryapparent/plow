@@ -33,7 +33,9 @@ WORKDIR /opt/plow
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build /opt/plow/package.json ./package.json
 COPY --from=build /opt/plow/node_modules ./node_modules
-COPY --from=compiled-policies /transform /thread-trace.mjs /ci-verifier.mjs /thread-metadata.mjs ./policy/
+COPY --from=compiled-policies --chmod=0755 /transform ./policy/
+# Restore readable modules when a release downloads its artifacts with a private umask.
+COPY --from=compiled-policies --chmod=0644 /thread-trace.mjs /ci-verifier.mjs /thread-metadata.mjs ./policy/
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/loki-trace.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
