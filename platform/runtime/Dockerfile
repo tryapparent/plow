@@ -7,7 +7,8 @@ COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY transform/ transform/
 
 FROM build AS native-source
-RUN mkdir policy && NODE_OPTIONS=--max-old-space-size=12288 node transform/cli/main.ts --compile-native-source policy
+RUN mkdir policy && NODE_OPTIONS="--max-old-space-size=12288 --max-semi-space-size=64" \
+    node transform/cli/main.ts --compile-native-source policy
 
 FROM native-source AS thread-trace
 RUN NODE_OPTIONS=--max-old-space-size=10240 node transform/cli/main.ts --compile-thread-trace policy
