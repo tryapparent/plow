@@ -1,4 +1,5 @@
 import Base
+import 0x4eed9d7ac6ece61523d747a9d804e4f0/int.bend as Wide
 import ../runtime/event.bend as E
 import ../runtime/json.bend as W
 
@@ -72,11 +73,36 @@ def group(events: List<&2,Observation>, +from: Nat, +compare: Nat, +cutoff: Nat,
     case []: table
     case event <> rest: group(rest,from,compare,cutoff,timed(event,from,compare,cutoff,table))
 
+def max_basis_points() -> Nat:
+  Nat.add(Nat.mul(4294967295n,65536n),65535n)
+
+def bounded_basis_points(order: Cmp, ratio: Word(112n)) -> Nat:
+  match order:
+    case GT{}: max_basis_points()
+    case _: Word.to_nat(112n,ratio)
+
+def positive_deviation(order: Cmp, ratio: Word(112n)) -> Nat:
+  match order:
+    case LT{}: 0n
+    case _:
+      +difference = Word.sub(112n,ratio,Wide.Int.bits(112n,10000n))
+      bounded_basis_points(Word.cmp(112n,difference,Wide.Int.bits(112n,max_basis_points())),difference)
+
+# Two 48-bit Nat factors and the 10,000 scale fit in 112 bits.
+# Floor the ratio before subtracting the baseline and cap only the published result.
+def deviation_basis_points(observed: Nat, multiplier: Nat, baseline_sum: Nat) -> Nat:
+  match baseline_sum:
+    case 0n: 0n
+    case 1n+n:
+      scaled = Word.mul(112n,Wide.Int.bits(112n,observed),Wide.Int.bits(112n,multiplier))
+      +ratio = Wide.Int.div(112n,False{},Word.mul(112n,scaled,Wide.Int.bits(112n,10000n)),
+        Wide.Int.bits(112n,Nat.add(n,1n)))
+      positive_deviation(Word.cmp(112n,ratio,Wide.Int.bits(112n,10000n)),ratio)
+
 def qualify(eligible: Bool, event: Observation, +observed: Nat, +baseline_sum: Nat, divisor: Nat, n: Nat,
-    excess: Nat, comparison: Comparison, prior: List<&2,Anomaly>) -> List<&2,Anomaly>:
+    bps: Nat, comparison: Comparison, prior: List<&2,Anomaly>) -> List<&2,Anomaly>:
   match eligible event:
     case True{} Observation{metric,category,activity,at,_,reference,commit}:
-      bps = Nat.div(Nat.mul(excess,10000n),baseline_sum)
       +baseline = Nat.div(baseline_sum,divisor)
       Anomaly{metric,category,activity,at,observed,baseline,n,bps,reference,Nat.sub(observed,baseline),comparison,commit} <> prior
     case _ _: prior
@@ -88,9 +114,9 @@ def compare_observation(+prior_hours: Nat, +event: Observation, +sum: Nat, +coun
       +by_total = Nat.is_gt(prior_hours,0n)
       +observed = Bool.pick(Nat,by_total,recent_sum,value)
       +divisor = Bool.pick(Nat,by_total,prior_hours,count)
-      +excess = Nat.sub(Nat.mul(observed,divisor),sum)
+      +bps = deviation_basis_points(observed,divisor,sum)
       compare : Comparison = Comparison{recent_count,Nat.div(sum,count),Nat.div(recent_sum,recent_count)}
-      qualify(Nat.is_ge(Nat.mul(excess,2n),sum),event,observed,sum,divisor,count,excess,compare,prior)
+      qualify(Nat.is_ge(bps,5000n),event,observed,sum,divisor,count,bps,compare,prior)
 
 type Selection is Data:
   Selection{recent: Nat, eligible: Nat, anomalies: List<&2,Anomaly>}
