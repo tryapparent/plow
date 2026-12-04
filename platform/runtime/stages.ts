@@ -101,12 +101,12 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
   const recovered = cycleInput(recovery.toReversed());
   const completed = cycleInput(completions.toReversed());
   const recoveredRuns = cycleInput(runRecovery.toReversed());
-  const spend = usage && cycleInput(usage.toReversed());
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
     evidence: merged.evidence.concat(associations.evidence, lifecycle.evidence, recovered.evidence, completed.evidence, recoveredRuns.evidence),
     partial: merged.partial, t3WindowStartMs: windowStartMs,
     t3Partial: associations.partial || lifecycle.partial || recovered.partial || completed.partial || recoveredRuns.partial,
-    ...(spend && { usageWindowStartMs: windowStartMs, usagePartial: spend.partial, usageEvidence: spend.evidence }) });
+    ...(usage && { usageWindowStartMs: windowStartMs, usagePartial: usage.some(slice => slice.partial),
+      usageEvidence: usage.toReversed().flatMap(slice => slice.evidence) }) });
 }
 
 export function transformCiVerifier(windowStartMs: number, cutoffMs: number, slice: { evidence: unknown[]; partial: boolean }) {
