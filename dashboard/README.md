@@ -35,7 +35,8 @@ and waits with an identified target across the selected merged PRs.
 For compound calls, sequential stages divide the credited time evenly and
 commands in a pipeline share their stage. Command names preserve reviewed
 subcommands such as `git switch` and `git checkout`. **Estimated time** is
-included in each tile’s credited time. Open a tile’s example span to check
+included in each tile’s credited time. The tooltip shows the estimated share
+and the contributing span and PR counts. Open a tile’s example span to check
 the original command, timing and evidence. **Estimated API spend by operation**
 continues to show exact price matches at the call level.
 

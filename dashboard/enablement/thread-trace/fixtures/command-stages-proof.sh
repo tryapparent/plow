@@ -20,6 +20,8 @@ jq -e '
   [["cat",77,2,77], ["git checkout",84,1,84], ["git status",170,1,0],
    ["git switch",71,1,71], ["head",76,2,76], ["sed",154,2,154]]
   and ($ranking | all(.[]; (.[11] | test("^[0-9a-f]{16}$")) and .[13]-.[12] >= 1000))
+  and ($ranking | map(select(.[0] == "git switch" or .[0] == "git status") | .[14:16])) ==
+    [["0% estimated", "Spans 1 · PRs 1"], ["100% estimated", "Spans 1 · PRs 1"]]
   and (.results.A11.frames[0].data.values | transpose | .[0][7]) == 6368
 ' "$job/compound-operation-ranking-result.json" > /dev/null
 jq '.queries[0].rawSql |= gsub("Rust test"; "git switch")' \
