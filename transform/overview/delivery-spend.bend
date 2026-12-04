@@ -7,16 +7,16 @@ import ../spend/report.bend as Usage
 import ../thread-lifecycle.bend as Life
 
 type Target is Data:
-  Target{key: String, thread: String, start: Nat, end: Nat, shared: Bool}
+  Target{key: String, thread: String, start: Nat, end: Nat, opened: Maybe<&2,Nat>, shared: Bool}
 
 type Run is Data:
   Run{key: String, thread: String, session: String, start: Nat, end: Nat, exact: Bool}
 
 type Tally is Data:
-  Tally{priced: Nat, unpriced: Nat, spend: Nat, gap: Bool, ambiguous: Bool}
+  Tally{priced: Nat, unpriced: Nat, spend: Nat, beforeOpen: Nat, gap: Bool, ambiguous: Bool}
 
 type Cost is Data:
-  Cost{estimatedUsdNano: Maybe<&2,Nat>, pricedRequests: Nat, unpricedRequests: Nat, status: String}
+  Cost{estimatedUsdNano: Maybe<&2,Nat>, pricedRequests: Nat, unpricedRequests: Nat, status: String, observedBeforeOpen: Maybe<&2,Nat>, observedAfterOpen: Maybe<&2,Nat>}
 
 type Input is Data:
   NoUsage{}
@@ -31,7 +31,7 @@ def input(floor: Maybe<&2,Nat>, partial: Bool, rows: List<&2,W.InputRow>) -> Inp
     case None{}: NoUsage{}
 
 def unmeasured(status: String) -> Cost:
-  Cost{None{},0n,0n,status}
+  Cost{None{},0n,0n,status,None{},None{}}
 
 def read_run(row: S.Evidence, +cutoff: Nat) -> Maybe<&2,Run>:
   match row:
@@ -80,7 +80,7 @@ def index_targets(rows: List<&2,Target>, table: Map<&2,List<&2,Target>>) -> Map<
     case []: table
     case +target <> rest:
       match target:
-        case Target{_,+thread,_,_,_}:
+        case Target{_,+thread,_,_,_,_}:
           index_targets(rest,put_target(Map.get(List<&2,Target>,[],table,thread),thread,target))
 
 def inside(+at: Nat, start: Nat, end: Nat) -> Bool:
@@ -96,29 +96,39 @@ def at_time(rows: List<&2,Run>, +at: Nat) -> List<&2,Run>:
           Bool.pick(List<&2,Run>,inside(at,start,end),run <> tail,tail)
 
 def empty() -> Tally:
-  Tally{0n,0n,0n,False{},False{}}
+  Tally{0n,0n,0n,0n,False{},False{}}
 
-def add(tally: Tally, decision: Reconcile.Decision, exact: Bool) -> Tally:
+def add(tally: Tally, decision: Reconcile.Decision, before: Bool, exact: Bool) -> Tally:
   match tally decision exact:
     case tally Reconcile.Repeated{} _: tally
-    case Tally{paid,unknown,cost,gap,_} _ False{}: Tally{paid,unknown,cost,gap,True{}}
-    case Tally{paid,unknown,cost,gap,ambiguous} Reconcile.Count{Price.Estimated{amount},missing} True{}:
-      Tally{Nat.add(paid,1n),unknown,Nat.add(cost,amount),Bool.or(gap,missing),ambiguous}
-    case Tally{paid,unknown,cost,gap,ambiguous} _ True{}:
-      Tally{paid,Nat.add(unknown,1n),cost,gap,ambiguous}
+    case Tally{paid,unknown,cost,prior,gap,_} _ False{}: Tally{paid,unknown,cost,prior,gap,True{}}
+    case Tally{paid,unknown,cost,prior,gap,ambiguous} Reconcile.Count{Price.Estimated{+amount},missing} True{}:
+      Tally{Nat.add(paid,1n),unknown,Nat.add(cost,amount),Nat.add(prior,Bool.pick(Nat,before,amount,0n)),Bool.or(gap,missing),ambiguous}
+    case Tally{paid,unknown,cost,prior,gap,ambiguous} _ True{}:
+      Tally{paid,Nat.add(unknown,1n),cost,prior,gap,ambiguous}
 
-def put_tally(found: Map<&2,Tally> & Tally, key: String, decision: Reconcile.Decision, exact: Bool) -> Map<&2,Tally>:
+def put_tally(found: Map<&2,Tally> & Tally, key: String, decision: Reconcile.Decision, before: Bool, exact: Bool) -> Map<&2,Tally>:
   match found:
-    case (table,prior): Map.set(&2,Tally,table,key,add(prior,decision,exact))
+    case (table,prior): Map.set(&2,Tally,table,key,add(prior,decision,before,exact))
+
+def before_open(opened: Maybe<&2,Nat>, at: Nat) -> Bool:
+  match opened:
+    case Some{clock}: Nat.is_lt(at,clock)
+    case None{}: False{}
+
+def has_open(opened: Maybe<&2,Nat>) -> Bool:
+  match opened:
+    case Some{_}: True{}
+    case None{}: False{}
 
 def targets_at(rows: List<&2,Target>, +run: String, +at: Nat, +decision: Reconcile.Decision, +exact: Bool,
     +table: Map<&2,Tally>) -> Map<&2,Tally>:
   match rows:
     case []: table
-    case Target{key,_,start,end,shared} <> rest:
+    case Target{key,_,start,end,opened,shared} <> rest:
       +id = W.key(key,run)
       targets_at(rest,run,at,decision,exact,Bool.pick(Map<&2,Tally>,inside(at,start,end),
-        put_tally(Map.get(Tally,empty(),table,id),id,decision,Bool.and(exact,Bool.not(shared))),table))
+        put_tally(Map.get(Tally,empty(),table,id),id,decision,before_open(opened,at),Bool.and(exact,Bool.not(shared))),table))
 
 def in_run(found: Map<&2,List<&2,Target>> & List<&2,Target>, run: String, at: Nat, decision: Reconcile.Decision,
     exact: Bool, table: Map<&2,Tally>) -> Map<&2,Tally>:
@@ -149,9 +159,9 @@ def tally(rows: List<&2,Usage.Sample>, +sessions: Map<&2,List<&2,Run>>, +targets
 
 def combine(total: Tally, current: Tally, exact: Bool) -> Tally:
   match total current:
-    case Tally{p,u,c,g,a} Tally{+priced,unknown,cost,gap,ambiguous}:
+    case Tally{p,u,c,b,g,a} Tally{+priced,unknown,cost,before,gap,ambiguous}:
       +incomplete = Bool.or(gap,Bool.or(Nat.is_eq(priced,0n),Bool.not(exact)))
-      Tally{Nat.add(p,priced),Nat.add(u,unknown),Nat.add(c,cost),Bool.or(g,incomplete),Bool.or(a,ambiguous)}
+      Tally{Nat.add(p,priced),Nat.add(u,unknown),Nat.add(c,cost),Nat.add(b,before),Bool.or(g,incomplete),Bool.or(a,ambiguous)}
 
 def add_run(found: Map<&2,Tally> & Tally, current: Tally, exact: Bool) -> Tally:
   match found:
@@ -165,25 +175,29 @@ def total(rows: List<&2,Run>, +pr: String, +lo: Nat, +hi: Nat, +table: Map<&2,Ta
       total(rest,pr,lo,hi,table,Bool.pick(Tally,overlap,
         add_run(Map.get(Tally,empty(),table,W.key(pr,key)),out,exact),out))
 
-def result(tally: Tally, +shared: Bool, +partial: Bool) -> Cost:
+def result(tally: Tally, opened: Maybe<&2,Nat>, +shared: Bool, +partial: Bool) -> Cost:
   match tally:
-    case Tally{+priced,+unknown,amount,+gap,ambiguous}:
-      +status = Bool.pick(String,Bool.or(shared,ambiguous),"ambiguous",
+    case Tally{+priced,+unknown,+amount,+before,+gap,ambiguous}:
+      +conflicted = Bool.or(shared,ambiguous)
+      +status = Bool.pick(String,conflicted,"ambiguous",
         Bool.pick(String,Nat.is_eq(Nat.add(priced,unknown),0n),"missing-usage",
           Bool.pick(String,Bool.or(partial,Bool.or(gap,Nat.is_gt(unknown,0n))),"partial-usage","measured")))
-      Cost{Bool.pick(Maybe<&2,Nat>,String.eq(status,"measured"),Some{amount},None{}),priced,unknown,status}
+      +phase_known = Bool.and(Bool.not(conflicted),Bool.and(Nat.is_gt(priced,0n),has_open(opened)))
+      Cost{Bool.pick(Maybe<&2,Nat>,String.eq(status,"measured"),Some{amount},None{}),priced,unknown,status,
+        Bool.pick(Maybe<&2,Nat>,phase_known,Some{before},None{}),
+        Bool.pick(Maybe<&2,Nat>,phase_known,Some{Nat.sub(amount,before)},None{})}
 
-def settle(found: Map<&2,List<&2,Run>> & List<&2,Run>, pr: String, start: Nat, end: Nat, shared: Bool, partial: Bool,
+def settle(found: Map<&2,List<&2,Run>> & List<&2,Run>, pr: String, start: Nat, end: Nat, opened: Maybe<&2,Nat>, shared: Bool, partial: Bool,
     table: Map<&2,Tally>) -> Cost:
   match found:
-    case (_,runs): result(total(runs,pr,start,end,table,empty()),shared,partial)
+    case (_,runs): result(total(runs,pr,start,end,table,empty()),opened,shared,partial)
 
 def results(rows: List<&2,Target>, +runs: Map<&2,List<&2,Run>>, +floor: Nat, +partial: Bool, +totals: Map<&2,Tally>,
     costs: Map<&2,Cost>) -> Map<&2,Cost>:
   match rows:
     case []: costs
-    case Target{+key,thread,+start,end,shared} <> rest:
-      +value = settle(Map.get(List<&2,Run>,[],runs,thread),key,start,end,shared,Bool.or(partial,Nat.is_lt(start,floor)),totals)
+    case Target{+key,thread,+start,end,opened,shared} <> rest:
+      +value = settle(Map.get(List<&2,Run>,[],runs,thread),key,start,end,opened,shared,Bool.or(partial,Nat.is_lt(start,floor)),totals)
       results(rest,runs,floor,partial,totals,Map.set(&2,Cost,costs,key,value))
 
 def aggregate(found: Usage.Report, +targets: List<&2,Target>, +runs: List<&2,Run>) -> Compared:
@@ -197,7 +211,7 @@ def aggregate(found: Usage.Report, +targets: List<&2,Target>, +runs: List<&2,Run
 def missing(rows: List<&2,Target>, costs: Map<&2,Cost>) -> Map<&2,Cost>:
   match rows:
     case []: costs
-    case Target{key,_,_,_,shared} <> rest:
+    case Target{key,_,_,_,_,shared} <> rest:
       missing(rest,Map.set(&2,Cost,costs,key,unmeasured(Bool.pick(String,shared,"ambiguous","missing-usage"))))
 
 def analyze(input: Input, +cutoff: Nat, targets: List<&2,Target>, runs: List<&2,S.Evidence>) -> Compared:
