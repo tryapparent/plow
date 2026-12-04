@@ -24,11 +24,12 @@ either phase is unavailable. Time excludes observed waits for human input.
 Spend sums observed, priced requests and can be partial. Older publications
 can supply a complete estimate until the observed total is published.
 
-The native heatmaps use Plow's Slate Blue and Meadow ramps. The Dashboard
-image extends the pinned Grafana heatmap palettes so even a measured zero
-has a visible fill, distinct from a missing value. Select a filled cell to
-open its PR, or use **Inspect → Data** for exact values, coverage, and the
-source cutoff.
+The native heatmaps use Plow's Slate Blue and Meadow with exponential
+opacity. Lower values gain contrast while the maximum follows the largest
+measured total in each panel. Zero and very small totals can look blank.
+Use **Inspect → Data** to distinguish a measured zero from a missing value
+and check exact values, coverage, and the source cutoff. Select a cell to
+open its PR.
 
 **Critical-path time by operation** and **Estimated API spend by operation**
 use the shared trace and spend window across collected repositories.
