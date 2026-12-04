@@ -12,4 +12,28 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Set up the Grafana image builder
+        id: grafana_builder
+        continue-on-error: true
+        uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd
+        with:
+          cache-binary: false
+          use: false
+      - name: Build Grafana with the existing layer cache
+        id: grafana_image
+        if: steps.grafana_builder.outcome == 'success'
+        continue-on-error: true
+        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+        with:
+          builder: ${{ steps.grafana_builder.outputs.name }}
+          context: .
+          file: dashboard/enablement/deploy/grafana.Dockerfile
+          tags: plow-ci-grafana:local
+          load: true
+          # Platform seeds this scope on main. See ../DASHBOARD-CI.md.
+          cache-from: type=gha,scope=plow-platform-grafana-v1,timeout=30s
       - run: bash dashboard/enablement/verify.sh
+        env:
+          PLOW_ETL_GRAFANA_IMAGE: ${{ steps.grafana_image.outcome == 'success' && 'plow-ci-grafana:local' || '' }}
