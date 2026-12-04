@@ -1,5 +1,5 @@
 {
-  "description": "Read Plant and Data quality from panel 50 and total PR delivery time and estimated spend from panels 56 and 57. Send the saved Plow or Plant target (panel 50) to POST /api/ds/query after substituting the SQL-quoted repository variable. Read both gauges alongside the status, cohort receipts and component scores. The operation treemaps (panels 12 and 31) use the shared trace and spend range across collected repositories. Use the saved 24-hour time target (panel 11) or spend target (panel 32) for their separate activity totals and coverage. Persistent candidates use repeated operation spans (panel 53 from panel 12) and CI recovery (panel 45 on CI/CD). Compare them with regressions from the wait and runtime anomaly target (panel 16) and spend anomalies (panel 44). Use the published coverage with every result.\n\nFor Grafana MCP, send the saved Thread activity · Last 2 hours target (panel 13) unchanged to POST /api/ds/query. Keep its saved datasource and refId and send from and to as epoch-millisecond strings. The target always reads the latest two-hour publication. Read Window start (UTC), Source cutoff (UTC), Published (UTC), Coverage, and Timeline partial from the same response as the bands. A row with null band clocks carries coverage only. If Coverage is Unavailable, the timeline has no publication and its clocks and partial flag are null.\n\nTo inspect a band, use its time and timeend as lookup bounds. Check the separate 48-hour Thread traces window in Plow health’s Published outputs (panel 16) and keep the bounds within that window. In Plow Thread Details, use the saved traceId variable’s datasource with view=threadTrace and threadId from Thread key. Add runKey from Run key for the exact run. Read Coverage. Send Trace ID as query with queryType=traceId to the native Tempo panel’s datasource. If no trace resolves, check Plow health and try a band within the published trace window.",
+  "description": "Read Plant and Data quality from panel 50 and total PR delivery time and estimated spend from panels 56 and 57. Send the saved Plow or Plant target (panel 50) to POST /api/ds/query after substituting the SQL-quoted repository and preceding PR count. Read both gauges alongside the status, cohort receipts and component scores. The operation treemaps (panels 12 and 31) use the shared trace and spend range across collected repositories. Use the saved 24-hour time target (panel 11) or spend target (panel 32) for their separate activity totals and coverage. Persistent candidates use repeated operation spans (panel 53 from panel 12) and CI recovery (panel 45 on CI/CD). Compare them with regressions from the wait and runtime anomaly target (panel 16) and spend anomalies (panel 44). Use the published coverage with every result.\n\nFor Grafana MCP, send the saved Thread activity · Last 2 hours target (panel 13) unchanged to POST /api/ds/query. Keep its saved datasource and refId and send from and to as epoch-millisecond strings. The target always reads the latest two-hour publication. Read Window start (UTC), Source cutoff (UTC), Published (UTC), Coverage, and Timeline partial from the same response as the bands. A row with null band clocks carries coverage only. If Coverage is Unavailable, the timeline has no publication and its clocks and partial flag are null.\n\nTo inspect a band, use its time and timeend as lookup bounds. Check the separate 48-hour Thread traces window in Plow health’s Published outputs (panel 16) and keep the bounds within that window. In Plow Thread Details, use the saved traceId variable’s datasource with view=threadTrace and threadId from Thread key. Add runKey from Run key for the exact run. Read Coverage. Send Trace ID as query with queryType=traceId to the native Tempo panel’s datasource. If no trace resolves, check Plow health and try a band within the published trace window.",
   "editable": true,
   "links": [
     {
@@ -38,14 +38,14 @@
     "list": [
       {
         "name": "repository",
-        "label": "Repository health scope",
+        "label": "Repository",
         "type": "query",
         "datasource": {
           "type": "postgres",
           "uid": "plow-runtime-postgres"
         },
-        "query": "SELECT repository AS __text, repository AS __value FROM plow_read.repository_pr_cycle_time GROUP BY repository ORDER BY repository",
-        "definition": "SELECT repository AS __text, repository AS __value FROM plow_read.repository_pr_cycle_time GROUP BY repository ORDER BY repository",
+        "query": "SELECT DISTINCT repository AS __text, repository AS __value FROM plow_read.repository_pr_cycle_samples ORDER BY repository",
+        "definition": "SELECT DISTINCT repository AS __text, repository AS __value FROM plow_read.repository_pr_cycle_samples ORDER BY repository",
         "refresh": 1,
         "allowCustomValue": true,
         "current": {
@@ -53,6 +53,40 @@
           "value": "tryapparent/plow"
         },
         "options": []
+      },
+      {
+        "name": "preceding",
+        "label": "Preceding PRs",
+        "description": "Baseline for the latest 10 merged PRs. All uses every earlier merge available in the PR publication.",
+        "type": "custom",
+        "query": "50,100,500,All : all",
+        "allowCustomValue": false,
+        "current": {
+          "text": "50",
+          "value": "50"
+        },
+        "options": [
+          {
+            "text": "50",
+            "value": "50",
+            "selected": true
+          },
+          {
+            "text": "100",
+            "value": "100",
+            "selected": false
+          },
+          {
+            "text": "500",
+            "value": "500",
+            "selected": false
+          },
+          {
+            "text": "All",
+            "value": "all",
+            "selected": false
+          }
+        ]
       }
     ]
   },
@@ -87,7 +121,7 @@
       "id": 50,
       "type": "gauge",
       "title": "Plow or Plant",
-      "description": "Latest 10 merged PRs vs the previous 50. Plant averages four equal scores across time and estimated spend before and after PR open. 50% means unchanged. Time excludes observed waits for people. Spend on a sequential shared thread can include the previous PR’s post-merge work. Data quality is measured PR-metric pairs out of 240. A Plant score based on incomplete coverage is provisional.",
+      "description": "Latest 10 merged PRs versus the selected preceding merges. Plant averages four equal scores across time and estimated spend before and after PR open. 50% means unchanged. Time excludes observed waits for people. Spend on a sequential shared thread can include the previous PR’s post-merge work. Data quality is the share of expected PR measurements available. A Plant score based on incomplete coverage is provisional.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -102,7 +136,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "WITH scores AS (\n  SELECT score.*, CASE WHEN score.repository IS NULL THEN 'No publication'\n       WHEN plant_bps IS NULL THEN 'Insufficient evidence'\n       WHEN quality_bps < 10000 OR merge_partial OR thread_partial OR usage_partial THEN 'Provisional'\n       ELSE 'Measured coverage' END AS status\n  FROM (VALUES (${repository:sqlstring})) AS scope(repository)\n  LEFT JOIN plow_read.repository_plant score USING (repository)\n)\nSELECT gauge.name AS \"Gauge\", gauge.value / 100.0 AS \"Value\",\n       status AS \"Status\", recent AS \"Recent cohort\", prior AS \"Prior cohort\", cutoff_ms AS \"Cutoff ms\",\n       time_before_bps / 100.0 AS \"Before-open time score\",\n       time_after_bps / 100.0 AS \"Open-to-merge time score\",\n       spend_before_bps / 100.0 AS \"Before-open spend score\",\n       spend_after_bps / 100.0 AS \"After-open spend score\"\nFROM scores\nCROSS JOIN LATERAL (VALUES\n  (1, CASE WHEN status = 'Provisional' THEN 'Plant score · Provisional' ELSE 'Plant score' END, plant_bps),\n  (2, 'Data quality', quality_bps)\n) AS gauge(position, name, value)\nORDER BY gauge.position"
+          "rawSql": "WITH scores AS (\n  SELECT score.*, CASE WHEN score.repository IS NULL THEN 'No publication'\n       WHEN plant_bps IS NULL THEN 'Insufficient evidence'\n       WHEN quality_bps < 10000 OR merge_partial OR thread_partial OR usage_partial THEN 'Provisional'\n       ELSE 'Measured coverage' END AS status\n  FROM (VALUES (${repository:sqlstring})) AS scope(repository)\n  LEFT JOIN plow_read.repository_plant_cohorts score\n    ON score.repository = scope.repository AND score.preceding = CASE ${preceding:sqlstring}\n      WHEN '100' THEN '100' WHEN '500' THEN '500' WHEN 'all' THEN 'all' ELSE '50' END\n)\nSELECT gauge.name AS \"Gauge\", gauge.value / 100.0 AS \"Value\",\n       status AS \"Status\", recent AS \"Recent cohort\", prior AS \"Prior cohort\", cutoff_ms AS \"Cutoff ms\",\n       preceding AS \"Preceding PRs\",\n       time_before_bps / 100.0 AS \"Before-open time score\",\n       time_after_bps / 100.0 AS \"Open-to-merge time score\",\n       spend_before_bps / 100.0 AS \"Before-open spend score\",\n       spend_after_bps / 100.0 AS \"After-open spend score\"\nFROM scores\nCROSS JOIN LATERAL (VALUES\n  (1, CASE WHEN status = 'Provisional' THEN 'Plant score · Provisional' ELSE 'Plant score' END, plant_bps),\n  (2, 'Data quality', quality_bps)\n) AS gauge(position, name, value)\nORDER BY gauge.position"
         }
       ],
       "fieldConfig": {
@@ -192,7 +226,7 @@
       "id": 56,
       "type": "heatmap",
       "title": "Total PR delivery time",
-      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
+      "description": "Each column is one merged PR. Rank 1 is the newest merge. The heatmap uses the latest 10 and the selected number of preceding published merges for this repository. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,
@@ -284,7 +318,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN before_open_adjusted_ms IS NOT NULL AND after_open_adjusted_ms IS NOT NULL THEN adjusted_elapsed_ms END AS total,\n         status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT 60\n), chart AS (\n  SELECT * FROM latest WHERE EXISTS (SELECT 1 FROM latest WHERE total IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       total AS \"Adjusted time\", '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
+          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN before_open_adjusted_ms IS NOT NULL AND after_open_adjusted_ms IS NOT NULL THEN adjusted_elapsed_ms END AS total,\n         status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT CASE ${preceding:sqlstring}\n    WHEN '100' THEN 110 WHEN '500' THEN 510 WHEN 'all' THEN NULL ELSE 60 END\n), chart AS (\n  SELECT * FROM latest WHERE EXISTS (SELECT 1 FROM latest WHERE total IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       total AS \"Adjusted time\", '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
           "editorMode": "code"
         }
       ],
@@ -303,7 +337,7 @@
       "id": 57,
       "type": "heatmap",
       "title": "Total estimated PR spend",
-      "description": "Each column is one merged PR. Rank 1 is the newest of up to 60 published merges for the selected repository. Ranks 1–10 are recent and 11–60 are the prior cohort. Spend combines both observed phase estimates for priced requests. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
+      "description": "Each column is one merged PR. Rank 1 is the newest merge. The heatmap uses the latest 10 and the selected number of preceding published merges for this repository. Spend combines both observed phase estimates for priced requests. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,
@@ -395,7 +429,7 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN observed_before_open_usd_nano IS NOT NULL AND observed_after_open_usd_nano IS NOT NULL\n              THEN COALESCE(observed_total_usd_nano, estimated_usd_nano) / 1e9 END AS total,\n         spend_status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT 60\n), chart AS (\n  SELECT * FROM latest WHERE EXISTS (SELECT 1 FROM latest WHERE total IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       total AS \"Estimated spend\", '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
+          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN observed_before_open_usd_nano IS NOT NULL AND observed_after_open_usd_nano IS NOT NULL\n              THEN COALESCE(observed_total_usd_nano, estimated_usd_nano) / 1e9 END AS total,\n         spend_status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT CASE ${preceding:sqlstring}\n    WHEN '100' THEN 110 WHEN '500' THEN 510 WHEN 'all' THEN NULL ELSE 60 END\n), chart AS (\n  SELECT * FROM latest WHERE EXISTS (SELECT 1 FROM latest WHERE total IS NOT NULL)\n)\nSELECT row_number() OVER (ORDER BY merged_ms DESC, pr_number::numeric DESC) AS \"Merge rank\",\n       total AS \"Estimated spend\", '#' || pr_number AS \"PR\",\n       'https://github.com/' || repository || '/pull/' || pr_number AS \"PR URL\",\n       to_timestamp(merged_ms / 1000.0) AS \"Merged\",\n       coverage AS \"Coverage\",\n       to_timestamp(cutoff_ms / 1000.0) AS \"Source cutoff\"\nFROM chart\nUNION ALL\n-- Grafana needs two X positions to infer the width of a single PR column.\nSELECT 2, NULL, NULL, NULL, NULL, NULL, NULL\nWHERE (SELECT count(*) FROM chart) = 1\nORDER BY \"Merge rank\"",
           "editorMode": "code"
         }
       ],

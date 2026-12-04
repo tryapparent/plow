@@ -16,7 +16,7 @@ type Scores is Data:
   Scores{before: Maybe<&2,Nat>, after: Maybe<&2,Nat>, beforeSpend: Maybe<&2,Nat>, afterSpend: Maybe<&2,Nat>}
 
 type Report is Data:
-  Report{repository: String, recent: Cohort, prior: Cohort, scores: Scores, plant: Maybe<&2,Nat>, quality: Nat}
+  Report{repository: String, preceding: String, recent: Cohort, prior: Cohort, scores: Scores, plant: Maybe<&2,Nat>, quality: Nat}
 
 def key(repo: String, pr: String) -> String:
   W.key("plant",W.key(repo,pr))
@@ -86,16 +86,24 @@ def observed(cohort: Cohort) -> Nat:
   match cohort:
     case Cohort{_,Measure{a,_},Measure{b,_},Measure{c,_},Measure{d,_}}: Nat.add(Nat.add(a,b),Nat.add(c,d))
 
-def compare(repository: String, +recent: Cohort, +prior: Cohort) -> Report:
+def compare(repository: String, preceding: String, +target: Nat, +recent: Cohort, +prior: Cohort) -> Report:
   +scores = components(recent,prior)
   +count = Nat.add(observed(recent),observed(prior))
-  Report{repository,recent,prior,scores,average(scores),Nat.div(Nat.add(Nat.mul(count,10000n),120n),240n)}
+  +slots = Nat.mul(4n,Nat.add(10n,target))
+  Report{repository,preceding,recent,prior,scores,average(scores),
+    Nat.div(Nat.add(Nat.mul(count,10000n),Nat.div(slots,2n)),slots)}
 
-def repository(repository: String, +costs: Map<&2,S.Cost>, rows: List<&2,C.Cycle>) -> Report:
+def limited(repository: String, +size: Nat, recent: Cohort, prior: List<&2,C.Cycle>, costs: Map<&2,S.Cost>) -> Report:
+  compare(repository,Nat.show(size),size,recent,gather(List.take(&2,C.Cycle,prior,size),costs,empty()))
+
+def repository(+repository: String, +costs: Map<&2,S.Cost>, rows: List<&2,C.Cycle>) -> List<&2,Report>:
   +sorted = List.sort(~C.Cycle,~C.newer,rows)
-  +recent = List.take(&2,C.Cycle,sorted,10n)
-  +prior = List.take(&2,C.Cycle,List.drop(&2,C.Cycle,sorted,10n),50n)
-  compare(repository,gather(recent,costs,empty()),gather(prior,costs,empty()))
+  +recent = gather(List.take(&2,C.Cycle,sorted,10n),costs,empty())
+  +prior = List.drop(&2,C.Cycle,sorted,10n)
+  [limited(repository,50n,recent,prior,costs),
+   limited(repository,100n,recent,prior,costs),
+   limited(repository,500n,recent,prior,costs),
+   compare(repository,"all",List.length(&2,C.Cycle,prior),recent,gather(prior,costs,empty()))]
 
 type Group is Data:
   Group{key: String, rows: List<&2,C.Cycle>}
@@ -118,7 +126,7 @@ def group(rows: List<&2,C.Cycle>, +threads: Bool, table: Map<&2,Group>) -> Map<&
 def reports(rows: List<&2,Group>, +costs: Map<&2,S.Cost>) -> List<&2,Report>:
   match rows:
     case []: []
-    case Group{repo,samples} <> tail: repository(repo,costs,samples) <> reports(tail,costs)
+    case Group{repo,samples} <> tail: List.append(&2,Report,repository(repo,costs,samples),reports(tail,costs))
 
 def report(rows: List<&2,C.Cycle>, costs: Map<&2,S.Cost>) -> List<&2,Report>:
   reports(Map.values(&2,Group,group(rows,False{},Map.new(&2,Group))),costs)
@@ -152,31 +160,5 @@ def history(groups: List<&2,Group>, out: List<&2,S.Target>) -> List<&2,S.Target>
       +ordered = List.sort(~C.Cycle,~C.newer,rows)
       history(tail,windows(ordered,Some{previous(ordered)},out))
 
-def identities(rows: List<&2,C.Cycle>, keys: Map<&2,Bool>) -> Map<&2,Bool>:
-  match rows:
-    case []: keys
-    case C.Cycle{repo,pr,_,_,_,_,_,_,_,_,_,_} <> tail:
-      identities(tail,Map.set(&2,Bool,keys,key(repo,pr),True{}))
-
-def selected(groups: List<&2,Group>, keys: Map<&2,Bool>) -> Map<&2,Bool>:
-  match groups:
-    case []: keys
-    case Group{_,rows} <> tail:
-      selected(tail,identities(List.take(&2,C.Cycle,List.sort(~C.Cycle,~C.newer,rows),60n),keys))
-
-def included(found: Map<&2,Bool> & Bool) -> Bool:
-  match found:
-    case (_,value): value
-
-def filter(rows: List<&2,S.Target>, +keys: Map<&2,Bool>) -> List<&2,S.Target>:
-  match rows:
-    case []: []
-    case +row <> tail:
-      match row:
-        case S.Target{id,_,_,_,_,_}:
-          +rest = filter(tail,keys)
-          Bool.pick(List<&2,S.Target>,included(Map.get(Bool,False{},keys,id)),row <> rest,rest)
-
-def targets(+rows: List<&2,C.Cycle>) -> List<&2,S.Target>:
-  +keys = selected(Map.values(&2,Group,group(rows,False{},Map.new(&2,Group))),Map.new(&2,Bool))
-  filter(history(Map.values(&2,Group,group(rows,True{},Map.new(&2,Group))),[]),keys)
+def targets(rows: List<&2,C.Cycle>) -> List<&2,S.Target>:
+  history(Map.values(&2,Group,group(rows,True{},Map.new(&2,Group))),[])

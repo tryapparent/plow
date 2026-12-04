@@ -23,7 +23,7 @@
       "name": "Plant and Data quality gauges",
       "command": "bash platform/enablement/verify.sh --etl",
       "fixture": "dashboard/README.md#time-and-tokens",
-      "evidence": "Read both saved gauge rows with component scores and cohort counts. Confirm a provisional Plant value and partial data quality from the scheduled PR fixture, and null Plant with zero coverage in the unlinked fixture. In Grafana Plow and Dark at 1440 and 1024 pixels wide, inspect populated and unavailable values and keyboard-open PR cycle evidence."
+      "evidence": "Read both saved gauge rows with component scores and cohort counts for 50, 100, 500, and All. Confirm a provisional Plant value and partial data quality from the scheduled PR fixture, and null Plant with zero coverage in the unlinked fixture. In Grafana Plow and Dark at 1440 and 1024 pixels wide, inspect populated and unavailable values, change the preceding PR count by keyboard, and keyboard-open PR cycle evidence."
     },
     {
       "id": "session-plow-or-plant",
@@ -256,8 +256,8 @@
       "id": "pr-heatmaps",
       "name": "Per-PR delivery time and API spend heatmaps",
       "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 56 and 57.",
-      "fixture": "Use a publication with measured phase totals, a zero, an unknown phase, partial observed spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
-      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the side-by-side Slate Blue and Meadow heatmaps and their Inspect Data frames. Verify up to 60 matching PR identities in descending merge order regardless of the dashboard time range. Check that time and USD values equal the two known phases combined. With one much larger PR, verify that lower totals still have visible opacity and the brightest level follows the maximum. Inspect Data distinguishes a measured zero from null even when both cells appear blank. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
+      "fixture": "Use a publication with at least 512 merges, measured phase totals, a zero, an unknown phase, partial observed spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the side-by-side Slate Blue and Meadow heatmaps and their Inspect Data frames. Verify 60, 110, 510, and 512 matching PR identities for 50, 100, 500, and All in descending merge order regardless of the dashboard time range. Check that the heatmap rank domain follows each change. Check that time and USD values equal the two known phases combined. With one much larger PR, verify that lower totals still have visible opacity and the brightest level follows the maximum. Inspect Data distinguishes a measured zero from null even when both cells appear blank. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
     }
   ]
 }

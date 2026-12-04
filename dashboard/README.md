@@ -3,18 +3,22 @@
 ## Time and Tokens
 
 Open the **plow** dashboard at UID `plow-time-tokens` and choose the
-repository in **Repository health scope**. **Plow or Plant** shows two
-gauges for the latest 10 merged PRs and the 50 immediately before them.
+**Repository**. **Plow or Plant** shows two gauges for the latest 10 merged PRs
+and the selected **Preceding PRs**. Choose 50 (default), 100, 500, or All.
+All uses every earlier merge available in the current publication, which spans
+up to 28 UTC days.
 Plant is the equal-weight average of four mean comparisons. A score of
-50% means unchanged. Data quality is the number of available measurements
-out of 240, with four possible measurements per PR. A partial cohort leaves
+50% means unchanged. Data quality is the share of expected measurements available, with four
+possible measurements per PR. A numeric baseline includes its requested number
+of PRs in that denominator. All uses the number of available preceding merges. A partial cohort leaves
 Plant provisional, and a missing component leaves the Plant gauge unavailable.
 Spend attributed between consecutive merges can include the previous PR's
 post-merge work. Use **Open PR cycle evidence** to inspect individual PRs.
 
 **Total PR delivery time** and **Total estimated PR spend** sit side by side
-and use the selected repository's latest 60 published merges regardless of
-the dashboard time picker. Each PR has one cell per panel, newest first. A
+and use the same latest 10 and selected preceding merges regardless of the
+dashboard time picker. Grafana remounts each heatmap when the number of ranks changes
+so its rank axis follows the new cohort. Each PR has one cell per panel, newest first. A
 cell combines the phases before and after the PR opened, and stays blank when
 either phase is unavailable. Time excludes observed waits for human input.
 Spend sums observed, priced requests and can be partial. Older publications
@@ -53,8 +57,8 @@ exact priced request match enter the sample. Each linked label opens the
 operation’s contributing spans.
 
 For Plow or Plant through Grafana MCP, send the saved panel 50 target after
-replacing `${repository:sqlstring}` with the SQL string literal for the selected
-repository. Read the ordered gauge values with their status, cohort sums and
+replacing `${repository:sqlstring}` and `${preceding:sqlstring}` with the
+SQL string literals for the repository and baseline (`50`, `100`, `500`, or `all`). Read the ordered gauge values with their status, cohort sums and
 counts, component scores, and cutoff. Read per-PR timing in **PR cycle
 evidence** (`plow-pr-cycle-evidence`, panel 1), and use the repository readout
 for the separate seven-day comparison.
