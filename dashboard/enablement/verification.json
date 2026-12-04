@@ -128,7 +128,7 @@
     {
       "name": "Grafana MCP query parity",
       "command": "bash dashboard/enablement/verify.sh --mcp-probe QUERY DIRECT_RESULT MCP_RESULT COMPARISON [COMPOSE_ARGS...]",
-      "evidence": "The provisioned Viewer query returns the same data frames through Grafana MCP and the direct API. Writes and privileged reads are denied. Find plow (UID plow-time-tokens) and submit its 24-hour time target (panel 11) with the saved datasource UID. Run verify.sh --mcp-status with the same Compose project and Viewer inputs. Expect a connected, provisioned dashboard with UID plow-time-tokens.",
+      "evidence": "Grafana MCP returns the same data frames as the direct API. Writes and privileged reads are denied. The protected-access proof queries seeded merge counts and a payload larger than 128 KiB through the provisioned PostgreSQL datasource, then repeats the query through MCP. For a dashboard probe, find plow (UID plow-time-tokens), read Delivery time coverage (panel 11) and substitute the selected repository and preceding PR count as SQL string literals before submitting the query with its saved datasource UID. Run verify.sh --mcp-status with the same Compose project and Viewer inputs. Expect a connected, provisioned dashboard with UID plow-time-tokens.",
       "requires": [
         "Node 22.18 or newer",
         "Stack candidate with the Grafana MCP Compose service"

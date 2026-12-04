@@ -202,14 +202,16 @@ grafana_admin "$api/serviceaccounts/$account/tokens" -H 'Content-Type: applicati
   --data '{"name":"verification","secondsToLive":300}' | jq -er .key > "$PLOW_MCP_TOKEN_FILE"
 chmod 0444 "$PLOW_MCP_TOKEN_FILE"
 framing_sql="SELECT repeat('fixture' || chr(10) || '\"quoted\"' || chr(92) || '雪', 8192) || 'end' AS payload"
-grafana_admin "$api/dashboards/uid/plow-time-tokens" | jq -ce --arg sql "$framing_sql" '
-  (.dashboard.panels[] | select(.id == 19) | .targets[0]) as $saved |
-  {from:"now-24h",to:"now",queries:[$saved,
-    {datasource:$saved.datasource,refId:"B",format:"table",rawQuery:true,rawSql:$sql}]}
+grafana_admin "$api/datasources/uid/plow-runtime-postgres" | jq -ce --arg sql "$framing_sql" '
+  {datasource:{uid,type},format:"table",rawQuery:true} as $target |
+  {from:"now-24h",to:"now",queries:[
+    ($target + {refId:"A",rawSql:"SELECT merged_count FROM plow_read.pr_cycle_time_by_hour"}),
+    ($target + {refId:"B",rawSql:$sql})]}
 ' > "$PLOW_LGTM_WORKDIR/query.json"
-grafana_admin "$api/ds/query" -H 'Content-Type: application/json' \
+grafana_admin "$api/ds/query" --fail-with-body -H 'Content-Type: application/json' \
   --data-binary "@$PLOW_LGTM_WORKDIR/query.json" > "$PLOW_LGTM_WORKDIR/direct.json"
-jq -e '(.results.B.frames[0].data.values[0][0] | utf8bytelength > 131072)' \
+jq -e '(.results.A.frames[0].data.values[0] | index(20) != null)
+  and (.results.B.frames[0].data.values[0][0] | utf8bytelength > 131072)' \
   "$PLOW_LGTM_WORKDIR/direct.json" > /dev/null
 bash dashboard/enablement/verify.sh --mcp-probe "$PLOW_LGTM_WORKDIR/query.json" \
   "$PLOW_LGTM_WORKDIR/direct.json" "$PLOW_LGTM_WORKDIR/mcp.json" --exact-repeat \
