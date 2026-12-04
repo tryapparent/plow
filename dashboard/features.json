@@ -124,7 +124,7 @@
       "id": "synthetic-delivery-demo",
       "name": "Synthetic delivery demo",
       "entryPoint": "Start the isolated loopback Compose project and open Delivery demo.",
-      "expectedResult": "Open the synthetic Overview for seven-day trends and bottleneck rankings alongside 24-hour thread activity. Inspect a critical-path tile’s contributors, including detailed command categories and the outcome-based Bottlenecks ranking, then open Export reports in the native thread waterfall.",
+      "expectedResult": "Open the synthetic Overview for seven-day trends and bottleneck rankings alongside 24-hour thread activity. Inspect a critical-path tile’s contributors, including a compound shell sequence with one measured contribution per call, resolved polls of that sequence and detailed command categories and the outcome-based Bottlenecks ranking, then open Export reports in the native thread waterfall.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

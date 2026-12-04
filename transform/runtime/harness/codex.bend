@@ -41,13 +41,13 @@ def call_preview(+name: String, input: String, operations: String, request: Stri
       (Bool.pick(String,String.eq(C.tool_leaf(name),"exec"),wrapper_summary(operations,request,fingerprint),""),0n)
     case _ _: (input,Nat.add(revision,1n))
 
-def request_detail(name: String, fingerprint: String, wait: String, operations: String, stages: String, preview: String & Nat) -> E.ToolDetail:
+def request_detail(name: String, fingerprint: String, wait: String, operations: String, stages: E.CommandStages, preview: String & Nat) -> E.ToolDetail:
   match preview:
     case (input,revision): E.ToolDetail{name,input,fingerprint,revision,wait,"","",operations,stages}
 
-def codex_tool(request: Bool, +row: W.Value, stages: String) -> E.ToolDetail:
+def codex_tool(request: Bool, +row: W.Value, stages: E.CommandStages) -> E.ToolDetail:
   match request:
-    case False{}: E.ToolDetail{"", "", "", 0n, "", bounded(W.field(row,"waitResult"),160n), bounded(W.field(row,"waitPhase"),300n), "", ""}
+    case False{}: E.ToolDetail{"", "", "", 0n, "", bounded(W.field(row,"waitResult"),160n), bounded(W.field(row,"waitPhase"),300n), "", E.no_stages()}
     case True{}:
       +name = bounded(W.field(row, "toolName"), 128n)
       +fingerprint = bounded(W.field(row, "commandMatch"), 519n)
@@ -67,7 +67,7 @@ def codex_event(+row: W.Value, +kind: String, ref: E.Reference, +plan: Bash.Comm
   +is_end = String.eq(kind, "end")
   E.make("codex_history", W.field(row, "sessionId"), W.field(row, "callId"), "", W.field(row, "eventId"), kind,
     Some{ref}, clock, Bool.pick(Maybe<&2, Nat>, is_end, None{}, clock), Bool.pick(Maybe<&2, Nat>, is_end, clock, None{}),
-    None{}, "tool_envelope", "", command_summary(plan), codex_tool(Bool.not(is_end), row, Bash.outline(plan)))
+    None{}, "tool_envelope", "", command_summary(plan), codex_tool(Bool.not(is_end), row, E.CommandStages{Bash.outline(plan),Bash.operation(plan)}))
 
 def decode(kind: String, +row: W.Value, ref: E.Reference, syntax: W.Value) -> E.Row:
   match kind:

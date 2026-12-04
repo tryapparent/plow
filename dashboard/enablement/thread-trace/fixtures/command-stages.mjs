@@ -19,5 +19,15 @@ export function commandStagesFixture(t3, codex, criticalThread, codexCall) {
     ...codexCall('call-compound-disputed', 4000, 4280, {
       toolName: 'exec', toolInput: 'exec_command: git log; cat notes.md', toolInputRevision: 1,
     }, compound),
+    ...codexCall('call-compound-unreviewed', 4400, 4500, {
+      toolName: 'exec', toolInput: 'exec_command: git status && cat notes.md', toolInputRevision: 1,
+    }, compound),
+    codexCall('call-compound-launch', 5000, 5250, {
+      toolName: 'exec_command', toolInput: "git checkout fixture-two; sed -n '1p' report.md; cat report.md | head -5",
+    }, compound)[0],
+    { ...codexCall('call-compound-launch', 5000, 5250, {}, compound)[1], waitResult: 'process|301' },
+    ...codexCall('call-compound-poll', 5400, 6800, {
+      toolName: 'write_stdin', toolInput: 'write_stdin (empty input)', waitRequest: 'process|301',
+    }, compound),
   );
 }

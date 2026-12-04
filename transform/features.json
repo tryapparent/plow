@@ -173,7 +173,7 @@
       "id": "parallel-command-waits",
       "name": "Parallel command wait attribution",
       "entryPoint": "Publish a thread waterfall with a literal parallel Codex launch and its process waits.",
-      "expectedResult": "Each process handle links to the command at its result position. A request and result with incompatible shapes leave the target unresolved. Unique cells and process handles resolve to named commands. Mixed batches retain one credited interval and candidate names. Known waits credit Guarded push, GitHub Actions or a verified rollout phase. A wrapper without child clocks credits a single action or batch from its retained tool evidence.",
+      "expectedResult": "Each process handle links to the command at its result position. A request and result with incompatible shapes leave the target unresolved. Unique cells and process handles resolve to named commands. Mixed batches retain one credited interval and candidate names. Known waits credit Guarded push, GitHub Actions or a verified rollout phase. A wrapper without child clocks credits a single action or batch from its retained tool evidence. The selected compound Bash preview supplies an ordered critical-path operation label for the call and its uniquely linked process polls. Named wait targets take priority. No child times are derived from the preview.",
       "verification": "transform/enablement/verification.json"
     },
     {

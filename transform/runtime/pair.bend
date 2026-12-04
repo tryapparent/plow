@@ -15,7 +15,7 @@ type TextClaim is Data:
   Clash{}
 
 type Preview is Data:
-  Preview{revision: Nat, claim: TextClaim, commandStages: TextClaim}
+  Preview{revision: Nat, claim: TextClaim, commandStages: TextClaim, compoundOperation: TextClaim}
 
 type Plan is Data:
   NoPlan{}
@@ -54,20 +54,28 @@ def text_value(claim: TextClaim) -> String:
     case AssertedText{value}: value
     case _: ""
 
-def preview_claim(previous: Preview, +revision: Nat, +input: String, +stages: String) -> Preview:
-  match previous input:
-    case _ "": previous
-    case Preview{+prior,+claim,+outline} _:
-      Bool.pick(Preview,Nat.is_lt(prior,revision),Preview{revision,AssertedText{input},text_claim(Absent{},stages)},
-        Bool.pick(Preview,Nat.is_eq(prior,revision),Preview{prior,text_claim(claim,input),text_claim(outline,stages)},Preview{prior,claim,outline}))
+def preview_claim(previous: Preview, +revision: Nat, +input: String, stages: E.CommandStages) -> Preview:
+  match previous input stages:
+    case _ "" _: previous
+    case Preview{+prior,+claim,+outline,+operation} _ E.CommandStages{+next_outline,+next_operation}:
+      Bool.pick(Preview,Nat.is_lt(prior,revision),
+        Preview{revision,AssertedText{input},text_claim(Absent{},next_outline),text_claim(Absent{},next_operation)},
+        Bool.pick(Preview,Nat.is_eq(prior,revision),
+          Preview{prior,text_claim(claim,input),text_claim(outline,next_outline),text_claim(operation,next_operation)},
+          Preview{prior,claim,outline,operation}))
 
 def preview_value(preview: Preview) -> String:
   match preview:
-    case Preview{_,claim,_}: text_value(claim)
+    case Preview{_,claim,_,_}: text_value(claim)
 
 def preview_stages(preview: Preview) -> String:
   match preview:
-    case Preview{_,AssertedText{_},stages}: text_value(stages)
+    case Preview{_,AssertedText{_},stages,_}: text_value(stages)
+    case _: ""
+
+def preview_operation(preview: Preview) -> String:
+  match preview:
+    case Preview{_,AssertedText{_},AssertedText{_},operation}: text_value(operation)
     case _: ""
 
 def fingerprint_value(claim: TextClaim) -> String:
@@ -80,24 +88,13 @@ def binding(+explicit: TextClaim, +other: TextClaim) -> TextClaim:
     case Absent{}: other
     case _: explicit
 
-def plan_parts(commands: List<&2, C.Command>, +parts: List<&2, String>) -> String:
-  match commands:
-    case []: String.concat(List.reverse(&2, String, parts))
-    case C.Command{label, executed} <> rest:
-      +key = W.key(label, Bool.pick(String, executed, "1", "0"))
-      plan_parts(rest, key <> parts)
-
-def syntax_key(syntax: C.Syntax) -> String:
-  match syntax:
-    case C.Syntax{group, commands}: plan_parts(commands, [W.key_part(group)])
-
 def plan(+previous: Plan, +next: C.Syntax) -> Plan:
   match previous next:
     case PlanClash{} _: PlanClash{}
     case _ C.Syntax{"", []}: previous
-    case NoPlan{} _: Plan{next, syntax_key(next)}
+    case NoPlan{} _: Plan{next, C.syntax_key(next)}
     case Plan{_, seen} _:
-      +key = syntax_key(next)
+      +key = C.syntax_key(next)
       Bool.pick(Plan, String.eq(key, seen), Plan{next, key}, PlanClash{})
 
 def observation_window(first: Maybe<&2, Nat>, last: Maybe<&2, Nat>, +from: Nat, +to: Nat) -> Bool:
@@ -154,7 +151,7 @@ def invocation_key(+id: Identity) -> String:
 
 def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
-    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{},Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}, Absent{}}
+    False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{},Absent{},Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}, Absent{}}
 
 def wait_claim(prior: TextClaim, +next: String) -> TextClaim:
   match prior:
