@@ -4,8 +4,8 @@
     {
       "id": "plow-merge-trigger",
       "name": "Run Plow after ten newly merged pull requests",
-      "entryPoint": "Configure a repository and T3 webhook URL for the existing PR cycle worker.",
-      "expectedResult": "A complete scheduled publication admits each post-activation merged PR once. Each group of ten dispatches one replay-keyed T3 webhook and smaller remainders carry forward.",
+      "entryPoint": "Configure a T3 webhook target for each monitored repository on the existing PR cycle worker.",
+      "expectedResult": "A complete scheduled publication admits each post-activation merged PR once for its repository. Each independent group of ten dispatches one replay-keyed T3 webhook and smaller remainders carry forward. Adding a repository preserves the existing repository's activation and count.",
       "verification": "platform/enablement/verification.json"
     },
     {

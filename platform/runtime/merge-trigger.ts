@@ -7,22 +7,27 @@ type State = { cutoffMs: number; seen: MergeTriggerScan["samples"]; remainder: s
 type Target = { repository: string; enabledAtMs: number; url: string };
 type Batch = { repository: string; enabledAtMs: number; pullRequests: string[]; sendBeforeMs: number };
 
-export function mergeTriggerTarget(): Target | null {
+export function mergeTriggerTargets(): Target[] {
   const path = process.env.PLOW_MERGE_TRIGGER_FILE;
-  if (!path) return null;
+  if (!path) return [];
   let value: string;
   try { value = readFileSync(path, "utf8"); }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw Error("Unable to read the merge trigger configuration");
   }
   try {
-    const config = JSON.parse(value) as Target;
-    const url = new URL(config.url);
-    if (!/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/.test(config.repository) ||
-        !Number.isSafeInteger(config.enabledAtMs) || config.enabledAtMs <= 0 ||
-        url.protocol !== "https:" || url.username || url.password) throw Error();
-    return config;
+    const config = JSON.parse(value) as Target | Target[];
+    const targets = Array.isArray(config) ? config : [config];
+    const repositories = new Set<string>();
+    for (const { repository, enabledAtMs, url } of targets) {
+      const endpoint = new URL(url);
+      if (typeof repository !== "string" || !/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/.test(repository) ||
+          repositories.has(repository) || !Number.isSafeInteger(enabledAtMs) || enabledAtMs <= 0 ||
+          endpoint.protocol !== "https:" || endpoint.username || endpoint.password) throw Error();
+      repositories.add(repository);
+    }
+    return targets;
   } catch {
     throw Error("Invalid merge trigger configuration");
   }
@@ -62,8 +67,9 @@ export const mergeBatch = restate.object({
           // T3's replay keys expire. Stop retrying well inside that window.
           throw new restate.TerminalError("T3 webhook delivery window expired");
         }
-        const target = mergeTriggerTarget();
-        if (target?.repository !== batch.repository || target.enabledAtMs !== batch.enabledAtMs) {
+        const target = mergeTriggerTargets().find(({ repository, enabledAtMs }) =>
+          repository === batch.repository && enabledAtMs === batch.enabledAtMs);
+        if (!target) {
           throw Error("Merge trigger destination unavailable");
         }
         let response: Response;
