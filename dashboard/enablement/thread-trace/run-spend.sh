@@ -40,6 +40,9 @@ jq -e '
 source "$trace_checks/run-spend-scale.sh"
 
 jq --argjson start "$start" '
+  def linked_poll($sample; $session; $call; $request; $usage):
+    $sample | .sessionId=$session | .eventId=("usage-"+$call) | .timestampMs=($start+$usage) |
+    .sourceAction.invocationId=$call | .sourceAction.reference.timestampNs=(($start+$request|tostring)+"000000");
   first(.samples[] | select(.eventId=="fixture-usage-priced")) as $priced |
   first(.samples[] | select(.eventId=="fixture-usage-disputed")) as $disputed |
   .samples += [$priced, ($priced | .sessionId="different-session"), ($disputed | .sourceAction=null),
@@ -47,7 +50,9 @@ jq --argjson start "$start" '
        .sourceAction.reference.timestampNs = (($start+12001 | tostring)+"000000")),
     ($priced | .eventId="fixture-usage-multiple-owners" | .timestampMs=$start+50102 |
        .sourceAction.invocationId = "call-global" |
-       .sourceAction.reference.timestampNs = (($start+50000 | tostring)+"000000"))] |
+       .sourceAction.reference.timestampNs = (($start+50000 | tostring)+"000000")),
+    linked_poll($priced;"render-process";"render-first-poll";12000;15001),
+    linked_poll($priced;"process-observer";"observer-wait-a";13000;16001)] |
   .samples += [range(1;121) as $thread | range(1;181) as $n |
     ($start+((($n-1)/20 | floor)+1)*3000+($n%20)*10+10) as $clock |
     ($priced | .sessionId="scale-session-\($thread)" | .eventId="scale-usage-\($n)" |
@@ -65,6 +70,11 @@ diff -u "$job/run-spend-published.json" "$job/run-spend-replay.json"
 [[ $(db "SELECT operation, count(*), sum(estimated_usd_nano) FROM plow_read.span_operation_spend
         WHERE thread_key = 'fixture:thread-selected' AND run_key = 'run:fixture-run'
           AND event_id = 'fixture-usage-priced' GROUP BY operation") == 'Rust test|1|310000' ]]
+[[ $(db "SELECT run_key, operation, count(*), sum(estimated_usd_nano)
+         FROM plow_read.span_operation_spend
+         WHERE event_id IN ('usage-render-first-poll','usage-observer-wait-a')
+         GROUP BY run_key, operation ORDER BY run_key") == \
+  $'run:process-observer|Poll · post-merge verification|1|310000\nrun:render-process|Poll · render.sh|1|310000' ]]
 
 for selection in run:fixture-run run:empty run:missing '' ; do
   case $selection in
@@ -108,7 +118,9 @@ jq --arg from "$start" --arg to "$cutoff" '
 ' "$job/time-tokens-dashboard.json" > "$job/operation-spend-scale-query.json"
 api --max-time 5 --json @"$job/operation-spend-scale-query.json" "$origin/api/ds/query" > "$job/operation-spend-scale.json"
 jq -e '.results.A | .status == 200 and
-    any(.frames[].data.values[0][]; . == "Unmatched to a span")' "$job/operation-spend-scale.json" > /dev/null
+    (any(.frames[].data.values[0][]; . == "Unmatched to a span") and
+     any(.frames[].data.values | transpose[]; .[0] == "Poll · post-merge verification" and .[1] == 0.00031))' \
+  "$job/operation-spend-scale.json" > /dev/null
 api "$origin/api/dashboards/uid/plow-operation-spans" > "$job/operation-spans-dashboard.json"
 jq --arg from "$start" --arg to "$cutoff" '
   {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==1) | .targets[0] |
@@ -121,7 +133,9 @@ jq --arg from "$start" --arg to "$cutoff" '
 api --max-time 5 --json @"$job/operation-spans-scale-query.json" "$origin/api/ds/query" > "$job/operation-spans-scale.json"
 jq -e '.results.A | select(.status == 200) | .frames[0] |
   ([.schema.fields[].name] | index("Estimated API cost")) as $cost |
-  any(.data.values[$cost][]; . == 0.00031)' "$job/operation-spans-scale.json" > /dev/null
+  ([.schema.fields[].name] | index("Tool or wait target")) as $context |
+  any(.data.values | transpose[]; .[$cost] == 0.00031 and .[$context] == "cargo test")' \
+  "$job/operation-spans-scale.json" > /dev/null
 jq '.queries[0].rawSql |= gsub("Rust test"; "exec")' "$job/operation-spans-scale-query.json" > "$job/short-span-query.json"
 api --json @"$job/short-span-query.json" "$origin/api/ds/query" > "$job/short-span-response.json"
 jq -e --argjson start "$((start+3000))" '
