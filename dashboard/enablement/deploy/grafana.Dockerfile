@@ -135,7 +135,7 @@ replaceEntrypoint(original, patched);
 const heatmapName = 'heatmapPanel.7834b997bc573eddba88.js';
 const heatmap = readFileSync(build + '/' + heatmapName, 'utf8');
 const runtimeName = 'runtime.a37cc2f12a959f33871a.js';
-const runtime = readFileSync(build + '/' + runtimeName, 'utf8');
+let runtime = readFileSync(build + '/' + runtimeName, 'utf8');
 if (hash('sha256', heatmap) !== '4aefd09ab71e88e9d9a71c75994b28bbaca5d50e801dfabf0030556d55ffda9c' ||
     hash('sha256', runtime) !== 'dcd8fdd4048724b85ad9c57d385fa21904e6f485294727221de13b73376eff39') {
   throw new Error('Grafana heatmap or runtime bundle changed. Recheck the Plow palettes.');
@@ -144,29 +144,37 @@ const ramps = {
   'Plow Slate': ['#6D7FAA', '#798CB8', '#8598C7', '#92A5D5', '#B6BDDA', '#DBD9DD', cream],
   'Plow Meadow': [meadow, '#7C9E66', '#8FA87E', '#A3B395', '#C2C9AD', '#E0DFC6', cream],
 };
-// uPlot's heatmap keeps its first numeric x range on data updates. Rebuild the
-// two PR charts when their rank count changes, and keep dense cells visible.
-const rankChart = 'F.current=o;const w=';
-const rankGap = 'cellGap:l.cellGap,hideLE:';
-const rankDeps = '[l,a,e.structureRev,Q]';
-for (const marker of [rankChart, rankGap, rankDeps]) {
-  if (heatmap.split(marker).length !== 2) throw new Error('Expected one PR heatmap patch marker.');
-}
 const patchedHeatmap = heatmap
   .replace('const we=[', 'const plowRamps=' + JSON.stringify(ramps) + ';const we=[...Object.keys(plowRamps).map(name=>({name})),')
   .replace('const m=ft[v];', 'const ramp=plowRamps[l.name];const m=ramp?i=>ramp[Math.round(i*(ramp.length-1))]:ft[v];')
-  .replace(rankChart, 'F.current=o;const plowRankCount=["Adjusted time","Estimated spend"].includes(l.rowsFrame?.value)?o.heatmap.fields[0].values.length:0;const plowDenseRanks=plowRankCount>u/2;const w=')
-  .replace(rankGap, 'cellGap:plowDenseRanks?0:l.cellGap,hideLE:')
-  .replace(rankDeps, '[l,a,e.structureRev,Q,plowRankCount,plowDenseRanks]')
   .split('\n//# sourceMappingURL=')[0] + '\n';
-const heatmapReplacement = assetName(heatmapName, patchedHeatmap);
-const patchedRuntime = runtime
-  .replace(heatmapName.split('.')[1], heatmapReplacement.split('.')[1])
-  .replace(integrity('sha384', heatmap), integrity('sha384', patchedHeatmap))
+function replaceLazyChunk(name, original, patched) {
+  const replacement = assetName(name, patched);
+  const oldChunk = name.split('.')[1];
+  const oldIntegrity = integrity('sha384', original);
+  if (!runtime.includes(oldChunk) || !runtime.includes(oldIntegrity)) {
+    throw new Error('Grafana runtime no longer matches ' + name);
+  }
+  runtime = runtime.replace(oldChunk, replacement.split('.')[1])
+    .replace(oldIntegrity, integrity('sha384', patched));
+  writeFileSync(build + '/' + replacement, patched);
+  unlinkSync(build + '/' + name);
+}
+replaceLazyChunk(heatmapName, heatmap, patchedHeatmap);
+
+// Grafana 12.3's XY chart labels an empty cohort "Err".
+const xyName = 'xychart.cb20af67a6c495ba6ccd.js';
+const xy = readFileSync(build + '/' + xyName, 'utf8');
+const emptyLabel = 'F=s==null||y.length===0?"Err":""';
+if (hash('sha256', xy) !== 'da835ff1148077467d8f3c8f2db5e6c2f02d7864002a4dc88bd38e83e9a6efd9' ||
+    xy.split(emptyLabel).length !== 2) {
+  throw new Error('Grafana XY chart changed. Recheck its empty state.');
+}
+const patchedXY = xy.replace(emptyLabel,
+  'F=s==null||y.length===0?(e.data.series.every(frame=>frame.length===0)?"No data":"Err"):""')
   .split('\n//# sourceMappingURL=')[0] + '\n';
-writeFileSync(build + '/' + heatmapReplacement, patchedHeatmap);
-replaceEntrypoint(runtimeName, patchedRuntime, 'runtime.js');
-unlinkSync(build + '/' + heatmapName);
+replaceLazyChunk(xyName, xy, patchedXY);
+replaceEntrypoint(runtimeName, runtime.split('\n//# sourceMappingURL=')[0] + '\n', 'runtime.js');
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 
 const indexPath = '/usr/share/grafana/public/views/index.html';

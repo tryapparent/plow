@@ -259,11 +259,11 @@
       "evidence": "If a bounded tool wait returns before completion, expect empty output and resume the original process handle. At exit, check status 0, the private log, the fixture evidence path and successful teardown. Repeat the block with PLOW_ETL_GRAFANA_IMAGE=127.0.0.1:1/plow-dashboard-fixture:missing set for the verifier. Expect a nonzero process exit matching the terminal summary, the Grafana startup failure in verify.log, and Compose and teardown logs in the fixture evidence directory. Check that fixture credentials and Compose resources were removed."
     },
     {
-      "id": "pr-heatmaps",
-      "name": "Per-PR delivery time and API spend heatmaps",
-      "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 56 and 57.",
-      "fixture": "Use a publication with at least 512 merges, measured phase totals, a zero, an unknown phase, partial observed spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
-      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the side-by-side Slate Blue and Meadow heatmaps and their Inspect Data frames. Verify 60, 110, 510, and 512 matching PR identities for 50, 100, 500, and All in descending merge order regardless of the dashboard time range. Check that the heatmap rank domain follows each change. Check that time and USD values equal the two known phases combined. A shared-thread PR with a sequential subtotal in both phases shows the estimate and partial-sequential-estimate coverage. Exact values and missing rows retain their existing behavior. With one much larger PR, verify that lower totals still have visible opacity and the brightest level follows the maximum. Inspect Data distinguishes a measured zero from null even when both cells appear blank. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
+      "id": "pr-cycle-chart",
+      "name": "Per-PR delivery time and estimated spend line chart",
+      "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer targets. Open Time and Tokens (plow-time-tokens) and select the fixture repository.",
+      "fixture": "Use 512 merges with tied merge times, measured zeros, a leading unknown time, consecutive time gaps, independent spend gaps, partial sequential spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, see both lines to the right of Plow or Plant, with separate time and USD axes. Change Preceding PRs and verify that the chart follows the latest 60, 110, 510 or 512 merge positions regardless of the dashboard time range. Check that the time line starts at the first available value, both lines preserve zero and carry their own previous value through later gaps, and Inspect Data identifies the source PR for each carry. Use the panel menu by keyboard to inspect values. Select a point and verify that the link targets its PR even when the value comes from an earlier PR. A single measured value is visible as a point and a repository without samples shows No data."
     }
   ]
 }
