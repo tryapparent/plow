@@ -355,7 +355,7 @@
       "id": 1,
       "title": "Contributing spans",
       "type": "table",
-      "description": "Open the operation to find its span in the waterfall. Numbered command stages show shell order; an arrow connects commands in a pipeline. Time and estimated API cost belong to the whole call. Inspect the cell for long commands. Unlinked values appear in Publication window and coverage.",
+      "description": "Open the operation to find its span in the waterfall. Numbered stages show shell order. An arrow connects commands in a pipeline. Time and estimated API cost belong to the whole call. Inspect the cell for long commands. Unlinked values appear in Publication window and coverage.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
