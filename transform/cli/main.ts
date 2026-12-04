@@ -133,7 +133,7 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   process.stdout.write(JSON.stringify(finish(state), serialize) + "\n");
 }
 
-type CompileMode = "--compile-thread-metadata" | "--compile-ci-verifier" | "--compile-pr-cycle-time" | "--compile-thread-trace" | "--compile-transform" | "--compile-overview";
+type CompileMode = "--compile-thread-metadata" | "--compile-ci-verifier" | "--compile-merge-trigger" | "--compile-pr-cycle-time" | "--compile-thread-trace" | "--compile-transform" | "--compile-overview";
 
 async function compile(directory: string, mode: CompileMode) {
   const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
@@ -142,6 +142,8 @@ async function compile(directory: string, mode: CompileMode) {
       return buildPolicies(directory, [[new URL("../overview/lifecycle.bend", import.meta.url), "thread-metadata.mjs"]]);
     case "--compile-ci-verifier":
       return buildPolicies(directory, [[new URL("../ci-verifier/publication.bend", import.meta.url), "ci-verifier.mjs"]]);
+    case "--compile-merge-trigger":
+      return buildPolicies(directory, [[new URL("../overview/delivery-cycle/trigger.bend", import.meta.url), "merge-trigger.mjs"]]);
     case "--compile-thread-trace":
       return buildPolicies(directory, [[new URL("../critical-path/publication.bend", import.meta.url), "thread-trace.mjs"]]);
     case "--compile-overview":
@@ -186,6 +188,17 @@ async function etl(request: Record<string, unknown>, module: string, entry: "met
   process.stdout.write(JSON.stringify(report, serialize) + "\n");
 }
 
+async function mergeTrigger(request: Record<string, unknown>, module: string) {
+  const { default: policy } = await import(pathToFileURL(module).href);
+  const merges = (values: unknown) => bendList((values as unknown[]).map(value => {
+    const row = object(value, "merge");
+    return { $: "Merge", repository: field(row.repository), prNumber: field(row.prNumber), mergedMs: nat(row.mergedMs) };
+  }));
+  const decision = policy.trigger(field(request.repository), nat(request.enabledAtMs), nat(request.start),
+    nat(request.cutoff), merges(request.seen), bendList(request.remainder as string[]), merges(request.samples));
+  process.stdout.write(JSON.stringify(decision, serialize) + "\n");
+}
+
 function serialize(key: string, value: any) {
   if (key === "$" || key === "commandMatch") return undefined;
   if (typeof value === "bigint") return JSON.rawJSON(String(value));
@@ -220,7 +233,7 @@ async function main() {
     linkNativePolicy(directory, "policy.c", "transform");
     return;
   }
-  if ((mode === "--compile-thread-metadata" || mode === "--compile-ci-verifier" || mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
+  if ((mode === "--compile-thread-metadata" || mode === "--compile-ci-verifier" || mode === "--compile-merge-trigger" || mode === "--compile-pr-cycle-time" || mode === "--compile-transform" || mode === "--compile-overview" || mode === "--compile-thread-trace") && directory && !extra.length) {
     await compile(directory, mode);
     return;
   }
@@ -237,6 +250,9 @@ async function main() {
   }
   if (request.mode === "transform-ci-verifier-v1") {
     return withPolicy("--compile-ci-verifier", process.env.PLOW_CI_VERIFIER_MODULE, module => etl(request, module, "ci_verifier_v1"));
+  }
+  if (request.mode === "transform-merge-trigger") {
+    return withPolicy("--compile-merge-trigger", process.env.PLOW_MERGE_TRIGGER_MODULE, module => mergeTrigger(request, module));
   }
   if (!trace && !cycle && request.mode !== "transform-v1" && request.mode !== "transform-overview-v1") {
     throw Error("Expected a supported Transform mode");
