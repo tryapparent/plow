@@ -34,6 +34,10 @@ open its PR.
 **Critical-path time by operation** and **Estimated API spend by operation**
 total retained contributions from the selected merged PRs. Time excludes
 human waits and scheduled gaps. Spend requires an exact operation match.
+Time groups compound shell calls by their parsed sequence, such as **Git
+checkout → sed → cat | head**, and credits each call once. A resolved poll uses
+the same sequence after **Poll ·**. Estimated spend groups matched receipts
+for these calls under **Compound shell invocation**.
 Select a tile or a ranked operation to open an example contributing
 thread. In Thread Details, open **Operation spans** to inspect exact calls.
 
@@ -79,7 +83,8 @@ The drill-down shows full duration alongside credited time, exactly matched
 estimated API cost, and the available tool input or enclosing wait target.
 For a supported compound Codex shell call, the input cell lists the numbered
 Bash stages. An arrow connects commands in a pipeline. The call has one row
-with its measured elapsed time and matched price. Use the cell inspector for
+with its measured elapsed time and matched price. The time and spend labels
+can both lead to the same measured span. Use the cell inspector for
 long previews. The waterfall link spans at least one second so Tempo can
 retrieve subsecond calls by their exact span ID. Thread Details can also open
 Operation spans scoped to the selected thread or exact run.

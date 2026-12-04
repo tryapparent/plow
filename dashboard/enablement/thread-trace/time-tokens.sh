@@ -21,7 +21,13 @@ jq -nc --argjson start "$start" '
     timed(6000; {kind:"github_pr",eventId:"tt-merge",repository:"fixture/plow",prNumber:"15",status:"merged",
       openedMs:($start-114000),mergedMs:($start+6000)}),
     attempt("10";"1";"failure";7000), attempt("10";"2";"success";8000),
+    timed(9000; {kind:"github_pr",eventId:"tt-compound-merge",repository:"fixture/compound-operations",
+      prNumber:"16",status:"merged",openedMs:($start+2000),mergedMs:($start+9000)}),
     attempt("20";"1";"failure";9000), attempt("20";"2";"success";10000)
+  ]},{stream:{plow_source:"t3_history",fixture:"time-tokens"},values:[
+    timed(8000; {kind:"t3_pr_link",eventId:"tt-compound-link",threadId:"fixture:compound-command",
+      repository:"fixture/compound-operations",prNumber:"16",threadCreatedMs:($start+1000),
+      observedMs:($start+8000),revisionMs:($start+8000)})
   ]}]}' > "$job/time-tokens-evidence.json"
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' --json @"$job/time-tokens-evidence.json" "http://$loki/loki/api/v1/push"
 for publication in PlowSpend/roll PlowCycleTime/cycleTime; do
