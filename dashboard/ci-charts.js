@@ -1,5 +1,3 @@
-// Presentation of the published Grafana frames. The cohort, coverage, and timing
-// decisions come from the saved targets. DOM links keep the evidence keyboard reachable.
 const style = `
 .ci-visual { overflow:auto; width:100%; height:100%; min-width:0; padding:4px 8px; }
 .ci-visual * { box-sizing:border-box; }
@@ -21,6 +19,14 @@ const style = `
 .ci-visual .ci-status { display:inline-block; padding:1px 5px; border:1px solid currentColor; border-radius:4px; margin-bottom:5px; }
 .ci-visual .ci-batches { display:grid; gap:5px; margin-top:10px; }
 .ci-visual .ci-batches .ci-track { min-height:15px; }
+.ci-visual .ci-batch-picker { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin:5px 0 12px; }
+.ci-visual .ci-batch-picker select { background:transparent; color:inherit; font:inherit; border:1px solid currentColor; border-radius:4px; padding:3px 6px; height:28px; width:min(440px,100%); color-scheme:dark; }
+.ci-visual .ci-trend { position:relative; height:182px; margin:0 12px 26px 62px; font-size:12px; }
+.ci-visual .ci-trend svg { display:block; position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.ci-visual .ci-trend .ci-axis-y { position:absolute; right:100%; padding-right:8px; transform:translateY(-50%); white-space:nowrap; }
+.ci-visual .ci-trend .ci-axis-x { position:absolute; top:calc(100% + 6px); transform:translateX(-50%); white-space:nowrap; }
+.ci-visual .ci-trend .ci-dot { position:absolute; width:6px; height:6px; border-radius:50%; transform:translate(-50%, -50%); background:#A3B395; }
+.ci-visual .ci-trend .ci-selected { position:absolute; inset-block:0; border-left:1px dashed currentColor; opacity:.5; }
 .ci-visual summary { cursor:pointer; padding:8px 0; }
 `;
 
@@ -78,6 +84,74 @@ function chart(root, items, format = String) {
     }
     note(row, detail);
   }
+}
+
+function svgElement(parent, tag, attributes) {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  parent.append(element);
+  return element;
+}
+
+function batchTrend(root, rows) {
+  note(root, 'Median measured verifier duration by retained run rank, newest first.');
+  const points = rows.map(row => ({batch: row.Batch, duration: number(row['Median (s)'])}));
+  const picker = add(root, 'label', 'Inspect batch', 'ci-batch-picker');
+  const select = add(picker, 'select');
+  points.forEach(({batch, duration}) => add(select, 'option',
+    `${batch} · ${duration == null ? 'No measured duration' : seconds(duration)}`));
+  if (points.every(point => point.duration == null)) {
+    note(root, 'No measured durations in these batches.');
+    return;
+  }
+
+  const plot = add(root, 'div', null, 'ci-trend');
+  plot.setAttribute('aria-hidden', 'true');
+  const svg = svgElement(plot, 'svg', {viewBox:'0 0 100 100', preserveAspectRatio:'none'});
+  const maximum = Math.max(1, ...points.map(point => point.duration ?? 0));
+  const magnitude = 10 ** Math.floor(Math.log10(maximum / 4));
+  const step = Math.ceil(maximum / (2 * magnitude)) * magnitude / 2;
+  const ceiling = step * 4;
+  const x = index => points.length === 1 ? 50 : 100 * index / (points.length - 1);
+  const y = duration => 100 - 100 * duration / ceiling;
+  for (let tick = 0; tick <= 4; tick++) {
+    const height = y(tick * step);
+    add(plot, 'span', seconds(tick * step), 'ci-axis-y').style.top = `${height}%`;
+    svgElement(svg, 'path', {d:`M0,${height} H100`, stroke:'currentColor',
+      'stroke-opacity':'.19', 'vector-effect':'non-scaling-stroke'});
+  }
+  const selected = add(plot, 'span', null, 'ci-selected');
+  const selectPoint = index => {
+    select.selectedIndex = index;
+    selected.style.left = `${x(index)}%`;
+  };
+  select.addEventListener('change', () => selectPoint(select.selectedIndex));
+  selectPoint(0);
+
+  const path = points.map(({duration}, index) => {
+    if (duration == null) return '';
+    const command = points[index - 1]?.duration == null ? 'M' : 'L';
+    const dot = add(plot, 'span', null, 'ci-dot');
+    dot.style.left = `${x(index)}%`;
+    dot.style.top = `${y(duration)}%`;
+    return `${command}${x(index)},${y(duration)}`;
+  }).join(' ');
+  svgElement(svg, 'path', {d:path, fill:'none', stroke:'#A3B395',
+    'stroke-width':'2', 'vector-effect':'non-scaling-stroke'});
+
+  const last = points.length - 1;
+  const ticks = new Set([0, ...[1, 2, 3, 4, 5].map(tick => Math.round(tick * last / 5))]);
+  for (const index of ticks) {
+    const rank = points[index].batch.split(' · ', 1)[0].replace(/^Runs /, '');
+    const label = add(plot, 'span', rank, 'ci-axis-x');
+    label.style.left = `${x(index)}%`;
+    if (last && index === 0) label.style.transform = 'none';
+    if (last && index === last) label.style.transform = 'translateX(-100%)';
+  }
+  plot.addEventListener('mousemove', event => {
+    const { left, width } = plot.getBoundingClientRect();
+    selectPoint(Math.max(0, Math.min(last, Math.round((event.clientX - left) * last / width))));
+  });
 }
 
 function cards(root, items) {
@@ -148,12 +222,7 @@ function coverage(root, rows) {
 
 const render = {
   attempts, clocks, verification, coverage,
-  batches: (root,rows) => {
-    note(root, 'Newest first. Each bar is the median measured verifier duration for its batch.');
-    chart(add(root,'div',null,'ci-batches'), rows.map(row => ({
-      title:row.Batch,measures:[number(row['Median (s)'])],
-    })),value => value == null ? 'No measured duration' : seconds(value));
-  },
+  batches: batchTrend,
   batchCoverage: (root,rows) => {
     note(root, 'Measured and without measurement, in that order. A full batch contains ten retained first attempts.');
     chart(add(root,'div',null,'ci-batches'),rows.map(row => ({
