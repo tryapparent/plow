@@ -25,10 +25,10 @@ use a sequential spend estimate that includes work after the previous merge.
 Each line starts at its first available value and carries that value through
 later gaps until a new value is available. The chart preserves measured zeros.
 An empty cohort shows **No data**.
-Use **Inspect → Data** to see a carried point’s source PR, coverage, and the
-publication cutoff. Select a point to open its PR. Through Grafana MCP, send
-the two saved targets from panel 56 with the same repository and baseline
-substitutions as panel 50.
+Use **Inspect → Data** to read isolated measurements, coverage, the publication
+cutoff, and the source PR for each carried value. Select a PR on a line to
+open it. Through Grafana MCP, send both saved targets from panel 56 with the
+same repository and baseline substitutions as panel 50.
 
 **Critical-path time by operation** and **Estimated API spend by operation**
 total retained contributions from the selected merged PRs. Time excludes

@@ -68,7 +68,7 @@
       "id": "pr-cycle-chart",
       "name": "PR delivery time and estimated spend trend",
       "entryPoint": "Select a repository on Time and Tokens and open PR delivery time and estimated spend to the right of Plow or Plant.",
-      "expectedResult": "Compare total adjusted delivery time and estimated API spend across the latest 10 and selected preceding merges, oldest to newest. Solid Original Cream and Meadow lines distinguish delivery time and spend. Each line fills later gaps with its previous available value and preserves measured zeros. Inspect Data for coverage and the source of carried values, or select a point to open its PR.",
+      "expectedResult": "Compare total adjusted delivery time and estimated API spend across the latest 10 and selected preceding merges, oldest to newest. Solid Original Cream and Meadow lines distinguish delivery time and spend. Each line fills later gaps with its previous available value and preserves measured zeros. Inspect Data for coverage and the source of carried values, or select a PR on a line to open it. Read isolated values in Inspect Data.",
       "verification": "dashboard/enablement/verification.json#pr-cycle-chart"
     },
     {

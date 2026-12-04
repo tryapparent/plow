@@ -167,6 +167,7 @@ const xyName = 'xychart.cb20af67a6c495ba6ccd.js';
 const xy = readFileSync(build + '/' + xyName, 'utf8');
 const emptyLabel = 'F=s==null||y.length===0?"Err":""';
 const xTick = 'formatValue:s?void 0:(u,p)=>(0,ye.cN)(c.display(u,p))';
+const linePoint = 'if(ke&&ct.lineTo(Ye,Xe),jt)';
 if (hash('sha256', xy) !== 'da835ff1148077467d8f3c8f2db5e6c2f02d7864002a4dc88bd38e83e9a6efd9' ||
     xy.split(emptyLabel).length !== 2 || xy.split(xTick).length !== 2) {
   throw new Error('Grafana XY chart changed. Recheck its empty state and merge order ticks.');
@@ -175,6 +176,9 @@ const patchedXY = xy
   .replace(emptyLabel, 'F=s==null||y.length===0?(e.data.series.every(frame=>frame.length===0)?"No data":"Err"):""')
   // The axis generates fractional ticks for a single point. Merge positions are integers.
   .replace(xTick, 'formatValue:s?void 0:(u,p)=>c.name==="Merge order"&&!Number.isInteger(u)?"":(0,ye.cN)(c.display(u,p))')
+  // Keep PR evidence hit targets on lines drawn without markers.
+  .replace(linePoint, 'if(ke){ct.lineTo(Ye,Xe);if(!jt&&re.x.field.name==="Merge order")u.each(i,v,_,Ye-5,Xe-5,10,10)}if(jt)')
+  .replace('r.w/Be.A.pxRatio:0,fill:', 'e[p-1]?.x.field.name==="Merge order"?0:r.w/Be.A.pxRatio:0,fill:')
   .split('\n//# sourceMappingURL=')[0] + '\n';
 replaceLazyChunk(xyName, xy, patchedXY);
 replaceEntrypoint(runtimeName, runtime.split('\n//# sourceMappingURL=')[0] + '\n', 'runtime.js');
