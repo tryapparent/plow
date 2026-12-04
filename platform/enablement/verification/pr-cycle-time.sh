@@ -1,8 +1,7 @@
 cycle_cutoff=$(( ($(date +%s%3N) / 3600000 + 1) * 3600000 + 1 ))
 cycle_request=$(jq -nc --argjson cutoff "$cycle_cutoff" '{cutoffMs:$cutoff}')
-# Anchor the samples to the ETL proof's start day. The publication cutoff can
-# cross midnight, and the preceding merge-trigger proof writes current-day PRs.
-cycle_fixture_day=$((cutoff / 86400000 * 86400000 - 4 * 86400000))
+# Keep all four chart days before the merge-trigger fixtures, even when the cutoff rolls into tomorrow UTC.
+cycle_fixture_day=$((cycle_cutoff / 86400000 * 86400000 - 5 * 86400000))
 jq -nc --argjson day "$cycle_fixture_day" '
   def receipt($repo; $number; $at; $elapsed; $status; $id):
     [($at|tostring)+"000000",
@@ -85,7 +84,8 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
     {stream:{plow_source:"github_history",fixture:"delivery-cycles"},values:
       ([$pr[] | merge("fixture/cycles";.pr;.merged)] +
        [merge("fixture/coverage";"1";$midnight-3600000)] +
-       [range(1;513) as $number | merge("fixture/merge-count";($number|tostring);$midnight-$number)]
+       # The cutoff midnight can be in the future during the final UTC hour.
+       [range(1;513) as $number | merge("fixture/merge-count";($number|tostring);$midnight-3600000-$number)]
        | sort_by(.[0]))},
     {stream:{plow_source:"t3_history",fixture:"delivery-cycles"},values:
       ([$pr[] as $sample |
