@@ -131,6 +131,13 @@ printf '%s\n' "$token" > "$PLOW_MCP_TOKEN_FILE"
 chmod 444 "$PLOW_MCP_TOKEN_FILE"
 compose build grafana-etl-mcp
 
+api "$origin/api/search?type=dash-db" | jq -e '
+  ([.[] | select(.folderUid == null or .folderUid == "") | .uid] | sort)
+    == ["plow-ci-verifier","plow-health","plow-thread-details","plow-time-tokens"]
+  and all(.[]; .uid | IN("plow-ci-verifier-clock","plow-ci-recovery-evidence",
+    "plow-ci-investigation-coverage","plow-ci-file-revisits") | not)
+' > /dev/null
+
 if [[ ${1:-} != --ci-verifier ]]; then
   source dashboard/enablement/overview/repository-readout.sh
   if [[ ${1:-} == --repository-readout || ${1:-} == --session-decision ]]; then exit; fi

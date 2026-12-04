@@ -36,15 +36,13 @@ links. **Supporting PR and thread evidence** contains hourly open-to-merge
 percentiles, confirmed merge counts, thread activity and exact-run links.
 
 Compare **Persistent bottlenecks** with **Recent regressions** to choose
-what to investigate. Horizontal bars show credited time, recovery count,
-added time, or the recent mean estimated spend per operation. Repeated
-operations have more than one retained span in the shared window. Each of the
-four charts shows up to three ranked entries in the saved query’s order.
-The CI recovery query already selects its top three. The renderer
-limits the other charts so their saved queries can still serve the full
-rankings and the time treemap can use the full operation data. Coverage and
-empty-state messages remain visible. Follow a chart label with the keyboard
-or pointer to inspect its evidence. A GitHub
+what to investigate. Horizontal bars show credited time, added time, or
+mean estimated spend per operation on the scale labeled by each panel. Repeated
+operations have more than one retained span in the shared window. Each
+ranking shows up to three entries in the saved query’s order. The saved
+queries still serve the full rankings, and the time treemap keeps the full
+operation data. Coverage and empty-state messages remain visible. Follow a
+chart label with the keyboard or pointer to inspect its evidence. A GitHub
 commit in a regression is the head of the
 representative receipt and serves as an investigation lead. The receipt and
 the observation counts and per-occurrence values help distinguish more
@@ -117,9 +115,10 @@ matches in PostgreSQL. SQL clips and sums those published facts at read time
 because the common cutoff comes from two independent publications and the
 Viewer can narrow the span view after publication.
 
-**Persistent bottlenecks · CI recovery** shows workflows with at least two observed runs
+**Recurring CI recoveries** on CI/CD shows workflows with at least two observed runs
 that failed and passed on a later attempt against the same commit. Select
-**View receipts** to open the pinned 24-hour window and CI coverage in Grafana.
+the workflow label to open its failed jobs and steps. The panel links open
+the comparison window and coverage, attempt receipts, and investigation receipts.
 **Attempt receipts** lists both outcomes, their last observed job clocks,
 and their source receipt IDs. Inspect a receipt cell to copy the full value.
 Grafana MCP can use the saved evidence path and the repository, workflow,
@@ -128,7 +127,7 @@ published window and coverage remain available when fewer than three
 workflows qualify. Rerun counts describe observed activity. Model spend
 and potential savings need their own evidence.
 
-Replay the native PostgreSQL target in panel 45 through Grafana MCP to
+Replay the native PostgreSQL target in CI/CD panel 45 through Grafana MCP to
 read the same cutoff and status row. **Partial usage publication**
 describes the reconciled publication, including unresolved usage receipts.
 **Partial usage collection** describes source collection and can be
@@ -278,7 +277,27 @@ bash dashboard/enablement/verify.sh --mcp-status -p "$project" -f "$assembly"
 
 Keep the registration's runtime inputs and include every Compose file it uses. Set `PLOW_MCP_COMPOSE_SERVICE` if the registration uses a service other than `grafana-mcp`. The command starts a temporary read-only MCP session and returns JSON when it can discover and read the provisioned Time and Tokens dashboard. A failed check exits nonzero and writes the diagnostic to stderr. After reconnecting, repeat the interrupted read using the original range.
 
-Use the [CI slowdown query](enablement/ci-verifier/README.md#investigate-a-ci-slowdown-through-grafana-mcp) to compare successful main pushes, inspect job selection, and drill down to reviewed verifier steps.
+## CI/CD
+
+Open **CI/CD** from Overview for the seven-day Platform verifier trend, recent
+workflow attempts, and recurring same-head CI recoveries. Expand the coverage
+and file-revisit rows when investigating a result. Selecting an attempt opens
+its source clocks and measured intervals. Use the panel link for the retained
+receipt and GitHub identifiers. Selecting a recovery opens jobs and steps from the pinned workflow
+publication. Its panel links keep the repository, workflow and cutoff when
+opening the comparison, attempts or investigation receipts.
+
+The root dashboards are Overview, CI/CD, Thread Details and Plow health.
+The two drill-down folders carry scoped evidence and historical runtime links.
+PR cycle evidence and Operation spans still open from the relevant Overview
+panels, and source receipts still open from evidence links. Bookmarked CI
+evidence URLs open the corresponding panel on CI/CD.
+
+The CI/CD dashboard keeps UID `plow-ci-verifier`. Fetch its saved targets
+through Grafana MCP. The collapsed rows contain the attempt targets 12 and 13,
+recovery targets 21–24, investigation coverage target 31, and file revisits
+targets 41 and 42. The [CI slowdown query](enablement/ci-verifier/README.md#investigate-a-ci-slowdown-through-grafana-mcp)
+compares successful main pushes, job selection and reviewed verifier steps.
 
 ### Configure an isolated Viewer connection
 
@@ -392,7 +411,7 @@ Open an exact run from Time and Tokens. Below the waterfall, **Repeated file rea
 
 ### File revisits in CI investigations
 
-Open **File revisits in CI investigations** from the **Wait & runtime anomalies** panel links on Time and Tokens. The saved 48-hour trace publication ranks literal paths named in at least two supported reads within a run, in at least two independent threads linked to a failed Actions attempt for `tryapparent/plow`. **Runs** counts runs with a reread and **Rereads** counts inferred calls after the first in each of those runs. Select a path to inspect the most recent example with up to five minutes of surrounding calls on either side. Read the original command and any line selector in Span attributes. A repository link establishes the CI context for the thread. Working directories and file identity across different checkouts remain unverified.
+Expand **File revisits in CI investigations** on CI/CD. The saved 48-hour trace publication ranks literal paths named in at least two supported reads within a run, in at least two independent threads linked to a failed Actions attempt for `tryapparent/plow`. **Runs** counts runs with a reread and **Rereads** counts inferred calls after the first in each of those runs. Select a path to inspect the most recent example with up to five minutes of surrounding calls on either side. Read the original command and any line selector in Span attributes. A repository link establishes the CI context for the thread. Working directories and file identity across different checkouts remain unverified.
 
 ## PR cycle time
 
