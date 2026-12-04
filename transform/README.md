@@ -126,6 +126,8 @@ The prepared cycle selects Codex sessions from overlapping T3 runs on eligible P
 
 PR cycle timing uses a unique T3 creator when available. Agent and older links without a source remain fallback claims. Conflicting creator claims remain ambiguous. Other PR links on the selected thread still constrain spend attribution.
 
+T3 can attach a Codex session to a run while it is queued. A queued receipt without a start clock contributes no execution interval unless another observation for that run indicates possible execution. A cancellation without a start clock requires a queued receipt for the same run and session observed by the cancellation clock, with no observation indicating possible execution. This prevents a queued request from claiming usage during another run's observed execution. Uncorroborated cancellations, contested activity, and overlapping execution retain their uncertainty. This rule applies to spend attribution. Timing and human waits use the reconciled lifecycle directly.
+
 The Plant gauges use merge count per repository. The 10 newest merges form the recent cohort. Bend2 prepares comparisons against the preceding 50, 100, 500, and all available merges in the publication. Bend2 assigns separate pricing targets whose half-open windows end at merge and start at the later of the observed thread start and preceding merge. If adjacent PRs overlap or a required clock is missing, the shared spend window is unavailable. The sequential estimate can include post-merge work for the preceding PR, and no branch handoff is inferred from free-form commands. The independent targets preserve the existing stricter per-PR spend estimate.
 
 The spend heatmap can use those same pricing targets when a thread has at

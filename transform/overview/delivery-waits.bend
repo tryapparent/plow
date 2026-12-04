@@ -1,5 +1,6 @@
 import Base
 import ./activity-input.bend as Input
+import ./delivery-cycle/execution.bend as Execution
 import ../activity.bend as A
 import ../activity-spans.bend as S
 import ../thread-lifecycle.bend as Life
@@ -40,16 +41,18 @@ def index(rows: List<&2,S.Evidence>, table: Map<&2,List<&2,Interval>>) -> Map<&2
       index(rest,put(Map.get(List<&2,Interval>,[],table,thread),thread,Interval{a,b}))
     case _ <> rest: index(rest,table)
 
-def selected(result: A.Indexed, +partial: Bool) -> Lifecycle:
+def selected(result: A.Indexed, observations: List<&2,S.Evidence>, cutoff: Nat, +partial: Bool) -> Lifecycle:
   match result:
     case A.Indexed{+rows,_,disputed,_,_}:
       +runs = A.classifiers(rows,"run")
       +has_gap = Bool.or(partial,disputed)
-      Lifecycle{runs,index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),Map.new(&2,List<&2,Interval>)),has_gap}
+      Lifecycle{Execution.spend_runs(runs,observations,cutoff),
+        index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),Map.new(&2,List<&2,Interval>)),has_gap}
 
 def read(rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
-  +receipts = A.index(source_rows(rows,[]),cutoff,cutoff,Map.new(&2,A.Receipt))
-  selected(A.selected(Map.values(&2,A.Receipt,receipts),[],0n,False{},False{},False{}),partial)
+  +observations = source_rows(rows,[])
+  +receipts = A.index(observations,cutoff,cutoff,Map.new(&2,A.Receipt))
+  selected(A.selected(Map.values(&2,A.Receipt,receipts),[],0n,False{},False{},False{}),observations,cutoff,partial)
 
 def earlier(a: Interval, b: Interval) -> Bool:
   match a b:
