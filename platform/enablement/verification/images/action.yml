@@ -7,6 +7,38 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Stage the previous worker cache inputs
+      if: inputs.suite == 'policies'
+      id: previous
+      shell: bash
+      run: |
+        if ! git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
+          exit 0
+        fi
+        snapshot=$(mktemp -d .plow-worker-cache.XXXXXX)
+        printf 'snapshot=%s\n' "$snapshot" >> "$GITHUB_OUTPUT"
+        if git archive HEAD^1 | tar -xf - -C "$snapshot"; then
+          printf 'ready=true\n' >> "$GITHUB_OUTPUT"
+        else
+          echo '::warning::Could not stage the previous worker cache inputs'
+        fi
+    - name: Identify the previous worker cache
+      if: steps.previous.outputs.ready == 'true'
+      id: previous-cache
+      continue-on-error: true
+      shell: bash
+      env:
+        PREVIOUS_INPUTS: ${{ hashFiles(format('{0}/platform/runtime/Dockerfile', steps.previous.outputs.snapshot), format('{0}/platform/runtime/Dockerfile.dockerignore', steps.previous.outputs.snapshot), format('{0}/.dockerignore', steps.previous.outputs.snapshot), format('{0}/platform/enablement/bend/compiler.ts', steps.previous.outputs.snapshot), format('{0}/package.json', steps.previous.outputs.snapshot), format('{0}/package-lock.json', steps.previous.outputs.snapshot), format('{0}/transform/**', steps.previous.outputs.snapshot)) }}
+      run: |
+        if [[ -n "$PREVIOUS_INPUTS" ]]; then
+          printf 'source=type=gha,scope=plow-platform-worker-v2-%s-%s,timeout=30s\n' "$RUNNER_ARCH" "$PREVIOUS_INPUTS" >> "$GITHUB_OUTPUT"
+        fi
+    - name: Remove the previous cache input snapshot
+      if: always() && steps.previous.outputs.snapshot != ''
+      shell: bash
+      env:
+        SNAPSHOT: ${{ steps.previous.outputs.snapshot }}
+      run: rm -rf -- "$SNAPSHOT"
     - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd
     - name: Identify the worker compiler inputs
       id: worker
@@ -28,6 +60,7 @@ runs:
         outputs: type=local,dest=${{ runner.temp }}/plow-worker-policies
         cache-from: |
           type=gha,scope=${{ steps.worker.outputs.scope }},timeout=30s
+          ${{ steps.previous-cache.outputs.source != format('type=gha,scope={0},timeout=30s', steps.worker.outputs.scope) && steps.previous-cache.outputs.source || '' }}
           type=gha,scope=plow-platform-worker-v1,timeout=30s
         cache-to: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('type=gha,scope={0},mode=max,ignore-error=true,timeout=30s', steps.worker.outputs.scope) || '' }}
     - name: Upload compiled worker policies
