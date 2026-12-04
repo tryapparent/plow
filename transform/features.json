@@ -3,9 +3,9 @@
   "features": [
     {
       "id": "run-timeline-scorecard",
-      "name": "Replay completed agent-run duration forecasts",
-      "entryPoint": "Pass a frozen median forecast to run-timeline-scorecard or frozen prediction slots to inspection-batch-scorecard, with prepared completed runs from the two-hour timeline.",
-      "expectedResult": "Preserve exact session and run evidence while scoring the earliest wholly observed completed run from each distinct later session. Compare either the cohort median or each assigned run against the frozen threshold. Exclude publication boundaries and retain insufficient or pending outcomes.",
+      "name": "Replay completed agent-run duration and wait forecasts",
+      "entryPoint": "Pass a frozen median elapsed-time or observed-wait forecast to run-timeline-scorecard, or elapsed-time prediction slots to inspection-batch-scorecard, with prepared completed runs from the two-hour timeline.",
+      "expectedResult": "Preserve exact session and run evidence while scoring the earliest wholly observed completed run from each distinct later session. Score elapsed time or the sum of classified wait intervals from a complete timeline partition. Exclude publication boundaries and retain insufficient or pending outcomes.",
       "verification": "transform/enablement/verification.json#run-timeline-scorecard"
     },
     {

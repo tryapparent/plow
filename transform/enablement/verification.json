@@ -9,9 +9,9 @@
   "recipes": [
     {
       "id": "run-timeline-scorecard",
-      "name": "Completed agent-run duration forecast",
+      "name": "Completed agent-run duration and wait forecasts",
       "command": "bash transform/enablement/verify.sh --advice-scorecard",
-      "expectedResult": "Score exact completed run intervals with distinct later sessions in both the median and batch replays. Preserve tied thresholds, misses and unfilled forecast slots. Exclude a run clipped at the timeline publication boundary. Withhold scores for partial or unfinished windows. Deduplicate run evidence across portfolio entries."
+      "expectedResult": "Score exact completed run intervals with distinct later sessions in both the median and batch replays. Sum classified wait time only from an ordered complete partition of a run. Preserve tied thresholds, misses and unfilled forecast slots. Exclude clips, gaps and overlaps. Withhold scores for partial or unfinished windows and deduplicate run evidence across timeline metrics."
     },
     {
       "id": "git-inspection-batch",
