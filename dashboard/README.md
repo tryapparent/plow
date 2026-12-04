@@ -24,8 +24,13 @@ percentiles, confirmed merge counts, thread activity and exact-run links.
 Compare **Persistent bottlenecks** with **Recent regressions** to choose
 what to investigate. Horizontal bars show credited time, recovery count,
 added time, or observed spend on the scale labeled by each panel. Repeated
-operations have more than one retained span in the shared window. Follow a
-chart label with the keyboard or pointer to inspect its evidence. A GitHub
+operations have more than one retained span in the shared window. Each of the
+four charts shows up to three ranked entries in the saved query’s order.
+The CI recovery query already selects its top three. The renderer
+limits the other charts so their saved queries can still serve the full
+rankings and the time treemap can use the full operation data. Coverage and
+empty-state messages remain visible. Follow a chart label with the keyboard
+or pointer to inspect its evidence. A GitHub
 commit in a regression is the head of the
 representative receipt and serves as an investigation lead. The receipt and
 the observation counts and per-occurrence values help distinguish more
