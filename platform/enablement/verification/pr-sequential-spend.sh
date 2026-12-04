@@ -27,7 +27,7 @@ sequence_spend=$(postgres "SELECT recent #>> '{spendBefore,count}',recent #>> '{
 [[ $sequence_spend == '2|3960000000|2|3960000000' ]]
 sequence_totals=$(postgres "SELECT pr_number,observed_total_usd_nano IS NULL,spend_status,sequential_spend_usd_nano,sequential_spend_coverage
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/sequence' ORDER BY pr_number")
-[[ $sequence_totals == $'10|t|ambiguous|3960000000|partial-sequential-estimate\n11|t|ambiguous|3960000000|partial-sequential-estimate' ]]
+[[ $sequence_totals == $'10|t|ambiguous|3960000000|sequential-estimate\n11|t|ambiguous|3960000000|sequential-estimate' ]]
 
 jq '
   ([.streams[0].values[][1] | fromjson | select(.prNumber == "10") | .mergedMs][0]) as $previous |

@@ -124,7 +124,7 @@
       "id": "durable-pr-cycle-time",
       "name": "Scheduled PR cycle time and spend publication",
       "entryPoint": "Start the existing ETL worker and register its schedules.",
-      "expectedResult": "The worker publishes PR merge percentiles and repository comparisons for recent and baseline PR cohorts each hour. It reads linked T3 thread and human-input clocks, then reads Codex usage for exact selected sessions. If a stage input reaches its byte limit, the published adjusted cycle time and estimated spend carry the affected coverage flag.",
+      "expectedResult": "The worker publishes PR merge percentiles and repository comparisons for recent and baseline PR cohorts each hour. It reads linked T3 thread and human-input clocks, retries a bounded set of missing thread starts with narrower key batches when the first scan is partial, then reads Codex usage for exact selected sessions. If a stage input reaches its byte limit, the published adjusted cycle time and estimated spend carry the affected coverage flag.",
       "verification": "platform/enablement/verification.json"
     }
   ]

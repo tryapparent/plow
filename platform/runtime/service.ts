@@ -111,7 +111,7 @@ const cycleTime = restate.service({
         // A broad partial read can miss clocks that are retrievable by a smaller key set.
         const missing = [...new Set(time.deliveryCycle?.missingStartThreads)].slice(0, 64);
         if (time.deliveryCycle?.threadPartial && missing.length) {
-          const recovery = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing)
+          const recovery = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, missing, true)
             .catch(() => ({ evidence: [], partial: true }))));
           threads.push(...recovery);
           time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
