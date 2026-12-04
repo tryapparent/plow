@@ -47,6 +47,12 @@ def usage_key(+doc: W.Value) -> String:
 def standalone_key(+doc: W.Value) -> String:
   exact_key(W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),W.field(doc,"actionSpanId"),W.field(doc,"evidenceId"))
 
+def run_key(+doc: W.Value) -> String:
+  +session = W.field(doc,"sessionKey")
+  +run = W.field(doc,"runSpanId")
+  Bool.pick(String,S.all([W.named(session),String.starts_with(run,"run:"),String.eq(W.field(doc,"source"),"t3_history"),
+    Nat.is_lt(Dec.nat(doc,"startMs"),Dec.nat(doc,"endMs"))]),String.append("completed-run:",W.key(session,run)),"")
+
 def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,String>:
   match metric:
     case "guarded-push-observed-polls":
@@ -54,6 +60,7 @@ def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,S
     case "standalone-git-status-tool-envelope-ms": standalone_key(doc) <> collected
     case "first-git-inspection-session-envelope-ms": standalone_key(doc) <> collected
     case "first-file-inspection-session-envelope-ms": standalone_key(doc) <> collected
+    case "first-completed-agent-run-elapsed-ms": run_key(doc) <> collected
     case "first-priced-file-inspection-request-usd-nano":
       standalone_key(doc) <> usage_key(doc) <> collected
     case _: "" <> collected

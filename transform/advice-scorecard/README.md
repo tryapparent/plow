@@ -111,6 +111,21 @@ and replace the threshold with `maximumMedianUsdNano`. The output's
 to matched model requests under the frozen estimates. It provides no
 measurement of the amount saved or the tool action's share of a charge.
 
+## Completed agent-run duration
+
+Export [the timeline capture](queries/run-timeline.sql) through the Viewer.
+It uses the separate two-hour Time and Tokens publication and retains exact
+scoped T3 evidence for completed runs. The scorer excludes intervals touching
+the publication boundaries and takes each later session's earliest eligible
+completed run wholly contained in the frozen outcome window.
+
+Run `run-timeline-scorecard` using the request format below. Set the trial
+`metric` to `first-completed-agent-run-elapsed-ms` and `estimator` to
+`median`. Use the Git forecast clock and threshold fields and add
+`baselineFromMs`. The output measures elapsed time across observed agent
+runs. It keeps the outcome pending when the source cutoff falls short and
+withholds a verdict when the source has already aged out of the window.
+
 ## CI verifier component replay
 
 Replay one prediction about the elapsed Platform verifier step on Plow's
