@@ -68,8 +68,8 @@ def cohort(row: P.Cohort) -> V.Json:
 
 def plant(row: P.Report) -> V.Json:
   match row:
-    case P.Report{repo,recent,prior,P.Scores{a,b,c,d},score,quality}:
-      J.obj([("repository",J.str(repo)),("recent",cohort(recent)),("prior",cohort(prior)),
+    case P.Report{repo,preceding,recent,prior,P.Scores{a,b,c,d},score,quality}:
+      J.obj([("repository",J.str(repo)),("preceding",J.str(preceding)),("recent",cohort(recent)),("prior",cohort(prior)),
         ("timeBeforeBps",O.optional(Nat,O.number,a)),("timeAfterBps",O.optional(Nat,O.number,b)),
         ("spendBeforeBps",O.optional(Nat,O.number,c)),("spendAfterBps",O.optional(Nat,O.number,d)),
         ("plantBps",O.optional(Nat,O.number,score)),("qualityBps",O.number(quality))])

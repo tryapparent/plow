@@ -235,13 +235,13 @@ def report_compared(+rows: List<&2,C.Cycle>, +end: Nat, +floor: Nat, +t3_partial
       +enriched = credited(rows,values)
       Report{"t3-start-to-pr-merge-7d-v2",floor,t3_partial,enriched,
         C.compare_rows(enriched,start,split,end,
-          Bool.or(Bool.or(partial,t3_partial),Nat.is_gt(floor,start)),usage_partial),sessions,C.recovery_threads(enriched,split),usage_start,usage_partial,Plant.report(rows,values)}
+          Bool.or(Bool.or(partial,t3_partial),Nat.is_gt(floor,start)),usage_partial),sessions,C.recovery_threads(enriched,floor),usage_start,usage_partial,Plant.report(rows,values)}
 
 def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, floor: Nat, t3_partial: Bool, partial: Bool,
     +runs: List<&2,S.Evidence>, threads: Map<&2,Link.Link>, usage: Spend.Input) -> Report:
   +split = Nat.sub(end,604800000n)
   +start = Nat.sub(split,604800000n)
-  +selected = List.append(&2,Spend.Target,targets(rows,threads,start,cutoff),Plant.targets(rows))
+  +selected = List.append(&2,Spend.Target,targets(rows,threads,floor,cutoff),Plant.targets(rows))
   report_compared(rows,end,floor,t3_partial,partial,start,split,usage_sessions(selected,runs),
     Spend.analyze(usage,cutoff,selected,runs))
 
