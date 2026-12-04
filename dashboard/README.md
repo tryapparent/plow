@@ -335,16 +335,17 @@ Run this block as one foreground command from the repository root. Add a verifie
 
 ```bash
 job=$(mktemp -d /tmp/apparent-dev-plow-dashboard-XXXXXX) || exit
+printf 'Dashboard verifier log: %s\n' "$job/verify.log"
 status=0
 /home/simon/.local/bin/t3-build -- bash dashboard/enablement/verify.sh >"$job/verify.log" 2>&1 || status=$?
-printf 'Dashboard verifier exited %s. Log: %s\n' "$status" "$job/verify.log"
+printf 'Dashboard verifier exited %s\n' "$status"
 grep '^Dashboard verification evidence: ' "$job/verify.log" || :
 exit "$status"
 ```
 
 In Codex, start with `exec_command` at `yield_time_ms: 30000`. If it returns a session ID, pass that same ID to `write_stdin` with empty input and `yield_time_ms: 55000`. An enclosing `functions.exec` can set `// @exec: {"yield_time_ms": 58000}` to give the inner wait time to return. If the enclosing call yields a cell ID, use `functions.wait` on that cell until it returns, then resume the process handle if it is still live. Build admission, checks and teardown can all take more than one wait. Silence during those waits is expected. The process exit gives the result and the paths for any follow-up.
 
-On failure, read `verify.log` once for the failing step. If the fixture started, its evidence directory holds `compose.log` and `cleanup.log` when available. Keep both directories private and disposable under `/tmp`. Regenerate evidence through the same recipe if host cleanup removes it.
+On failure or interruption, use the path printed at launch to inspect `verify.log`. If teardown ran, the log points to the fixture evidence directory with `compose.log` and `cleanup.log` when available. Keep both directories private and disposable under `/tmp`. Regenerate evidence through the same recipe if host cleanup removes it.
 
 For the Time and Tokens timeline, use [the verification recipe](enablement/verification.json) with two published runs for one thread. In Plow and Grafana Dark at 1440 and 1024 pixels wide, check that the row contains both groups of activity bands with a gap. Open the thread waterfall from a band. Then use the keyboard to open the latest exact run from the corresponding card.
 
