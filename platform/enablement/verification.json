@@ -59,6 +59,11 @@
   ],
   "recipes": [
     {
+      "name": "Ten merged PRs trigger one T3 webhook",
+      "command": "bash platform/enablement/verify.sh --etl",
+      "evidence": "Feed synthetic merged PRs, a duplicate revision, pre-activation history and another repository to Loki. Open the isolated PR cycle publication and verify two exact ten-PR HTTPS deliveries across a nine-merge scan, threshold crossing, replay, manual publication and the next threshold."
+    },
+    {
       "name": "Shared hosted worker policies",
       "command": "Open the repository-policy workflow for the exact PR head or landed main revision.",
       "evidence": "On a cold compiler revision whose first parent has a warm cache, verify that preparation imports the parent's scope, reuses compatible dependency layers and rebuilds the changed policies. On a missing parent or cache miss, verify preparation still builds from the checkout. For native compiler tuning, run native C generation from the same changed policy checkout with both settings using the Dockerfile's pinned Node image. Compare the elapsed time and peak memory under a runner-sized cap and require byte-identical C output. Platform and Grafana integration download all four policies from the same exact-checkout artifact and build both images concurrently with Docker Buildx Bake. Verify the four artifact files match their copies in the worker image and that the native executable keeps its execute bit. If the artifact is unavailable, the ordinary Dockerfile source build finishes before Grafana starts building. Both suites and independent telemetry still pass. In Grafana, open the exact main attempt in CI verifier execution and compare the verifiers and their image preparation clocks with a comparable prior attempt."
@@ -114,7 +119,7 @@
       "name": "Standalone self-host installation",
       "command": "bash platform/enablement/self-host/verify.sh",
       "checks": ["the fixture allocates its project network before either image build", "ETL image builds from the pinned base image without native compiler heap exhaustion", "fresh named volumes and no environment file", "loopback Grafana sign-in", "automatic thread trace, PR cycle time, spend, timeline and critical-path summary publication with no new Overview or ranking snapshots", "synthetic Codex rollout through the collector, Loki, compiled Transform and PostgreSQL", "classified and timing-only Codex spans retain their clocks and T3 parent",
-        "synthetic screened thread observation appears in the saved timeline query without an Overview publication", "reapply preserves credentials, published evidence and all six Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
+        "synthetic screened thread observation appears in the saved timeline query without an Overview publication", "reapply preserves credentials, published evidence and all seven Restate deployment IDs", "Compose removes the fixture's containers and volumes, then the verifier removes its labelled network"]
     },
     {
       "name": "Standalone fixture network allocation and cleanup",

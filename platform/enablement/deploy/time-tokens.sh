@@ -106,7 +106,11 @@ export PLOW_CAPTURE_IMAGE="plow-capture:$revision" PLOW_ETL_IMAGE="plow-etl-prod
    $(setting "$history" PLOW_CAPTURE_SCOPE) == "$PLOW_CODEX_SCOPE" ]]
 
 legacy=(docker compose -p plow-grafana -f platform/legacy/compose.yaml)
-etl=(docker compose -p plow-etl-production -f platform/production.compose.yaml)
+export PLOW_ETL_MERGE_TRIGGER_DIR="$PLOW_LGTM_WORKDIR/merge-trigger"
+mkdir -p -m 0700 "$PLOW_ETL_MERGE_TRIGGER_DIR"
+[[ ! -L "$PLOW_ETL_MERGE_TRIGGER_DIR" &&
+   $(stat -c '%u:%a' "$PLOW_ETL_MERGE_TRIGGER_DIR") == "$(id -u):700" ]]
+etl=(docker compose -p plow-etl-production -f platform/production.compose.yaml -f platform/runtime/merge-trigger.compose.yaml)
 load=(-p plow-load -f load/enablement/deploy/compose.yaml)
 codex=()
 for lane in live backfill; do

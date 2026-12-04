@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "plow-merge-batches",
+      "name": "Ten-merge batches for Plow",
+      "entryPoint": "Process a complete canonical PR merge publication with an active Plow trigger.",
+      "expectedResult": "Exclude other repositories, history before activation and replayed PRs. Group newly observed merges in deterministic batches of ten and retain the remainder.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "run-timeline-scorecard",
       "name": "Replay completed agent-run duration and wait forecasts",
       "entryPoint": "Pass a frozen median elapsed-time or observed-wait forecast to run-timeline-scorecard, or elapsed-time prediction slots to inspection-batch-scorecard, with prepared completed runs from the two-hour timeline.",

@@ -2,6 +2,13 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "plow-merge-trigger",
+      "name": "Run Plow after ten newly merged pull requests",
+      "entryPoint": "Configure a repository and T3 webhook URL for the existing PR cycle worker.",
+      "expectedResult": "A complete scheduled publication admits each post-activation merged PR once. Each group of ten dispatches one replay-keyed T3 webhook and smaller remainders carry forward.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "ci-verifier-schedule",
       "name": "Hourly Platform verifier history",
       "entryPoint": "Use the existing hourly PlowCycleTime schedule and protected Dashboard release.",
