@@ -8,6 +8,12 @@
   ],
   "recipes": [
     {
+      "id": "git-inspection-batch",
+      "name": "Git inspection prediction batch",
+      "command": "bash transform/enablement/verify.sh --advice-scorecard",
+      "expectedResult": "Use stable timestamp, session and action ordering to allocate distinct later sessions. Preserve met, missed and unfilled slots, reject duplicate slot IDs, and withhold verdicts for incomplete or pending coverage. The portfolio recognizes the resulting distinct scorecards."
+    },
+    {
       "id": "spend-envelope-scorecard",
       "name": "Priced File inspection request forecast",
       "command": "bash transform/enablement/verify.sh --advice-scorecard",

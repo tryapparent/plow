@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { verifyInspectionBatch } from "./inspection-batch-proof.mjs";
 
 const binary = process.argv[2];
 const sessionBinary = process.argv[3];
@@ -296,3 +297,5 @@ const reusedCharge = { ...spendMet, trialId: "other-spend",
     ({ ...row, actionSpanId: `${row.actionSpanId}-alternative` })) } };
 assert.equal(portfolio([spendMet, reusedCharge]).verified, 0);
 console.log("Native spend scorecard verified revision drift, exact receipts, distinct sessions and fractional medians");
+
+verifyInspectionBatch(process.argv[7], { clock, envelopeTrial, gitAction, gitSnapshot, gitBaseline, portfolio });

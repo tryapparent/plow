@@ -11,7 +11,7 @@ import ./trial-input.bend as Dec
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "../native/stdin.c"
 
-def actions(rows: List<&2,W.Value>) -> List<&2,C.Action>:
+def actions(rows: List<&2,W.Value>, +scoped_order: Bool) -> List<&2,C.Action>:
   match rows:
     case []: []
     case +doc <> rest:
@@ -19,21 +19,22 @@ def actions(rows: List<&2,W.Value>) -> List<&2,C.Action>:
       +id = W.field(doc,"action_span_id")
       +start = Dec.nat(doc,"start_ms")
       +end = Dec.nat(doc,"end_ms")
-      C.Action{session,W.field(doc,"run_span_id"),id,W.field(doc,"evidence_id"),start,end,Nat.sub(end,start),W.key(session,id),"",W.NullValue{}} <> actions(rest)
+      C.Action{session,W.field(doc,"run_span_id"),id,W.field(doc,"evidence_id"),start,end,Nat.sub(end,start),
+        Bool.pick(String,scoped_order,session,W.key(session,id)),id,W.NullValue{}} <> actions(rest,scoped_order)
 
 def partial(value: W.Value) -> Bool:
   match value:
     case W.BoolValue{False{}}: False{}
     case _: True{}
 
-def snapshot_fields(+pub: W.Value, rows: W.Value) -> C.Snapshot:
+def snapshot_fields(+pub: W.Value, rows: W.Value, scoped_order: Bool) -> C.Snapshot:
   match rows:
     case W.ArrayValue{items}:
-      C.Snapshot{Dec.nat(pub,"window_start_ms"),Dec.nat(pub,"cutoff_ms"),partial(W.at(pub,"partial")),actions(items)}
+      C.Snapshot{Dec.nat(pub,"window_start_ms"),Dec.nat(pub,"cutoff_ms"),partial(W.at(pub,"partial")),actions(items,scoped_order)}
     case _: C.Snapshot{0n,0n,True{},[]}
 
-def snapshot(+doc: W.Value) -> C.Snapshot:
-  snapshot_fields(W.at(doc,"publication"),W.at(doc,"actions"))
+def snapshot(+doc: W.Value, scoped_order: Bool) -> C.Snapshot:
+  snapshot_fields(W.at(doc,"publication"),W.at(doc,"actions"),scoped_order)
 
 def forecast(+doc: W.Value) -> C.Forecast:
   C.Forecast{W.field(doc,"id"),Dec.nat(doc,"registrationMs"),Dec.nat(doc,"baselineCutoffMs"),
@@ -66,8 +67,8 @@ def result(item: C.Forecast, baseline: C.Snapshot, outcome: C.Snapshot) -> V.Jso
 
 def evaluate(ok: Bool, item: C.Forecast, +doc: V.Json) -> IO(Unit):
   match ok:
-    case True{}: IO.print(J.print(result(item,snapshot(In.wire(8n,J.get(doc,"baseline"))),
-      snapshot(In.wire(8n,J.get(doc,"outcome"))))))
+    case True{}: IO.print(J.print(result(item,snapshot(In.wire(8n,J.get(doc,"baseline")),False{}),
+      snapshot(In.wire(8n,J.get(doc,"outcome")),False{}))))
     case False{}: IO.die(Unit,1,"Invalid Git envelope forecast")
 
 def parsed(value: Maybe<&2,V.Json>) -> IO(Unit):

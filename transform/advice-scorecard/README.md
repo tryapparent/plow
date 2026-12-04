@@ -70,6 +70,25 @@ minimum number of distinct sessions. `medianTwiceMs` preserves fractional
 millisecond medians. The score concerns the observed request-to-result
 envelope, which includes tool and harness time.
 
+## Git inspection prediction batch
+
+Export [the Git inspection capture](queries/git-inspection-batch.sql) with
+the frozen UTC bounds. It contains exact Git inspection action spans in
+completed runs and excludes the standalone Git status command already
+covered by its own forecast. The evaluator takes the earliest eligible
+action per later session, excludes all baseline sessions, and orders the
+result by start clock, scoped session key and exact action ID.
+
+Run `inspection-batch-scorecard` using the request format below. Set
+`metric` to `first-git-inspection-session-envelope-ms` and `estimator`
+to `single-action`. In addition to the Git forecast clock fields, freeze
+`baselineFromMs`, `maximumEnvelopeMs`, `minBaselineSessions`, and
+the `predictions` array of unique IDs and consecutive ordinals starting
+at one. A batch produces an array of individual scorecards that can be
+added to the portfolio. Each slot measures one action from one distinct
+session. A closed window with fewer eligible sessions than slots leaves
+the remaining forecasts as insufficient history.
+
 ## Priced File inspection request
 
 Export [the spend capture](queries/file-inspection-spend.sql) through the
