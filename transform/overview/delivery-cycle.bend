@@ -6,6 +6,7 @@ import ./delivery-spend.bend as Spend
 import ./activity-input.bend as Input
 import ./delivery-cycle/cohorts.bend as C
 import ./delivery-cycle/plant.bend as Plant
+import ./delivery-cycle/ownership.bend as Ownership
 import ../activity-spans.bend as S
 
 type PullRequest is Data:
@@ -17,42 +18,13 @@ type Start is Data:
   Disputed{thread: String}
   ConflictingOwner{}
 
-type Associations is Data:
-  Associations{pulls: Map<&2,Link.Link>, threads: Map<&2,Link.Link>, created: Map<&2,Nat>}
-
 type Inputs is Data:
-  Inputs{links: Associations, starts: Map<&2,Start>}
+  Inputs{links: Ownership.Associations, starts: Map<&2,Start>}
 
 type Report is Data:
   Report{revision: String, threadWindowStartMs: Nat, threadPartial: Bool, samples: List<&2,C.Cycle>,
     comparisons: List<&2,C.Comparison>, usageSessions: List<&2,String>, missingStartThreads: List<&2,String>, usageWindowStartMs: Maybe<&2,Nat>, usagePartial: Bool, plant: List<&2,Plant.Report>,
     spendEstimates: Map<&2,Plant.SpendEstimate>}
-
-def insert_link(found: Map<&2,Link.Link> & Link.Link, key: String, thread: String) -> Map<&2,Link.Link>:
-  match found:
-    case (table,prior): Map.set(&2,Link.Link,table,key,Link.bind(prior,thread))
-
-def remember_creation(found: Map<&2,Nat> & Nat, thread: String, +at: Nat) -> Map<&2,Nat>:
-  match found:
-    case (+table,+old):
-      +first = Bool.pick(Nat,Nat.is_eq(old,0n),at,Nat.min(at,old))
-      Bool.pick(Map<&2,Nat>,Nat.is_gt(at,0n),Map.set(&2,Nat,table,thread,first),table)
-
-def register_link(valid: Bool, +pr: String, +thread: String, at: Nat, links: Associations) -> Associations:
-  match valid links:
-    case True{} Associations{pulls,threads,created}:
-      Associations{insert_link(Map.get(Link.Link,Link.Unlinked{},pulls,pr),pr,thread),
-        insert_link(Map.get(Link.Link,Link.Unlinked{},threads,thread),thread,pr),
-        remember_creation(Map.get(Nat,0n,created,thread),thread,at)}
-    case _ links: links
-
-def link(+row: W.Value, table: Associations) -> Associations:
-  +repository = String.to_lower(W.field(row,"repository"))
-  +pr = W.field(row,"prNumber")
-  +thread = W.field(row,"threadId")
-  +key = W.key(repository,pr)
-  register_link(Bool.and(W.named(repository),Bool.and(W.named(pr),W.named(thread))),key,thread,
-    Input.clock(row,"threadCreatedMs"),table)
 
 def same_run(prior: Start, +thread: String, +at: Nat) -> Start:
   match prior:
@@ -77,7 +49,7 @@ def run_start(parsed: Maybe<&2,Nat>, +id: String, +thread: String, +cutoff: Nat,
 
 def ingest(kind: String, +row: W.Value, cutoff: Nat, inputs: Inputs) -> Inputs:
   match kind inputs:
-    case "t3_pr_link" Inputs{links,starts}: Inputs{link(row,links),starts}
+    case "t3_pr_link" Inputs{links,starts}: Inputs{Ownership.link(row,links),starts}
     case "t3_activity_run" Inputs{links,starts}:
       Inputs{links,run_start(W.clock(W.at(row,"run"),"startedMs"),W.field(row,"eventId"),W.field(row,"threadKey"),cutoff,starts)}
     case _ inputs: inputs
@@ -158,15 +130,17 @@ def cycle(pr: PullRequest, bound: Link.Link, starts: Map<&2,Start>, floor: Nat, 
     case _ Link.Linked{+thread}:
       linked_timing(Map.get(Start,Unknown{},starts,thread),pr,thread,floor,created,waits)
 
-def samples(rows: List<&2,PullRequest>, +links: Map<&2,Link.Link>, +starts: Map<&2,Start>, +floor: Nat,
+def samples(rows: List<&2,PullRequest>, +links: Map<&2,Link.Link>, +creators: Map<&2,Link.Link>, +starts: Map<&2,Start>, +floor: Nat,
     +created: Map<&2,Nat>, +waits: Map<&2,List<&2,Wait.Interval>>) -> List<&2,C.Cycle>:
   match rows:
     case []: []
     case +pr <> rest:
       match pr:
         case PullRequest{repo,number,_,_}:
-          +bound = Link.binding(Map.get(Link.Link,Link.Unlinked{},links,W.key(repo,number)))
-          cycle(pr,bound,starts,floor,created,waits) <> samples(rest,links,starts,floor,created,waits)
+          +key = W.key(repo,number)
+          +bound = Ownership.owner(Link.binding(Map.get(Link.Link,Link.Unlinked{},creators,key)),
+            Link.binding(Map.get(Link.Link,Link.Unlinked{},links,key)))
+          cycle(pr,bound,starts,floor,created,waits) <> samples(rest,links,creators,starts,floor,created,waits)
 
 def shared(found: Map<&2,Link.Link> & Link.Link) -> Bool:
   match found:
@@ -250,12 +224,11 @@ def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, +floor: Nat, t3
 def linked_report(inputs: Inputs, lifecycle: Wait.Lifecycle, cutoff: Nat, end: Nat, +floor: Nat, partial: Bool,
     requests: List<&2,PullRequest>, usage: Spend.Input) -> Report:
   match inputs lifecycle:
-    case Inputs{Associations{links,threads,created},starts} Wait.Lifecycle{runs,waits,thread_partial}:
-      report_for(samples(requests,links,thread_starts(Map.values(&2,Start,starts),Map.new(&2,Start)),floor,created,waits),
+    case Inputs{Ownership.Associations{links,creators,threads,created},starts} Wait.Lifecycle{runs,waits,thread_partial}:
+      report_for(samples(requests,links,creators,thread_starts(Map.values(&2,Start,starts),Map.new(&2,Start)),floor,created,waits),
         cutoff,end,floor,thread_partial,partial,runs,threads,usage)
 
 def report(+cutoff: Nat, end: Nat, floor: Nat, t3_partial: Bool, partial: Bool,
     requests: List<&2,PullRequest>, +rows: List<&2,W.InputRow>, usage: Spend.Input) -> Report:
-  empty_links : Associations = Associations{Map.new(&2,Link.Link),Map.new(&2,Link.Link),Map.new(&2,Nat)}
-  linked_report(read_rows(rows,cutoff,Inputs{empty_links,Map.new(&2,Start)}),Wait.read(rows,cutoff,t3_partial),
+  linked_report(read_rows(rows,cutoff,Inputs{Ownership.empty(),Map.new(&2,Start)}),Wait.read(rows,cutoff,t3_partial),
     cutoff,end,floor,partial,requests,usage)

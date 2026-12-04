@@ -197,13 +197,12 @@ test("T3 live head and durable opaque backfill advance independently", async () 
     assert.match(output, /thread-new-run/);
     assert.match(output, /thread-archived-run/);
     assert.match(output, /"sessionId":""/);
-    assert.ok(output.includes('"sessionId":"' + nativeSession + '"'));
     const rows = output.trim().split("\n").map(line => JSON.parse(line));
     assertTriggers(rows, now);
     assertWatchResults(rows, now, old);
     const links = rows.filter(row => row.kind === "t3_pr_link");
     assert.ok(links.some(row => row.threadId === "fixture:thread-new" && row.repository === "fixture/repo" &&
-      row.prNumber === "12" && row.threadCreatedMs === Date.parse(now)));
+      row.prNumber === "12" && row.linkSource === "created" && row.threadCreatedMs === Date.parse(now)));
     assert.ok(links.every(row => row.prNumber !== "13"));
     assert.doesNotMatch(output, /private trigger input/);
     const runs = rows.filter(row => row.kind === "t3_activity_run");

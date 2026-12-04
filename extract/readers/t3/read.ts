@@ -112,7 +112,7 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
 }
 
 type T3Mark = { revision: number; cursor: string; oldest: number; uncertain: boolean; previous: string[]; retry?: number;
-  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true | 2; watchProjection?: true };
+  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true | 2; watchProjection?: true; prLinkProjection?: true };
 
 type State = { last: number; lastRead?: number; oldest: number; count: number; marks: Record<string, T3Mark> };
 
@@ -165,18 +165,19 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
       }
       for (const stamp of targets.values()) newest = Math.max(newest, stamp);
       if (!reason) eligible = targets.size;
-      const needsTriggers = (mark: T3Mark | undefined, updated: number) =>
-        backfill && (mark?.triggerProjection !== 2 || mark?.watchProjection !== true) && updated >= observed - 8 * 86_400_000;
+      const needsProjection = (mark: T3Mark | undefined, updated: number) =>
+        backfill && (mark?.triggerProjection !== 2 || mark?.watchProjection !== true || mark?.prLinkProjection !== true)
+          && updated >= observed - 8 * 86_400_000;
       const pending = [];
       for (const [id, updated] of targets) {
         const mark = state.marks[id];
-        if (!mark || mark.revision < updated || (backfill && mark.cursor) || needsTriggers(mark, updated)) pending.push({ id, updated: mark?.cursor ? mark.oldest : updated, retry: mark?.retry });
+        if (!mark || mark.revision < updated || (backfill && mark.cursor) || needsProjection(mark, updated)) pending.push({ id, updated: mark?.cursor ? mark.oldest : updated, retry: mark?.retry });
         else scanned++;
       }
       for (const thread of ordered(policy, pending).slice(0, 8)) {
         const old = state.marks[thread];
         const revision = targets.get(thread)!;
-        const cursor = backfill && !needsTriggers(old, revision) ? old?.cursor ?? "" : "";
+        const cursor = backfill && !needsProjection(old, revision) ? old?.cursor ?? "" : "";
         try {
           const input = await read(origin, token, thread, cursor);
           const result = page(policy, commandPolicy, inspection, match, scope, thread, input, cursor, observed);
@@ -198,7 +199,7 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           const written = receipts.stage(lane, result.lines);
           const oldest = old?.oldest && result.oldest ? Math.min(old.oldest, result.oldest) : old?.oldest || result.oldest;
           state.marks[thread] = {
-            revision: cursor && old ? old.revision : revision, triggerProjection: 2, watchProjection: true,
+            revision: cursor && old ? old.revision : revision, triggerProjection: 2, watchProjection: true, prLinkProjection: true,
             cursor: backfill ? result.next : "",
             oldest, uncertain: policy.run_history_gap(!!cursor, result.runHistoryGap),
             previous: result.next && backfill ? [...(cursor ? old!.previous : []), result.next] : [],
