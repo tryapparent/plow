@@ -109,3 +109,42 @@ def outline(plan: CommandPlan) -> String:
     case CommandPlan{[]}: ""
     case CommandPlan{CommandStage{_ <> []} <> []}: ""
     case CommandPlan{stages}: String.concat(stage_lines(stages,1n,""))
+
+def executable(value: String) -> Bool:
+  match value:
+    case SNil{}: True{}
+    case SCon{char,tail}:
+      +n = Char.to_u32(char)
+      +letter = Bool.and(U32.is_ge(n,97),U32.is_le(n,122))
+      +digit = Bool.and(U32.is_ge(n,48),U32.is_le(n,57))
+      +punctuation = Bool.or(U32.is_eq(n,45),U32.is_eq(n,95))
+      Bool.and(Bool.or(Bool.or(letter,digit),punctuation),executable(tail))
+
+def operation_part(part: CommandPart) -> String:
+  match part:
+    case CommandPart{_,"git",_,category}: category
+    case CommandPart{_,"gh",_,category}: category
+    case CommandPart{_,"cargo",_,category}: category
+    case CommandPart{_,"npm",_,category}: category
+    case CommandPart{input,"bash",_,_}: W.prefer(C.script_category(C.timed_script(String.split(input,' '))),"bash")
+    case CommandPart{_,+program,_,_}:
+      +safe = Bool.and(Nat.is_le(String.length(program),24n),executable(program))
+      Bool.pick(String,safe,program,"shell command")
+
+def stage_operation(parts: List<&2,CommandPart>) -> String:
+  match parts:
+    case []: ""
+    case part <> []: operation_part(part)
+    case part <> rest: String.concat([operation_part(part)," | ",stage_operation(rest)])
+
+def operation_labels(stages: List<&2,CommandStage>, separator: String) -> List<&2,String>:
+  match stages:
+    case []: []
+    case CommandStage{parts} <> rest:
+      String.append(separator,stage_operation(parts)) <> operation_labels(rest," → ")
+
+def operation(plan: CommandPlan) -> String:
+  match plan:
+    case CommandPlan{[]}: ""
+    case CommandPlan{CommandStage{_ <> []} <> []}: ""
+    case CommandPlan{stages}: String.concat(operation_labels(stages,""))

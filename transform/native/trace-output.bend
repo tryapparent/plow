@@ -3,6 +3,7 @@ import 0x597f8af3f77d8983aacfa076df42d235/main.bend as J
 import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
 import ../thread-trace.bend as T
+import ../thread-trace/command-stages.bend as Stages
 import ../thread-trace/timing-gaps.bend as Gaps
 import ../thread-command-links.bend as Link
 import ../critical-path/main.bend as Critical
@@ -52,14 +53,14 @@ def timing_gap(value: Gaps.TimingGap) -> V.Json:
     case Gaps.TimingGap{reason,count}:
       J.obj([("reason",J.str(reason)),("count",O.number(count))])
 
-def command_stages(value: T.CommandStages) -> V.Json:
+def command_stages(value: Stages.Entry) -> V.Json:
   match value:
-    case T.CommandStages{id,outline}: J.obj([("spanId",J.str(id)),("outline",J.str(outline))])
+    case Stages.Entry{id,outline,_}: J.obj([("spanId",J.str(id)),("outline",J.str(outline))])
 
-def command_stage_field(stages: List<&2,T.CommandStages>) -> List<&1,String & V.Json>:
+def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Json>:
   match stages:
     case []: []
-    case _: [("commandStages",O.array(~T.CommandStages,~command_stages,stages))]
+    case _: [("commandStages",O.array(~Stages.Entry,~command_stages,stages))]
 
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:

@@ -10,6 +10,17 @@ type Syntax is Data:
 type LexicalCommand is Data:
   LexicalCommand{program: String, action: String, category: String}
 
+def plan_parts(commands: List<&2,Command>, +parts: List<&2,String>) -> String:
+  match commands:
+    case []: String.concat(List.reverse(&2,String,parts))
+    case Command{label,executed} <> rest:
+      +key = Wire.key(label,Bool.pick(String,executed,"1","0"))
+      plan_parts(rest,key <> parts)
+
+def syntax_key(syntax: Syntax) -> String:
+  match syntax:
+    case Syntax{group,commands}: plan_parts(commands,[Wire.key_part(group)])
+
 def rust_category(action: String) -> String:
   match action:
     case "build": "Rust build"

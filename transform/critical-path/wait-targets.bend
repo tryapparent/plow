@@ -28,7 +28,7 @@ type WaitIndex is Data:
   WaitIndex{handles: Map<&2,List<&2,Command.WaitFact>>, byCall: Map<&2,Command.WaitFact>}
 
 def empty_fact() -> Command.WaitFact:
-  Command.WaitFact{"",0n,0n,"","","",""}
+  Command.WaitFact{"",0n,0n,"","","",Command.LaunchPreview{"",""}}
 
 def by_id(rows: List<&2,Command.WaitFact>, +out: Map<&2,Command.WaitFact>) -> Map<&2,Command.WaitFact>:
   match rows:

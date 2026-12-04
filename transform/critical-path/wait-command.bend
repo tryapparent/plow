@@ -79,16 +79,23 @@ def title(+preview: String) -> String:
   Bool.pick(String,available,
     Bool.pick(String,Nat.is_le(String.length(label),44n),label,String.append(String.take(label,43n),"…")),"")
 
-def target_parts(parts: List<&2,String>, id: String, +preview: String, request: String) -> WaitTarget:
-  match parts:
-    case "ci-observer" <> repository <> run <> attempt <> head <> []:
+type LaunchPreview is Data:
+  LaunchPreview{input: String, compoundOperation: String}
+
+def target_parts(parts: List<&2,String>, id: String, launch: LaunchPreview, request: String) -> WaitTarget:
+  match parts launch:
+    case "ci-observer" <> repository <> run <> attempt <> head <> [] LaunchPreview{preview,_}:
       WaitTarget{id,String.concat(["Wait for GitHub Actions · ",run,"/",attempt]),repository,head,"GitHub Actions wait",preview,request}
-    case "post-merge" <> repository <> +head <> []: WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head,"Poll · post-merge verification",preview,""}
-    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","","","Guarded push",preview,""}
-    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","","","Dashboard verification",preview,""}
-    case "command" <> "github-actions-wait" <> []: WaitTarget{id,"GitHub Actions wait","","","GitHub Actions wait",preview,""}
-    case _:
-      +command = title(preview)
+    case "post-merge" <> repository <> +head <> [] LaunchPreview{preview,_}:
+      WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head,"Poll · post-merge verification",preview,""}
+    case "command" <> "platform/enablement/git/transport/push.sh" <> [] LaunchPreview{preview,_}:
+      WaitTarget{id,"Guarded push","","","Guarded push",preview,""}
+    case "command" <> "dashboard/enablement/verify.sh" <> [] LaunchPreview{preview,_}:
+      WaitTarget{id,"Dashboard verification","","","Dashboard verification",preview,""}
+    case "command" <> "github-actions-wait" <> [] LaunchPreview{preview,_}:
+      WaitTarget{id,"GitHub Actions wait","","","GitHub Actions wait",preview,""}
+    case _ LaunchPreview{+preview,operation}:
+      +command = W.prefer(operation,title(preview))
       +known = W.named(command)
       WaitTarget{id,Bool.pick(String,known,String.append("Wait for ",command),"Waiting for process output"),"","",
         Bool.pick(String,known,String.append("Poll · ",command),"Process poll · command unknown"),preview,""}
@@ -171,7 +178,7 @@ def parallel(request: String, result: String, preview: String) -> List<&2,Parall
   parallel_request(String.split(request,';'),result,preview)
 
 type WaitFact is Data:
-  WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String, preview: String}
+  WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String, preview: LaunchPreview}
 
 def scoped_processes(handles: List<&2,String>, +session: String) -> List<&2,String>:
   match handles:
@@ -197,12 +204,12 @@ def parallel_facts(pairs: List<&2,ParallelSlot>, +session: String, +id: String, 
     case ParallelSlot{+handle,preview,request} <> rest:
       +key = String.append(id,String.append(":process:",handle))
       +result = scope(session,String.append("process|",handle))
-      parallel_facts(rest,session,id,a,b,WaitFact{key,a,b,request,result,"",preview} <> out)
+      parallel_facts(rest,session,id,a,b,WaitFact{key,a,b,request,result,"",LaunchPreview{preview,""}} <> out)
 
 def facts(calls: List<&2,P.Call>, +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
   match calls:
     case []: out
-    case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,tool,input,_,request,result,phase,_} <> rest:
+    case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,tool,+input,_,request,result,phase,_} <> rest:
       +declared = P.text_value(request)
       +res = P.text_value(result)
       +preview = P.preview_value(input)
@@ -215,6 +222,7 @@ def facts(calls: List<&2,P.Call>, +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
       +id = String.append("codex:",W.key(session,invocation))
       +keep = Bool.and(S.valid(a,b),Bool.or(W.named(req),Bool.or(W.named(res),W.named(event))))
       +parallel = parallel_facts(Bool.pick(List<&2,ParallelSlot>,S.valid(a,b),parallel(req,res,preview),[]),session,id,a,b,out)
+      +launch = Bool.pick(LaunchPreview,producer,LaunchPreview{preview,P.preview_operation(input)},LaunchPreview{"",""})
       facts(rest,Bool.pick(List<&2,WaitFact>,keep,WaitFact{id,a,b,
-        scope(session,req),scope(session,res),event,Bool.pick(String,producer,preview,"")} <> parallel,parallel))
+        scope(session,req),scope(session,res),event,launch} <> parallel,parallel))
     case _ <> rest: facts(rest,out)
