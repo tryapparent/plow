@@ -106,6 +106,12 @@
       "fixture": "dashboard/README.md#pr-cycle-time"
     },
     {
+      "name": "PR spend after a partial T3 lifecycle read",
+      "command": "bash platform/enablement/verify.sh --etl",
+      "evidence": "Give two linked merged PRs observed starts and priced receipts before and after open. Fill the broad Loki response on their completion day. Recover the first run's observed completion through the separate bounded scan and verify both spend phases in the published sample. Verify the second run's later observation remains outside the cutoff. The T3 partial flag remains true while the independent Codex usage read is complete.",
+      "fixture": "platform/enablement/verification/pr-cycle/completions.sh"
+    },
+    {
       "name": "Repository checks and affected stream verification",
       "command": "npm ci --ignore-scripts && npm run hooks:install && npm run test:hooks",
       "checks": ["real commits with source comments succeed and still enforce scope and source token rules", "local push compiles the repository policy once per invocation, accepts comments in the outgoing commit, and rejects an overwide outgoing tree", "bash platform/enablement/git/check.sh --plan BASE HEAD returns the same JSON as the standalone planner for a valid pair, and an overwide outgoing tree exits without emitting a plan", "a Public file selects Dashboard when Dashboard declares it as an input", "an unstaged edit to a verification declaration has no effect", "deleting a Load migration selects Platform", "local push verifies the outgoing commit with exact binary contents and executable mode and blocks a failed owner check", "the guarded push passes keepalives to default SSH and preserves Git SSH overrides, hook rejection, and exact leases through a real Git push"]

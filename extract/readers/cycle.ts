@@ -99,12 +99,16 @@ async function readByKey(read: CycleReader, input: Window, endpoint: LokiEndpoin
 }
 
 export async function readPullRequestThreadEvidence(read: CycleReader, input: Window, endpoint: LokiEndpoint,
-    threads: string[], recovery = false) {
-  const result = await readByKey(read, input, endpoint, threads,
-    '{plow_source="t3_history"}', '| json cycle_kind="kind", cycle_key="threadKey", cycle_pr_thread="threadId"'
+    threads: string[], recovery: boolean | "completions" = false) {
+  const lifecycle = '| json cycle_kind="kind", cycle_key="threadKey", cycle_pr_thread="threadId"'
     + ' | label_format cycle_key="{{if .cycle_key}}{{.cycle_key}}{{else}}{{.cycle_pr_thread}}{{end}}"'
-    + ' | cycle_kind=~"t3_pr_link|t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff"',
-    compactT3, recovery ? 8 : 256);
+    + ' | cycle_kind=~"t3_pr_link|t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff"';
+  const completions = '| json cycle_kind="kind", cycle_key="threadKey", cycle_completed="run.completedMs"'
+    + ' | cycle_kind="t3_activity_run" and cycle_completed=~"[1-9][0-9]*"';
+  const stream = '{plow_source="t3_history"}';
+  const result = await readByKey(read, input, endpoint, threads,
+    recovery === "completions" ? stream + ' |= "t3_activity_run"' : stream,
+    recovery === "completions" ? completions : lifecycle, compactT3, recovery === true ? 8 : 256);
   return { evidence: compactT3(result.evidence), partial: result.partial };
 }
 
