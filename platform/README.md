@@ -77,7 +77,7 @@ The existing worker serves `POST /PlowCycleTime/cycleTime` with a millisecond `c
 
 Apply the additive Load migration before updating the existing ETL worker. Re-run the worker registration command to register the schedule and start hourly publication. Read the cutoff, daily merge counts and hourly summaries from `plow_read.pr_cycle_time` before verifying the Grafana chart.
 
-To run the Plow skill after each ten new merged PRs, configure the optional
+To run the Plow skill after each five new merged PRs, configure the optional
 [T3 merge trigger](runtime/merge-trigger.md).
 
 ## Scheduled estimated spend

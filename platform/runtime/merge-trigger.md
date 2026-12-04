@@ -1,10 +1,10 @@
-# Run Plow after ten merged pull requests
+# Run Plow after five merged pull requests
 
 The hourly PR cycle publication already reads and reconciles GitHub merge
 evidence. The trigger consumes its complete merge samples after publication.
 This keeps merge identity and timing aligned with Plow's evidence and uses the
 existing collector and worker. Each configured repository accumulates its
-own ten distinct merges and queues its own Plow task.
+own five distinct merges and queues its own Plow task.
 
 ## Enable on Clanker
 
@@ -29,7 +29,7 @@ own ten distinct merges and queues its own Plow task.
 3. Enable the T3 webhook tasks and pause any hourly agent task they replace.
    Inspect the next scheduled PR publication and its `PlowMergeTrigger`
    invocation for each repository.
-   At the tenth observed merge, check `PlowMergeBatch` and the T3 delivery
+   At the fifth observed merge, check `PlowMergeBatch` and the T3 delivery
    and run records. A T3 Connect receipt confirms admission. The run record
    confirms that the agent started.
 
@@ -48,7 +48,7 @@ arrivals inside that window can fill a subsequent batch. Manual cycle
 publications and partial merge publications do not advance the count.
 A coverage gap beyond the rolling window fails visibly for operator review.
 
-Restate durably schedules a delivery for each group of ten. Both systems
+Restate durably schedules a delivery for each group of five. Both systems
 use a stable batch ID so retrying the same delivery does not consume another
 batch. Delivery retries stop after one day, inside T3's seven-day replay
 key retention on the verified server version. Inspect the matching T3

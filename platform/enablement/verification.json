@@ -59,9 +59,9 @@
   ],
   "recipes": [
     {
-      "name": "Ten merged PRs trigger one T3 webhook",
+      "name": "Five merged PRs trigger one T3 webhook",
       "command": "bash platform/enablement/verify.sh --etl",
-      "evidence": "Feed synthetic merged PRs, a duplicate revision, pre-activation history and an unconfigured repository to Loki. Start with one target, add a second after the initial nine merges, then verify two ten-PR deliveries to the first target and one independent ten-PR delivery to the second across threshold crossings, replay and manual publication."
+      "evidence": "Feed synthetic merged PRs, a duplicate revision, pre-activation history and an unconfigured repository to Loki. Start with one target, add a second after the initial four merges, then verify two five-PR deliveries to the first target and one independent five-PR delivery to the second across threshold crossings, replay and manual publication."
     },
     {
       "name": "Shared hosted worker policies",
