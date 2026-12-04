@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { apparent, base, day, iso, job, jobCredential, merge, nativeName, pr, recent, repo, run, secret, sha,
-  unrelated, verifyJobNameUpgrade, veryOld } from "./fixtures/history.ts";
+import { apparent, base, day, iso, job, jobCredential, merge, nativeName, pullInventory, recent, repo, run, secret, sha,
+  unrelated, verifyJobNameUpgrade, verifyPullMerges, veryOld } from "./fixtures/history.ts";
 
 const execute = promisify(execFile);
 const cli = join(import.meta.dirname, "main.ts");
@@ -27,7 +27,6 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   const spool = join(root, "spool");
   const checkpoint = join(root, "state", "checkpoint.json");
   const githubSpool = join(spool, "github"), healthSpool = join(spool, "health");
-  const source = Array.from({ length: 101 }, (_, index) => pr(index + 1, veryOld + index * 10_000));
   let phase = 0;
   let requests = 0;
   let limited = false;
@@ -67,8 +66,7 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
       send(key ? { total_count: items.length, [key]: data } : data);
     };
     if (path === "pulls") {
-      const pulls = phase > 0 ? [...source, pr(102, base - 60_000, base - 70_000)] : source;
-      replyPage(url.searchParams.get("direction") === "desc" ? pulls.toReversed() : pulls);
+      replyPage(pullInventory(phase, url.searchParams.get("direction") === "desc"));
       return;
     }
     const all = [
@@ -151,7 +149,7 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   assert(coverage().some(row => row.gapCode === "transient"));
   assert(coverage().some(row => row.lane === "actions_retention" && row.gapCode === "retention_unknown"));
   assert(!healthAt(base + 240_000).some(row => row.lane === "backfill" && row.status === "complete"));
-  assert(evidence("github_pr").some(row => row.prNumber === "102"));
+  assert.deepEqual(evidence("github_pr").map(row => row.prNumber), ["101"]);
   await cycle(base + 300_000, 100);
   assert(coverage().some(row => row.gapCode === "unavailable"));
   assert(!healthAt(base + 300_000).some(row => row.lane === "backfill" && row.status === "complete"));
@@ -212,6 +210,9 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   writeFileSync(checkpoint, JSON.stringify(checkpointWithBacklog));
   phase = 2;
   await cycle(base + 550_000, 45);
+  verifyPullMerges(evidence("github_pr"));
+  await cycle(base + 620_000, 45);
+  verifyPullMerges(evidence("github_pr"));
   assert(seen.has("actions/runs/7/attempts/1/jobs"));
   assert(evidence("github_actions_attempt").some(row => row.runId === "7" && row.conclusion === "success"));
   assert.equal(Object.keys(state().pending).length, 4096);

@@ -85,17 +85,24 @@ def known_clock(condition: Bool, +value: Nat) -> Nat:
 def ordered(+start: Nat, end: Nat) -> Bool:
   Bool.and(Nat.is_gt(start, 0n), Nat.is_le(start, end))
 
-def pull(+repo: String, base: String, +number: String, +state: String, +head: String, +merge: String,
-    +opened: Nat, +merged: Nat, +updated: Nat) -> Projection:
+def pull_receipt(valid: Bool, confirmed: Bool, repo: String, +number: String, +head: String, +merge: String,
+    +opened: Nat, +merged: Nat, +updated: Nat) -> Maybe<&2,Projection>:
+  match valid confirmed:
+    case False{} _: Some{Rejected{}}
+    case True{} False{}: None{}
+    case True{} True{}:
+      Some{projection("github_pr", repo, number, merged, [
+        string("prNumber", number), string("status", "merged"),
+        optional("headSha", choose(sha(head), head)), optional("mergeSha", choose(sha(merge), merge)),
+        clock("openedMs", opened), clock("mergedMs", merged), clock("updatedMs", updated)])}
+
+def pull(+repo: String, base: String, +number: String, +state: String, head: String, merge: String,
+    +opened: Nat, +merged: Nat, +updated: Nat) -> Maybe<&2,Projection>:
   +closed = String.eq(state, "closed")
   +valid = Bool.and(String.eq(repo, base), Bool.and(identifier(number),
     Bool.and(ordered(opened, updated), Bool.or(closed, String.eq(state, "open")))))
-  +merged_at = known_clock(Bool.and(closed, Bool.and(ordered(opened, merged), ordered(merged, updated))), merged)
-  +is_merged = Nat.is_gt(merged_at, 0n)
-  Bool.pick(Projection, valid, projection("github_pr", repo, number, Nat.max(opened, merged_at), [
-    string("prNumber", number), string("status", Bool.pick(String, is_merged, "merged", state)),
-    optional("headSha", choose(sha(head), head)), optional("mergeSha", choose(Bool.and(is_merged, sha(merge)), merge)),
-    clock("openedMs", opened), clock("mergedMs", merged_at), clock("updatedMs", updated)]), Rejected{})
+  +confirmed = Bool.and(closed, Bool.and(ordered(opened, merged), ordered(merged, updated)))
+  pull_receipt(valid, confirmed, repo, number, head, merge, opened, merged, updated)
 
 def one_of(+value: String, values: List<&2, String>) -> Bool:
   match values:

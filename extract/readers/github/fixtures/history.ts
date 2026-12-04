@@ -19,6 +19,25 @@ export function pr(number: number, updated: number, opened = updated - 1000) {
     created_at: iso(opened), updated_at: iso(updated), merged_at: merged ? iso(updated - 100) : null };
 }
 
+export function pullInventory(phase: number, newestFirst: boolean) {
+  const pulls = Array.from({ length: 101 }, (_, index) => pr(index + 1, veryOld + index * 10_000));
+  if (phase > 0) {
+    const changing = pr(102, base - 60_000, base - 70_000);
+    const closed = { ...pr(103, base - 30_000), state: "closed" };
+    pulls.push(phase < 2 ? changing : {
+      ...changing, state: "closed", merged_at: iso(base + 400_000), updated_at: iso(base + 401_000),
+    }, closed);
+  }
+  return newestFirst ? pulls.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)) : pulls;
+}
+
+export function verifyPullMerges(rows: Record<string, unknown>[]) {
+  assert.deepEqual(rows.map(row => row.prNumber).sort(), ["101", "102"]);
+  const liveMerge = rows.find(row => row.prNumber === "102");
+  assert.equal(liveMerge?.openedMs, base - 70_000);
+  assert.equal(liveMerge?.timestampMs, base + 400_000);
+}
+
 export function run(runId: number, attempt: number, at: number, status: string, conclusion: string | null) {
   return { id: runId, run_attempt: attempt, head_sha: sha, created_at: iso(at), run_started_at: iso(at + 4000),
     updated_at: iso(at + 50_000), workflow_id: 4, status, conclusion, actor: { login: unrelated }, repository: { id: 40 },

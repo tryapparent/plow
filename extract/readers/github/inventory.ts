@@ -56,10 +56,11 @@ export async function pullPage(read: Read, repo: string, current: Cursor, histor
     if (lastUpdated && !history && at > lastUpdated) mismatch();
     lastUpdated = at;
     const base = object(object(row.base).repo);
-    const record = checked(evidence.pull(repo, text(base.full_name).toLowerCase(), id(row.number), text(row.state),
-      text(object(row.head).sha), text(row.merge_commit_sha), clock(row.created_at), clock(row.merged_at), clock(row.updated_at)));
+    const projection = evidence.pull(repo, text(base.full_name).toLowerCase(), id(row.number), text(row.state),
+      text(object(row.head).sha), text(row.merge_commit_sha), clock(row.created_at), clock(row.merged_at), clock(row.updated_at));
+    const record = projection.$ === "Some" ? checked(projection.value) : undefined;
     if (history || progress.in_live(at, current.floor, current.hi)) {
-      projected.push(record);
+      if (record) projected.push(record);
       const source = history ? seconds(row.created_at) : at;
       oldest = progress.clock_min(oldest, source);
       newest = progress.clock_max(newest, source);
