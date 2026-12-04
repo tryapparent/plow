@@ -1,5 +1,0 @@
-Blocker,Outcomes affected,Independent incidents,Next action,Confirmed delay
-Publication failed,3,2,Make the release available,Unknown
-Prerequisite missing,2,2,Qualify the candidate,Unknown
-Check inconclusive,2,1,Qualify the candidate,Unknown
-Customer access unverified,1,1,Verify the outcome,Unknown
