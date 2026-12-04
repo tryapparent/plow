@@ -15,9 +15,9 @@
     },
     {
       "id": "git-inspection-batch",
-      "name": "Git inspection, File inspection, and Codex wait prediction batches",
+      "name": "Scoped tool-envelope and Codex request-cost prediction batches",
       "command": "bash transform/enablement/verify.sh --advice-scorecard",
-      "expectedResult": "Use stable timestamp, session and action ordering to allocate distinct later sessions. Preserve the frozen metric, met, missed and unfilled slots. Reject mistyped wait actions and duplicate slot IDs. Withhold verdicts for incomplete or pending coverage. The portfolio rejects reused actions across metrics."
+      "expectedResult": "Use stable timestamp, session and evidence ordering to allocate distinct later sessions. Preserve the frozen metric, met, missed and unfilled slots. Reject mistyped waits, missing Codex action receipts and duplicate slot IDs. Withhold verdicts for price revision drift and incomplete or pending coverage. Deduplicate action and usage receipts across session scopes."
     },
     {
       "id": "spend-envelope-scorecard",

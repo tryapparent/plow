@@ -47,6 +47,14 @@ def usage_key(+doc: W.Value) -> String:
 def standalone_key(+doc: W.Value) -> String:
   exact_key(W.field(doc,"sessionKey"),W.field(doc,"runSpanId"),W.field(doc,"actionSpanId"),W.field(doc,"evidenceId"))
 
+def codex_action_key(+doc: W.Value) -> String:
+  +session = W.field(doc,"codexSessionId")
+  +invocation = W.field(doc,"invocationId")
+  +id = String.append("codex:",W.key(session,invocation))
+  Bool.pick(String,S.all([W.named(session),W.named(invocation),String.eq(W.field(doc,"sessionKey"),session),
+    String.eq(W.field(doc,"source"),"codex_history"),String.eq(W.field(doc,"actionSpanId"),id),
+    W.named(W.field(doc,"actionTimestampNs")),Nat.is_eq(String.length(W.field(doc,"actionLineSha256")),64n)]),id,"")
+
 def run_key(+doc: W.Value) -> String:
   +session = W.field(doc,"sessionKey")
   +run = W.field(doc,"runSpanId")
@@ -67,6 +75,8 @@ def keys(metric: String, +doc: W.Value, collected: List<&2,String>) -> List<&2,S
       standalone_key(doc) <> usage_key(doc) <> collected
     case "first-priced-wait-request-usd-nano":
       standalone_key(doc) <> usage_key(doc) <> collected
+    case "first-priced-codex-investigation-request-usd-nano":
+      codex_action_key(doc) <> usage_key(doc) <> collected
     case _: "" <> collected
 
 def session_keys(+metric: String, sessions: List<&2,W.Value>, collected: List<&2,String>) -> List<&2,String>:

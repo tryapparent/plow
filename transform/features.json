@@ -10,8 +10,8 @@
     },
     {
       "id": "git-inspection-batch",
-      "name": "Replay batches of exact tool-envelope predictions",
-      "entryPoint": "Run inspection-batch-scorecard with frozen prediction slots and prepared Git inspection, File inspection, or typed Codex wait actions.",
+      "name": "Replay batches of exact tool actions and scoped request estimates",
+      "entryPoint": "Run inspection-batch-scorecard with frozen prediction slots and prepared Git inspection, File inspection, typed Codex wait actions, or Codex investigation requests.",
       "expectedResult": "Assign the first eligible action in each distinct later session to one preregistered slot. Preserve misses and unfilled slots and withhold verdicts until the publication covers the outcome window.",
       "verification": "transform/enablement/verification.json#git-inspection-batch"
     },

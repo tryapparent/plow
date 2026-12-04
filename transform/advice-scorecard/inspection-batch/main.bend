@@ -7,6 +7,8 @@ import ../../native/output.bend as Out
 import ../git-envelope.bend as Git
 import ../run-timeline/main.bend as Runs
 import ../session-cohort/main.bend as C
+import ../spend-envelope/main.bend as Spend
+import ../spend-envelope/codex-investigation.bend as Codex
 import ../score.bend as S
 import ../trial-input.bend as Dec
 
@@ -14,7 +16,7 @@ type Slot is Data:
   Slot{id: String, ordinal: Nat}
 
 type Batch is Data:
-  Batch{forecast: C.Forecast, metric: String, baseline_from: Nat, slots: List<&2,Slot>}
+  Batch{forecast: C.Forecast, metric: String, baseline_from: Nat, slots: List<&2,Slot>, revision: Spend.Revision}
 
 type Assignment is Data:
   Assignment{slot: Slot, sample: Maybe<&2,C.Action>, status: String}
@@ -47,19 +49,33 @@ def supported(metric: String) -> Bool:
     case "first-file-inspection-session-envelope-ms": True{}
     case "first-codex-wait-tool-envelope-ms": True{}
     case "first-completed-agent-run-elapsed-ms": True{}
+    case "first-priced-codex-investigation-request-usd-nano": True{}
     case _: False{}
+
+def codex_cost(metric: String) -> Bool:
+  String.eq(metric,"first-priced-codex-investigation-request-usd-nano")
+
+def limit_name(metric: String) -> String:
+  Bool.pick(String,codex_cost(metric),"maximumUsdNano","maximumEnvelopeMs")
+
+def valid_revision(metric: String, value: Spend.Revision) -> Bool:
+  match value:
+    case Spend.Revision{pricing,attribution}:
+      Bool.or(Bool.not(codex_cost(metric)),Bool.and(W.named(pricing),W.named(attribution)))
 
 def valid(batch: Batch) -> Bool:
   match batch:
-    case Batch{+forecast,metric,from,+rows}:
+    case Batch{+forecast,+metric,from,+rows,revision}:
       +count = List.length(&2,Slot,rows)
       S.all([C.valid(forecast),supported(metric),valid_baseline(from,forecast),Nat.is_gt(count,0n),Nat.is_le(count,100n),
-        valid_slots(rows,1n,Map.new(&2,Bool))])
+        valid_revision(metric,revision),valid_slots(rows,1n,Map.new(&2,Bool))])
 
 def batch(+doc: W.Value) -> Batch:
+  +metric = W.field(doc,"metric")
   Batch{C.Forecast{W.field(doc,"id"),Dec.nat(doc,"registrationMs"),Dec.nat(doc,"baselineCutoffMs"),
-    Dec.nat(doc,"outcomeFromMs"),Dec.nat(doc,"outcomeToMs"),Dec.nat(doc,"maximumEnvelopeMs"),
-    Dec.nat(doc,"minBaselineSessions")},W.field(doc,"metric"),Dec.nat(doc,"baselineFromMs"),slots(W.rows(W.at(doc,"predictions")))}
+    Dec.nat(doc,"outcomeFromMs"),Dec.nat(doc,"outcomeToMs"),Dec.nat(doc,limit_name(metric)),
+    Dec.nat(doc,"minBaselineSessions")},metric,Dec.nat(doc,"baselineFromMs"),slots(W.rows(W.at(doc,"predictions"))),
+    Spend.Revision{W.field(doc,"pricingRevision"),W.field(doc,"attributionRevision")}}
 
 def sample_status(action: C.Action, limit: Nat) -> String:
   match action:
@@ -91,6 +107,7 @@ def assignments(ready: Bool, coverage: String, rows: List<&2,Slot>, samples: Lis
 def sample_report(metric: String, action: C.Action) -> V.Json:
   match metric:
     case "first-completed-agent-run-elapsed-ms": Runs.run_report(action)
+    case "first-priced-codex-investigation-request-usd-nano": Codex.report(action)
     case _: Git.action_report(action)
 
 def sample_rows(sample: Maybe<&2,C.Action>, metric: String) -> List<&2,V.Json>:
@@ -106,7 +123,7 @@ def report(assigned: Assignment, context: Context) -> V.Json:
         ("scope",J.str("coding_agent_session")),("metric",J.str(metric)),
         ("trialId",J.str(id)),("batchId",J.str(batch_id)),("ordinal",Out.number(ordinal)),
         ("registeredMs",Out.number(registered)),("outcomeFromMs",Out.number(from)),("outcomeToMs",Out.number(until)),
-        ("minSessions",Out.number(1n)),("maximumEnvelopeMs",Out.number(limit)),("status",J.str(status)),
+        ("minSessions",Out.number(1n)),(limit_name(metric),Out.number(limit)),("status",J.str(status)),
         ("outcome",J.obj([("cutoffMs",Out.number(cutoff)),("coverage",J.str(coverage)),
           ("sessionCount",Out.number(List.length(&2,V.Json,sessions))),("sessions",Out.array(~V.Json,~(value => value),sessions))]))])
 
@@ -122,23 +139,25 @@ def scored(ready: Bool, later: C.Cohort, rows: List<&2,Slot>, id: String, metric
       Out.array(~V.Json,~(value => value),reports(assignments(ready,coverage,rows,samples,limit),
         Context{id,metric,registered,from,until,cutoff,coverage,limit}))
 
-def evidence_snapshot(metric: String, value: V.Json) -> C.Snapshot:
+def evidence_snapshot(metric: String, value: V.Json, revision: Spend.Revision) -> C.Snapshot:
   match metric:
     case "first-completed-agent-run-elapsed-ms": Runs.snapshot(In.wire(8n,value))
     case "first-codex-wait-tool-envelope-ms": Git.wait_snapshot(In.wire(8n,value))
+    case "first-priced-codex-investigation-request-usd-nano": Codex.snapshot(revision,In.wire(8n,value))
     case _: Git.snapshot(In.wire(8n,value),True{})
 
 def evidence_cohort(metric: String, source: C.Snapshot, from: Nat, until: Nat, excluded: Map<&2,Bool>) -> C.Cohort:
   match metric:
     case "first-completed-agent-run-elapsed-ms": C.cohort_for(source,"run:",from,until,161n,excluded)
+    case "first-priced-codex-investigation-request-usd-nano": C.codex_session_cohort(source,from,until,161n,excluded)
     case _: C.cohort(source,from,until,321n,excluded)
 
 def result(item: Batch, baseline: V.Json, outcome: V.Json) -> V.Json:
   match item:
-    case Batch{C.Forecast{id,registered,+baseline_cutoff,+from,+until,limit,minimum},+metric,baseline_from,rows}:
-      +base = evidence_cohort(metric,evidence_snapshot(metric,baseline),baseline_from,baseline_cutoff,Map.new(&2,Bool))
+    case Batch{C.Forecast{id,registered,+baseline_cutoff,+from,+until,limit,minimum},+metric,baseline_from,rows,+revision}:
+      +base = evidence_cohort(metric,evidence_snapshot(metric,baseline,revision),baseline_from,baseline_cutoff,Map.new(&2,Bool))
       scored(C.baseline_ready(base,baseline_cutoff,minimum),
-        evidence_cohort(metric,evidence_snapshot(metric,outcome),from,until,C.baseline_sessions(base)),
+        evidence_cohort(metric,evidence_snapshot(metric,outcome,revision),from,until,C.baseline_sessions(base)),
         rows,id,metric,registered,from,until,limit)
 
 def evaluate(ok: Bool, item: Batch, +doc: V.Json) -> IO(Unit):
@@ -151,7 +170,9 @@ def parsed(value: Maybe<&2,V.Json>) -> IO(Unit):
     case Some{+doc}:
       +raw = In.wire(7n,J.get(doc,"trial"))
       +item = batch(raw)
-      evaluate(Bool.and(valid(item),String.eq(W.field(raw,"estimator"),"single-action")),item,doc)
+      +metric = W.field(raw,"metric")
+      +amount = Bool.or(Bool.not(codex_cost(metric)),Spend.has_amount(W.clock(raw,limit_name(metric))))
+      evaluate(S.all([valid(item),String.eq(W.field(raw,"estimator"),"single-action"),amount]),item,doc)
     case None{}: IO.die(Unit,1,"Expected a JSON inspection batch request")
 
 def main() -> IO(Unit):
