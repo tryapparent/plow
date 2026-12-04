@@ -17,6 +17,11 @@ for publication in verifier-published verifier-republished; do
     "http://$restate/PlowThreadTraces/roll" > "$job/$publication.json"
 done
 diff -u "$job/verifier-published.json" "$job/verifier-republished.json"
+[[ $(db "SELECT span.evidence_id, credit.investigation, credit.end_ms-credit.start_ms, credit.estimated
+        FROM plow_read.span_operation_time credit JOIN plow_read.thread_trace_spans span
+          ON (span.thread_key,span.id) = (credit.thread_key,credit.span_id)
+        WHERE credit.thread_key = 'fixture:verifier' AND span.evidence_id IN ('ci-compound-commands','ci-failed-commands')
+        ORDER BY credit.start_ms") == $'ci-compound-commands|npm ci|2000|t\nci-compound-commands|cat|1000|t\nci-compound-commands|head|1000|t\nci-failed-commands|Failed build and inspect|4000|f' ]]
 jq --arg from "$verifier_start" '.from=$from | .queries[0].threadId = "fixture:verifier"' \
   "$job/lookup.json" > "$job/verifier-lookup.json"
 api --json @"$job/verifier-lookup.json" "$origin/api/ds/query" > "$job/verifier-lookup-result.json"
