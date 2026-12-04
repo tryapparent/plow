@@ -112,7 +112,9 @@ export function transformCiVerifier(windowStartMs: number, cutoffMs: number, sli
 }
 
 type Merge = { repository: string; prNumber: string; mergedMs: number };
-export type MergeTriggerScan = { repository: string; enabledAtMs: number; start: number; cutoff: number; samples: Merge[] };
+export type PlantScore = { repository: string; preceding: string; plantBps: number | null; qualityBps: number };
+export type MergeTriggerScan = { repository: string; enabledAtMs: number; start: number; cutoff: number; samples: Merge[];
+  scores?: PlantScore[]; scoreCovered?: boolean };
 type MergeTriggerDecision = { seen: Merge[]; remainder: string[]; batches: string[][] };
 
 export function transformMergeTrigger(scan: MergeTriggerScan, previous: Pick<MergeTriggerDecision, "seen" | "remainder">) {

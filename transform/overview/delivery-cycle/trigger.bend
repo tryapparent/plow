@@ -6,6 +6,22 @@ type Merge is Data:
 type MergeTrigger is Data:
   MergeTrigger{seen: List<&2,Merge>, remainder: List<&2,String>, batches: List<&2,List<&2,String>>}
 
+type Score is Data:
+  Score{repository: String, preceding: String, plant: Maybe<&2,Nat>, quality: Nat}
+
+def qualified(scores: List<&2,Score>, +repository: String) -> Bool:
+  match scores:
+    case []: False{}
+    case Score{repo,"50",Some{plant},quality} <> rest:
+      Bool.pick(Bool,String.eq(repo,repository),
+        Bool.and(Nat.is_lt(plant,5000n),Nat.is_eq(quality,10000n)),qualified(rest,repository))
+    case _ <> rest: qualified(rest,repository)
+
+def delivery(report: MergeTrigger, allowed: Bool) -> MergeTrigger:
+  match report allowed:
+    case MergeTrigger{seen,remainder,_} False{}: MergeTrigger{seen,remainder,[]}
+    case report True{}: report
+
 def earlier(a: Merge, b: Merge) -> Bool:
   match a b:
     case Merge{_,number,+at} Merge{_,other,+then}:
@@ -47,7 +63,8 @@ def plan(admitted: Map<&2,Merge> & List<&2,String>, remainder: List<&2,String>) 
     case (current,new):
       batches(List.append(&2,String,remainder,new),Map.values(&2,Merge,current),[])
 
-def trigger(repository: String, enabled: Nat, start: Nat, cutoff: Nat, previous: List<&2,Merge>,
-    remainder: List<&2,String>, rows: List<&2,Merge>) -> MergeTrigger:
+def trigger(+repository: String, enabled: Nat, start: Nat, cutoff: Nat, previous: List<&2,Merge>,
+    remainder: List<&2,String>, rows: List<&2,Merge>, scores: List<&2,Score>, covered: Bool) -> MergeTrigger:
   +seen = rebuild(previous,start,Map.new(&2,Merge))
-  plan(admit(List.sort(~Merge,~earlier,rows),repository,enabled,cutoff,(seen,[])),remainder)
+  +report = plan(admit(List.sort(~Merge,~earlier,rows),repository,enabled,cutoff,(seen,[])),remainder)
+  delivery(report,Bool.and(covered,qualified(scores,repository)))

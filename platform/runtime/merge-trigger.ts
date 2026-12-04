@@ -5,7 +5,7 @@ import { transformMergeTrigger, type MergeTriggerScan } from "./stages.ts";
 
 type State = { cutoffMs: number; seen: MergeTriggerScan["samples"]; remainder: string[] };
 type Target = { repository: string; enabledAtMs: number; url: string };
-type Batch = { repository: string; enabledAtMs: number; pullRequests: string[]; sendBeforeMs: number };
+type Batch = { repository: string; enabledAtMs: number; pullRequests: string[]; sendBeforeMs: number; passedPlantGate?: true };
 
 export function mergeTriggerTargets(): Target[] {
   const path = process.env.PLOW_MERGE_TRIGGER_FILE;
@@ -49,9 +49,11 @@ export const mergeTrigger = restate.object({
       ctx.set("merges", { cutoffMs: cutoff, seen, remainder });
 
       const sendBeforeMs = await ctx.date.now() + 24 * 60 * 60 * 1000;
+      // Older observations may have journaled batches before the score gate existed.
+      if (request.scoreCovered !== true) return;
       for (const pullRequests of batches) {
         const batchId = createHash("sha256").update(JSON.stringify([repository, enabledAtMs, pullRequests])).digest("hex");
-        ctx.objectSendClient(mergeBatch, batchId).deliver({ repository, enabledAtMs, pullRequests, sendBeforeMs });
+        ctx.objectSendClient(mergeBatch, batchId).deliver({ repository, enabledAtMs, pullRequests, sendBeforeMs, passedPlantGate: true });
       }
     },
   },
@@ -61,6 +63,7 @@ export const mergeBatch = restate.object({
   name: "PlowMergeBatch",
   handlers: {
     async deliver(ctx: restate.ObjectContext, batch: Batch) {
+      if (batch.passedPlantGate !== true) return;
       if (await ctx.get("receipt")) return;
       const receipt = await ctx.run("send-t3-webhook", async () => {
         if (Date.now() >= batch.sendBeforeMs) {
