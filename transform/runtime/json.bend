@@ -70,3 +70,7 @@ def fallback(first: Maybe<&2, Nat>, second: Maybe<&2, Nat>) -> Maybe<&2, Nat>:
   match first:
     case Some{x}: Some{x}
     case None{}: second
+
+def parallel_extension(+old: String, next: String) -> Bool:
+  Bool.and(String.starts_with(old,"parallel|"),Bool.and(Bool.not(String.contains(old,";")),String.starts_with(next,String.append(old,";"))))
+

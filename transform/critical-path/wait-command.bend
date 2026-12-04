@@ -82,41 +82,93 @@ def title(+preview: String) -> String:
 def target_parts(parts: List<&2,String>, id: String, +preview: String, request: String) -> WaitTarget:
   match parts:
     case "ci-observer" <> repository <> run <> attempt <> head <> []:
-      WaitTarget{id,String.concat(["Wait for GitHub Actions · ",run,"/",attempt]),repository,head,"Poll · GitHub Actions",preview,request}
+      WaitTarget{id,String.concat(["Wait for GitHub Actions · ",run,"/",attempt]),repository,head,"GitHub Actions wait",preview,request}
     case "post-merge" <> repository <> +head <> []: WaitTarget{id,String.append("Post-merge verification · ",String.take(head,12n)),repository,head,"Poll · post-merge verification",preview,""}
-    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","","","Poll · guarded push",preview,""}
-    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","","","Poll · dashboard verification",preview,""}
+    case "command" <> "platform/enablement/git/transport/push.sh" <> []: WaitTarget{id,"Guarded push","","","Guarded push",preview,""}
+    case "command" <> "dashboard/enablement/verify.sh" <> []: WaitTarget{id,"Dashboard verification","","","Dashboard verification",preview,""}
+    case "command" <> "github-actions-wait" <> []: WaitTarget{id,"GitHub Actions wait","","","GitHub Actions wait",preview,""}
     case _:
       +command = title(preview)
       +known = W.named(command)
       WaitTarget{id,Bool.pick(String,known,String.append("Wait for ",command),"Waiting for process output"),"","",
-        Bool.pick(String,known,String.append("Poll · ",command),"Wait for process output"),preview,""}
+        Bool.pick(String,known,String.append("Poll · ",command),"Process poll · command unknown"),preview,""}
+
+def launch(+request: String) -> Bool:
+  Bool.or(String.eq(request,"command"),Bool.or(String.starts_with(request,"command|"),
+    Bool.or(String.starts_with(request,"post-merge|"),String.starts_with(request,"ci-observer|"))))
+
+def one_observer(targets: List<&2,Maybe<&2,WaitTarget>>, +prior: Maybe<&2,WaitTarget>) -> Maybe<&2,WaitTarget>:
+  match targets prior:
+    case [] _: prior
+    case Some{WaitTarget{_,_,_,_,_,_,""}} <> rest _: one_observer(rest,prior)
+    case Some{observer} <> rest None{}: one_observer(rest,Some{observer})
+    case _ _: None{}
+
+def candidate_names(targets: List<&2,Maybe<&2,WaitTarget>>) -> List<&2,String>:
+  match targets:
+    case []: []
+    case Some{WaitTarget{_,title,_,_,_,_,_}} <> rest: title <> candidate_names(rest)
+    case None{} <> rest: "Process launch unresolved" <> candidate_names(rest)
+
+def candidate_lines(names: List<&2,String>) -> String:
+  match names:
+    case []: ""
+    case name <> []: name
+    case name <> rest: String.concat([name,"\n",candidate_lines(rest)])
+
+def batch_label(found: Maybe<&2,WaitTarget>, request: String, candidates: String) -> WaitTarget:
+  match found:
+    case Some{WaitTarget{id,title,repo,head,_,_,observer}}:
+      WaitTarget{W.key(request,id),title,repo,head,"Parallel process wait",candidates,observer}
+    case None{}: WaitTarget{request,"Parallel process waits","","","Parallel process wait",candidates,""}
+
+def batch_group(+targets: List<&2,Maybe<&2,WaitTarget>>, request: String) -> WaitTarget:
+  batch_label(one_observer(targets,None{}),request,candidate_lines(candidate_names(targets)))
 
 type ParallelSlot is Data:
-  ParallelSlot{handle: String, preview: String}
+  ParallelSlot{handle: String, preview: String, request: String}
 
-def parallel_pairs(handles: List<&2,String>, previews: List<&2,String>, +out: List<&2,ParallelSlot>) -> List<&2,ParallelSlot>:
-  match handles previews:
-    case [] _: Bool.pick(List<&2,ParallelSlot>,Nat.is_eq(S.count(~String,previews,0n),0n),out,[])
-    case "-" <> rest _ <> tail: parallel_pairs(rest,tail,out)
-    case handle <> rest command <> tail: parallel_pairs(rest,tail,ParallelSlot{handle,command} <> out)
-    case _ _: []
+def parallel_pairs(handles: List<&2,String>, previews: List<&2,String>, requests: List<&2,String>, +out: List<&2,ParallelSlot>) -> List<&2,ParallelSlot>:
+  match handles previews requests:
+    case [] _ _:
+      +empty = Nat.is_eq(Nat.add(S.count(~String,previews,0n),S.count(~String,requests,0n)),0n)
+      Bool.pick(List<&2,ParallelSlot>,empty,out,[])
+    case "-" <> rest _ <> tail _ <> tags: parallel_pairs(rest,tail,tags,out)
+    case handle <> rest command <> tail request <> tags: parallel_pairs(rest,tail,tags,ParallelSlot{handle,command,request} <> out)
+    case _ _ _: []
 
-def parallel_preview(lines: List<&2,String>, +count: String, +handles: List<&2,String>) -> List<&2,ParallelSlot>:
+def defaults(handles: List<&2,String>, +value: String) -> List<&2,String>:
+  match handles:
+    case []: []
+    case _ <> rest: value <> defaults(rest,value)
+
+def slot_requests(tags: List<&2,String>, handles: List<&2,String>) -> List<&2,String>:
+  match tags:
+    case []: defaults(handles,"command")
+    case _: tags
+
+def slot_previews(lines: List<&2,String>, handles: List<&2,String>) -> List<&2,String>:
   match lines:
-    case "exec_commands:" <> commands:
-      +width = Nat.show(S.count(~String,handles,0n))
-      Bool.pick(List<&2,ParallelSlot>,String.eq(count,width),parallel_pairs(handles,commands,[]),[])
+    case "exec_commands:" <> commands: commands
+    case "" <> []: defaults(handles,"")
     case _: []
 
-def parallel_slots(request: List<&2,String>, result: List<&2,String>, preview: String) -> List<&2,ParallelSlot>:
+def parallel_slots(request: List<&2,String>, result: List<&2,String>, preview: String, tags: List<&2,String>) -> List<&2,ParallelSlot>:
   match request result:
     case "parallel" <> count <> [] "parallel" <> handles <> []:
-      parallel_preview(String.split(preview,'\n'),count,String.split(handles,','))
+      +ids = String.split(handles,',')
+      +width = Nat.show(S.count(~String,ids,0n))
+      Bool.pick(List<&2,ParallelSlot>,String.eq(count,width),
+        parallel_pairs(ids,slot_previews(String.split(preview,'\n'),ids),slot_requests(tags,ids),[]),[])
     case _ _: []
 
+def parallel_request(parts: List<&2,String>, result: String, preview: String) -> List<&2,ParallelSlot>:
+  match parts:
+    case base <> tags: parallel_slots(String.split(base,'|'),String.split(result,'|'),preview,tags)
+    case []: []
+
 def parallel(request: String, result: String, preview: String) -> List<&2,ParallelSlot>:
-  parallel_slots(String.split(request,'|'),String.split(result,'|'),preview)
+  parallel_request(String.split(request,';'),result,preview)
 
 type WaitFact is Data:
   WaitFact{id: String, start: Nat, end: Nat, request: String, result: String, phase: String, preview: String}
@@ -142,20 +194,23 @@ def parallel_facts(pairs: List<&2,ParallelSlot>, +session: String, +id: String, 
     +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
   match pairs:
     case []: out
-    case ParallelSlot{+handle,preview} <> rest:
+    case ParallelSlot{+handle,preview,request} <> rest:
       +key = String.append(id,String.append(":process:",handle))
       +result = scope(session,String.append("process|",handle))
-      parallel_facts(rest,session,id,a,b,WaitFact{key,a,b,"command",result,"",preview} <> out)
+      parallel_facts(rest,session,id,a,b,WaitFact{key,a,b,request,result,"",preview} <> out)
 
 def facts(calls: List<&2,P.Call>, +out: List<&2,WaitFact>) -> List<&2,WaitFact>:
   match calls:
     case []: out
-    case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,tool,input,_,request,result,phase} <> rest:
+    case P.Call{P.Identity{_,+session,invocation},_,_,_,_,P.Known{+a},P.Known{+b},_,False{},_,_,tool,input,_,request,result,phase,_} <> rest:
       +declared = P.text_value(request)
       +res = P.text_value(result)
       +preview = P.preview_value(input)
-      +producer = Bool.and(String.starts_with(res,"process|"),Link.shell(P.text_value(tool),preview))
-      +req = W.prefer(declared,Bool.pick(String,producer,"command",""))
+      +name = C.tool_leaf(P.text_value(tool))
+      +process = Bool.and(String.starts_with(res,"process|"),Link.shell(name,preview))
+      +cell_launch = Bool.and(String.starts_with(res,"cell|"),String.eq(name,"exec"))
+      +req = W.prefer(declared,Bool.pick(String,process,"command",Bool.pick(String,cell_launch,"cell-launch","")))
+      +producer = launch(req)
       +event = P.text_value(phase)
       +id = String.append("codex:",W.key(session,invocation))
       +keep = Bool.and(S.valid(a,b),Bool.or(W.named(req),Bool.or(W.named(res),W.named(event))))

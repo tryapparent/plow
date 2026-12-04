@@ -26,10 +26,16 @@ def span(value: Link.Span) -> V.Json:
         ("classification",J.str(classification)),
         ("activityClassification",J.str(activity))])
 
+def operation_field(operation: String) -> List<&1,String & V.Json>:
+  match operation:
+    case "": []
+    case name: [("operation",J.str(name))]
+
 def interval(value: Critical.Interval) -> V.Json:
   match value:
-    case Critical.Interval{classification,start,end,span}:
-      J.obj([("classification",J.str(classification)),("start",O.number(start)),("end",O.number(end)),("spanId",J.str(span))])
+    case Critical.Interval{classification,start,end,span,operation}:
+      J.obj(("classification",J.str(classification)) <> ("start",O.number(start)) <>
+        ("end",O.number(end)) <> ("spanId",J.str(span)) <> operation_field(operation))
 
 def file_read(value: Reads.ReadTotal) -> V.Json:
   match value:

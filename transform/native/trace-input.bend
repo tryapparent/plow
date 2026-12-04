@@ -98,7 +98,7 @@ def codex_record(+record: Json.Json) -> W.Value:
     Input.selected_field(record,"callId"),Input.selected_field(record,"eventId"),
     Input.selected_field(record,"timestampMs"),Input.selected_field(record,"toolName"),
     Input.selected_field(record,"toolInput"),Input.selected_field(record,"toolInputRevision"),Input.selected_field(record,"commandMatch"),
-    Input.selected_field(record,"waitRequest"),Input.selected_field(record,"waitResult"),Input.selected_field(record,"waitPhase")]}
+    Input.selected_field(record,"waitRequest"),Input.selected_field(record,"waitResult"),Input.selected_field(record,"waitPhase"),Input.selected_field(record,"nestedOperations")]}
 
 def add_row(source: String, ref: W.Value, raw: Json.Json, syntax: W.Value, rows: Rows) -> Rows:
   match source rows:
