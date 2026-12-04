@@ -111,6 +111,11 @@ The prepared cycle selects Codex sessions from overlapping T3 runs on eligible P
 
 The Plant gauges use merge count per repository. The 10 newest merges form the recent cohort. Bend2 prepares comparisons against the preceding 50, 100, 500, and all available merges in the publication. Bend2 assigns separate pricing targets whose half-open windows end at merge and start at the later of the observed thread start and preceding merge. If adjacent PRs overlap or a required clock is missing, the shared spend window is unavailable. The sequential estimate can include post-merge work for the preceding PR, and no branch handoff is inferred from free-form commands. The independent targets preserve the existing stricter per-PR spend estimate.
 
+The spend heatmap can use those same pricing targets when a thread has at
+least two retained merges and exact attribution is ambiguous. Both phases
+must have an estimate. The publication labels partial and complete sequential
+estimates and keeps them separate from exact PR-cycle evidence.
+
 Each component uses the measured cohort means. The ratio is prior mean divided by the sum of both means, with two observed zero means yielding 50%. The Plant score averages the four component percentages equally and is unavailable if any is missing. Bend2 prepares each supported baseline from the same publications so Grafana selects among prepared results. Data quality counts available PR-metric pairs against four slots per PR. Numeric baselines include slots for absent PRs in short cohorts. All uses the number of preceding published merges. Time phases exclude observed human waits. Observed priced receipts can contribute provisional spend subtotals.
 
 ### Process wait targets

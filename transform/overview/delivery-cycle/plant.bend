@@ -162,3 +162,37 @@ def history(groups: List<&2,Group>, out: List<&2,S.Target>) -> List<&2,S.Target>
 
 def targets(rows: List<&2,C.Cycle>) -> List<&2,S.Target>:
   history(Map.values(&2,Group,group(rows,True{},Map.new(&2,Group))),[])
+
+type SpendEstimate is Data:
+  NoEstimate{}
+  SpendEstimate{amount: Nat, coverage: String}
+
+def record_estimate(found: Map<&2,S.Cost> & S.Cost, key: String, partial: Bool,
+    estimates: Map<&2,SpendEstimate>) -> Map<&2,SpendEstimate>:
+  match found:
+    case (_,S.Cost{_,_,_,status,Some{before},Some{after}}):
+      +complete = Bool.and(String.eq(status,"measured"),Bool.not(partial))
+      +coverage = Bool.pick(String,complete,"sequential-estimate","partial-sequential-estimate")
+      Map.set(&2,SpendEstimate,estimates,key,SpendEstimate{Nat.add(before,after),coverage})
+    case _: estimates
+
+def collect_estimates(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, +partial: Bool,
+    estimates: Map<&2,SpendEstimate>) -> Map<&2,SpendEstimate>:
+  match rows:
+    case []: estimates
+    case C.Cycle{+repo,+pr,_,_,_,_,_,_,_,_,_,S.Cost{_,_,_,"ambiguous",_,_}} <> tail:
+      collect_estimates(tail,costs,partial,
+        record_estimate(Map.get(S.Cost,S.unmeasured("missing-usage"),costs,key(repo,pr)),W.key(repo,pr),partial,estimates))
+    case _ <> tail: collect_estimates(tail,costs,partial,estimates)
+
+def group_estimates(groups: List<&2,Group>, +costs: Map<&2,S.Cost>, +partial: Bool,
+    estimates: Map<&2,SpendEstimate>) -> Map<&2,SpendEstimate>:
+  match groups:
+    case []: estimates
+    # A single retained merge and another link alone do not establish a sequence.
+    case Group{_,a <> b <> rest} <> tail:
+      group_estimates(tail,costs,partial,collect_estimates(a <> b <> rest,costs,partial,estimates))
+    case _ <> tail: group_estimates(tail,costs,partial,estimates)
+
+def spend_estimates(rows: List<&2,C.Cycle>, costs: Map<&2,S.Cost>, partial: Bool) -> Map<&2,SpendEstimate>:
+  group_estimates(Map.values(&2,Group,group(rows,True{},Map.new(&2,Group))),costs,partial,Map.new(&2,SpendEstimate))

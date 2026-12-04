@@ -6,6 +6,7 @@ import ../overview/delivery-cycle.bend as D
 import ../overview/delivery-cycle/cohorts.bend as C
 import ../overview/delivery-cycle/plant.bend as P
 import ../overview/delivery-spend.bend as S
+import ../runtime/json.bend as W
 import ./output.bend as O
 
 def fields(merged: Nat, samples: Nat, p50: Maybe<&2,Nat>, p90: Maybe<&2,Nat>, p95: Maybe<&2,Nat>,
@@ -28,10 +29,16 @@ def phase_spend_total(before: Maybe<&2,Nat>, after: Maybe<&2,Nat>) -> Maybe<&2,N
     case Some{left} Some{right}: Some{Nat.add(left,right)}
     case _ _: None{}
 
-def sample(value: C.Cycle) -> V.Json:
+def estimate(found: Map<&2,P.SpendEstimate> & P.SpendEstimate) -> List<&1,String & V.Json>:
+  match found:
+    case (_,P.NoEstimate{}): []
+    case (_,P.SpendEstimate{amount,coverage}):
+      [("sequentialSpendUsdNano",O.number(amount)),("sequentialSpendCoverage",J.str(coverage))]
+
+def sample(value: C.Cycle, estimates: Map<&2,P.SpendEstimate>) -> V.Json:
   match value:
-    case C.Cycle{repo,pr,opened,merged,thread,started,elapsed,wait,adjusted,status,C.Phases{before,after},S.Cost{usd,priced,unpriced,spend_status,+before_spend,+after_spend}}:
-      J.obj([("repository",J.str(repo)),("prNumber",J.str(pr)),("openedMs",O.optional(Nat,O.number,opened)),
+    case C.Cycle{+repo,+pr,opened,merged,thread,started,elapsed,wait,adjusted,status,C.Phases{before,after},S.Cost{usd,priced,unpriced,spend_status,+before_spend,+after_spend}}:
+      J.obj(List.append(&1,String & V.Json,[("repository",J.str(repo)),("prNumber",J.str(pr)),("openedMs",O.optional(Nat,O.number,opened)),
         ("mergedMs",O.number(merged)),("threadKey",O.optional(String,J.str,thread)),
         ("startedMs",O.optional(Nat,O.number,started)),("elapsedMs",O.optional(Nat,O.number,elapsed)),
         ("humanWaitMs",O.optional(Nat,O.number,wait)),("adjustedElapsedMs",O.optional(Nat,O.number,adjusted)),("status",J.str(status)),
@@ -39,7 +46,13 @@ def sample(value: C.Cycle) -> V.Json:
         ("spendStatus",J.str(spend_status)),
         ("beforeOpenAdjustedMs",O.optional(Nat,O.number,before)),("afterOpenAdjustedMs",O.optional(Nat,O.number,after)),
         ("observedBeforeOpenUsdNano",O.optional(Nat,O.number,before_spend)),("observedAfterOpenUsdNano",O.optional(Nat,O.number,after_spend)),
-        ("observedTotalUsdNano",O.optional(Nat,O.number,phase_spend_total(before_spend,after_spend)))])
+        ("observedTotalUsdNano",O.optional(Nat,O.number,phase_spend_total(before_spend,after_spend)))],
+        estimate(Map.get(P.SpendEstimate,P.NoEstimate{},estimates,W.key(repo,pr)))))
+
+def samples(rows: List<&2,C.Cycle>, +estimates: Map<&2,P.SpendEstimate>) -> V.Json:
+  match rows:
+    case []: V.JNil{}
+    case row <> tail: V.JCons{sample(row,estimates),samples(tail,estimates)}
 
 def period(value: C.Period) -> V.Json:
   match value:
@@ -76,9 +89,9 @@ def plant(row: P.Report) -> V.Json:
 
 def delivery(value: D.Report) -> V.Json:
   match value:
-    case D.Report{revision,start,partial,samples,comparisons,sessions,missing,usage_start,usage_partial,scores}:
+    case D.Report{revision,start,partial,rows,comparisons,sessions,missing,usage_start,usage_partial,scores,estimates}:
       J.obj([("revision",J.str(revision)),("threadWindowStartMs",O.number(start)),("threadPartial",J.bool(partial)),
-        ("samples",O.array(~C.Cycle,~sample,samples)),("comparisons",O.array(~C.Comparison,~comparison,comparisons)),
+        ("samples",V.JArr{samples(rows,estimates)}),("comparisons",O.array(~C.Comparison,~comparison,comparisons)),
         ("usageSessions",O.array(~String,~J.str,sessions)),("missingStartThreads",O.array(~String,~J.str,missing)),("usageWindowStartMs",O.optional(Nat,O.number,usage_start)),
         ("usagePartial",J.bool(usage_partial)),("plant",O.array(~P.Report,~plant,scores))])
 
