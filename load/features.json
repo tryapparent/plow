@@ -103,7 +103,7 @@
       "id": "pr-cycle-time-publication",
       "name": "Prepared pull request cycle time and token cost",
       "entryPoint": "Publish a prepared PR cycle time snapshot with the Load CLI.",
-      "expectedResult": "Read the latest repository cycle-time and estimated cost cohorts and their per-PR evidence from one cutoff. Exact timing, price and coverage stay separate. Daily and hourly open-to-merge evidence remains available. Replays and older cutoffs leave newer data intact.",
+      "expectedResult": "Read the latest repository cycle-time and estimated cost cohorts and their per-PR evidence from one cutoff. Exact timing, price and coverage stay separate. Daily and hourly open-to-merge evidence remains available. Replays and older cutoffs leave newer data intact. Per-PR samples include adjusted time and observed spend before and after PR open. Earlier snapshots leave phase fields unknown.",
       "verification": "platform/enablement/verification.json"
     },
     {
