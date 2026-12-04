@@ -35,8 +35,8 @@ jq -e '.dashboard |
     and (.description | contains("24-hour time target (panel 11)") and contains("anomaly target (panel 16)"))
     and all(.panels[]; .type != "table")
     and any(.panels[]; .id == 11 and .type == "stat" and any(.targets[]; .datasource.uid == "plow-runtime-postgres"))
-    and any(.panels[]; .id == 50 and .type == "marcusolsson-dynamictext-panel"
-      and (.options.afterRender | contains("renderOverviewChart")))
+    and any(.panels[]; .id == 50 and .type == "gauge"
+      and any(.transformations[]; .id == "rowsToFields"))
     and any(.panels[]; .id == 13 and any(.transformations[];
       .id == "partitionByValues" and .options.fields == ["Thread key","Thread"]))
   ' "$job/time-tokens-dashboard.json" > /dev/null
@@ -116,7 +116,10 @@ jq -e --argjson cutoff "$cutoff" --argjson published "$published_flags" --argjso
     hourlyTime: ([rows("A11")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
     hourlySpend: ([rows("A32")[] | .[0] | select(. != null)] | length == 25 and last == $cutoff),
     hourlyPrs: (rows("A19") | length == 24 and all(.[]; .[0] % 3600000 == 0)),
-    repositoryHealth: (records("A50") | map(.Measure) == ["PR cycle time", "Estimated token cost per PR"]),
+    plantGauges: (records("A50") |
+      map([.Gauge,.Value,.Status,.["Cutoff ms"]]) ==
+        [["Plant score",null,"Insufficient evidence",$cutoff],
+         ["Data quality",0,"Insufficient evidence",$cutoff]]),
     ciOpportunities: (records("A45") | .[0] |
       .Workflow == "plow · #11" and .Reruns == 2 and .["Est. spend"] == "Unknown"
       and .["Associated estimated USD nano"] == null
