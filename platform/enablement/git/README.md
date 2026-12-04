@@ -44,6 +44,8 @@ Compare the commits before and after a representative change with `node platform
 - [Directory width](./policy/width.bend) limits affected directories from the committed or staged tree.
 - The hook and snapshot hosts read raw Git records and detect index changes, materialize immutable blobs, invoke external programs, and present diagnostics. [Verification](verification/verification.bend) selects suites, test files, and owner import permissions. [The verification host](verification/verify.ts) builds the policy, walks directories, and runs the Node integration tests.
 
+The import verifier rejects direct imports of Restate, supported database drivers, and syntax parser packages from Transform host files. Platform owns runtime coordination, Load owns PostgreSQL writes, and Extract decodes external syntax before the data reaches Transform. Run `node platform/enablement/git/verification/check-boundaries.ts` to check imports without running the integration suites.
+
 ## Bend2 packages
 
 The registry parser uses [bend-kit-json 0.7.3.0](https://hub.bend-lang.org/package/0x419ec39802735c4664960ab4b9d962e5.json). The bootstrap pins the full SHA-256 of each imported file and the content hashes behind the codec’s named Bytes and F64 imports. The [Bend Kit source and license](https://github.com/paymog/bend-kit) and [BendHub package guide](https://hub.bend-lang.org/guide) document how the upstream packages are distributed. Trace IDs also use the pure [Element SHA-256 implementation](https://hub.bend-lang.org/0x29d6f1ff259add9ea6c8f213fda12377/sha256.bend). Its pinned Apache-2.0 license and the licenses supplied by the JSON package inputs are part of the local bundle.
