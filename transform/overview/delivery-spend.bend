@@ -10,7 +10,7 @@ type Target is Data:
   Target{key: String, thread: String, start: Nat, end: Nat, opened: Maybe<&2,Nat>, shared: Bool}
 
 type Run is Data:
-  Run{key: String, thread: String, session: String, start: Nat, end: Nat, exact: Bool}
+  Run{key: String, thread: String, session: String, start: Nat, end: Nat, observedThrough: Nat, complete: Bool}
 
 type Tally is Data:
   Tally{priced: Nat, unpriced: Nat, spend: Nat, beforeOpen: Nat, beforeCount: Nat, gap: Bool, ambiguous: Bool}
@@ -35,14 +35,18 @@ def unmeasured(status: String) -> Cost:
 
 def read_run(row: S.Evidence, +cutoff: Nat) -> Maybe<&2,Run>:
   match row:
-    case S.Evidence{_,"run",_,+thread,+id,+session,_,status,+stamp,_,_,+req,+started,+end,_,_,_,_,_,_}:
+    case S.Evidence{_,"run",_,+thread,+id,+session,_,+status,+stamp,+seen,_,+req,+started,+end,_,_,_,_,_,_}:
       +start = Bool.pick(Nat,Nat.is_gt(started,0n),started,Bool.pick(Nat,Nat.is_gt(req,0n),req,stamp))
       +reported_end = Nat.min(end,cutoff)
       +end_known = Bool.and(Life.terminal(status),Nat.is_lt(start,reported_end))
       +until = Bool.pick(Nat,end_known,reported_end,cutoff)
-      +exact = Bool.and(W.named(session),Bool.and(Bool.and(end_known,Nat.is_ge(cutoff,end)),Nat.is_gt(started,0n)))
+      +clocked = Bool.and(W.named(session),Nat.is_gt(started,0n))
+      +complete = Bool.and(clocked,Bool.and(end_known,Nat.is_ge(cutoff,end)))
+      +running = Bool.and(String.eq(status,"running"),Nat.is_eq(end,0n))
+      +observed = Bool.and(clocked,Bool.and(running,Bool.and(Nat.is_lt(started,seen),Nat.is_le(seen,cutoff))))
+      +through = Bool.pick(Nat,complete,until,Bool.pick(Nat,observed,seen,0n))
       Bool.pick(Maybe<&2,Run>,Bool.and(W.named(thread),Bool.and(W.named(id),Nat.is_lt(start,until))),
-        Some{Run{W.key(thread,id),thread,session,start,until,exact}},None{})
+        Some{Run{W.key(thread,id),thread,session,start,until,through,complete}},None{})
     case _: None{}
 
 def insert_run(decoded: Maybe<&2,Run>, tail: List<&2,Run>) -> List<&2,Run>:
@@ -61,7 +65,7 @@ def put_run(found: Map<&2,List<&2,Run>> & List<&2,Run>, key: String, run: Run) -
 
 def run_key(run: Run, by_session: Bool) -> String:
   match run:
-    case Run{_,thread,session,_,_,_}: Bool.pick(String,by_session,session,thread)
+    case Run{_,thread,session,_,_,_,_}: Bool.pick(String,by_session,session,thread)
 
 def index_runs(rows: List<&2,Run>, +by_session: Bool, +table: Map<&2,List<&2,Run>>) -> Map<&2,List<&2,Run>>:
   match rows:
@@ -70,6 +74,38 @@ def index_runs(rows: List<&2,Run>, +by_session: Bool, +table: Map<&2,List<&2,Run
       +key = run_key(run,by_session)
       index_runs(rest,by_session,Bool.pick(Map<&2,List<&2,Run>>,W.named(key),
         put_run(Map.get(List<&2,Run>,[],table,key),key,run),table))
+
+def observed_in(rows: List<&2,Run>, +lo: Nat, +hi: Nat) -> Bool:
+  match rows:
+    case []: False{}
+    case Run{_,_,_,start,_,through,_} <> rest:
+      Bool.or(Nat.is_lt(Nat.max(start,lo),Nat.min(through,hi)),observed_in(rest,lo,hi))
+
+def unobserved_phase(found: Map<&2,List<&2,Run>> & List<&2,Run>, +lo: Nat, +open: Nat, +hi: Nat) -> Bool:
+  match found:
+    case (_,+runs):
+      +before = Bool.and(Nat.is_lt(lo,open),Bool.not(observed_in(runs,lo,open)))
+      +after = Bool.and(Nat.is_lt(open,hi),Bool.not(observed_in(runs,open,hi)))
+      Bool.or(before,after)
+
+def newer_target(a: Target, b: Target) -> Bool:
+  match a b:
+    case Target{x,_,_,+p,_,_} Target{y,_,_,+q,_,_}:
+      Bool.or(Nat.is_gt(p,q),Bool.and(Nat.is_eq(p,q),String.is_lt(x,y)))
+
+def recovery_threads(rows: List<&2,Target>, +runs: Map<&2,List<&2,Run>>, +out: List<&2,String>) -> List<&2,String>:
+  match rows:
+    case []: List.reverse(&2,String,out)
+    case Target{_,+thread,lo,hi,Some{open},False{}} <> rest:
+      +missing = unobserved_phase(Map.get(List<&2,Run>,[],runs,thread),lo,open,hi)
+      recovery_threads(rest,runs,Bool.pick(List<&2,String>,missing,thread <> out,out))
+    case _ <> rest: recovery_threads(rest,runs,out)
+
+def missing_run_threads(targets: List<&2,Target>, runs: List<&2,Run>, partial: Bool) -> List<&2,String>:
+  match partial:
+    case False{}: []
+    case True{}:
+      recovery_threads(List.sort(~Target,~newer_target,targets),index_runs(runs,False{},Map.new(&2,List<&2,Run>)),[])
 
 def put_target(found: Map<&2,List<&2,Target>> & List<&2,Target>, key: String, target: Target) -> Map<&2,List<&2,Target>>:
   match found:
@@ -91,7 +127,7 @@ def at_time(rows: List<&2,Run>, +at: Nat) -> List<&2,Run>:
     case []: []
     case +run <> rest:
       match run:
-        case Run{_,_,_,start,end,_}:
+        case Run{_,_,_,start,end,_,_}:
           +tail = at_time(rest,at)
           Bool.pick(List<&2,Run>,inside(at,start,end),run <> tail,tail)
 
@@ -139,9 +175,9 @@ def credit(rows: List<&2,Run>, +unique: Bool, +at: Nat, +decision: Reconcile.Dec
     +targets: Map<&2,List<&2,Target>>, table: Map<&2,Tally>) -> Map<&2,Tally>:
   match rows:
     case []: table
-    case Run{key,thread,_,_,_,exact} <> rest:
+    case Run{key,thread,_,_,_,through,_} <> rest:
       credit(rest,unique,at,decision,targets,in_run(Map.get(List<&2,Target>,[],targets,thread),key,at,decision,
-        Bool.and(unique,exact),table))
+        Bool.and(unique,Nat.is_lt(at,through)),table))
 
 def observe(found: Map<&2,List<&2,Run>> & List<&2,Run>, +at: Nat, decision: Reconcile.Decision,
     targets: Map<&2,List<&2,Target>>, table: Map<&2,Tally>) -> Map<&2,Tally>:
@@ -170,10 +206,10 @@ def add_run(found: Map<&2,Tally> & Tally, current: Tally, exact: Bool) -> Tally:
 def total(rows: List<&2,Run>, +pr: String, +lo: Nat, +hi: Nat, +table: Map<&2,Tally>, +out: Tally) -> Tally:
   match rows:
     case []: out
-    case Run{key,_,_,start,end,exact} <> rest:
+    case Run{key,_,_,start,end,_,complete} <> rest:
       +overlap = Nat.is_lt(Nat.max(start,lo),Nat.min(end,hi))
       total(rest,pr,lo,hi,table,Bool.pick(Tally,overlap,
-        add_run(Map.get(Tally,empty(),table,W.key(pr,key)),out,exact),out))
+        add_run(Map.get(Tally,empty(),table,W.key(pr,key)),out,complete),out))
 
 def result(tally: Tally, opened: Maybe<&2,Nat>, +shared: Bool, +partial: Bool) -> Cost:
   match tally:
@@ -215,8 +251,8 @@ def missing(rows: List<&2,Target>, costs: Map<&2,Cost>) -> Map<&2,Cost>:
     case Target{key,_,_,_,_,shared} <> rest:
       missing(rest,Map.set(&2,Cost,costs,key,unmeasured(Bool.pick(String,shared,"ambiguous","missing-usage"))))
 
-def analyze(input: Input, +cutoff: Nat, targets: List<&2,Target>, runs: List<&2,S.Evidence>) -> Compared:
+def analyze(input: Input, +cutoff: Nat, targets: List<&2,Target>, runs: List<&2,Run>) -> Compared:
   match input:
     case NoUsage{}: Compared{None{},True{},missing(targets,Map.new(&2,Cost))}
     case ObservedUsage{floor,partial,rows}:
-      aggregate(Usage.report(floor,cutoff,partial,rows),targets,named_runs(runs,cutoff))
+      aggregate(Usage.report(floor,cutoff,partial,rows),targets,runs)

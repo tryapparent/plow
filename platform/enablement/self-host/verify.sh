@@ -100,12 +100,30 @@ scheduled="SELECT EXISTS (SELECT FROM plow_read.thread_trace_publication)
 await_sql "$scheduled"
 
 compose --profile codex up -d --wait --wait-timeout 180 codex-live
+# Live capture ignores files older than its startup clock. Container startup
+# can precede the collector opening its state and scanning the empty directory.
+compose exec -T codex-live node --input-type=module - <<'JS'
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+const checkpoint = join(process.env.PLOW_CAPTURE_STATE, "codex-" + process.env.PLOW_CAPTURE_SCOPE + "-live.json");
+for (let attempt = 0; attempt < 60; attempt++) {
+  try {
+    if (JSON.parse(readFileSync(checkpoint, "utf8")).last > 0) process.exit(0);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  await delay(1_000);
+}
+throw Error("Codex live collector did not complete its first scan");
+JS
 cutoff=$(date +%s%3N)
 start=$((cutoff / 1000 - 10))
 end=$((start + 2))
 jq -c --arg start "$(date -u -d "@$start" +%FT%TZ)" --arg end "$(date -u -d "@$end" +%FT%TZ)" '
   .timestamp = (if .payload.type == "function_call_output" then $end else $start end)
-' extract/enablement/fixtures/codex.jsonl > "$job/sessions/rollout-self-host.jsonl"
+' extract/enablement/fixtures/codex.jsonl > "$job/rollout-self-host.jsonl"
+mv -- "$job/rollout-self-host.jsonl" "$job/sessions/rollout-self-host.jsonl"
 cutoff=$(compose exec -T plow-etl node --input-type=module - "$cutoff" <<'JS'
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
