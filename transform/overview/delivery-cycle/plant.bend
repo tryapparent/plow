@@ -18,11 +18,17 @@ type Scores is Data:
 type Report is Data:
   Report{repository: String, recent: Cohort, prior: Cohort, scores: Scores, plant: Maybe<&2,Nat>, quality: Nat}
 
+def key(repo: String, pr: String) -> String:
+  W.key("plant",W.key(repo,pr))
+
+def combine(before: Maybe<&2,Nat>, after: Maybe<&2,Nat>, found: Map<&2,S.Cost> & S.Cost) -> Sample:
+  match found:
+    case (_,S.Cost{_,_,_,_,a,b}): Sample{before,after,a,b}
+
 def measures(row: C.Cycle, costs: Map<&2,S.Cost>) -> Sample:
   match row:
     case C.Cycle{repo,pr,_,_,_,_,_,_,_,_,C.Phases{before,after},prior}:
-      match Map.get(S.Cost,prior,costs,key(repo,pr)):
-        case (_,S.Cost{_,_,_,_,a,b}): Sample{before,after,a,b}
+      combine(before,after,Map.get(S.Cost,prior,costs,key(repo,pr)))
 
 def observe(value: Maybe<&2,Nat>, total: Measure) -> Measure:
   match value total:
@@ -37,11 +43,10 @@ def append(row: Sample, total: Cohort) -> Cohort:
 def empty() -> Cohort:
   Cohort{0n,Measure{0n,0n},Measure{0n,0n},Measure{0n,0n},Measure{0n,0n}}
 
-def gather(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, +left: Nat, out: Cohort) -> Cohort & List<&2,C.Cycle>:
-  match left rows:
-    case 0n rows: (out,rows)
-    case _ []: (out,[])
-    case _ +row <> tail: gather(tail,costs,Nat.sub(left,1n),append(measures(row,costs),out))
+def gather(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) -> Cohort:
+  match rows:
+    case []: out
+    case row <> tail: gather(tail,costs,append(measures(row,costs),out))
 
 # Compute the mean ratio with integer cross-products to avoid rounding either mean first.
 def score(recent: Measure, prior: Measure) -> Maybe<&2,Nat>:
@@ -72,11 +77,11 @@ def compare(repository: String, +recent: Cohort, +prior: Cohort) -> Report:
   +count = Nat.add(observed(recent),observed(prior))
   Report{repository,recent,prior,scores,average(scores),Nat.div(Nat.add(Nat.mul(count,10000n),120n),240n)}
 
-def repository(repository: String, rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>) -> Report:
-  match gather(List.sort(~C.Cycle,~C.newer,rows),costs,10n,empty()):
-    case (recent,tail):
-      match gather(tail,costs,50n,empty()):
-        case (prior,_): compare(repository,recent,prior)
+def repository(repository: String, +costs: Map<&2,S.Cost>, rows: List<&2,C.Cycle>) -> Report:
+  +sorted = List.sort(~C.Cycle,~C.newer,rows)
+  +recent = List.take(&2,C.Cycle,sorted,10n)
+  +prior = List.take(&2,C.Cycle,List.drop(&2,C.Cycle,sorted,10n),50n)
+  compare(repository,gather(recent,costs,empty()),gather(prior,costs,empty()))
 
 type Group is Data:
   Group{key: String, rows: List<&2,C.Cycle>}
@@ -99,13 +104,10 @@ def group(rows: List<&2,C.Cycle>, +threads: Bool, table: Map<&2,Group>) -> Map<&
 def reports(rows: List<&2,Group>, +costs: Map<&2,S.Cost>) -> List<&2,Report>:
   match rows:
     case []: []
-    case Group{repo,samples} <> tail: repository(repo,samples,costs) <> reports(tail,costs)
+    case Group{repo,samples} <> tail: repository(repo,costs,samples) <> reports(tail,costs)
 
 def report(rows: List<&2,C.Cycle>, costs: Map<&2,S.Cost>) -> List<&2,Report>:
   reports(Map.values(&2,Group,group(rows,False{},Map.new(&2,Group))),costs)
-
-def key(repo: String, pr: String) -> String:
-  W.key("plant",W.key(repo,pr))
 
 def previous(rows: List<&2,C.Cycle>) -> Nat:
   match rows:
@@ -133,7 +135,8 @@ def history(groups: List<&2,Group>, out: List<&2,S.Target>) -> List<&2,S.Target>
   match groups:
     case []: out
     case Group{_,rows} <> tail:
-      history(tail,windows(List.sort(~C.Cycle,~C.newer,rows),Some{9999999999999999n},out))
+      +ordered = List.sort(~C.Cycle,~C.newer,rows)
+      history(tail,windows(ordered,Some{previous(ordered)},out))
 
 def identities(rows: List<&2,C.Cycle>, keys: Map<&2,Bool>) -> Map<&2,Bool>:
   match rows:
