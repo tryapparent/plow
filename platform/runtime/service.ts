@@ -2,6 +2,7 @@ import * as restate from "@restatedev/restate-sdk";
 import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readPullRequestLinks, readPullRequestMerges, readPullRequestThreadEvidence, readPullRequestUsage, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
 import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishOperationSpend, publishSpend, publishThreadTraces, transform, transformPullRequestCycleTime, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
+import { mergeBatch, mergeTrigger, mergeTriggerTarget } from "./merge-trigger.ts";
 
 const intervalMs = 5 * 60 * 1000;
 const hourMs = 60 * 60 * 1000;
@@ -87,7 +88,7 @@ const overview = restate.service({
 const cycleTime = restate.service({
   name: "PlowCycleTime",
   handlers: {
-    async cycleTime(ctx: restate.Context, input: { cutoffMs: number }) {
+    async cycleTime(ctx: restate.Context, input: { cutoffMs: number; scheduled?: boolean }) {
       const cutoff = milliseconds(input?.cutoffMs);
       const start = Math.floor(cutoff / dayMs) * dayMs - 27 * dayMs;
       if (start < 0) throw new restate.TerminalError("Cutoff precedes the PR cycle time window", { errorCode: 400 });
@@ -105,7 +106,9 @@ const cycleTime = restate.service({
         const threads = await Promise.all(windows.map(window => readPullRequestThreadEvidence(window, endpoint, threadKeys)
           .catch(() => ({ evidence: [], partial: true }))));
         type CyclePreparation = {
-          deliveryCycle?: { usageSessions?: string[]; missingStartThreads?: string[]; threadPartial?: boolean } | null;
+          partial?: boolean;
+          deliveryCycle?: { usageSessions?: string[]; missingStartThreads?: string[]; threadPartial?: boolean;
+            samples?: { repository: string; prNumber: string; mergedMs: number }[] } | null;
         };
         let time = await transformPullRequestCycleTime(start, cutoff, merges, links, threads) as CyclePreparation;
         // A broad partial read can miss clocks that are retrievable by a smaller key set.
@@ -120,9 +123,23 @@ const cycleTime = restate.service({
         if (!sessions.length) return time;
         const usage = await Promise.all(windows.map(window => readPullRequestUsage(window, endpoint, sessions)
           .catch(() => ({ evidence: [], partial: true }))));
-        return transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage);
+        return await transformPullRequestCycleTime(start, cutoff, merges, links, threads, usage) as CyclePreparation;
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
+      if (input.scheduled && prepared.partial === false && prepared.deliveryCycle?.samples) {
+        const target = await ctx.run("read-merge-trigger-scope", () => {
+          const config = mergeTriggerTarget();
+          return config && { repository: config.repository, enabledAtMs: config.enabledAtMs };
+        }, retry);
+        if (target) {
+          const { repository, enabledAtMs } = target;
+          const samples = prepared.deliveryCycle.samples.map(({ repository, prNumber, mergedMs }) =>
+            ({ repository, prNumber, mergedMs }));
+          ctx.objectSendClient(mergeTrigger, `${repository}:${enabledAtMs}`).observe({
+            repository, enabledAtMs, start, cutoff, samples,
+          });
+        }
+      }
       const verifierStart = Math.floor(cutoff / dayMs) * dayMs - 6 * dayMs;
       const verifier = await ctx.run("prepare-ci-verifier", async () =>
         transformCiVerifier(verifierStart, cutoff, await readCiVerifier(range(ns(verifierStart), ns(cutoff)), endpoint)
@@ -143,7 +160,7 @@ const threadTraces = restate.service({
       const start = cutoff - threadWindowMs;
       const observed = await ctx.date.now();
       const prepared = await ctx.run("prepare-thread-traces", () => prepareAndPublishThreadTraces(cutoff, start, observed,
-        () => readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint)), retry);
+        () => readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint, { codexCommandSyntax: true })), retry);
       // Older invocations may have journaled the compressed payload before this deployment.
       const publication = await ctx.run("publish-thread-traces", () => typeof prepared === "string" ? publishThreadTraces(prepared) : prepared, retry);
       await ctx.run("publish-operation-spend", publishOperationSpend, retry);
@@ -248,7 +265,7 @@ const schedule = retiredSchedule("PlowEtlSchedule");
 const overviewSchedule = retiredSchedule("PlowOverviewSchedule");
 
 const cycleTimeSchedule = rollingSchedule("PlowCycleTimeSchedule", (ctx, cutoffMs) => {
-  ctx.serviceSendClient(cycleTime).cycleTime({ cutoffMs }, restate.rpc.sendOpts({ idempotencyKey: `cycle-v1-${cutoffMs}` }));
+  ctx.serviceSendClient(cycleTime).cycleTime({ cutoffMs, scheduled: true }, restate.rpc.sendOpts({ idempotencyKey: `cycle-v1-${cutoffMs}` }));
 }, hourMs);
 
 const threadTraceSchedule = rollingSchedule("PlowThreadTraceSchedule", (ctx, cutoffMs) => {
@@ -270,4 +287,5 @@ await Promise.all([
   restate.serve({ port: 9083, services: [cycleTime, cycleTimeSchedule] }),
   restate.serve({ port: 9084, services: [spend, spendSchedule] }),
   restate.serve({ port: 9085, services: [time, timeSchedule] }),
+  restate.serve({ port: 9086, services: [mergeTrigger, mergeBatch] }),
 ]);

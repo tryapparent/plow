@@ -1,0 +1,11 @@
+services:
+  plow-etl:
+    environment:
+      PLOW_MERGE_TRIGGER_FILE: /run/plow-merge-trigger/target.json
+    volumes:
+      - type: bind
+        source: ${PLOW_ETL_MERGE_TRIGGER_DIR:?Set the private merge trigger configuration directory}
+        target: /run/plow-merge-trigger
+        read_only: true
+        bind:
+          create_host_path: false

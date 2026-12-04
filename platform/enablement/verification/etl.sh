@@ -10,7 +10,9 @@ export PLOW_CODEX_SESSIONS="$job/rollouts"
 export PLOW_PG_ADMIN_FILE="$job/pg-admin" PLOW_PG_WRITER_FILE="$job/pg-writer" PLOW_PG_READER_FILE="$job/pg-reader"
 export PLOW_ETL_GRAFANA_PASSWORD_FILE="$job/etl-grafana-password"
 export PLOW_ETL_LOKI_TENANT=plow-fixture
-compose() { docker compose -f platform/compose.yaml -p "$project" "$@"; }
+compose_files=(-f platform/compose.yaml)
+compose() { docker compose "${compose_files[@]}" -p "$project" "$@"; }
+up() { compose up -d --wait --wait-timeout 120 "$@"; }
 compose config -q
 if [[ ${1:-} == --push ]]; then exit 0; fi
 
@@ -35,6 +37,9 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+source platform/enablement/verification/merge-trigger/verify.sh
+prepare_merge_trigger_fixture
+compose_files+=(-f platform/runtime/merge-trigger.compose.yaml -f "$job/merge-trigger.compose.yaml")
 
 for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" \
   "$PLOW_ETL_GRAFANA_PASSWORD_FILE" "$job/grafana-password"; do
@@ -43,14 +48,14 @@ for file in "$PLOW_PG_ADMIN_FILE" "$PLOW_PG_WRITER_FILE" "$PLOW_PG_READER_FILE" 
 done
 mkdir "$job/spool" "$PLOW_CODEX_SESSIONS"
 
-compose up -d --wait --wait-timeout 120 loki postgres
+up loki postgres
 bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 build=(--build)
 if [[ ${PLOW_VERIFY_PREPARED_IMAGES:-} == 1 ]]; then
   export PLOW_ETL_IMAGE=plow-ci-etl:local PLOW_ETL_GRAFANA_IMAGE=plow-ci-grafana:local
   build=(--no-build)
 fi
-compose up -d "${build[@]}" --wait --wait-timeout 120 grafana-etl plow-etl
+up "${build[@]}" grafana-etl plow-etl
 compose run --rm --no-deps plow-etl-register platform/runtime/register.ts
 loki=$(compose port loki 3100)
 ingress=$(compose port restate 8080)
@@ -114,7 +119,7 @@ for ((attempt=0; attempt<30; attempt++)); do
   sleep 1
 done
 grep -Fq 'Stage process failed' "$job/retry.log"
-compose up -d --wait --wait-timeout 120 postgres
+up postgres
 invoke PlowEtl/roll "$roll" retry-fixture > "$job/first-publication.json"
 invoke PlowEtl/roll "$roll" replay-fixture > "$job/replay-publication.json"
 diff -u <(jq -S . "$job/first-publication.json") <(jq -S . "$job/replay-publication.json")
@@ -178,7 +183,7 @@ overview=$(compose exec -T postgres sh -ec 'export PGPASSWORD=$(cat /run/secrets
 [[ $overview == 1 ]]
 
 before=$(compose ps -q)
-compose up -d --wait --wait-timeout 120 loki postgres grafana-etl plow-etl
+up loki postgres grafana-etl plow-etl
 [[ $(compose ps -q) == "$before" ]]
 bash load/enablement/deploy/migrate.sh -f platform/compose.yaml -p "$project"
 critical_url="http://$admin/services/PlowCriticalPath"
@@ -189,7 +194,7 @@ compose run --rm --no-deps plow-etl-register
 curl -fsS --max-time 10 "$critical_url" |
   jq -e --arg deployment "$critical_deployment" '.deployment_id == $deployment and .inactivity_timeout == "13m"' > /dev/null
 curl -fsS --max-time 10 "http://$admin/deployments" |
-  jq -e '.deployments | map(.id) | sort | select(length == 6 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
+  jq -e '.deployments | map(.id) | sort | select(length == 7 and all(.[]; type == "string"))' > "$job/registered-deployments.json"
 for ((attempt=0; attempt<30; attempt++)); do
   postgres "SELECT cutoff_ms FROM plow_read.thread_trace_publication WHERE cutoff_ms % 900000 = 0"     > "$job/scheduled-threads.txt"
   postgres "SELECT cutoff_ms FROM plow_load.pr_cycle_time WHERE cutoff_ms % 3600000 = 0" > "$job/scheduled-pr-cycle-time.txt"
@@ -199,6 +204,7 @@ for ((attempt=0; attempt<30; attempt++)); do
 done
 [[ -s $job/scheduled-pr-cycle-time.txt && -s $job/scheduled-threads.txt && -s $job/scheduled-spend.txt ]]
 source platform/enablement/verification/retired-schedules.sh
+verify_merge_trigger
 source platform/enablement/verification/pr-cycle-time.sh
 source platform/enablement/verification/spend.sh
 source platform/enablement/verification/spend-fork.sh
@@ -210,13 +216,13 @@ diff -u "$job/metadata-first.json" "$job/metadata-replay.json"
 [[ $(postgres "SELECT count(*) FROM plow_read.thread_metadata
   WHERE thread_key='$overview_threads' AND title='Verify current thread titles'
     AND extract(epoch FROM observed_at) * 1000 = $rolling_cutoff - 1000") == 1 ]]
-compose up -d --no-deps --force-recreate --wait --wait-timeout 120 restate
+up --no-deps --force-recreate restate
 admin=$(compose port restate 9070)
 [[ $admin == 127.0.0.1:* ]]
 curl -fsS --max-time 5 --retry 15 --retry-all-errors --retry-delay 1 "http://$admin/deployments" |
   jq -e '.deployments | map(.id) | sort' > "$job/recovered-deployments.json"
 diff -u "$job/registered-deployments.json" "$job/recovered-deployments.json"
-for service in PlowEtl PlowOverview PlowThreadTraces PlowCycleTime PlowSpend PlowCriticalPath; do
+for service in PlowEtl PlowOverview PlowThreadTraces PlowCycleTime PlowSpend PlowCriticalPath PlowMergeTrigger PlowMergeBatch; do
   curl -fsS --max-time 5 "http://$admin/services/$service" >/dev/null
 done
 printf 'ETL candidate evidence: %s\n' "$job"

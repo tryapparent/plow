@@ -193,7 +193,7 @@ deployment_ids() {
     assert.ok(response.ok);
     const { deployments } = await response.json();
     const ids = deployments.map(deployment => deployment.id).sort();
-    assert.equal(ids.length, 6, "Expected six Restate deployments");
+    assert.equal(ids.length, 7, "Expected seven Restate deployments");
     assert.equal(new Set(ids).size, ids.length, "Expected distinct deployment IDs");
     assert.ok(ids.every(id => typeof id === "string" && id.length > 0));
     process.stdout.write(JSON.stringify(ids));

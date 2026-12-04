@@ -65,6 +65,7 @@ await register("http://plow-etl:9082", ["PlowThreadTraces", "PlowThreadTraceSche
 await register("http://plow-etl:9083", ["PlowCycleTime", "PlowCycleTimeSchedule"]);
 await register("http://plow-etl:9084", ["PlowSpend", "PlowSpendSchedule"]);
 await register("http://plow-etl:9085", [criticalPathService, "PlowCriticalPathSchedule"]);
+await register("http://plow-etl:9086", ["PlowMergeTrigger", "PlowMergeBatch"]);
 await reconcileCriticalPathTimeout();
 if (process.argv.includes("--schedule")) {
   await startSchedule("PlowCycleTimeSchedule", "pr-cycle-time");

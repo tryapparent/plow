@@ -52,15 +52,23 @@ def timing_gap(value: Gaps.TimingGap) -> V.Json:
     case Gaps.TimingGap{reason,count}:
       J.obj([("reason",J.str(reason)),("count",O.number(count))])
 
+def command_stages(value: T.CommandStages) -> V.Json:
+  match value:
+    case T.CommandStages{id,outline}: J.obj([("spanId",J.str(id)),("outline",J.str(outline))])
+
+def command_stage_field(stages: List<&2,T.CommandStages>) -> List<&1,String & V.Json>:
+  match stages:
+    case []: []
+    case _: [("commandStages",O.array(~T.CommandStages,~command_stages,stages))]
+
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
-    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps}:
-      J.obj([
-        ("threadKey",J.str(threadKey)),
-        ("spans",O.array(~Link.Span,~span,spans)),
-        ("unknown",O.number(unknown)),
-        ("criticalPath",O.array(~Critical.Interval,~interval,critical_path)),
-        ("timingGaps",O.array(~Gaps.TimingGap,~timing_gap,gaps))])
+    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps,stages}:
+      J.obj(("threadKey",J.str(threadKey)) <>
+        ("spans",O.array(~Link.Span,~span,spans)) <>
+        ("unknown",O.number(unknown)) <>
+        ("criticalPath",O.array(~Critical.Interval,~interval,critical_path)) <>
+        ("timingGaps",O.array(~Gaps.TimingGap,~timing_gap,gaps)) <> command_stage_field(stages))
 
 def publication(value: T.Publication) -> V.Json:
   match value:
