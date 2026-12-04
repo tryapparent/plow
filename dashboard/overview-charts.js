@@ -22,6 +22,8 @@ const styles = `
 const integer = new Intl.NumberFormat('en');
 const dollars = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumFractionDigits: 9 });
 const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
+// Cap the displayed ranks without truncating the saved Viewer and MCP frames.
+const rankedRowLimit = 3;
 const fromGrafana = frames => frames.flatMap(({ fields, length }) =>
   Array.from({ length }, (_, index) => Object.fromEntries(fields.map(({ name, values }) => [name, values[index]]))));
 const measured = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -119,7 +121,7 @@ function repositoryHealth(root, rows) {
 }
 
 function repeatedOperations(root, rows) {
-  const repeated = rows.filter(row => row.Spans > 1);
+  const repeated = rows.filter(row => row.Spans > 1).slice(0, rankedRowLimit);
   const maximum = limit(repeated.map(row => row['Credited time']));
   for (const row of repeated) {
     const value = row['Credited time'];
@@ -132,8 +134,9 @@ function repeatedOperations(root, rows) {
 
 function regressions(root, rows, isSpend) {
   const measure = isSpend ? 'Observed' : 'Added time';
-  const maximum = limit(rows.map(row => row[measure]));
-  for (const row of rows) {
+  const displayed = rows.slice(0, rankedRowLimit);
+  const maximum = limit(displayed.map(row => row[measure]));
+  for (const row of displayed) {
     const value = row[measure];
     if (!measured(value)) {
       empty(root, text(row.Activity, 'No recent regression data'), isSpend ? row.Category : null);
