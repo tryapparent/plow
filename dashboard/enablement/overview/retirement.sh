@@ -2,7 +2,7 @@ api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens.json"
 jq -e '.meta.provisioned
   and .dashboard.time == {from:"now-24h",to:"now"}
   and ([.dashboard.panels[] | select(.timeFrom != null and .id != 13) | .timeFrom] | length > 0 and all(. == "24h"))
-  and any(.dashboard.panels[]; .id == 50 and .title == "Repository health" and .gridPos.y == 3)
+  and any(.dashboard.panels[]; .id == 50 and .title == "Plow or Plant" and .type == "gauge" and .gridPos.y == 3)
   and any(.dashboard.panels[]; .id == 11 and .title == "Delivery time coverage")
   and any(.dashboard.panels[]; .id == 32 and .title == "Token spend coverage")
   and all(.dashboard.panels[]; .id != 20 and .id != 24 and .id != 42 and .id != 43)
