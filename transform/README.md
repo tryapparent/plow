@@ -33,15 +33,17 @@ previews use the same reviewed plan to publish ordered stages as a separate
 display field keyed to the measured call. They take the same preview revision
 as the call input. Keeping the stages outside the interval hierarchy preserves
 the only observed duration and the exact spend match on the call.
-The same selected preview supplies an operation label for time rankings.
-It combines recognized command categories and literal executable names in
-stage order without including command arguments. A single pipe separates
-commands in the same pipeline. Critical-path slices keep the original span
-ID and measured bounds. A poll with a uniquely linked compound process
-uses the launch label, with verified wait targets and phases taking priority.
-The preview describes the submitted commands and supplies no per-command
-execution or timing evidence. Unsupported shell structures keep their existing
-labels.
+The same selected preview supplies the time ranking's individual command
+labels. After critical-path clipping, each credited slice is split evenly
+among sequential stages. Commands in one pipeline divide that stage's
+credit evenly. As with other estimates, any leftover milliseconds go to
+the first stages or commands in source order. The estimate intervals
+partition the original credit, preserve the span ID, and carry an
+explicit estimate flag. Their boundaries allocate credit for the ranking.
+Observed execution clocks still belong to the enclosing call. A poll
+with a uniquely linked compound process uses the launch label, with
+verified wait targets and phases taking priority. Unsupported shell
+structures keep their existing labels.
 
 Use Node 22.18 or newer. From the checkout, run `node transform/cli/main.ts` with one request on stdin. Build the reusable artifact with `node transform/cli/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
 

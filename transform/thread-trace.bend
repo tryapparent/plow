@@ -197,7 +197,7 @@ def finish_thread(key: String, unknown: Nat, reasons: Map<&2,Gaps.TimingGap>, +s
     case Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
-      +intervals = Critical.intervals_with_operations(S.concat(~Link.Span,[path,eligible]),Stages.operations(stages,Map.new(&2,String)))
+      +intervals = Stages.intervals(stages,S.concat(~Link.Span,[path,eligible]))
       PublishedThread{key,WaitCI.context_spans(~project_context,extra,from,to,trace),unknown,intervals,
         Map.values(&2,Gaps.TimingGap,reasons),stages}
 

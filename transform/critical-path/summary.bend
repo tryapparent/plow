@@ -59,7 +59,7 @@ def covered(eligible: Bool, +label: String, +lo: Nat, +hi: Nat, buckets: Buckets
 def group(rows: List<&2,C.Interval>, +from: Nat, +cutoff: Nat, buckets: Buckets) -> Buckets:
   match rows:
     case []: buckets
-    case C.Interval{+label,start,end,_,_} <> rest:
+    case C.Interval{+label,start,end,_,_,_} <> rest:
       +lo = Nat.max(start,from)
       +hi = Nat.min(end,cutoff)
       +eligible = Bool.and(Nat.is_lt(lo,hi),Bool.not(Bool.or(String.eq(label,"human_wait"),String.eq(label,"scheduled_wait"))))
