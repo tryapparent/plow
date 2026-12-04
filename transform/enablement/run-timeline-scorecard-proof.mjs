@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 
-export function verifyRunTimeline(binary, portfolio) {
+export function verifyRunTimeline(binary, portfolio, batchBinary) {
   const clock = 1_800_000_000_000;
   const trial = {
     id: "synthetic-run-timeline",
@@ -46,5 +46,19 @@ export function verifyRunTimeline(binary, portfolio) {
   assert.equal(replay(snapshot(1000, late, false, 12)).status, "insufficient_session_history");
   assert.equal(portfolio([met]).verified, 1);
   assert.equal(portfolio([met, { ...met, trialId: "duplicate-run" }]).verified, 0);
+  const batchTrial = {
+    ...trial,
+    estimator: "single-action",
+    maximumEnvelopeMs: 250,
+    minBaselineSessions: 2,
+    predictions: [{ id: "run-slot-1", ordinal: 1 }, { id: "run-slot-2", ordinal: 2 }, { id: "run-slot-3", ordinal: 3 }],
+  };
+  const batch = JSON.parse(execFileSync(batchBinary, {
+    input: JSON.stringify({ trial: batchTrial, baseline, outcome: snapshot(1000, late) }),
+    encoding: "utf8",
+  }));
+  assert.deepEqual(batch.map(row => row.status), ["met", "missed", "insufficient_session_history"]);
+  assert.deepEqual(batch.slice(0, 2).map(row => row.outcome.sessions[0].runSpanId), ["run:c:20", "run:d:21"]);
+  assert.equal(portfolio(batch).verified, 2);
   console.log("Native run timeline scorecard verified exact completed runs, boundary clipping and duplicate credit");
 }

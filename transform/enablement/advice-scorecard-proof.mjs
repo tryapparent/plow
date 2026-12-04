@@ -300,4 +300,4 @@ assert.equal(portfolio([spendMet, reusedCharge]).verified, 0);
 console.log("Native spend scorecard verified revision drift, exact receipts, distinct sessions and fractional medians");
 
 verifyInspectionBatch(process.argv[7], { clock, envelopeTrial, gitAction, gitSnapshot, gitBaseline, portfolio });
-verifyRunTimeline(process.argv[8], portfolio);
+verifyRunTimeline(process.argv[8], portfolio, process.argv[7]);

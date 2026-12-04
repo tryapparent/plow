@@ -4,8 +4,8 @@
     {
       "id": "run-timeline-scorecard",
       "name": "Replay completed agent-run duration forecasts",
-      "entryPoint": "Run run-timeline-scorecard with a frozen forecast and prepared completed runs from the two-hour activity timeline.",
-      "expectedResult": "Preserve exact session and run evidence while scoring the earliest wholly observed completed run from each distinct later session. Exclude publication boundaries and retain insufficient or pending outcomes.",
+      "entryPoint": "Pass a frozen median forecast to run-timeline-scorecard or frozen prediction slots to inspection-batch-scorecard, with prepared completed runs from the two-hour timeline.",
+      "expectedResult": "Preserve exact session and run evidence while scoring the earliest wholly observed completed run from each distinct later session. Compare either the cohort median or each assigned run against the frozen threshold. Exclude publication boundaries and retain insufficient or pending outcomes.",
       "verification": "transform/enablement/verification.json#run-timeline-scorecard"
     },
     {
