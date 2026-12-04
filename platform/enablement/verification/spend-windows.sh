@@ -99,10 +99,16 @@ invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$window_cutoff" '{cutoffMs:$cu
 [[ $(hour_cost) == $((baseline_hour + 8370000)) ]]
 [[ $(postgres "SELECT totals->>'implementationUsdNano' FROM plow_read.spend_latest") == $((baseline_implement + 1240000)) ]]
 
-viewer_api dashboards/uid/plow-time-tokens > "$job/window-dashboard.json"
-jq '{from:"1796241697000",to:"1796244062000",queries:[
-  .dashboard.panels[] | select(.id==32) | .targets[0]
-]} | select(.queries | length == 1)' "$job/window-dashboard.json" > "$job/window-query.json"
+window_sql=$(cat <<'SQL'
+SELECT activity AS "Activity", (a.totals->>'estimatedUsdNano')::double precision / 1000000000 AS "Estimated API cost",
+  s.attribution_revision AS "Attribution revision"
+FROM plow_read.spend_by_activity a JOIN plow_read.spend_latest s USING (cutoff_ms)
+SQL
+)
+jq -nc --arg sql "$window_sql" '{from:"1796241697000",to:"1796244062000",queries:[{
+  refId:"A",datasource:{uid:"plow-runtime-postgres",type:"grafana-postgresql-datasource"},
+  format:"table",rawQuery:true,rawSql:$sql
+}]}' > "$job/window-query.json"
 viewer_api ds/query --json @"$job/window-query.json" > "$job/window-grafana.json"
 jq -e --argjson wait "$((baseline_wait + 3720000))" --argjson mixed 3100000 --argjson verify 3410000 '
   .results.A.frames[0] |
