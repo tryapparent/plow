@@ -118,6 +118,14 @@ and replace the threshold with `maximumMedianUsdNano`. The output's
 to matched model requests under the frozen estimates. It provides no
 measurement of the amount saved or the tool action's share of a charge.
 
+For `first-priced-wait-request-usd-nano`, use the
+[wait-linked spend capture](queries/wait-request-spend.sql) with the same
+median replay fields. Require the exact usage receipt to match a typed
+Codex `wait` invocation in a completed T3 run. Keep both the receipt
+timestamp and the paired action interval inside the cohort window. The forecast measures the
+estimated model request amount at the frozen revisions. Portfolio credit
+is deduplicated by both the billed request and its linked action.
+
 ## Completed agent-run duration
 
 Export [the timeline capture](queries/run-timeline.sql) through the Viewer.
