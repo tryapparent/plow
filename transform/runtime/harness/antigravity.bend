@@ -30,7 +30,7 @@ def step(+row: W.Value, +ref: E.Reference, kind: String, +elapsed: Maybe<&2, Nat
   match index:
     case Some{value}:
       E.make("antigravity_history", E.scoped_session(row), Nat.show(value), "", W.field(row, "eventId"),
-        kind, Some{ref}, E.observed(ref), None{}, None{}, elapsed, "reported_step", "", C.Syntax{"", []}, E.ToolDetail{W.field(row, "toolName"), "", "", 0n, "", "", "", ""})
+        kind, Some{ref}, E.observed(ref), None{}, None{}, elapsed, "reported_step", "", C.Syntax{"", []}, E.ToolDetail{W.field(row, "toolName"), "", "", 0n, "", "", "", "", ""})
     case None{}: E.Invalid{}
 
 def decode_step(kind: String, step_type: String, state: String, +row: W.Value, ref: E.Reference) -> E.Row:

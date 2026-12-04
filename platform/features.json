@@ -131,7 +131,7 @@
       "id": "durable-thread-traces",
       "name": "Scheduled Thread Details publication",
       "entryPoint": "Inspect the latest thread trace cutoff from the registered worker.",
-      "expectedResult": "Restate sends hourly evidence batches to Transform and publishes one rolling 48-hour projection of linked Codex, T3 and GitHub Actions intervals every 15 minutes. The same cutoff publishes the classified critical-path intervals used by Overview. The schedule journals the compact Load receipt and reuses an existing publication after a lost acknowledgment.",
+      "expectedResult": "Restate sends hourly evidence batches to Transform and publishes one rolling 48-hour projection of linked Codex, T3 and GitHub Actions intervals every 15 minutes. The same cutoff publishes the classified critical-path intervals used by Overview and parsed stages for compound Codex commands. The schedule journals the compact Load receipt and reuses an existing publication after a lost acknowledgment.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

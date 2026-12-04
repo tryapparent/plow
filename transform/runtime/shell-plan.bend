@@ -91,3 +91,21 @@ def plan_for(language: String, error: Bool, facts: W.Value) -> CommandPlan:
 
 def command_plan(+facts: W.Value) -> CommandPlan:
   plan_for(W.field(facts,"language"),W.flag(facts,"hasError"),facts)
+
+def pipe_inputs(parts: List<&2,CommandPart>) -> String:
+  match parts:
+    case []: ""
+    case CommandPart{input,_,_,_} <> []: input
+    case CommandPart{input,_,_,_} <> rest: String.concat([input," → ",pipe_inputs(rest)])
+
+def stage_lines(stages: List<&2,CommandStage>, +number: Nat, separator: String) -> List<&2,String>:
+  match stages:
+    case []: []
+    case CommandStage{parts} <> rest:
+      String.concat([separator,Nat.show(number),". ",pipe_inputs(parts)]) <> stage_lines(rest,Nat.add(number,1n),"\n")
+
+def outline(plan: CommandPlan) -> String:
+  match plan:
+    case CommandPlan{[]}: ""
+    case CommandPlan{CommandStage{_ <> []} <> []}: ""
+    case CommandPlan{stages}: String.concat(stage_lines(stages,1n,""))

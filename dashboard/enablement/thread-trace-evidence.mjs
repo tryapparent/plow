@@ -1,3 +1,4 @@
+import { commandStagesFixture } from './thread-trace/fixtures/command-stages.mjs';
 import { fileReadsFixture, repositoryRevisitFixture } from './thread-trace/fixtures/file-reads.mjs';
 import { processWaitFixture } from './thread-trace/fixtures/process-wait.mjs';
 import { watchFixture } from './thread-trace/watch-fixture.mjs';
@@ -121,6 +122,7 @@ t3.push(
   overlapTrigger('scheduled-run', 't3_scheduled_trigger', 49_000),
   overlapTrigger('handoff-run', 't3_agent_handoff', 80_000));
 const command = (id, from, to, toolInput, session) => codexCall(id, from, to, { toolName: 'exec_command', toolInput }, session);
+commandStagesFixture(t3, codex, criticalThread, codexCall);
 fileReadsFixture(t3, codex, criticalThread, codexCall, command);
 repositoryRevisitFixture(start, t3, github, codex, criticalThread, command);
 codex.push(

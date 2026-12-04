@@ -28,7 +28,11 @@ request, or recognized nested tool names can identify the kind of operation.
 The summary names only what the wrapper evidence establishes. It supplies no
 extra child clocks, and contradictory previews remain unavailable.
 
-Reviewed shell input can also produce estimated child spans. A simple command uses its recognized category on the measured span. For a compound command, the transformer divides the measured interval evenly across sequential stages and gives every command in a pipeline its stage's interval. Each child identifies the command, its structured classification when recognized, and its allocation method. Unsupported control flow retains the measured command only.
+Reviewed shell input can also produce estimated child spans. A simple command uses its recognized category on the measured span. For a compound command, the transformer divides the measured interval evenly across sequential stages and gives every command in a pipeline its stage's interval. Each child identifies the command, its structured classification when recognized, and its allocation method. Unsupported control flow retains the measured command only. Codex compound
+previews use the same reviewed plan to publish ordered stages as a separate
+display field keyed to the measured call. They take the same preview revision
+as the call input. Keeping the stages outside the interval hierarchy preserves
+the only observed duration and the exact spend match on the call.
 
 Use Node 22.18 or newer. From the checkout, run `node transform/cli/main.ts` with one request on stdin. Build the reusable artifact with `node transform/cli/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
 
