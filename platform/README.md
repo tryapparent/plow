@@ -39,7 +39,7 @@ On GitHub Actions, the Platform job runs `verify.sh --etl`. Once the worker and 
 
 A fresh Bend2 compiler bundle download retries a connection timeout once for the affected file within the original 30-second deadline. This covers the transient timeout observed in CI while keeping the pinned source digest and deadline in force. A persistent timeout fails the build with its transport error.
 
-The worker image generates native Transform C before compiling the thread-trace JavaScript module. The two Bend2 compiler processes run in sequence to keep their peak memory use apart. The thread-trace compiler uses a 10 GiB heap for the trace, activity and operation attribution policies. Clang builds the native executable while the thread-trace compiler runs. Native source generation uses a 12 GiB V8 old-generation limit and a 64 MiB semi-space to reduce garbage collection during compilation. The setting applies only to the Bend2 process that generates C and its launcher. Native source generation has an eight-minute deadline and Clang has a separate five-minute deadline. The resulting image and the hosted policy artifact contain the compiled policies.
+The worker image generates native Transform C before compiling the thread-trace JavaScript module to keep the two Bend2 compiler processes' peak memory use apart. BuildKit orders the stages through a read-only mount of an empty file created after native source generation. Changes to generated C leave that file's checksum stable, so native-only changes can reuse the thread-trace compilation. Clang builds the native executable while any uncached thread-trace compilation runs. The thread-trace compiler uses a 10 GiB heap for the trace, activity and operation attribution policies. Native source generation uses a 12 GiB V8 old-generation limit and a 64 MiB semi-space to reduce garbage collection. These settings apply to the C generator and its launcher. Native source generation has an eight-minute deadline and Clang has a separate five-minute deadline. The resulting image and the hosted policy artifact contain the compiled policies.
 
 The Node subprocess that builds `thread-trace.mjs` has 180 seconds to compile. The combined worker build on main exceeded the previous 90-second deadline after the expanded spend and wait policies landed. Node applies the limit to the compiler subprocess after the pinned inputs are prepared. On timeout it kills the child and reports the deadline, artifact name and Bend2 entry point. The module is staged in compiler scratch space and moved into place only after a successful compile produces a non-empty artifact. Bend2 emits the policy, while the Node host owns the subprocess deadline and artifact publication.
 
@@ -163,7 +163,9 @@ The preparation job seeds the compiler layer cache on main. BuildKit checks
 input compatibility, and the cache scope includes the compiler inputs and
 runner architecture. Preparation also reads the first parent's existing
 scope when it differs, so a changed policy can reuse the parent's compatible
-dependency layers. The first parent comes from the actual checkout, including
+dependency and policy layers. Each compile stage copies the source groups it
+uses. When a policy adds an import outside those groups, update the worker
+Dockerfile alongside it. The first parent comes from the actual checkout, including
 on pull request merge builds. No cache index is written for that parent.
 The legacy shared scope can still provide compatible layers. The artifact
 expires after one day. A later rerun with no
