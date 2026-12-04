@@ -13,13 +13,13 @@ type Slot is Data:
   Slot{id: String, ordinal: Nat}
 
 type Batch is Data:
-  Batch{forecast: C.Forecast, baseline_from: Nat, slots: List<&2,Slot>}
+  Batch{forecast: C.Forecast, metric: String, baseline_from: Nat, slots: List<&2,Slot>}
 
 type Assignment is Data:
   Assignment{slot: Slot, sample: Maybe<&2,C.Action>, status: String}
 
 type Context is Data:
-  Context{batch_id: String, registered: Nat, from: Nat, until: Nat, cutoff: Nat, coverage: String, limit: Nat}
+  Context{batch_id: String, metric: String, registered: Nat, from: Nat, until: Nat, cutoff: Nat, coverage: String, limit: Nat}
 
 def read_stdin() -> IO(Result<&1,&1,U32 & String,String>):
   import "../../native/stdin.c"
@@ -40,17 +40,23 @@ def valid_baseline(from: Nat, item: C.Forecast) -> Bool:
   match item:
     case C.Forecast{_,_,cutoff,_,_,_,_}: Nat.is_lt(from,cutoff)
 
+def supported(metric: String) -> Bool:
+  match metric:
+    case "first-git-inspection-session-envelope-ms": True{}
+    case "first-file-inspection-session-envelope-ms": True{}
+    case _: False{}
+
 def valid(batch: Batch) -> Bool:
   match batch:
-    case Batch{+forecast,from,+rows}:
+    case Batch{+forecast,metric,from,+rows}:
       +count = List.length(&2,Slot,rows)
-      S.all([C.valid(forecast),valid_baseline(from,forecast),Nat.is_gt(count,0n),Nat.is_le(count,100n),
+      S.all([C.valid(forecast),supported(metric),valid_baseline(from,forecast),Nat.is_gt(count,0n),Nat.is_le(count,100n),
         valid_slots(rows,1n,Map.new(&2,Bool))])
 
 def batch(+doc: W.Value) -> Batch:
   Batch{C.Forecast{W.field(doc,"id"),Dec.nat(doc,"registrationMs"),Dec.nat(doc,"baselineCutoffMs"),
     Dec.nat(doc,"outcomeFromMs"),Dec.nat(doc,"outcomeToMs"),Dec.nat(doc,"maximumEnvelopeMs"),
-    Dec.nat(doc,"minBaselineSessions")},Dec.nat(doc,"baselineFromMs"),slots(W.rows(W.at(doc,"predictions")))}
+    Dec.nat(doc,"minBaselineSessions")},W.field(doc,"metric"),Dec.nat(doc,"baselineFromMs"),slots(W.rows(W.at(doc,"predictions")))}
 
 def sample_status(action: C.Action, limit: Nat) -> String:
   match action:
@@ -86,10 +92,10 @@ def sample_rows(sample: Maybe<&2,C.Action>) -> List<&2,V.Json>:
 
 def report(assigned: Assignment, context: Context) -> V.Json:
   match assigned context:
-    case Assignment{Slot{id,ordinal},+sample,status} Context{batch_id,registered,from,until,cutoff,coverage,limit}:
+    case Assignment{Slot{id,ordinal},+sample,status} Context{batch_id,metric,registered,from,until,cutoff,coverage,limit}:
       +sessions = sample_rows(sample)
       J.obj([("schema",J.str("plow-advice-scorecard-v1")),("mode",J.str("prospective")),
-        ("scope",J.str("coding_agent_session")),("metric",J.str("first-git-inspection-session-envelope-ms")),
+        ("scope",J.str("coding_agent_session")),("metric",J.str(metric)),
         ("trialId",J.str(id)),("batchId",J.str(batch_id)),("ordinal",Out.number(ordinal)),
         ("registeredMs",Out.number(registered)),("outcomeFromMs",Out.number(from)),("outcomeToMs",Out.number(until)),
         ("minSessions",Out.number(1n)),("maximumEnvelopeMs",Out.number(limit)),("status",J.str(status)),
@@ -101,34 +107,33 @@ def reports(rows: List<&2,Assignment>, +context: Context) -> List<&2,V.Json>:
     case []: []
     case row <> rest: report(row,context) <> reports(rest,context)
 
-def scored(ready: Bool, later: C.Cohort, rows: List<&2,Slot>, id: String,
+def scored(ready: Bool, later: C.Cohort, rows: List<&2,Slot>, id: String, metric: String,
     registered: Nat, from: Nat, until: Nat, +limit: Nat) -> V.Json:
   match later:
     case C.Cohort{+coverage,cutoff,_,_,samples}:
       Out.array(~V.Json,~(value => value),reports(assignments(ready,coverage,rows,samples,limit),
-        Context{id,registered,from,until,cutoff,coverage,limit}))
+        Context{id,metric,registered,from,until,cutoff,coverage,limit}))
 
 def result(item: Batch, baseline: C.Snapshot, outcome: C.Snapshot) -> V.Json:
   match item:
-    case Batch{C.Forecast{id,registered,+baseline_cutoff,+from,+until,limit,minimum},baseline_from,rows}:
+    case Batch{C.Forecast{id,registered,+baseline_cutoff,+from,+until,limit,minimum},metric,baseline_from,rows}:
       +base = C.cohort(baseline,baseline_from,baseline_cutoff,321n,Map.new(&2,Bool))
       scored(C.baseline_ready(base,baseline_cutoff,minimum),C.cohort(outcome,from,until,321n,C.baseline_sessions(base)),
-        rows,id,registered,from,until,limit)
+        rows,id,metric,registered,from,until,limit)
 
 def evaluate(ok: Bool, item: Batch, +doc: V.Json) -> IO(Unit):
   match ok:
     case True{}: IO.print(J.print(result(item,Git.snapshot(In.wire(8n,J.get(doc,"baseline")),True{}),
       Git.snapshot(In.wire(8n,J.get(doc,"outcome")),True{}))))
-    case False{}: IO.die(Unit,1,"Invalid Git inspection batch forecast")
+    case False{}: IO.die(Unit,1,"Invalid inspection batch forecast")
 
 def parsed(value: Maybe<&2,V.Json>) -> IO(Unit):
   match value:
     case Some{+doc}:
       +raw = In.wire(7n,J.get(doc,"trial"))
       +item = batch(raw)
-      evaluate(S.all([valid(item),String.eq(W.field(raw,"metric"),"first-git-inspection-session-envelope-ms"),
-        String.eq(W.field(raw,"estimator"),"single-action")]),item,doc)
-    case None{}: IO.die(Unit,1,"Expected a JSON Git inspection batch request")
+      evaluate(Bool.and(valid(item),String.eq(W.field(raw,"estimator"),"single-action")),item,doc)
+    case None{}: IO.die(Unit,1,"Expected a JSON inspection batch request")
 
 def main() -> IO(Unit):
   do IO<Unit>:

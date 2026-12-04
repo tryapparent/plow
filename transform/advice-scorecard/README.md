@@ -70,17 +70,20 @@ minimum number of distinct sessions. `medianTwiceMs` preserves fractional
 millisecond medians. The score concerns the observed request-to-result
 envelope, which includes tool and harness time.
 
-## Git inspection prediction batch
+## Inspection latency prediction batch
 
 Export [the Git inspection capture](queries/git-inspection-batch.sql) with
 the frozen UTC bounds. It contains exact Git inspection action spans in
 completed runs and excludes the standalone Git status command already
-covered by its own forecast. The evaluator takes the earliest eligible
+covered by its own forecast. Use [the File inspection capture](queries/file-inspection-latency.sql)
+for the File inspection metric. Both queries project paired action clocks
+inside completed runs. The evaluator takes the earliest eligible
 action per later session, excludes all baseline sessions, and orders the
 result by start clock, scoped session key and exact action ID.
 
 Run `inspection-batch-scorecard` using the request format below. Set
-`metric` to `first-git-inspection-session-envelope-ms` and `estimator`
+`metric` to `first-git-inspection-session-envelope-ms` or
+`first-file-inspection-session-envelope-ms` to match the capture. Set `estimator`
 to `single-action`. In addition to the Git forecast clock fields, freeze
 `baselineFromMs`, `maximumEnvelopeMs`, `minBaselineSessions`, and
 the `predictions` array of unique IDs and consecutive ordinals starting
