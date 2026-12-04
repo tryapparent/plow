@@ -15,6 +15,16 @@ bar. Open **PR cycle evidence** to see
 the raw elapsed, excluded human wait, adjusted elapsed, estimate and evidence
 status for individual PRs.
 
+**PR delivery time** and **PR API spend** use the per-PR measurements
+published for delivery readiness. The heatmaps use the selected repository's
+latest 60 published merges regardless of the dashboard time picker. Each
+column is one PR, newest first, with one cell before PR open and one after.
+Each panel has its own color scale. Time excludes observed waits for human
+input. Spend is the observed estimate for priced requests and may have partial
+coverage. A blank cell means the phase measurement is unavailable.
+Select a filled cell to open its PR, or use **Inspect → Data** for the exact
+values, PR identities, coverage, and source cutoff behind each panel.
+
 **Critical-path time by operation** and **Estimated API spend by operation**
 use the shared trace and spend window across collected repositories.
 Measured and estimated command runtime is available from the time panel

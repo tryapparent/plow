@@ -58,6 +58,13 @@
       "verification": "dashboard/enablement/verification.json"
     },
     {
+      "id": "pr-heatmaps",
+      "name": "Time and spend heatmaps for merged PRs",
+      "entryPoint": "Select a repository on Time and Tokens and open PR delivery time and PR API spend.",
+      "expectedResult": "See one column per published PR, newest first. Compare adjusted time and observed estimated API spend before and after each PR opened. Blank cells mark unavailable measurements. Inspect exact values and coverage and open the underlying PR.",
+      "verification": "dashboard/enablement/verification.json#pr-heatmaps"
+    },
+    {
       "id": "exact-run-waterfall",
       "name": "Exact-run waterfall lookup",
       "entryPoint": "Open a linked thread in the Threads chart or send its thread and run keys to the Thread Details datasource.",
