@@ -4,6 +4,7 @@ import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ../../runtime/json.bend as W
 import ../../native/input.bend as I
 import ../../native/output.bend as O
+import ../anomalies.bend as Anomaly
 
 type Span is Data:
   Span{operation: String, start: Nat, amount: Nat, key: String}
@@ -63,14 +64,14 @@ def sample(spans: List<&2,Span>, cohorts: Map<&2,Cohorts>) -> Map<&2,Cohorts>:
     case Span{+operation,_,amount,_} <> rest:
       sample(rest,add_sample(operation,amount,Map.get(Cohorts,Cohorts{operation,0n,0n,0n,0n},cohorts,operation)))
 
-def qualify(qualifies: Bool, operation: String, recent: Nat, +prior: Nat, increase: Nat, out: List<&2,Comparison>) -> List<&2,Comparison>:
+def qualify(qualifies: Bool, operation: String, recent: Nat, prior: Nat, bps: Nat, out: List<&2,Comparison>) -> List<&2,Comparison>:
   match qualifies:
-    case True{}: Comparison{operation,recent,prior,Nat.div(Nat.mul(increase,10000n),prior)} <> out
+    case True{}: Comparison{operation,recent,prior,bps} <> out
     case False{}: out
 
 def compare(operation: String, +recent: Nat, +prior: Nat, out: List<&2,Comparison>) -> List<&2,Comparison>:
-  +increase = Nat.sub(Nat.mul(recent,5n),prior)
-  qualify(Nat.is_ge(Nat.mul(increase,2n),prior),operation,recent,prior,increase,out)
+  +bps = Anomaly.deviation_basis_points(recent,5n,prior)
+  qualify(Nat.is_ge(bps,5000n),operation,recent,prior,bps,out)
 
 def assess(cohorts: List<&2,Cohorts>, eligible: Nat, out: List<&2,Comparison>) -> Assessment:
   match cohorts:

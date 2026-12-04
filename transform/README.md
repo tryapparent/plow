@@ -91,6 +91,12 @@ The fixed 24-hour window ends at `cutoffMs`. Include the bounded lookback used t
 
 Run the compiled CLI integration check in [verification.json](enablement/verification.json) with synthetic evidence.
 
+Activity and waterfall-operation regressions compute basis points with a wide
+integer intermediate. The native runtime limits `Nat` to 48 bits, while
+multiplying a spend deviation in nanodollars by 10,000 can exceed that limit.
+The comparison keeps exact integer rounding and the 50 percent threshold.
+Only a final basis-point value above the publication's numeric limit is capped.
+
 ## PR cycle time
 
 The `transform-pr-cycle-time-v1` mode takes `windowStartMs`, `cutoffMs`, `evidence` and `partial`. It uses the UTC day containing the cutoff and the preceding 27 UTC days. Merge timestamps use the half-open interval from the window start to the cutoff. Duration is merge time minus open time, including draft and review elapsed time. Use the GitHub repository and PR number as identity. Identical clocks count once. Missing, reversed, or conflicting clocks leave the result partial and contribute no duration. Percentiles use nearest rank, the value at rank ⌈p × n⌉ in ascending order for percentile fraction p and n samples. The report includes UTC-day summaries and UTC-hour summaries nested under each day. Empty buckets emit zero samples and null percentiles. Hour buckets end at the observed cutoff.
