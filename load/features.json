@@ -18,8 +18,8 @@
     {
       "id": "ci-verifier-publication",
       "name": "Platform verifier history and clock evidence",
-      "entryPoint": "Query plow_read.ci_verifier_days, plow_read.ci_verifier_receipts and plow_read.ci_run_investigation as a Dashboard reader.",
-      "expectedResult": "Daily medians, coverage, exact receipt keys and investigation intervals share one cutoff. Earlier receipts preserve unknown inventory. Replays preserve the published clock and older publications leave newer history intact.",
+      "entryPoint": "Query plow_read.ci_verifier_run_cohorts, plow_read.ci_verifier_days, plow_read.ci_verifier_receipts and plow_read.ci_run_investigation as a Dashboard reader.",
+      "expectedResult": "Run batches, daily medians, coverage, exact receipt keys and investigation intervals share one cutoff. Earlier receipts preserve unknown inventory. Replays preserve the published clock and older publications leave newer history intact.",
       "verification": "dashboard/enablement/verification.json#ci-verifier-history"
     },
     {

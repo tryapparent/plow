@@ -1,7 +1,7 @@
 {
   "uid": "plow-ci-verifier",
   "title": "CI/CD",
-  "description": "Compare retained verifier execution on Plow main pushes and inspect recurring CI recoveries. Each panel identifies its own publication window and coverage.",
+  "description": "Compare verifier duration across batches of ten retained first attempts on Plow main. Inspect recent attempts and recurring recoveries, then follow links to measured source evidence.",
   "tags": [
     "plow",
     "ci"
@@ -84,13 +84,13 @@
   "panels": [
     {
       "id": 2,
-      "type": "timeseries",
-      "title": "Daily median verifier execution",
+      "type": "marcusolsson-dynamictext-panel",
+      "title": "Verifier duration by run batch",
       "gridPos": {
         "x": 0,
         "y": 0,
         "w": 24,
-        "h": 8
+        "h": 9
       },
       "datasource": {
         "type": "postgres",
@@ -105,37 +105,25 @@
           },
           "editorMode": "code",
           "rawQuery": true,
-          "format": "time_series",
-          "rawSql": "SELECT to_timestamp(\"dayMs\" / 1000.0) AS time, \"medianMs\" / 1000.0 AS \"Median\"\nFROM plow_read.ci_verifier_days ORDER BY time"
+          "format": "table",
+          "rawSql": "SELECT concat('Runs ', \"firstRank\", '–', \"lastRank\", ' · ', \"measuredRuns\", '/', \"observedRuns\", ' measured') AS \"Batch\",\n       \"medianMs\" / 1000.0 AS \"Median (s)\"\nFROM plow_read.ci_verifier_run_cohorts ORDER BY \"firstRank\""
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "min": 0,
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "showPoints": "always",
-            "pointSize": 7,
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
       "options": {
-        "legend": {
-          "showLegend": false
+        "editor": {
+          "format": "html"
         },
-        "tooltip": {
-          "mode": "single"
-        }
+        "renderMode": "data",
+        "content": "<div class=\"plow-ci-plot\"></div>",
+        "defaultContent": "<p>No evidence available for this selection.</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+        "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'batches');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
-      "description": "Daily median for successful Platform verifier steps on first attempts of repository-policy pushes to Plow main. Days use workflow creation in UTC. Empty days have no measured sample. See Verifier coverage for retained samples and publication bounds.",
+      "description": "Batches of ten retained first attempts of the Plow repository-policy main push workflow, newest first. The last batch can have fewer runs. Bars show the median of measured successful Platform verifier steps. Counts include first attempts without a measurement.",
       "links": [
         {
           "type": "link",
-          "title": "Daily samples and coverage",
+          "title": "Measurement coverage by batch",
           "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-3",
           "keepTime": false
         },
@@ -149,13 +137,13 @@
     },
     {
       "id": 4,
-      "type": "table",
+      "type": "marcusolsson-dynamictext-panel",
       "title": "Recent workflow attempts",
       "gridPos": {
         "x": 0,
-        "y": 8,
-        "w": 24,
-        "h": 9
+        "y": 9,
+        "w": 14,
+        "h": 11
       },
       "datasource": {
         "type": "postgres",
@@ -174,33 +162,15 @@
           "rawSql": "WITH recent AS (\n  SELECT * FROM plow_read.ci_verifier_receipts ORDER BY \"runCreatedMs\" DESC, \"runId\" DESC, attempt DESC LIMIT 100\n)\nSELECT to_char(to_timestamp(\"runCreatedMs\" / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Run created (UTC)\", \"runId\" AS \"CI run\", attempt AS \"Attempt\",\n       NULLIF(\"jobConclusion\", '') AS \"Job outcome\", \"stepRuntimeMs\" / 1000.0 AS \"Step (s)\",\n       CASE WHEN \"sampleMs\" IS NOT NULL THEN 'In trend'\n            WHEN attempt > 1 THEN 'Rerun'\n            WHEN \"jobEvidence\" <> 'identified' THEN 'Job ' || \"jobEvidence\"\n            WHEN \"jobConclusion\" = 'skipped' THEN 'Skipped job'\n            WHEN \"jobConclusion\" <> 'success' THEN 'Job outcome outside cohort'\n            WHEN \"stepEvidence\" <> 'identified' THEN 'Step ' || \"stepEvidence\"\n            WHEN \"stepRuntimeMs\" IS NULL THEN 'Step clock missing'\n            ELSE 'Step outcome outside cohort' END AS \"Cohort\"\nFROM recent ORDER BY \"runCreatedMs\" DESC, \"runId\" DESC, attempt DESC"
         }
       ],
-      "fieldConfig": {
-        "defaults": {
-          "noValue": "—"
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "CI run"
-            },
-            "properties": [
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open exact clock evidence",
-                    "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-13&var-run=${__value.raw}&var-attempt=${__data.fields[\"Attempt\"]}"
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      },
       "options": {
-        "showHeader": true,
-        "cellHeight": "sm"
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "data",
+        "content": "<div class=\"plow-ci-plot\"></div>",
+        "defaultContent": "<p>No evidence available for this selection.</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+        "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'attempts');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
       },
       "description": "Open a CI run to see its source clocks for the selected attempt. The panel link opens the original receipt and GitHub identifiers."
     },
@@ -210,10 +180,10 @@
       "title": "Recurring CI recoveries",
       "description": "Repeated same-commit CI recoveries, ordered by estimated spend on linked Codex requests, then by recovered runs. Estimates describe observed API usage. Savings are unknown. Partial estimates omit unpriced requests or runs without priced matches. Bar length shows how many runs recovered. Open the workflow to inspect attempts and linked requests. Usage collection describes source completeness. The usage publication can still be partial when collected receipts remain unresolved.",
       "gridPos": {
-        "x": 0,
-        "y": 17,
-        "w": 24,
-        "h": 9
+        "x": 14,
+        "y": 9,
+        "w": 10,
+        "h": 11
       },
       "datasource": {
         "type": "postgres",
@@ -258,19 +228,19 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 20,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
           "id": 3,
-          "type": "table",
-          "title": "Daily samples and coverage",
-          "description": "Missing counts absent earlier attempts implied by an observed rerun. No job includes ambiguous identities. Other includes failed, cancelled and unknown job outcomes. No clock counts successful jobs with missing or ambiguous verifier step clocks.",
+          "type": "marcusolsson-dynamictext-panel",
+          "title": "Measurement coverage by batch",
+          "description": "Each bar counts retained first attempts, split by whether a successful verifier step has a measured duration. Publication bounds indicate source coverage.",
           "gridPos": {
             "x": 0,
-            "y": 27,
+            "y": 21,
             "w": 12,
             "h": 10
           },
@@ -288,148 +258,27 @@
               "editorMode": "code",
               "rawQuery": true,
               "format": "table",
-              "rawSql": "SELECT to_char(to_timestamp(\"dayMs\" / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS \"UTC day\",\n       \"medianMs\" / 1000.0 AS \"Median (s)\", \"sampleCount\" AS \"Samples\", \"observedAttempts\" AS \"Attempts\",\n       \"reruns\" AS \"Reruns\", \"missingEarlierAttempts\" AS \"Missing\", \"noJob\" AS \"No job\",\n       \"skippedJobs\" AS \"Skipped\", \"failedJobs\" AS \"Other\", \"missingStepClock\" AS \"No clock\"\nFROM plow_read.ci_verifier_days ORDER BY \"UTC day\" DESC"
+              "rawSql": "SELECT concat('Runs ', \"firstRank\", '–', \"lastRank\") AS \"Batch\",\n       \"measuredRuns\" AS \"Measured\", \"unmeasuredRuns\" AS \"Without measurement\"\nFROM plow_read.ci_verifier_run_cohorts ORDER BY \"firstRank\""
             }
           ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "—"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "UTC day"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 116
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Median (s)"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 94
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Samples"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 80
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Attempts"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 85
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Reruns"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Missing"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 80
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "No job"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 70
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Skipped"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Other"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 70
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "No clock"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 82
-                  }
-                ]
-              }
-            ]
-          },
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm"
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'batchCoverage');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           }
         },
         {
           "id": 5,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Publication bounds and coverage",
           "gridPos": {
             "x": 12,
-            "y": 27,
+            "y": 21,
             "w": 12,
             "h": 10
           },
@@ -450,28 +299,15 @@
               "rawSql": "WITH state AS (SELECT * FROM plow_read.ci_verifier_days LIMIT 1)\nSELECT evidence AS \"Evidence\", value AS \"Value\"\nFROM (VALUES (1)) seed(n) LEFT JOIN state ON true\nCROSS JOIN LATERAL (VALUES\n  (1, 'Coverage', CASE WHEN cutoff_ms IS NULL THEN 'Awaiting publication'\n                      WHEN read_partial THEN 'Partial Loki read'\n                      WHEN observed_from_ms IS NULL THEN 'No verifier observations retained'\n                      ELSE 'Retained observations · total coverage unknown' END),\n  (2, 'Window start (UTC)', to_char(to_timestamp(window_start_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (3, 'Source cutoff (UTC)', to_char(to_timestamp(cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (4, 'Earliest observed run (UTC)', to_char(to_timestamp(observed_from_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (5, 'Latest observed run (UTC)', to_char(to_timestamp(observed_through_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (6, 'Published (UTC)', to_char(published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')),\n  (7, 'Disputed attempts', conflicts::text),\n  (8, 'Invalid receipts', rejected::text)\n) AS coverage(position, evidence, value)\nORDER BY position"
             }
           ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "—"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Evidence"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 215
-                  }
-                ]
-              }
-            ]
-          },
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm"
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'publication');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           }
         }
       ]
@@ -483,20 +319,20 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 21,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
           "id": 12,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Selected run and receipt",
           "gridPos": {
             "x": 0,
-            "y": 28,
+            "y": 22,
             "w": 24,
-            "h": 4
+            "h": 5
           },
           "datasource": {
             "type": "postgres",
@@ -515,175 +351,15 @@
               "rawSql": "WITH exact AS (\n    SELECT * FROM plow_read.ci_verifier_receipts\n    WHERE \"runId\" = ${run:sqlstring} AND attempt::text = ${attempt:sqlstring}\n)\nSELECT CASE WHEN e.\"runId\" IS NULL THEN 'No retained observation' ELSE 'Receipt retained' END AS \"Status\",\n       e.\"runId\" AS \"CI run\", e.attempt AS \"Attempt\", NULLIF(e.\"jobId\", '') AS \"Job\",\n       e.\"stepNumber\" AS \"Step\", left(e.\"headSha\", 12) AS \"Revision\", e.\"headSha\" AS \"Head SHA\",\n       CASE WHEN e.\"sourceDigest\" ~ '^[0-9a-f]{64}$' AND e.\"sourceClock\" ~ '^[0-9]{16,19}$'\n              AND e.\"sourceHour\" ~ '^([0-9]{1,10}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2})$'\n            THEN 'd/plow-wait-receipt/source-receipt?source=github_history&digest=' || e.\"sourceDigest\" ||\n                '&clock=' || e.\"sourceClock\" || '&hour=' || e.\"sourceHour\" END AS \"Receipt path\",\n       CASE WHEN e.\"runId\" ~ '^[0-9]+$' THEN\n              format('https://github.com/tryapparent/plow/actions/runs/%s/attempts/%s', e.\"runId\", e.attempt) END AS \"GitHub path\",\n       CASE WHEN e.\"runId\" ~ '^[0-9]+$' AND e.\"jobId\" ~ '^[0-9]+$' THEN\n              format('https://github.com/tryapparent/plow/actions/runs/%s/job/%s', e.\"runId\", e.\"jobId\") ||\n              CASE WHEN e.\"stepNumber\" IS NULL THEN '' ELSE format('#step:%s:1', e.\"stepNumber\") END END AS \"Job path\",\n       e.\"sourceHour\" AS \"Loki hour\", e.\"sourceClock\" AS \"Loki nanoseconds\", e.\"sourceDigest\" AS \"Receipt SHA-256\",\n       to_char(to_timestamp(e.cutoff_ms / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Cutoff\", to_char(to_timestamp(e.\"observedMs\" / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS \"Collected (UTC)\"\nFROM (VALUES (1)) seed(n) LEFT JOIN exact e ON true"
             }
           ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "—"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "CI run"
-                },
-                "properties": [
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Open exact GitHub attempt",
-                        "url": "${__data.fields[\"GitHub path\"]}"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Job"
-                },
-                "properties": [
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Open exact GitHub job and step",
-                        "url": "${__data.fields[\"Job path\"]}"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Revision"
-                },
-                "properties": [
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Check pinned Loki receipt",
-                        "url": "${__data.fields[\"Receipt path\"]}"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Receipt path"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "GitHub path"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Job path"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Loki hour"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Loki nanoseconds"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Receipt SHA-256"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Cutoff"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Collected (UTC)"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Head SHA"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              }
-            ]
-          },
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm"
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'verification');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "description": "Open the revision to verify the retained source receipt. Select a run and attempt above, or follow a run from Recent workflow attempts.",
           "links": [
@@ -697,13 +373,13 @@
         },
         {
           "id": 13,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Source clocks and measured intervals",
           "gridPos": {
             "x": 0,
-            "y": 32,
+            "y": 27,
             "w": 24,
-            "h": 17
+            "h": 14
           },
           "datasource": {
             "type": "postgres",
@@ -722,40 +398,15 @@
               "rawSql": "WITH exact AS (\n    SELECT * FROM plow_read.ci_verifier_receipts\n    WHERE \"runId\" = ${run:sqlstring} AND attempt::text = ${attempt:sqlstring}\n)\nSELECT section AS \"Evidence\", field AS \"Clock or interval\",\n       CASE WHEN clock IS NULL AND kind = 'clock' THEN 'Unknown' ELSE to_char(to_timestamp(clock / 1000.0) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') END AS \"Clock (UTC)\",\n       duration / 1000.0 AS \"Elapsed (s)\",\n       CASE WHEN duration IS NULL AND kind = 'duration' THEN 'Unknown' ELSE state END AS \"Source status\"\nFROM (VALUES (1)) seed(n) LEFT JOIN exact e ON true\nCROSS JOIN LATERAL (VALUES\n  (0, 'Workflow attempt', 'No retained observation', 'status', NULL::bigint, NULL::bigint, NULL::text),\n  (1, 'Workflow attempt', 'Outcome', 'status', NULL::bigint, NULL::bigint, NULLIF(e.\"attemptConclusion\", '')),\n  (2, 'Workflow attempt', 'Creation', 'clock', e.\"attemptCreatedMs\", NULL, NULL),\n  (3, 'Workflow attempt', 'Start', 'clock', e.\"attemptStartedMs\", NULL, NULL),\n  (4, 'Workflow attempt', 'Queue', 'duration', NULL, e.\"attemptQueueMs\", NULL),\n  (5, 'Workflow attempt', 'Last completed job (lower bound)', 'clock', e.\"lastJobCompletedMs\", NULL, NULL),\n  (6, 'Workflow attempt', 'GitHub metadata updated', 'clock', e.\"attemptUpdatedMs\", NULL, NULL),\n  (7, 'Platform job', 'Outcome', 'status', NULL, NULL, NULLIF(COALESCE(NULLIF(e.\"jobConclusion\", ''), e.\"jobEvidence\"), '')),\n  (8, 'Platform job', 'Creation', 'clock', e.\"jobCreatedMs\", NULL, NULL),\n  (9, 'Platform job', 'Start', 'clock', e.\"jobStartedMs\", NULL, NULL),\n  (10, 'Platform job', 'Completion', 'clock', e.\"jobCompletedMs\", NULL, NULL),\n  (11, 'Platform job', 'Queue', 'duration', NULL, e.\"jobQueueMs\", NULL),\n  (12, 'Platform job', 'Whole job', 'duration', NULL, e.\"jobRuntimeMs\", NULL),\n  (13, 'Verifier step', 'Outcome', 'status', NULL, NULL, NULLIF(COALESCE(NULLIF(e.\"stepConclusion\", ''), e.\"stepEvidence\"), '')),\n  (14, 'Verifier step', 'Start', 'clock', e.\"stepStartedMs\", NULL, NULL),\n  (15, 'Verifier step', 'Completion', 'clock', e.\"stepCompletedMs\", NULL, NULL),\n  (16, 'Verifier step', 'Step execution', 'duration', NULL, e.\"stepRuntimeMs\", NULL)\n) AS evidence(position, section, field, kind, clock, duration, state)\nWHERE (position = 0) = (e.\"runId\" IS NULL)\nORDER BY CASE section WHEN 'Verifier step' THEN 0 WHEN 'Platform job' THEN 1 ELSE 2 END, position"
             }
           ],
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "—"
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Evidence"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 150
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Clock or interval"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 242
-                  }
-                ]
-              }
-            ]
-          },
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm"
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'clocks');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "description": "The last completed job gives a lower bound on attempt completion. Rerun creation and start, exact attempt completion, and release waits remain unknown.",
           "links": [
@@ -776,14 +427,14 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 22,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
           "id": 21,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Comparison window and coverage",
           "description": "This is the published UTC window for the selected workflow. Reruns use later attempts on the same commit. Open a workflow from Recurring CI recoveries to select its publication.",
           "datasource": {
@@ -804,55 +455,20 @@
             }
           ],
           "gridPos": {
-            "h": 12,
+            "h": 11,
             "w": 24,
             "x": 0,
-            "y": 29
-          },
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "Unknown",
-              "custom": {
-                "minWidth": 90
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Field"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 220
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Value"
-                },
-                "properties": [
-                  {
-                    "id": "custom.inspect",
-                    "value": true
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "auto",
-                      "wrapText": true
-                    }
-                  }
-                ]
-              }
-            ]
+            "y": 23
           },
           "options": {
-            "showHeader": true,
-            "cellHeight": "md"
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'workflow');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "transformations": [],
           "links": [
@@ -878,7 +494,7 @@
         },
         {
           "id": 22,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Attempt receipts",
           "description": "The same run and commit identify each pair. The UTC clock is the last observed job completion. Open an inspected cell to copy the full source receipt. Open a workflow from Recurring CI recoveries to select its publication.",
           "datasource": {
@@ -899,110 +515,20 @@
             }
           ],
           "gridPos": {
-            "h": 14,
+            "h": 13,
             "w": 24,
             "x": 0,
-            "y": 41
-          },
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "",
-              "custom": {
-                "minWidth": 70
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Run"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 105
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Commit"
-                },
-                "properties": [
-                  {
-                    "id": "custom.inspect",
-                    "value": true
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "auto",
-                      "wrapText": true
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Attempt"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 75
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Outcome"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 115
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Last job completed (UTC)"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 190
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Source receipt"
-                },
-                "properties": [
-                  {
-                    "id": "custom.inspect",
-                    "value": true
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "auto",
-                      "wrapText": true
-                    }
-                  }
-                ]
-              }
-            ]
+            "y": 34
           },
           "options": {
-            "showHeader": true,
-            "cellHeight": "md"
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'recoveries');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "transformations": [],
           "links": [
@@ -1028,7 +554,7 @@
         },
         {
           "id": 24,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Failed attempt jobs and steps",
           "description": "Open a retained receipt to verify it and copy its Viewer query. Partial coverage can include a bounded scan or conflicting terminal receipts. GitHub step inventory completeness is unknown. Open a workflow from Recurring CI recoveries to select its publication.",
           "datasource": {
@@ -1036,103 +562,20 @@
             "uid": "plow-runtime-postgres"
           },
           "gridPos": {
-            "h": 14,
+            "h": 13,
             "w": 24,
             "x": 0,
-            "y": 55
-          },
-          "fieldConfig": {
-            "defaults": {
-              "noValue": "",
-              "custom": {
-                "minWidth": 72,
-                "cellOptions": {
-                  "type": "auto",
-                  "wrapText": true
-                }
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Run / attempt"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 114
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Job or step"
-                },
-                "properties": [
-                  {
-                    "id": "custom.inspect",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "GitHub end (UTC)"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 178
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Receipt"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 115
-                  },
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Verify receipt",
-                        "url": "${__value.raw:raw}"
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "data-links"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Receipt evidence"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              }
-            ]
+            "y": 47
           },
           "options": {
-            "showHeader": true,
-            "cellHeight": "md"
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'jobs');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "targets": [
             {
@@ -1171,7 +614,7 @@
         },
         {
           "id": 23,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Investigation receipts",
           "description": "Estimated API cost for exact lookups between the failed and recovered attempts. Open either receipt to verify its source. Open a workflow from Recurring CI recoveries to select its publication.",
           "datasource": {
@@ -1192,105 +635,10 @@
             }
           ],
           "gridPos": {
-            "h": 12,
+            "h": 11,
             "w": 24,
             "x": 0,
-            "y": 69
-          },
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Lookup (UTC)"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 186
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Estimated API cost"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 146
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Usage receipt"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 140
-                  },
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Verify usage",
-                        "url": "${__value.raw:raw}"
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "data-links"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Action receipt"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 140
-                  },
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Verify lookup",
-                        "url": "${__value.raw:raw}"
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "data-links"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Receipt evidence"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              }
-            ]
+            "y": 60
           },
           "links": [
             {
@@ -1311,7 +659,17 @@
               "url": "d/plow-ci-verifier/ci-cd?viewPanel=panel-24&${repository:queryparam}&${workflow:queryparam}&${cutoff:queryparam}",
               "keepTime": false
             }
-          ]
+          ],
+          "options": {
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'requests');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
+          }
         }
       ]
     },
@@ -1322,57 +680,34 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 23,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
           "id": 31,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "CI investigation requests",
           "gridPos": {
             "x": 0,
-            "y": 30,
+            "y": 24,
             "w": 24,
-            "h": 25
+            "h": 23
           },
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "plow-runtime-postgres"
           },
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm"
-          },
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Evidence"
-                },
-                "properties": [
-                  {
-                    "id": "custom.width",
-                    "value": 240
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Retained population"
-                },
-                "properties": [
-                  {
-                    "id": "custom.minWidth",
-                    "value": 240
-                  }
-                ]
-              }
-            ]
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'coverage');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "targets": [
             {
@@ -1397,36 +732,35 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 24,
         "w": 24,
         "h": 1
       },
       "panels": [
         {
           "id": 41,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Evidence window",
           "description": "Shows the bounds and availability of the saved 48-hour trace publication.",
           "gridPos": {
             "x": 0,
-            "y": 31,
+            "y": 25,
             "w": 24,
-            "h": 4
+            "h": 5
           },
           "datasource": {
             "type": "postgres",
             "uid": "plow-runtime-postgres"
           },
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": []
-          },
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm",
-            "footer": {
-              "show": false
-            }
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'window');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "targets": [
             {
@@ -1443,12 +777,12 @@
         },
         {
           "id": 42,
-          "type": "table",
+          "type": "marcusolsson-dynamictext-panel",
           "title": "Repeated reads across threads",
           "description": "Threads have a linked failed GitHub Actions attempt for tryapparent/plow. Paths are literal command arguments. Each row has at least two threads that revisited the file within a run. Select a path to inspect the most recent example and its surrounding calls.",
           "gridPos": {
             "x": 0,
-            "y": 35,
+            "y": 30,
             "w": 24,
             "h": 12
           },
@@ -1456,130 +790,15 @@
             "type": "postgres",
             "uid": "plow-runtime-postgres"
           },
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "File"
-                },
-                "properties": [
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Open example run",
-                        "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-thread=${__data.fields[\"Thread key\"]:percentencode}&var-run=${__data.fields[\"Run selection\"]:percentencode}&from=${__data.fields[\"From\"]}&to=${__data.fields[\"To\"]}"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Threads"
-                },
-                "properties": [
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  },
-                  {
-                    "id": "custom.width",
-                    "value": 104
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Runs"
-                },
-                "properties": [
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  },
-                  {
-                    "id": "custom.width",
-                    "value": 104
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Rereads"
-                },
-                "properties": [
-                  {
-                    "id": "decimals",
-                    "value": 0
-                  },
-                  {
-                    "id": "custom.width",
-                    "value": 104
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Thread key"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Run selection"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "From"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "To"
-                },
-                "properties": [
-                  {
-                    "id": "custom.hidden",
-                    "value": true
-                  }
-                ]
-              }
-            ]
-          },
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm",
-            "footer": {
-              "show": false
-            }
+            "editor": {
+              "format": "html"
+            },
+            "renderMode": "data",
+            "content": "<div class=\"plow-ci-plot\"></div>",
+            "defaultContent": "<p>No evidence available for this selection.</p>",
+            "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-ci-plot { flex: 1; min-height: 0; min-width: 0; }",
+            "afterRender": "const root = context.element.querySelector('.plow-ci-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/ci-charts.js?v=1', document.baseURI).href)\n  .then(({ renderCiChart }) => {\n    if (root.isConnected) renderCiChart(root, context.panelData.series, 'revisits');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
           },
           "targets": [
             {

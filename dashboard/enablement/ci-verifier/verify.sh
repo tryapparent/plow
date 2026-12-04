@@ -27,6 +27,7 @@ jq -e '
     .sampleCount,.medianMs,.observedAttempts,.reruns,.missingEarlierAttempts,.missingStepClock
   ])) == [[2,450000,2,0,0,0],[2,275000,4,1,1,1]]
   and (.receipts | length) == 6 and .conflicts == 0
+  and .runCohorts == [{firstRank:1,lastRank:5,observedRuns:5,measuredRuns:4,unmeasuredRuns:1,medianMs:450000}]
   and (.receipts[] | select(.runId == "101") | [
     .attemptQueueMs,.jobQueueMs,.jobRuntimeMs,.stepRuntimeMs,.sampleMs
   ]) == [2000,5000,430000,400000,400000]
@@ -41,6 +42,20 @@ jq -e '
   ]) == [null,580000,null]
 ' "$job/ci-verifier-publication.json" > /dev/null
 
+# Excluded first attempts occupy places in a batch without contributing a duration.
+jq '.evidence as $rows |
+  ($rows | map(select(.record.runId == "104")) | first) as $template |
+  .evidence += [range(210;220) as $id | $template |
+    .record.runId = ($id | tostring) | .record.eventId = ("cohort-fixture-" + ($id | tostring)) |
+    .record.runCreatedMs = ($rows | map(.record.runCreatedMs | tonumber) | min) - 1000 - $id |
+    .record.stepStartedMs = null | .record.stepCompletedMs = null
+  ]' "$job/ci-verifier-request.json" |
+  node transform/cli/main.ts > "$job/ci-verifier-batches.json"
+jq -e '.runCohorts == [
+  {firstRank:1,lastRank:10,observedRuns:10,measuredRuns:4,unmeasuredRuns:6,medianMs:450000},
+  {firstRank:11,lastRank:15,observedRuns:5,measuredRuns:0,unmeasuredRuns:5,medianMs:null}
+]' "$job/ci-verifier-batches.json" >/dev/null
+
 jq '.evidence += [(.evidence[] | select(.record.runId == "102") | .record.eventId = "conflicting-fixture-revision")]' \
   "$job/ci-verifier-request.json" | node transform/cli/main.ts > "$job/ci-verifier-conflict.json"
 jq -e '.conflicts == 1 and ([.receipts[] | select(.runId == "102")] | length) == 0' "$job/ci-verifier-conflict.json" > /dev/null
@@ -54,6 +69,7 @@ if [[ ${1:-} == --ci-verifier ]]; then
 fi
 sql < load/postgres/migrations/ci/010-ci-verifier.sql > /dev/null
 sql < load/postgres/migrations/ci/011-ci-run-investigation.sql > /dev/null
+sql < load/postgres/migrations/ci/037-ci-verifier-run-cohorts.sql > /dev/null
 verifier_query() {
   local uid=$1 name=$2
   shift 2
@@ -82,12 +98,16 @@ verifier_publish() {
 }
 verifier_query plow-ci-verifier verifier-unpublished 5
 verifier_frames verifier-unpublished 5 | jq -e '.Value[0] == "Awaiting publication"' > /dev/null
+jq 'del(.runCohorts) | .cutoffMs -= 2' "$job/ci-verifier-publication.json" > "$job/ci-verifier-before-cohorts.json"
+verifier_publish "$job/ci-verifier-before-cohorts.json" > /dev/null
+verifier_query plow-ci-verifier verifier-legacy-batches 2 3
+jq -e 'all(.results[]; .status == 200 and all(.frames[]?.data.values[]?; length == 0))' "$job/verifier-legacy-batches.json" >/dev/null
 jq '.evidence = [] | .partial = true | .cutoffMs -= 1' "$job/ci-verifier-request.json" |
   node transform/cli/main.ts > "$job/ci-verifier-partial-publication.json"
 verifier_publish "$job/ci-verifier-partial-publication.json" > /dev/null
 verifier_query plow-ci-verifier verifier-partial 3 5
 verifier_frames verifier-partial 5 | jq -e '.Value[0] == "Partial Loki read" and .Value[3] == null' > /dev/null
-verifier_frames verifier-partial 3 | jq -e '.["Median (s)"] | all(. == null)' > /dev/null
+jq -e '.results["3"] | .status == 200 and all(.frames[]?.data.values[]?; length == 0)' "$job/verifier-partial.json" > /dev/null
 
 verifier_publish "$job/ci-verifier-publication.json" > "$job/verifier-publish.log"
 verifier_publish "$job/ci-verifier-publication.json" | cmp "$job/verifier-publish.log" -
@@ -107,7 +127,8 @@ verifier_frames verifier-inventory A | jq -e '
     == [["cached",null],["compiled",2500],["compiled",3200]]
 ' > /dev/null
 verifier_query plow-ci-verifier verifier-history 2 3 4 5
-verifier_frames verifier-history 3 | jq -e '.Samples == ["0","2","2","0","0","0","0"] or .Samples == [0,2,2,0,0,0,0]' > /dev/null
+verifier_frames verifier-history 2 | jq -e '.Batch == ["Runs 1–5 · 4/5 measured"] and (.["Median (s)"] | map(tonumber)) == [450]' > /dev/null
+verifier_frames verifier-history 3 | jq -e '(.Measured | map(tonumber)) == [4] and (.["Without measurement"] | map(tonumber)) == [1]' > /dev/null
 verifier_frames verifier-history 5 | jq -e '.Value[0] == "Retained observations · total coverage unknown"' > /dev/null
 verifier_query plow-ci-verifier verifier-exact 12 13
 verifier_frames verifier-exact 12 | jq -e --slurpfile ref "$job/ci-verifier-pin.json" '

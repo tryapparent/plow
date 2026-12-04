@@ -40,6 +40,7 @@ COPY public/assets/plow-cream.png /usr/share/grafana/public/build/plow-cream.png
 COPY --from=brand /plugins/ /opt/plow/plugins/
 COPY --from=brand /brand/ /usr/share/grafana/public/build/plow-brand/
 COPY dashboard/overview-charts.js /usr/share/grafana/public/build/plow-brand/overview-charts.js
+COPY dashboard/ci-charts.js /usr/share/grafana/public/build/plow-brand/ci-charts.js
 COPY dashboard/dashboards/ /opt/plow/etl-dashboards/
 COPY dashboard/enablement/deploy/dashboards.yaml /opt/plow/provisioning/dashboards/plow-etl.yaml
 COPY dashboard/enablement/deploy/postgres.yaml /opt/plow/provisioning/datasources/plow-etl.yaml

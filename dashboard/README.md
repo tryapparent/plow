@@ -284,8 +284,10 @@ Keep the registration's runtime inputs and include every Compose file it uses. S
 
 ## CI/CD
 
-Open **CI/CD** from Overview for the seven-day Platform verifier trend, recent
-workflow attempts, and recurring same-head CI recoveries. Expand the coverage
+Open **CI/CD** from Overview to compare verifier duration across batches of ten
+retained first attempts, newest first. Each batch labels its measured count.
+Recent attempt bars open the source clocks. Recurring CI recoveries open the
+pinned workflow evidence. Expand the coverage
 and file-revisit rows when investigating a result. Selecting an attempt opens
 its source clocks and measured intervals. Use the panel link for the retained
 receipt and GitHub identifiers. Selecting a recovery opens jobs and steps from the pinned workflow
