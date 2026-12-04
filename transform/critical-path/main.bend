@@ -3,7 +3,7 @@ import ../activity-spans.bend as S
 import ../thread-command-links.bend as Link
 
 type Interval is Data:
-  Interval{classification: String, start: Nat, end: Nat, spanId: String, operation: String, estimated: Bool}
+  Interval{classification: String, start: Nat, end: Nat, spanId: String, operation: String, estimated: Bool, investigation: String}
 
 type Child is Data:
   Child{id: String, classification: String, start: Nat, end: Nat, spanId: String, operation: String}
@@ -57,10 +57,10 @@ def later(a: Child, b: Child) -> Bool:
 
 def append_interval(+label: String, +span: String, +operation: String, +a: Nat, +b: Nat, +out: List<&2,Interval>) -> List<&2,Interval>:
   match out:
-    case Interval{+next,+start,+end,+next_span,+next_operation,_} <> rest:
+    case Interval{+next,+start,+end,+next_span,+next_operation,_,_} <> rest:
       Bool.pick(List<&2,Interval>,Bool.and(String.eq(operation,next_operation),Bool.and(String.eq(span,next_span),Bool.and(String.eq(label,next),Nat.is_eq(b,start)))),
-        Interval{label,a,end,span,operation,False{}} <> rest,Interval{label,a,b,span,operation,False{}} <> out)
-    case []: [Interval{label,a,b,span,operation,False{}}]
+        Interval{label,a,end,span,operation,False{},""} <> rest,Interval{label,a,b,span,operation,False{},""} <> out)
+    case []: [Interval{label,a,b,span,operation,False{},""}]
 
 def section(+label: String, +span: String, +operation: String, +a: Nat, +b: Nat, +out: List<&2,Interval>) -> List<&2,Interval>:
   Bool.pick(List<&2,Interval>,Nat.is_lt(a,b),append_interval(label,span,operation,a,b,out),out)

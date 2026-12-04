@@ -32,13 +32,21 @@ def operation_field(operation: String) -> List<&1,String & V.Json>:
     case "": []
     case name: [("operation",J.str(name))]
 
+def investigation_field(label: String) -> List<&1,String & V.Json>:
+  match label:
+    case "": []
+    case name: [("investigation",J.str(name))]
+
+def estimate_fields(estimated: Bool, +label: String) -> List<&1,String & V.Json>:
+  Bool.pick(List<&1,String & V.Json>,estimated,("estimated",J.bool(True{})) <> investigation_field(label),investigation_field(label))
+
 def interval(value: Critical.Interval) -> V.Json:
   match value:
-    case Critical.Interval{classification,start,end,span,operation,estimated}:
+    case Critical.Interval{classification,start,end,span,operation,estimated,investigation}:
       J.obj(("classification",J.str(classification)) <> ("start",O.number(start)) <>
         ("end",O.number(end)) <> ("spanId",J.str(span)) <>
         List.append(&1,String & V.Json,operation_field(operation),
-          Bool.pick(List<&1,String & V.Json>,estimated,[("estimated",J.bool(True{}))],[])))
+          estimate_fields(estimated,investigation)))
 
 def file_read(value: Reads.ReadTotal) -> V.Json:
   match value:
@@ -59,10 +67,13 @@ def command_stages(value: Stages.Entry) -> V.Json:
   match value:
     case Stages.Entry{id,outline,_}: J.obj([("spanId",J.str(id)),("outline",J.str(outline))])
 
-def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Json>:
+def stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Json>:
   match stages:
     case []: []
     case _: [("commandStages",O.array(~Stages.Entry,~command_stages,stages))]
+
+def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Json>:
+  stage_field(Stages.compound(stages,[]))
 
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:

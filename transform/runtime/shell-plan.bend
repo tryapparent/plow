@@ -120,13 +120,64 @@ def executable(value: String) -> Bool:
       +punctuation = Bool.or(U32.is_eq(n,45),U32.is_eq(n,95))
       Bool.and(Bool.or(Bool.or(letter,digit),punctuation),executable(tail))
 
+def verb(+program: String, +action: String, approved: Bool) -> String:
+  Bool.pick(String,approved,String.concat([program," ",action]),program)
+
+def docker_verb(action: String) -> Bool:
+  match action:
+    case "build": True{}
+    case "buildx": True{}
+    case "compose": True{}
+    case "inspect": True{}
+    case "logs": True{}
+    case "ps": True{}
+    case "pull": True{}
+    case "run": True{}
+    case _: False{}
+
+def action_label(+group: String, action: String) -> String:
+  match action:
+    case "list": String.append(group," list")
+    case "view": String.append(group," view")
+    case "watch": String.append(group," watch")
+    case "checks": String.append(group," checks")
+    case "diff": String.append(group," diff")
+    case "status": String.append(group," status")
+    case "build": String.append(group," build")
+    case "up": String.append(group," up")
+    case "run": String.append(group," run")
+    case "ps": String.append(group," ps")
+    case "exec": String.append(group," exec")
+    case _: group
+
+def group_label(words: List<&2,String>, group: String) -> String:
+  match words:
+    case _ <> _ <> action <> _: action_label(group,action)
+    case _: group
+
+def script_label(words: List<&2,String>) -> String:
+  match words:
+    case "bash" <> "platform/enablement/git/transport/push.sh" <> _: "Guarded push"
+    case "bash" <> path <> _: W.prefer(C.script_category(path),"bash")
+    case _: "bash"
+
+def build_payload(words: List<&2,String>) -> String:
+  match words:
+    case "--" <> "bash" <> rest: script_label("bash" <> rest)
+    case _ <> rest: build_payload(rest)
+    case []: "t3-build"
+
 def operation_part(part: CommandPart) -> String:
   match part:
-    case CommandPart{_,"git",_,category}: category
-    case CommandPart{_,"gh",_,category}: category
-    case CommandPart{_,"cargo",_,category}: category
-    case CommandPart{_,"npm",_,category}: category
-    case CommandPart{input,"bash",_,_}: W.prefer(C.script_category(C.timed_script(String.split(input,' '))),"bash")
+    case CommandPart{_,"git",action,category}: verb("git",action,Bool.not(String.eq(category,"Other Git command")))
+    case CommandPart{input,"gh","pr",_}: group_label(String.split(input,' '),"gh pr")
+    case CommandPart{input,"gh","run",_}: group_label(String.split(input,' '),"gh run")
+    case CommandPart{_,"cargo",action,category}: verb("cargo",action,Bool.not(String.eq(category,"Other Rust command")))
+    case CommandPart{_,"npm",action,category}: verb("npm",action,Bool.not(String.eq(category,"Package command")))
+    case CommandPart{input,"docker","compose",_}: group_label(String.split(input,' '),"docker compose")
+    case CommandPart{_,"docker",+action,_}: verb("docker",action,docker_verb(action))
+    case CommandPart{input,"bash",_,_}: script_label(String.split(input,' '))
+    case CommandPart{input,"t3-build",_,_}: build_payload(String.split(input,' '))
     case CommandPart{_,+program,_,_}:
       +safe = Bool.and(Nat.is_le(String.length(program),24n),executable(program))
       Bool.pick(String,safe,program,"shell command")
@@ -146,5 +197,4 @@ def operation_labels(stages: List<&2,CommandStage>, separator: String) -> List<&
 def operation(plan: CommandPlan) -> String:
   match plan:
     case CommandPlan{[]}: ""
-    case CommandPlan{CommandStage{_ <> []} <> []}: ""
     case CommandPlan{stages}: String.concat(operation_labels(stages,""))

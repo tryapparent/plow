@@ -45,6 +45,14 @@ with a uniquely linked compound process uses the launch label, with
 verified wait targets and phases taking priority. Unsupported shell
 structures keep their existing labels.
 
+Each credited interval can carry a separate investigation name. Bend2
+publishes that name only when the parsed command or named step identifies
+specific work, or an observed wait names an identifiable target. A bare
+delay, a compound wait without a known active stage, and generic agent
+time retain their original labels and bounds. The PR cohort reader sums
+those intervals into attribution coverage and keeps the original spans
+available for drill-down.
+
 Use Node 22.18 or newer. From the checkout, run `node transform/cli/main.ts` with one request on stdin. Build the reusable artifact with `node transform/cli/main.ts --compile-transform "$out"`, where `$out` is an existing private build directory. A packaged caller sets `PLOW_TRANSFORM_MODULE="$out/transform-v1.mjs"` and runs the same CLI. The packaged invocation needs Node, the CLI file and the compiled module. The compiler and pinned Base library are build dependencies. No network service is needed at runtime.
 
 A minimal request looks like this:
