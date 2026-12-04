@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { verifyLargeDeviations } from "./spend-deviation-proof.mjs";
 import { verifyRetryReceipts } from "./retry-receipts-proof.mjs";
 const base = 1796000000000;
 const observation = (name, offset, total, model = "gpt-6.2-sol") => {
@@ -194,6 +195,7 @@ assert.equal(ranked.summary.hours.at(-1).pointMs,ranked.cutoffMs);
 assert.deepEqual(ranked.summary.hours.at(-1).cumulative,ranked.summary.totals);
 assert.ok(ranked.summary.hours.every(point=>point.hourMs%3600000===0));
 assert.deepEqual(ranked.summary.anomalyCoverage, {status:"outliers",recentGroups:1,eligibleGroups:1,sourcePartial:false});
+verifyLargeDeviations({base, baseline, recentAction:recent[0], contextReceipt, run, transform});
 const shortHistory = run([...baseline.slice(2),...recent],base+100-86400000).summary;
 assert.deepEqual(shortHistory.anomalies,[]);
 assert.deepEqual(shortHistory.anomalyCoverage, {status:"insufficient_history",recentGroups:1,eligibleGroups:0,sourcePartial:false});
