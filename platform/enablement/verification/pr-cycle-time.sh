@@ -167,3 +167,5 @@ source platform/enablement/verification/pr-cycle/sequence.sh
 source platform/enablement/verification/pr-cycle/ownership.sh
 source platform/enablement/verification/pr-cycle/completions.sh
 source platform/enablement/verification/pr-cycle/execution.sh
+
+verify_repository_rename
