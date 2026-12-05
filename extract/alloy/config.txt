@@ -237,49 +237,6 @@ otelcol.exporter.otlphttp "tempo" {
   }
 }
 
-prometheus.exporter.unix "host" {
-  procfs_path    = sys.env("PLOW_HOST_PROCFS")
-  set_collectors = ["cpu", "meminfo"]
-}
-
-prometheus.scrape "host" {
-  targets = prometheus.exporter.unix.host.targets
-  scrape_interval = "5s"
-  scrape_timeout = "4s"
-  forward_to = [prometheus.relabel.host.receiver]
-}
-
-prometheus.relabel "host" {
-  forward_to = [prometheus.remote_write.mimir.receiver]
-
-  rule {
-    source_labels = ["__name__"]
-    regex = "node_cpu_seconds_total|node_memory_MemAvailable_bytes|node_memory_MemTotal_bytes"
-    action = "keep"
-  }
-
-  rule {
-    target_label = "plow_host"
-    replacement = string.replace(sys.env("PLOW_HOST_ALIAS"), "$", "$$")
-  }
-
-  rule {
-    source_labels = ["plow_host"]
-    regex = "[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
-    action = "keep"
-  }
-
-  rule {
-    source_labels = ["plow_host"]
-    target_label = "instance"
-  }
-
-  rule {
-    target_label = "plow_host_source"
-    replacement = "host-proc"
-  }
-}
-
 prometheus.remote_write "mimir" {
   endpoint {
     url = "http://mimir:9009/api/v1/push"

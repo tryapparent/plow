@@ -3,7 +3,6 @@ set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 export PLOW_LGTM_WORKDIR
 PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-lgtm-XXXXXX)
-export PLOW_HOST_ALIAS=loopback-fixture
 job=${PLOW_LGTM_WORKDIR##*-}
 assembly=(-f platform/legacy/compose.yaml -p "plow-lgtm-${job,,}")
 compose() { docker compose "${assembly[@]}" "$@"; }
@@ -20,6 +19,9 @@ trap cleanup EXIT
 
 node extract/enablement/fixtures/fixture.ts "$PLOW_LGTM_WORKDIR"
 compose config -q
+compose config --format json | jq -e '
+  all(.services.alloy.volumes[]; (.target | startswith("/run/plow/host-proc/") | not))
+' >/dev/null
 compose run --rm --no-deps alloy validate --stability.level=public-preview /etc/alloy/config.alloy
 compose up -d --build --wait --wait-timeout 90 loki tempo mimir alloy
 
@@ -117,14 +119,36 @@ if grep -Fq fixture-live-canary "$PLOW_LGTM_WORKDIR/tempo.json"; then
   printf 'Private fixture marker reached Tempo\n' >&2
   exit 1
 fi
-await_query "http://$mimir/prometheus/api/v1/query?query=node_memory_MemTotal_bytes" \
-  'any(.data.result[]; .metric.plow_host=="loopback-fixture" and .metric.instance==.metric.plow_host and .metric.plow_host_source=="host-proc" and (.value[1]|tonumber)>0)' \
+await_query "http://$mimir/prometheus/api/v1/query?query=up%7Bjob%3D%22plow-collection-alloy%22%7D" \
+  'any(.data.result[]; (.value[1]|tonumber)==1)' \
   "$PLOW_LGTM_WORKDIR/mimir.json"
+curl -fsSG --max-time 4 --data-urlencode 'query={__name__=~"node_cpu_seconds_total|node_memory_.*"}' \
+  "http://$mimir/prometheus/api/v1/query" > "$PLOW_LGTM_WORKDIR/mimir-host.json"
+jq -e '.status == "success" and .data.result == []' "$PLOW_LGTM_WORKDIR/mimir-host.json" >/dev/null
 
 before=$(compose ps -q)
 compose up -d --wait --wait-timeout 90 loki tempo mimir alloy
 [[ $(compose ps -q) == "$before" ]]
-compose up -d --no-deps --force-recreate --wait --wait-timeout 90 alloy
+source platform/enablement/deploy/alloy.sh
+before_alloy=$(compose ps -q alloy)
+refresh_alloy compose
+[[ $(compose ps -q alloy) == "$before_alloy" ]]
+cp extract/alloy/config.txt "$PLOW_LGTM_WORKDIR/older-alloy.txt"
+printf '\n// Prior release fixture\n' >> "$PLOW_LGTM_WORKDIR/older-alloy.txt"
+cat > "$PLOW_LGTM_WORKDIR/older-alloy.yaml" <<YAML
+services:
+  alloy:
+    volumes:
+      - "$PLOW_LGTM_WORKDIR/older-alloy.txt:/etc/alloy/config.alloy:ro"
+YAML
+PLOW_TEMPO_ALLOY_PORT=${alloy##*:} compose -f "$PLOW_LGTM_WORKDIR/older-alloy.yaml" \
+  up -d --no-deps --wait --wait-timeout 90 alloy
+older_alloy=$(compose ps -q alloy)
+refresh_alloy compose
+updated_alloy=$(compose ps -q alloy)
+[[ $updated_alloy != "$older_alloy" && $(compose port alloy 4318) == "$alloy" ]]
+refresh_alloy compose
+[[ $(compose ps -q alloy) == "$updated_alloy" ]]
 head -n 1 "$PLOW_LGTM_WORKDIR/spool/codex.jsonl" >> "$PLOW_LGTM_WORKDIR/spool/codex.jsonl"
 await_lines 5
 query > "$PLOW_LGTM_WORKDIR/loki-replay.json"

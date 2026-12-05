@@ -33,10 +33,15 @@ createServer((request, response) => {
   if (request.headers.authorization !== "Bearer " + token || request.method !== "GET") {
     response.writeHead(401).end("{}");
   } else if (path === "/repos/example/demo/pulls") {
-    response.end(JSON.stringify([{
-      number: 37, state: "open", created_at: timestamp, updated_at: timestamp,
+    const merged = {
+      number: 37, state: "closed", created_at: timestamp, updated_at: timestamp, merged_at: timestamp,
       head: { sha }, base: { repo: { full_name: "example/demo" } },
-    }]));
+    };
+    response.end(JSON.stringify([
+      merged,
+      { ...merged, number: 38, state: "open", merged_at: null },
+      { ...merged, number: 39, merged_at: null },
+    ]));
   } else if (path === "/repos/example/demo/actions/runs") {
     response.end('{"total_count":0,"workflow_runs":[]}');
   } else {
@@ -81,16 +86,17 @@ compose up -d --no-build --wait --wait-timeout 120 github-collector
 loki=$(compose port loki 3100)
 for ((attempt=0; attempt<60; attempt++)); do
   if curl -fsSG --max-time 4 -H 'X-Scope-OrgID: plow-fixture' \
-    --data-urlencode 'query={plow_source="github_history"} | json | prNumber="37"' \
+    --data-urlencode 'query={plow_source="github_history"} | json | kind="github_pr"' \
     "http://$loki/loki/api/v1/query_range" > "$job/github.json" &&
-    jq -e 'any(.data.result[].values[][1] | fromjson;
-      .kind == "github_pr" and .repository == "example/demo" and .prNumber == "37")' "$job/github.json" >/dev/null; then
+    jq -e '[.data.result[].values[][1] | fromjson] | length > 0
+      and all(.[]; .repository == "example/demo" and .prNumber == "37" and .status == "merged"
+        and .timestampMs == .mergedMs)' "$job/github.json" >/dev/null; then
     break
   fi
   sleep 2
 done
 if (( attempt == 60 )); then
-  printf 'The authenticated GitHub fixture pull request did not reach Loki\n' >&2
+  printf 'Expected only the authenticated GitHub fixture merge in Loki\n' >&2
   exit 1
 fi
 printf 'GitHub profile verification passed. Evidence: %s\n' "$job"

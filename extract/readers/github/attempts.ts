@@ -34,7 +34,7 @@ export type Evidence = {
   valid_run(run: string, attempt: number, head: string, created: number, lo: number, hi: number): boolean;
   finish(key: string, digest: string, body: string, observed: number): string;
   pull(repo: string, base: string, number: string, state: string, head: string, merge: string,
-    opened: number, merged: number, updated: number): Projection;
+    opened: number, merged: number, updated: number): { $: "None" } | { $: "Some"; value: Projection };
   exact_attempt(run: string, actual: string, attempt: number, actualAttempt: number, head: string, actualHead: string): boolean;
   exact_job(id: string, run: string, actual: string, attempt: number, actualAttempt: number, head: string,
     actualHead: string, absentAttempt: boolean): boolean;
