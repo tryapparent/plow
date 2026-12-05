@@ -14,6 +14,9 @@ export type Read = (repo: string, endpoint: string) => Promise<Reply>;
 type Bounds = { lo: number; hi: number };
 type Link = { $: "Link"; number: string; base: string };
 export type StepPolicy = {
+  called_workflow(source: string, name: string): string;
+  working_directory(source: string, job: string, script: string, label: string, successful: string): string;
+  wrapper_candidate(script: string): boolean;
   retry_log(status: number, invalid: boolean): boolean;
   verifier_scope(repo: string, workflow: string, path: string): boolean;
   matches_header(start: number, end: number, at: number, exact: boolean): boolean;
@@ -21,7 +24,7 @@ export type StepPolicy = {
     conclusion: string, start: number, end: number, log: string, script: string): Projection;
   detailed_step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
     conclusion: string, start: number, end: number, log: string, script: string, name: string, syntax: string, workflow: string, path: string,
-    jobName: string, bash: boolean, composite: { $: "Some"; value: ActionLog } | { $: "None" }): Projection;
+    jobName: string, bash: boolean, working: string, composite: { $: "Some"; value: ActionLog } | { $: "None" }): Projection;
 };
 export type Job = { steps: Row[]; stepsComplete: boolean; id: string; name: string; status: string; conclusion: string;
   created: number; start: number; end: number; priorExecution: boolean };
@@ -141,7 +144,7 @@ function attemptMetadata(row: Row, expected: Run, evidence: Evidence, repo: stri
   const pr = evidence.pull_link(id(object(row.repository ?? {}).id), list(links.map(link => ({
     $: "Link", number: id(link.number), base: id(object(object(link.base ?? {}).repo ?? {}).id),
   }))));
-  return { platformVerifier: platformVerifier(repo, row, verifier), workflow: id(row.workflow_id), path: text(row.path), status: text(row.status), conclusion: text(row.conclusion),
+  return { platformVerifier: platformVerifier(repo, row, verifier), event: text(row.event), workflow: id(row.workflow_id), path: text(row.path), status: text(row.status), conclusion: text(row.conclusion),
     pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
 }
 
@@ -155,7 +158,7 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
   if (metadata.platformVerifier !== confirmed.platformVerifier ||
       (run.platformVerifier === true && !metadata.platformVerifier) || metadata.status !== confirmed.status || metadata.updated !== confirmed.updated ||
       metadata.conclusion !== confirmed.conclusion || metadata.created !== confirmed.created ||
-      metadata.started !== confirmed.started || metadata.workflow !== confirmed.workflow || metadata.path !== confirmed.path || metadata.pr !== confirmed.pr) mismatch();
+      metadata.started !== confirmed.started || metadata.event !== confirmed.event || metadata.workflow !== confirmed.workflow || metadata.path !== confirmed.path || metadata.pr !== confirmed.pr) mismatch();
   const projected = jobs.map(job => evidence.job_record(repo, run.run, run.attempt, job.id, run.head, job.name, jobNames,
     job.status, job.conclusion, job.created, job.start, job.end, job.priorExecution));
   const terminal = evidence.terminal(metadata.status);

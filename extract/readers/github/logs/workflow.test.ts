@@ -6,42 +6,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { deflateRawSync } from "node:zlib";
-
-function archive(files: [string, string][]) {
-  const bodies: Buffer[] = [];
-  const entries: Buffer[] = [];
-  let offset = 0;
-  for (const [path, content] of files) {
-    const name = Buffer.from(path);
-    const text = Buffer.from(content);
-    const compressed = deflateRawSync(text);
-    const local = Buffer.alloc(30);
-    const central = Buffer.alloc(46);
-    local.writeUInt32LE(0x04034b50);
-    local.writeUInt16LE(8, 8);
-    local.writeUInt32LE(compressed.length, 18);
-    local.writeUInt32LE(text.length, 22);
-    local.writeUInt16LE(name.length, 26);
-    central.writeUInt32LE(0x02014b50);
-    central.writeUInt16LE(8, 10);
-    central.writeUInt32LE(compressed.length, 20);
-    central.writeUInt32LE(text.length, 24);
-    central.writeUInt16LE(name.length, 28);
-    central.writeUInt32LE(offset, 42);
-    bodies.push(local, name, compressed);
-    entries.push(central, name);
-    offset += local.length + name.length + compressed.length;
-  }
-  const directory = Buffer.concat(entries);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50);
-  end.writeUInt16LE(files.length, 8);
-  end.writeUInt16LE(files.length, 10);
-  end.writeUInt32LE(directory.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...bodies, directory, end]);
-}
+import { archive, checkout, workflow, wrapper } from "./fixture-archive.ts";
 
 test("collector joins one archive download to step clocks without spooling raw output", { timeout: 180_000 }, async t => {
   const root = mkdtempSync(join(process.env.PLOW_TEST_DIRECTORY ?? "/tmp", "apparent-dev-plow-workflow-logs-"));
@@ -88,7 +53,10 @@ test("collector joins one archive download to step clocks without spooling raw o
     at(4000) + " env:",
     at(4000) + "  TOKEN: " + secret,
     at(4000) + " ##[endgroup]",
-  ].join("\n")], ["0_build.txt", [
+  ].join("\n")], ["build/5_Verify platform.txt", shell(11_000, wrapper).join("\n")],
+  ["build/6_Verify dashboard.txt", shell(13_000, wrapper).join("\n")],
+  ["build/7_Verify dynamic.txt", shell(15_000, wrapper).join("\n")],
+  ["0_build.txt", [
     at(7000) + " earlier step output",
     at(8000) + " ##[group]Run cargo build",
     at(8000) + " cargo build",
@@ -113,10 +81,16 @@ test("collector joins one archive download to step clocks without spooling raw o
   ["platform _ telemetry/5_Run bash platform_enablement_verification_telemetry.sh.txt", "\uFEFF" + shell(14_000, telemetry).join("\n")]]);
   const run = { id: 7, run_attempt: 1, head_sha: sha, created_at: at(0), run_started_at: at(1000),
     updated_at: at(520_000), workflow_id: 434142952, path: ".github/workflows/repository-policy.yml",
-    event: "pull_request", head_branch: "feature", status: "completed", conclusion: "success" };
+    event: "push", head_branch: "feature", status: "completed", conclusion: "success" };
   const job = { id: 733, run_id: 7, run_attempt: 1, head_sha: sha, runner_id: 2, name: "build",
-    status: "completed", conclusion: "success", created_at: at(1000), started_at: at(2000), completed_at: at(10_000),
+    status: "completed", conclusion: "success", created_at: at(1000), started_at: at(2000), completed_at: at(17_000),
     steps: [
+      { number: 1, name: checkout, status: "completed", conclusion: "success",
+        started_at: at(2000), completed_at: at(3000) },
+      ...["Verify platform", "Verify dashboard", "Verify dynamic"].map((name, index) => ({
+        number: index + 5, name, status: "completed", conclusion: "success",
+        started_at: at(11_000 + 2_000 * index), completed_at: at(12_000 + 2_000 * index),
+      })),
       { number: 2, name: "Run cargo build", status: "completed", conclusion: "success",
         started_at: at(4000), completed_at: at(8000) },
       { number: 4, name: "Build and test", status: "completed", conclusion: "success",
@@ -162,6 +136,12 @@ test("collector joins one archive download to step clocks without spooling raw o
       res.writeHead(302, { location: "/fixture.zip" }).end();
       return;
     }
+    if (path === "contents/" + run.path) {
+      assert.equal(url.searchParams.get("ref"), sha);
+      res.end(JSON.stringify({ type: "file", path: run.path, encoding: "base64",
+        content: Buffer.from(workflow).toString("base64") }));
+      return;
+    }
     const from = url.searchParams.get("created")?.split("..").map(Date.parse);
     const available = from && from[0] <= created && created <= from[1];
     const response = path === "pulls" ? [] : path === "actions/runs" ?
@@ -188,7 +168,14 @@ test("collector joins one archive download to step clocks without spooling raw o
   const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
   assert.equal(requests, 1, JSON.stringify({ paths: [...paths], checkpoint: JSON.parse(readFileSync(join(root,"state","checkpoint.json"),"utf8")) }));
   assert.equal(downloads, 1);
-  assert.equal(steps.length, 18);
+  assert.equal(steps.length, 22);
+  for (const [number, action] of [[5, "platform/enablement/verify.sh"], [6, "dashboard/enablement/verify.sh"]]) {
+    const step = steps.find(row => row.jobId === "733" && row.stepNumber === number);
+    assert.equal(step.action, action);
+    assert.equal(step.toolInput, "bash " + action + " --etl");
+    assert.equal(step.scriptOperation, "tryapparent/plow · " + action + " --etl");
+  }
+  assert.equal(steps.find(row => row.jobId === "733" && row.stepNumber === 7).scriptOperation, undefined);
   assert.equal(steps.find(row => row.stepNumber === 2).stepName, "Run cargo build");
   const compound = steps.find(row => row.jobId === "733" && row.stepNumber === 4);
   assert.equal(compound.stepName, "Build and test");

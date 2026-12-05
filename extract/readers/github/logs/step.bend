@@ -1,5 +1,7 @@
 import Base
 import ../evidence.bend as E
+import ./script-path.bend as Path
+import ./workflow.bend as Workflow
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as Json
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 import ../../../harness/codex/tool.bend as Codex
@@ -192,16 +194,57 @@ def action_detail(repo: String, name: String, script: String, syntax: String, di
       +label = String.append(C.ci_category(repo,"bash",action)," (action)")
       (("bash",action),[E.string("stepName",label),E.string("toolInput",wrapped)])
 
+def called_workflow(source: String, name: String) -> String:
+  Workflow.called_file(source,name)
+
+def working_directory(source: String, job: String, script: String, label: String, successful: String) -> String:
+  Workflow.directory(source,job,script,label,successful)
+
+def wrapper_candidate(script: String) -> Bool:
+  Path.candidate(script)
+
+def rooted_detail(repo: String, command: Path.Invocation,
+    detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  match command:
+    case Path.Invocation{+program,+path,+args}:
+      +input = Path.input(program,path,args)
+      Bool.pick((String & String) & List<&1,Bytes.Bytes & Json.Val>,String.is_empty(path),detail,
+        ((program,path),[E.string("stepName",String.append("Run ",input)),E.string("toolInput",input),
+          E.string("scriptOperation",String.concat([repo," · ",path,args]))]))
+
+def rooted(repo: String, script: String, working: String,
+    detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  rooted_detail(repo,Path.command(working,String.split(script,' ')),detail)
+
+def existing_wrapper(repo: String, path: String, args: String,
+    detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  match detail:
+    case (identity,fields):
+      (identity,E.string("scriptOperation",String.concat([repo," · ",path,args])) <> fields)
+
+def route_detail(resolved: Bool, confirmed: Bool, repo: String, script: String, working: String, path: String, args: String,
+    detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  match resolved confirmed:
+    case True{} _: rooted(repo,script,working,detail)
+    case False{} True{}: existing_wrapper(repo,path,args,detail)
+    case False{} False{}: detail
+
 def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
     status: String, +conclusion: String, +start: Nat, +end: Nat, log: String, +script: String, +name: String,
-    syntax: String, +workflow: String, +path: String, +job_name: String, +bash: Bool, composite: Maybe<&2,ActionLog>) -> E.Projection:
+    syntax: String, +workflow: String, +path: String, +job_name: String, +bash: Bool, +working: String, composite: Maybe<&2,ActionLog>) -> E.Projection:
   +eligible = Bool.not(String.eq(conclusion,"skipped"))
   +direct = verifier_action(repo,workflow,path,Bool.and(bash,eligible),job_name,name,script)
   +wrapped = wrapped_script(composite,start,end)
   +action = verifier_action(repo,workflow,path,eligible,job_name,name,wrapped)
   +coverage = Bool.pick(String,String.is_empty(action),log,"available")
+  detail = action_detail(repo,name,script,syntax,direct,action,wrapped,Bool.and(bash,eligible))
+  +confirmed = Bool.or(Bool.not(String.is_empty(direct)),Bool.not(String.is_empty(action)))
+  +preview = Bool.pick(String,String.is_empty(action),script,wrapped)
+  +wrapper = Bool.pick(String,String.is_empty(action),direct,action)
+  +args = Bool.pick(String,String.ends_with(preview," --etl")," --etl","")
+  +resolved = Bool.and(eligible,Bool.not(String.is_empty(working)))
   step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,coverage,
-    action_detail(repo,name,script,syntax,direct,action,wrapped,Bool.and(bash,eligible)))
+    route_detail(resolved,confirmed,repo,script,working,wrapper,args,detail))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)

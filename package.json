@@ -17,6 +17,7 @@
   },
   "type": "module",
   "dependencies": {
-    "@restatedev/restate-sdk": "1.10.0"
+    "@restatedev/restate-sdk": "1.10.0",
+    "yaml": "2.9.0"
   }
 }

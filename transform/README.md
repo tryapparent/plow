@@ -173,4 +173,8 @@ the same allocator to the exclusively credited interval. Successful steps can
 contribute individual commands, and each estimate retains the original step
 span. Failed steps preserve their measured step credit because the log header
 alone does not prove which commands ran. Unsupported scripts and action bodies
-without runner command evidence remain at step granularity.
+without runner command evidence remain at step granularity. When Extract
+supplies a resolved GitHub wrapper, the ranking uses its repository and
+root-relative invocation, including the reviewed mode. The ranking credits the
+observed step interval to that invocation. The original trace span remains the
+evidence for the time, including setup inside that step.
