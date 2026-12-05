@@ -23,11 +23,11 @@ BEGIN
     END IF;
 
     INSERT INTO plow_load.thread_trace_spend_parts (thread_key, span_id, from_part, to_part, operation, allocated)
-    SELECT thread->>'threadKey', part."spanId", part."from", part."to",
-           coalesce(nullif(part.investigation, ''), part.operation), part.allocated
+    SELECT thread->>'threadKey', part."spanId", part.start, part."end",
+           coalesce(nullif(part.investigation, ''), part.operation), coalesce(part.estimated, false)
     FROM jsonb_array_elements(batch->'threads') AS thread
     CROSS JOIN LATERAL jsonb_to_recordset(thread->'spendParts') AS part(
-        "spanId" text, "from" integer, "to" integer, operation text, investigation text, allocated boolean
+        "spanId" text, start integer, "end" integer, operation text, investigation text, estimated boolean
     )
     ON CONFLICT (thread_key, span_id, from_part) DO NOTHING;
     RETURN receipt;
