@@ -82,33 +82,53 @@ def bind(next: Parent, previous: Parent) -> Parent:
     case _: Ambiguous{}
 
 def parent(waits: List<&2,S.Evidence>, +repo: String, +pr: String, +head: String,
-    +first: Nat, +start: Nat, +end: Nat, +out: Parent) -> Parent:
+    +first: Nat, +start: Nat, +end: Nat, +job_tail: Nat, +out: Parent) -> Parent:
   match waits:
     case []: out
     case S.Evidence{_,_,id,_,_,_,number,_,_,_,_,_,+lo,+hi,other_repo,_,other_head,_,_,_} <> rest:
       +at = Bool.pick(Nat,Nat.is_gt(start,0n),start,first)
       +started_inside = Bool.and(Nat.is_le(lo,at),Nat.is_lt(at,hi))
-      +finished_inside = Bool.and(Nat.is_lt(at,lo),Bool.and(Nat.is_lt(lo,end),Nat.is_le(end,hi)))
+      +witness = Bool.pick(Nat,Nat.is_gt(end,0n),end,job_tail)
+      +finished_inside = Bool.and(Nat.is_lt(at,lo),Bool.and(Nat.is_lt(lo,witness),Nat.is_le(witness,hi)))
       +matches = Bool.and(Bool.and(String.eq(repo,other_repo),Bool.and(String.eq(pr,number),String.eq(head,other_head))),
         Bool.or(started_inside,finished_inside))
       +timed = Bool.and(Nat.is_gt(start,0n),Nat.is_lt(start,end))
-      parent(rest,repo,pr,head,first,start,end,Bool.pick(Parent,matches,
+      parent(rest,repo,pr,head,first,start,end,job_tail,Bool.pick(Parent,matches,
         bind(Parent{String.append("ci-wait:",id),lo,hi,timed},out),out))
 
 def add_attempt(found: Map<&2,List<&2,S.Evidence>> & List<&2,S.Evidence>, +table: Map<&2,Parent>,
-    +repo: String, run: String, attempt: String, +head: String, pr: String, first: Nat, start: Nat, end: Nat)
+    +repo: String, key: String, +head: String, pr: String, first: Nat, start: Nat, end: Nat, job_tail: Nat)
     -> Map<&2,List<&2,S.Evidence>> & Map<&2,Parent>:
   match found:
-    case (waits,rows): (waits,Map.set(&2,Parent,table,CI.key(repo,run,attempt,head),
-      parent(rows,repo,pr,head,first,start,end,NoParent{})))
+    case (waits,rows): (waits,Map.set(&2,Parent,table,key,
+      parent(rows,repo,pr,head,first,start,end,job_tail,NoParent{})))
 
-def index_attempts(rows: List<&2,S.Evidence>, state: Map<&2,List<&2,S.Evidence>> & Map<&2,Parent>) -> Map<&2,Parent>:
+def latest_job(found: Map<&2,Nat> & Nat, key: String, end: Nat) -> Map<&2,Nat>:
+  match found:
+    case (table,prior): Map.set(&2,Nat,table,key,Nat.max(prior,end))
+
+def job_ends(rows: List<&2,S.Evidence>, +table: Map<&2,Nat>) -> Map<&2,Nat>:
+  match rows:
+    case []: table
+    case S.Evidence{_,"github_actions_job",_,_,run,_,_,_,_,_,_,_,start,+end,repo,attempt,head,_,_,_} <> rest:
+      +key = CI.key(repo,run,attempt,head)
+      job_ends(rest,Bool.pick(Map<&2,Nat>,S.valid(start,end),latest_job(Map.get(Nat,0n,table,key),key,end),table))
+    case _ <> rest: job_ends(rest,table)
+
+def job_end(found: Map<&2,Nat> & Nat) -> Nat:
+  match found:
+    case (_,end): end
+
+def index_attempts(rows: List<&2,S.Evidence>, +ends: Map<&2,Nat>,
+    state: Map<&2,List<&2,S.Evidence>> & Map<&2,Parent>) -> Map<&2,Parent>:
   match rows state:
     case [] Tuple{_,table}: table
-    case S.Evidence{_,"github_actions_attempt",_,thread,run,_,pr,_,_,_,_,first,start,end,repo,attempt,head,_,_,_} <> rest
+    case S.Evidence{_,"github_actions_attempt",_,thread,run,_,pr,_,_,_,_,first,start,end,+repo,attempt,+head,_,_,_} <> rest
          Tuple{waits,table}:
-      index_attempts(rest,add_attempt(Map.get(List<&2,S.Evidence>,[],waits,thread),table,repo,run,attempt,head,pr,first,start,end))
-    case _ <> rest _: index_attempts(rest,state)
+      +key = CI.key(repo,run,attempt,head)
+      +tail = job_end(Map.get(Nat,0n,ends,key))
+      index_attempts(rest,ends,add_attempt(Map.get(List<&2,S.Evidence>,[],waits,thread),table,repo,key,head,pr,first,start,end,tail))
+    case _ <> rest _: index_attempts(rest,ends,state)
 
 def span_parent(found: Map<&2,Parent> & Parent, kind: String, start: Nat, end: Nat) -> String:
   match found:
@@ -131,7 +151,7 @@ def linked(rows: List<&2,S.Evidence>, +parents: Map<&2,Parent>, +out: List<&2,S.
             repo,attempt,head,job,parent_id,tool} <> out)
 
 def attach(+rows: List<&2,S.Evidence>, waits: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  linked(rows,index_attempts(rows,(index_waits(waits,Map.new(&2,List<&2,S.Evidence>)),Map.new(&2,Parent))),[])
+  linked(rows,index_attempts(rows,job_ends(rows,Map.new(&2,Nat)),(index_waits(waits,Map.new(&2,List<&2,S.Evidence>)),Map.new(&2,Parent))),[])
 
 type Bounds is Data:
   Bounds{start: Nat, end: Nat}

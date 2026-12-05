@@ -20,3 +20,8 @@ coverage denominator. The waterfall retains the original agent wait.
 The wait-credit pass accumulates intervals in clock order without retaining
 one stack frame per interval. A single thread can contain thousands of
 intervals. Adjacent slices are coalesced before allocating command estimates.
+
+For a PR-watch match whose attempt started before registration, an observed
+job completion for the same repository, run, attempt and head may establish
+overlap. The completion is a binding witness only. Credit still comes from
+measured job and step intervals clipped to the wait.
