@@ -47,7 +47,7 @@
       "id": "command-spend-parts",
       "name": "Shared command labels and stages for spend",
       "entryPoint": "Publish Thread Details from paired Codex tool receipts.",
-      "expectedResult": "Prepare a price-independent partition for a compound shell call using the same sequential stages and pipeline sharing as time. Keep the original span identity. Reuse identified labels for single calls and leave other request labels available for price attribution.",
+      "expectedResult": "Prepare a price-independent partition for a compound shell call using the same sequential stages and pipeline sharing as time. Keep the original span identity. Use safe command labels for overlength shell calls when the source provides a supported stage plan. Reuse identified labels for single calls and leave other request labels available for price attribution.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
