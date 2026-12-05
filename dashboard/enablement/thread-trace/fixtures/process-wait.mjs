@@ -1,6 +1,7 @@
 export function processWaitFixture(start, codexCall, criticalThread) {
   const observer = 'process-observer';
   const exact = 'exact-ci-observer';
+  const literal = 'literal-ci-observer';
   const render = 'render-process';
   const observerHead = 'f'.repeat(40);
   const observerCall = (id, from, to, request, result, phase, toolName = 'wait') => {
@@ -26,6 +27,8 @@ export function processWaitFixture(start, codexCall, criticalThread) {
     github('github_actions_job', 'exact-workflow-job', { ...job, runId: '410', jobId: '411', conclusion: 'failure' }),
     github('github_actions_attempt', 'exact-other-attempt', { runId: '410', attempt: '2', createdMs: start + 10_000 }),
     github('github_actions_job', 'exact-other-job', { ...job, runId: '410', attempt: '2', jobId: '412' }),
+    github('github_actions_attempt', 'literal-workflow', { runId: '510', createdMs: start + 10_000 }),
+    github('github_actions_job', 'literal-job', { ...job, runId: '510', jobId: '511' }),
   ];
   const exactCall = (id, from, to, request, result, toolName = 'exec') => {
     const [call, reply] = codexCall(id, from, to, { toolName, waitRequest: request }, exact);
@@ -38,10 +41,16 @@ export function processWaitFixture(start, codexCall, criticalThread) {
     return [call, { ...reply, waitResult: result }];
   };
   const renderPoll = renderCall('render-poll-loop', 18_000, 19_000, 'process|42', 'cell|g2:3', 'exec', 'write_stdin (empty input)');
+  const literalLaunch = codexCall('literal-launch', 9_000, 10_000,
+    { toolName: 'exec', waitRequest: 'ci-observer|fixture/repo|510|1|' + observerHead }, literal);
+  const literalPoll = codexCall('literal-poll', 14_000, 15_000,
+    { toolName: 'write_stdin', waitRequest: 'process|42' }, literal);
   const renderOutput = (id, at) => ({ ...renderPoll[1], eventId: id, timestampMs: start + at, waitResult: '' });
   return { github: receipts, t3: [previous, criticalThread(observer, 'completed', 7_000, 8_000, 38_000),
     criticalThread(exact, 'completed', 7_000, 8_000, 38_000),
-    criticalThread(render, 'completed', 7_000, 8_000, 70_000)], codex: [
+    criticalThread(render, 'completed', 7_000, 8_000, 70_000),
+    criticalThread(literal, 'completed', 7_000, 8_000, 38_000)], codex: [
+    literalLaunch[0], { ...literalLaunch[1], waitResult: 'process|42' }, ...literalPoll,
     ...exactCall('exact-command', 9_000, 10_000, 'ci-observer|fixture/repo|410|1|' + observerHead, 'process|42'),
     ...exactCall('exact-render', 11_000, 12_000, 'command', 'process|43'),
     { ...exactPoll[0], waitRequest: undefined },

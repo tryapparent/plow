@@ -105,6 +105,9 @@ jq -e '
         ORDER BY start_ms") == $'process_wait|14000|15000\nprocess_wait|16000|20000\nprocess_wait|26000|27000' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:exact-ci-observer' AND url <> '' AND id LIKE '%exact-ambiguous-poll'") == 0 ]]
+[[ $(db "SELECT investigation, end_ms-start_ms, span_id
+        FROM plow_read.span_operation_time WHERE thread_key = 'fixture:literal-ci-observer'
+        AND classification = 'ci_execution'") == 'CI job · Verify main|1000|ci:12:fixture/repo3:5101:1ffffffffffffffffffffffffffffffffffffffff/job/511' ]]
 
 jq --arg from "$((start+14000))" --arg to "$((start+15000))" '
   .from = $from | .to = $to | .queries[0].threadId = "fixture:exact-ci-observer"
