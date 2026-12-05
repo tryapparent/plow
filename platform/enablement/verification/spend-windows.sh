@@ -16,22 +16,23 @@ const inspect = shell("git status");
 const watch = tool("mcp__t3_code__watch_pull_request");
 const wrapped = input => ({ name: "functions.exec", input });
 
-function rollout(id, requests) {
+function rollout(id, requests, shift = 0) {
+  const at = (ms, type, payload) => event(ms + shift, type, payload);
   const events = [
-    event(-1000, "session_meta", { id, model_provider: "openai" }),
-    event(-900, "turn_context", { turn_id: id + "-turn", model: "gpt-6.2-sol" }),
+    at(-1000, "session_meta", { id, model_provider: "openai" }),
+    at(-900, "turn_context", { turn_id: id + "-turn", model: "gpt-6.2-sol" }),
   ];
   let cumulative = 0;
   for (const [offset, tools, advance = 150] of requests) {
     for (const [index, call] of tools.entries()) {
       const call_id = id + "-" + offset + "-" + index;
-      events.push(event(offset + index, "response_item", {
+      events.push(at(offset + index, "response_item", {
         type: call.input ? "custom_tool_call" : "function_call", ...call, call_id,
       }));
-      events.push(event(offset + index + 10, "response_item", { type: "function_call_output", call_id, output: "fixture" }));
+      events.push(at(offset + index + 10, "response_item", { type: "function_call_output", call_id, output: "fixture" }));
     }
     cumulative += advance;
-    events.push(event(offset + 20, "event_msg", { type: "token_count", info: {
+    events.push(at(offset + 20, "event_msg", { type: "token_count", info: {
       last_usage_includes_reasoning: true,
       last_token_usage: { input_tokens: 125, cached_input_tokens: 100, cache_write_input_tokens: 0,
         output_tokens: 25, reasoning_output_tokens: 18, total_tokens: 150 },
@@ -67,6 +68,7 @@ rollout("window-web", [[100, [tool("web__run")]]]);
 rollout("window-mixed-investigation", inWindow(100, [poll,poll,inspect,shell("docker logs fixture")]));
 rollout("window-sed-edit", [[100, [shell("sed -E -i.bak 's/before/after/' fixture")]]]);
 rollout("window-sed-read", [[100, [shell("sed -n '1p' fixture")]]]);
+rollout("window-operation-history", [[100, [inspect]]], -86400000);
 JS
 compose run --rm -T --no-deps codex-backfill sh -ec '
   node extract/harness/codex/read.ts backfill --once >&2
@@ -98,6 +100,11 @@ invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$window_cutoff" '{cutoffMs:$cu
 [[ $(postgres "SELECT count(*) FROM plow_read.spend_receipts WHERE session_id='window-a' AND timestamp_ms=$((window_at+120)) AND source_action IS NULL") == 1 ]]
 [[ $(hour_cost) == $((baseline_hour + 8370000)) ]]
 [[ $(postgres "SELECT totals->>'implementationUsdNano' FROM plow_read.spend_latest") == $((baseline_implement + 1240000)) ]]
+[[ $(postgres "SELECT count(*) FROM plow_read.spend_receipts WHERE session_id='window-operation-history'") == 0 ]]
+[[ $(postgres "SELECT concat_ws('|', event.session_id,event.estimated_usd_nano,event.source_action->>'invocationId',
+       bounds.cutoff_ms-bounds.window_start_ms)
+     FROM plow_read.operation_spend_receipts event JOIN plow_read.operation_spend_publication bounds USING (cutoff_ms)
+     WHERE event.session_id='window-operation-history' AND event.status='estimated'") == 'window-operation-history|310000|window-operation-history-100-0|172800000' ]]
 
 window_sql=$(cat <<'SQL'
 SELECT activity AS "Activity", (a.totals->>'estimatedUsdNano')::double precision / 1000000000 AS "Estimated API cost",

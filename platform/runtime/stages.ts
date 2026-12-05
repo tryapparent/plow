@@ -152,11 +152,30 @@ export function spendInput(windowStartMs: number, cutoffMs: number, slices: Spen
 }
 
 type Recovery = { runId: string };
-type PreparedSpend = { summary: { ciRecoveryEvidence?: Recovery[]; ciRecoveryChildren?: unknown } };
+type PreparedSpend = {
+  windowStartMs: number;
+  cutoffMs: number;
+  partial: boolean;
+  unresolvedReceipts: number;
+  samples: unknown[];
+  summary: { ciRecoveryEvidence?: Recovery[]; ciRecoveryChildren?: unknown; operationHistory?: unknown };
+};
 
 export async function transformSpend(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries: SpendSlice,
-    readChildren: (runIds: string[]) => Promise<SpendSlice>) {
+    readChildren: (runIds: string[]) => Promise<SpendSlice>,
+    readOperationHistory: () => Promise<{ start: number; slices: SpendSlice[] }>) {
   const prepared = await runTransform(spendInput(windowStartMs, cutoffMs, slices, ciRetries), spendOutputLimit) as PreparedSpend;
+  try {
+    const { start, slices: older } = await readOperationHistory();
+    const history = await runTransform(spendInput(start, windowStartMs, older), spendOutputLimit) as PreparedSpend;
+    prepared.summary.operationHistory = {
+      windowStartMs: history.windowStartMs, cutoffMs: history.cutoffMs, partial: history.partial,
+      unresolvedReceipts: history.unresolvedReceipts,
+      samples: history.samples,
+    };
+  } catch {
+    console.warn("Older operation spend evidence is unavailable at cutoff", cutoffMs);
+  }
   const targets = prepared.summary.ciRecoveryEvidence?.slice(0, 24) ?? [];
   if (targets.length) {
     try {
@@ -169,9 +188,10 @@ export async function transformSpend(windowStartMs: number, cutoffMs: number, sl
     }
   }
   const payload = JSON.stringify(prepared);
-  if (prepared.summary.ciRecoveryChildren === undefined || Buffer.byteLength(payload) <= spendOutputLimit) {
-    return gzipSync(payload).toString("base64");
-  }
+  if (Buffer.byteLength(payload) <= spendOutputLimit) return gzipSync(payload).toString("base64");
+  delete prepared.summary.operationHistory;
+  const dailyPayload = JSON.stringify(prepared);
+  if (Buffer.byteLength(dailyPayload) <= spendOutputLimit) return gzipSync(dailyPayload).toString("base64");
   delete prepared.summary.ciRecoveryChildren;
   return gzipSync(JSON.stringify(prepared)).toString("base64");
 }
