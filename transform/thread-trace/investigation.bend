@@ -9,8 +9,17 @@ def command(+label: String) -> String:
   Bool.pick(String,generic,"",label)
 
 def named_step(+name: String) -> String:
-  +generic = Bool.or(String.starts_with(name,"CI step"),Bool.or(String.starts_with(name,"CI job"),String.starts_with(name,"Run bash")))
+  +generic = Bool.or(Shell.allowed(name,["CI attempt","CI job","CI step"]),Bool.or(
+    String.starts_with(name,"CI attempt "),Bool.or(String.starts_with(name,"CI step"),
+      Bool.or(String.starts_with(name,"CI job"),String.starts_with(name,"Run bash")))))
   Bool.pick(String,generic,"",name)
+
+def named_job(parts: List<&2,String>) -> String:
+  match parts:
+    case +name <> _ <> []:
+      +label = String.take(name,Nat.sub(String.length(name),1n))
+      Bool.pick(String,W.named(label),String.append("CI job · ",label),"")
+    case _: ""
 
 def tool_label(name: String) -> String:
   match name:
@@ -25,9 +34,10 @@ def span_label(source: String, activity: String, +name: String, single: String) 
     case "command_execution": Bool.pick(String,String.eq(source,"codex_history"),command(single),"")
     case "tool_call": Bool.pick(String,String.eq(source,"codex_history"),tool_label(name),"")
     case "ci_execution":
-      +label = Bool.pick(String,String.starts_with(name,"Run "),W.prefer(command(single),named_step(name)),named_step(name))
+      +step = Bool.pick(String,String.starts_with(name,"Run "),W.prefer(command(single),named_step(name)),named_step(name))
+      +job = Bool.pick(String,String.starts_with(name,"CI job · "),named_job(String.split(String.drop(name,9n),'#')),"")
+      +label = W.prefer(step,job)
       Bool.pick(String,String.eq(source,"github_history"),label,"")
-    case "ci_wait": Bool.pick(String,String.starts_with(name,"Waiting for CI"),"GitHub Actions checks",named_step(name))
     case _: ""
 
 def wait_verb(program: String, action: String) -> Bool:
@@ -70,7 +80,7 @@ def wait_label(+operation: String) -> String:
   reviewed_wait(operation,[NamedWait{"Guarded push","Guarded push"},NamedWait{"Poll · Guarded push","Guarded push"},
     NamedWait{"Dashboard verification","Dashboard verification"},NamedWait{"Poll · Dashboard verification","Dashboard verification"},
     NamedWait{"Poll · Platform verification","Wait for Platform verification"},NamedWait{"Poll · Transform verification","Wait for Transform verification"},
-    NamedWait{"Poll · Grafana integration","Wait for Grafana integration"},NamedWait{"GitHub Actions wait","GitHub Actions wait"},
+    NamedWait{"Poll · Grafana integration","Wait for Grafana integration"},
     NamedWait{"Rollout and Viewer verification","Rollout and Viewer verification"},NamedWait{"Poll · post-merge verification","Post-merge verification"}],fallback)
 
 def label(source: String, activity: String, name: String, +planned: String, +credited: String) -> String:
