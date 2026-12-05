@@ -3,3 +3,16 @@
 GitHub workflow attempts can have a terminal outcome without an exact completion clock. The last job's completion is a lower bound and GitHub's update clock is mutable. Neither supplies the attempt's execution end. Skipped jobs have no worker execution interval. Thread Details leaves these spans unmeasured, and their expected absence does not count as a timing gap for Plow or Plant.
 
 Missing clocks on other job records, reversed measured clocks, and incomplete agent runs still contribute timing gaps. A PR watch uses its own observed clocks to measure agent blocking. The attempt and job spans give context for that wait when their clocks are available.
+
+## CI work during waits
+
+A PR-watch result binds work by repository, PR and head, with an observed
+attempt inside or completing within that wait. Direct CI wait slices retain
+the exact run, attempt and head from the observer receipt. The interval
+partition descends through eligible jobs and steps, keeping overlapping
+siblings exclusive. It uses observed clocks and a deterministic order, since
+GitHub job receipts do not provide the workflow dependency graph.
+
+Command estimates use the same allocator as other shell spans. They retain
+the step's span ID. Queue and uncovered wait intervals remain in the
+coverage denominator. The waterfall retains the original agent wait.
