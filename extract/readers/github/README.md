@@ -61,6 +61,8 @@ The existing `ingestedRecords` field carries the cumulative number of PR and Act
 
 Use the [GitHub profile in the standalone stack](../../../platform/self-host/README.md#connect-github) to share its spool and keep checkpoints in a named volume. The collector image packages the verified compiler for runtime use.
 
+The collector allows up to 120 seconds per Bend2 policy compile. The job and archive policies share dependencies, and compiler subprocesses can compete for CPU during integration verification. A compile deadline reports the policy name and duration without printing the collector's configuration.
+
 ## Compose deployment
 
 The [Compose overlay](../../../extract/readers/github/enablement/legacy.compose.yaml) runs one worker with a writer lock in the private persistent state directory. For the existing Clanker stack, apply from the same pinned release directory and with the same private runtime as the Grafana project. Set the authorized repository list and intended floor before the first run.

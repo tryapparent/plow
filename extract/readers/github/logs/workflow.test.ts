@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { archive, assertVerificationClocks, checkout, timedVerificationLog, workflow, wrapper, dispatch, wrappedLog, workerPolicyLog, assertWorkerClocks } from "./fixture-archive.ts";
 
-test("collector joins one archive download to step clocks without spooling raw output", { timeout: 180_000 }, async t => {
+test("collector joins one archive download to step clocks without spooling raw output", { timeout: 360_000 }, async t => {
   const root = mkdtempSync(join(process.env.PLOW_TEST_DIRECTORY ?? "/tmp", "apparent-dev-plow-workflow-logs-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const token = join(root, "token");

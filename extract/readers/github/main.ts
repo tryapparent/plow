@@ -2,7 +2,7 @@ import type { Verifier } from "./verifier/input.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { buildPolicies, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
+import { buildPolicies, loadPolicy, PolicyCompileTimeout } from "../../../platform/enablement/bend/compiler.ts";
 import { list } from "./attempts.ts";
 import type { Evidence, Progress, StepPolicy } from "./attempts.ts";
 import { emptyRepo, errorResult, healthLines, initial, lanes, stage, step } from "./cycle.ts";
@@ -10,6 +10,8 @@ import type { Context, State, Target } from "./cycle.ts";
 import { Budget, credential, github, nowSeconds, seconds, SourceError } from "./http.ts";
 import { cursor } from "./inventory.ts";
 import { atomic, directory, evidenceSpool, publishHealth, readState } from "./store.ts";
+
+const collectorPolicyDeadline = 120_000;
 
 function value(name: string, fallback: string) {
   return process.env[name] || fallback;
@@ -67,8 +69,8 @@ async function main() {
   for (const event of ["SIGINT", "SIGTERM"] as const) process.once(event, () => signal.abort());
   try {
     const [evidenceModule, progressModule] = await buildPolicies(scratch, [
-      [new URL("./evidence.bend", import.meta.url), "evidence.mjs"],
-      [new URL("./progress.bend", import.meta.url), "progress.mjs"],
+      [new URL("./evidence.bend", import.meta.url), "evidence.mjs", collectorPolicyDeadline],
+      [new URL("./progress.bend", import.meta.url), "progress.mjs", collectorPolicyDeadline],
     ]);
     const evidence = await loadPolicy<Evidence>(evidenceModule);
     const progress = await loadPolicy<Progress>(progressModule);
@@ -76,11 +78,11 @@ async function main() {
     if (stepsEnabled !== "0" && stepsEnabled !== "1") throw Error("Set PLOW_GITHUB_WORKFLOW_LOGS to 0 or 1");
     let stepPolicy: Promise<StepPolicy> | undefined;
     const collectSteps = stepsEnabled === "1" ? () => stepPolicy ??= buildPolicies(scratch, [
-      [new URL("./logs/step.bend", import.meta.url), "steps.mjs"],
+      [new URL("./logs/step.bend", import.meta.url), "steps.mjs", collectorPolicyDeadline],
     ]).then(([module]) => loadPolicy<StepPolicy>(module)) : undefined;
     const configured = targets(evidence);
     const verifier = configured.some(({ repository }) => repository === "tryapparent/plow")
-      ? await buildPolicies(scratch, [[new URL("./verifier/evidence.bend", import.meta.url), "verifier.mjs"]])
+      ? await buildPolicies(scratch, [[new URL("./verifier/evidence.bend", import.meta.url), "verifier.mjs", collectorPolicyDeadline]])
         .then(([module]) => loadPolicy<Verifier>(module))
       : undefined;
     const floors = actionFloors(configured);
@@ -219,8 +221,12 @@ async function main() {
 
 if (import.meta.main) {
   try { await main(); }
-  catch {
-    console.error("GitHub collector failed. Check its private configuration, compiler, checkpoint and spool.");
+  catch (error) {
+    if (error instanceof PolicyCompileTimeout) {
+      console.error(`GitHub collector compiler timed out after ${error.timeoutMs / 1_000}s building ${error.filename}.`);
+    } else {
+      console.error("GitHub collector failed. Check its private configuration, compiler, checkpoint and spool.");
+    }
     process.exitCode = 1;
   }
 }
