@@ -155,15 +155,24 @@ const spend = restate.service({
       if (cutoff < dayMs + hourMs) throw new restate.TerminalError("Cutoff precedes the spend window", { errorCode: 400 });
       const start = cutoff - dayMs;
       const prepared = await ctx.run("prepare-spend", async () => {
-        const slices = [];
-        for (let from = start - hourMs; from < cutoff; from += spendReadSliceMs) {
-          const window = range(ns(from), ns(Math.min(from + spendReadSliceMs, cutoff)));
-          slices.push(...await Promise.all([readCodexUsage(window, endpoint), readCodexActions(window, endpoint, { githubRunLookups: true })]));
-        }
+        const readSlices = async (fromMs: number, toMs: number, githubRunLookups: boolean) => {
+          const slices = [];
+          for (let from = fromMs; from < toMs; from += spendReadSliceMs) {
+            const window = range(ns(from), ns(Math.min(from + spendReadSliceMs, toMs)));
+            slices.push(...await Promise.all([readCodexUsage(window, endpoint), readCodexActions(window, endpoint, { githubRunLookups })]));
+          }
+          return slices;
+        };
+        const slices = await readSlices(start - hourMs, cutoff, true);
         const ciRetries = await readCiRetryAttempts(range(ns(start), ns(cutoff)), endpoint)
           .catch(() => ({ evidence: [], partial: true }));
+        const previousStart = Math.max(0, cutoff - threadWindowMs);
         return transformSpend(start, cutoff, slices, ciRetries,
-          runIds => readCiRecoveryChildren(range(ns(Math.max(0, start - dayMs)), ns(cutoff)), endpoint, runIds));
+          runIds => readCiRecoveryChildren(range(ns(previousStart), ns(cutoff)), endpoint, runIds),
+          async () => ({
+            start: previousStart,
+            slices: await readSlices(Math.max(0, previousStart - hourMs), start, false),
+          }));
       }, retry);
       const publication = await ctx.run("publish-spend", () => publishSpend(prepared), retry);
       await ctx.run("publish-operation-spend", publishOperationSpend, retry);

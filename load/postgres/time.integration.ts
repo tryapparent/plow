@@ -109,3 +109,32 @@ assert.equal(read(`
 assert.equal(read(`
   SELECT sum(amount) FROM plow_read.pr_overview_operations('fixture/repo','50','time')
 `), "600");
+
+const gapCases = [
+  {
+    timingGaps:[{reason:"run_missing_clock",count:1}], timingGapWindows:[{fromMs:0,toMs:merge}],
+    expected:"11:false,12:true",
+  },
+  {
+    timingGaps:[{reason:"operation_missing_clock",count:1}], timingGapWindows:[{fromMs:nextMerge,toMs:0}],
+    expected:"11:true,12:true",
+  },
+  {
+    timingGaps:[{reason:"github_actions_job_missing_clock",count:1}], timingGapWindows:[{fromMs:nextMerge,toMs:0}],
+    expected:"11:false,12:false",
+  },
+  {
+    timingGaps:[{reason:"run_missing_clock",count:1}], timingGapWindows:[{fromMs:0,toMs:0}],
+    expected:"11:false,12:false",
+  },
+  {expected:"11:false,12:false"},
+];
+for (const [i, {expected,...gaps}] of gapCases.entries()) {
+  const cutoffMs = tracesAt + i + 1;
+  receipt({version:1,windowStartMs:cutoffMs-172800000,cutoffMs,partial:false,ciPartial:false,unlinkedCodex:0,
+    threads:[{threadKey,unknown:1,spans,...gaps}]}, "publish-thread-traces");
+  assert.equal(read(`
+    SELECT string_agg(pr_number || ':' || complete_time, ',' ORDER BY pr_number)
+    FROM plow_read.pr_overview('fixture/repo','50')
+  `), expected);
+}
