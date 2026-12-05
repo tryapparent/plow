@@ -1,5 +1,7 @@
 cycle_cutoff=$(( ($(date +%s%3N) / 3600000 + 1) * 3600000 + 1 ))
 cycle_request=$(jq -nc --argjson cutoff "$cycle_cutoff" '{cutoffMs:$cutoff}')
+# Anchor delivery receipts to the ETL run day so their clocks stay in the past.
+cycle_fixture_midnight=$((rolling_cutoff / 86400000 * 86400000))
 # Keep all four chart days before the merge-trigger fixtures, even when the cutoff rolls into tomorrow UTC.
 cycle_fixture_day=$((cycle_cutoff / 86400000 * 86400000 - 5 * 86400000))
 jq -nc --argjson day "$cycle_fixture_day" '
@@ -59,7 +61,7 @@ jq -e '
   .results.B.frames[0].data.values[1] | .[11:15] == [0,22,1,0] and add == 23
 ' "$job/pr-cycle-hour-grafana.json"
 
-jq -nc --argjson cutoff "$cycle_cutoff" '
+jq -nc --argjson cutoff "$cycle_cutoff" --argjson midnight "$cycle_fixture_midnight" '
   def timed($at; $row): [($at|tostring)+"000000",($row+{timestampMs:$at,observedMs:$at,revisionMs:$at}|tojson)];
   def merge($repo; $pr; $at):
     timed($at;{kind:"github_pr",repository:$repo,prNumber:$pr,eventId:($repo+":"+$pr),status:"merged",
@@ -74,7 +76,6 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
       provider:"openai",lastIncludesReasoning:true,cumulative:{total_tokens:($total*4000)},
       last:{input_tokens:500000,cached_input_tokens:400000,cache_write_input_tokens:0,
         output_tokens:100000,reasoning_output_tokens:72000,total_tokens:600000}});
-  ($cutoff / 86400000 | floor * 86400000) as $midnight |
   [range(1;12) | . as $i |
     (if $i <= 5 then 9 else 2 end) as $days |
     ($midnight-$days*86400000+43200000+$i*3600000) as $merged |

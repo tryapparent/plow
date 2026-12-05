@@ -162,3 +162,13 @@ A literal observer launch can also declare the full attempt identity up front. T
 The thread trace publication infers file reads from paired Codex calls with a unique enclosing run. It accepts a single simple literal `cat`, `head`, `tail`, or numeric `sed -n …p` command with one path, either directly or in a single recognized shell wrapper. Paths are literal strings scoped to the run because the retained preview does not consistently identify its working directory. Counts represent observed call envelopes and do not require a successful command result. Replay, compound commands, dynamic paths, searches and unavailable previews add no reads. Bend2 emits repeated paths with the latest matching call clocks.
 
 The repository revisit report builds on the same per-run read counts. It is prepared by the streaming thread-trace policy used by Platform. The native trace entry point continues to emit per-thread file reads. Both entry points share the trace evidence preparation module. The native compiler need only load the shared trace code and its serializer. It also recognizes a literal `nl -ba FILE | sed -n RANGEp` line-inspection pipeline. Based on attached GitHub Actions attempts, Bend2 retains threads with a failed attempt and a unique repository. It groups contained relative paths by repository and counts contributing threads, contributing runs, and inferred calls beyond the first in a run. At least two independent threads must revisit a path. Each row keeps the exact clocks of its latest example. An attempt associates the thread with a repository and does not establish a working directory for its commands.
+
+### GitHub Actions command credit
+
+The GitHub collector supplies redacted Bash previews with exact step ownership.
+The trace pass reparses those previews with the Codex shell planner and applies
+the same allocator to the exclusively credited interval. Successful steps can
+contribute individual commands, and each estimate retains the original step
+span. Failed steps preserve their measured step credit because the log header
+alone does not prove which commands ran. Unsupported scripts and action bodies
+without runner command evidence remain at step granularity.

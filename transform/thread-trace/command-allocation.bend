@@ -38,10 +38,10 @@ def allocate(intervals: List<&2,Path.Interval>, +out: List<&2,Path.Interval>) ->
     case []: List.reverse(&2,Path.Interval,out)
     case +row <> rest:
       match row:
-        case Path.Interval{"command_execution",+start,+end,+span,+operation,False{},_}:
-          # Only the compound call projection supplies an operation on a command execution.
+        case Path.Interval{+classification,+start,+end,+span,+operation,False{},_}:
           +plan = String.split(operation,'→')
-          +has_plan = Bool.or(String.contains(operation," → "),String.contains(operation," | "))
+          +execution = Bool.or(String.eq(classification,"command_execution"),String.eq(classification,"ci_execution"))
+          +has_plan = Bool.and(execution,I.compound(operation))
           allocate(rest,Bool.pick(List<&2,Path.Interval>,has_plan,
-            stages(plan,Credit{"command_execution",span},start,Nat.sub(end,start),List.length(&2,String,plan),1n,out),row <> out))
+            stages(plan,Credit{classification,span},start,Nat.sub(end,start),List.length(&2,String,plan),1n,out),row <> out))
         case _: allocate(rest,row <> out)
