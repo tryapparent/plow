@@ -256,7 +256,8 @@ export function readTraceSource(input: Window, endpoint: LokiEndpoint, selector:
   return readTraceSourceWithIssues(input, endpoint, selector, commandSyntax, splits).then(({ evidence, partial }) => ({ evidence, partial }));
 }
 
-function readTraceSourceWithIssues(input: Window, endpoint: LokiEndpoint, selector: string, syntax: boolean, splits?: number) {
+async function readTraceSourceWithIssues(input: Window, endpoint: LokiEndpoint, selector: string, syntax: boolean, splits?: number) {
+  interval(input);
   return readTraceSlice(input, window => readEvidence(window, endpoint, selector, overviewPageLimit, undefined, syntax), splits);
 }
 
