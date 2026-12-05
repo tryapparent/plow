@@ -24,9 +24,10 @@ def joined(values: List<&2,String>, +separator: String) -> String:
 def preview_part(part: Shell.CommandPart) -> String:
   match part:
     case Shell.CommandPart{_,+program,+action,_}:
-      +safe_program = Bool.or(Codex.permitted_program(program),E.one_of(program,["bash","sh","nl"]))
+      +safe_program = Bool.or(Codex.permitted_program(program),E.one_of(program,["bash","sh","nl","head","sort","uniq","cut"]))
+      +git_switch = Bool.and(String.eq(program,"git"),E.one_of(action,["switch","checkout"]))
       +safe_action = Bool.or(Codex.permitted_action(program,action),
-        Bool.and(String.eq(program,"npm"),String.eq(action,"run")))
+        Bool.or(git_switch,Bool.and(String.eq(program,"npm"),E.one_of(action,["run","run verify"]))))
       Bool.pick(String,safe_program,Bool.pick(String,safe_action,String.concat([program," ",action]),program),"unclassified-command")
 
 def parts(values: List<&2,Shell.CommandPart>) -> List<&2,String>:

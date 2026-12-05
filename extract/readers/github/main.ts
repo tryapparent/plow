@@ -108,17 +108,13 @@ async function main() {
       }
       const repoState = state.repositories[repository] ??= emptyRepo();
       repoState.floor = configuredFloor;
-      if (evidence.github_job_names(repository) && !repoState.githubJobNames) {
+      const needsJobNames = evidence.github_job_names(repository) && !repoState.githubJobNames;
+      const needsCommandLogs = Boolean(collectSteps && !repoState.commandLogsBackfill);
+      if (needsJobNames || needsCommandLogs) {
         const { success, newest, oldest } = repoState.cursors.actions_backfill;
         repoState.cursors.actions_backfill = { ...cursor(), success, newest, oldest };
-        repoState.githubJobNames = true;
-      }
-      if (collectSteps && !repoState.stepDetailSince) {
-        repoState.stepDetailSince = progress.live_floor(configuredFloor, nowSeconds(), nowSeconds(), 86_400);
-      }
-      if (collectSteps && repository === "tryapparent/plow" && !repoState.scriptSince) {
-        repoState.scriptSince = Math.max(configuredFloor, nowSeconds() - 172_800);
-        repoState.scriptRefresh = Boolean(prior);
+        if (needsJobNames) repoState.githubJobNames = true;
+        if (needsCommandLogs) repoState.commandLogsBackfill = true;
       }
       if (repository === "tryapparent/plow" && !repoState.investigationSince) {
         repoState.investigationSince = Math.max(configuredFloor, nowSeconds() - 7 * 86400);

@@ -5,7 +5,7 @@ import ../runtime/classify.bend as Classify
 
 def command(+label: String) -> String:
   +generic = Shell.allowed(label,["sleep","bash","sh","python","python3","node","t3-build","git","gh","gh pr","gh run",
-    "cargo","npm","docker","docker compose","shell command","set","umask","time"])
+    "cargo","npm","docker","docker compose","shell command","unclassified-command","set","umask","time"])
   Bool.pick(String,generic,"",label)
 
 def named_step(+name: String) -> String:
@@ -24,7 +24,9 @@ def span_label(source: String, activity: String, +name: String, single: String) 
   match activity:
     case "command_execution": Bool.pick(String,String.eq(source,"codex_history"),command(single),"")
     case "tool_call": Bool.pick(String,String.eq(source,"codex_history"),tool_label(name),"")
-    case "ci_execution": Bool.pick(String,String.eq(source,"github_history"),named_step(name),"")
+    case "ci_execution":
+      +label = Bool.pick(String,String.starts_with(name,"Run "),W.prefer(command(single),named_step(name)),named_step(name))
+      Bool.pick(String,String.eq(source,"github_history"),label,"")
     case "ci_wait": Bool.pick(String,String.starts_with(name,"Waiting for CI"),"GitHub Actions checks",named_step(name))
     case _: ""
 

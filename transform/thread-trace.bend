@@ -1,6 +1,5 @@
 import Base
 import ./activity-spans.bend as S
-import ./activity-ci.bend as CI
 import ./critical-path/main.bend as Critical
 import ./critical-path/ci-waits.bend as Waits
 import ./critical-path/wait-targets.bend as Targets
@@ -50,9 +49,6 @@ def add(+span: Link.Span, from: Nat, to: Nat, +tail: List<&2,Link.Span>) -> List
 def t3_key(run: String) -> String:
   String.append("run:",run)
 
-def ci_key(repo: String,run: String,attempt: String,sha: String) -> String:
-  String.append("ci:",CI.key(repo,run,attempt,sha))
-
 def ci_url(repo: String,run: String) -> String:
   String.concat(["https://github.com/",repo,"/actions/runs/",run])
 
@@ -88,13 +84,13 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
     case "operation":
       command_operation(command,source,id,run,S.safe_operation(group),status,s,e,input,lo,hi,tail)
     case "github_actions_attempt":
-      +key = ci_key(repo,run,attempt,sha)
+      +key = Stages.ci_key(repo,run,attempt,sha)
       +url = String.concat([ci_url(repo,run),"/attempts/",attempt])
       +wait = add(Link.Span{String.append("queue:",key),input,"CI attempt queue",source,id,"",first,s,url,"","","","","ci_queue"},lo,hi,tail)
       +name = String.concat(["CI attempt ",attempt," · ",repo," #",run])
       add(Link.Span{key,input,name,source,id,status,s,e,url,"","","","","ci_execution"},lo,hi,wait)
     case "github_actions_job":
-      +workflow = ci_key(repo,run,attempt,sha)
+      +workflow = Stages.ci_key(repo,run,attempt,sha)
       +parent = Bool.pick(String,named(input),input,workflow)
       +key = String.concat([workflow,"/job/",job])
       +url = String.concat([ci_url(repo,run),"/job/",job])
@@ -102,7 +98,7 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       +name = String.concat(["CI job · ",group," #",job])
       add(Link.Span{key,parent,name,source,id,status,s,e,url,"","","","","ci_execution"},lo,hi,wait)
     case "github_actions_step":
-      +parent = String.concat([ci_key(repo,run,attempt,sha),"/job/",job])
+      +parent = String.concat([Stages.ci_key(repo,run,attempt,sha),"/job/",job])
       +step = Nat.show(first)
       +key = String.concat([parent,"/step/",step])
       +url = String.concat([ci_url(repo,run),"/job/",job,"#step:",step,":1"])
@@ -118,10 +114,10 @@ def project(row: S.Evidence, lo: Nat, +hi: Nat, tail: List<&2,Link.Span>) -> Lis
     case S.Evidence{source,kind,id,_,run,session,group,status,_,_,_,first,s,e,repo,attempt,sha,job,input,command}:
       project_kind(kind,source,id,run,session,group,status,first,s,e,repo,attempt,sha,job,input,command,lo,hi,tail)
 
-def record_row(entry: Map<&2,ThreadTrace> & ThreadTrace, +row: S.Evidence, +lo: Nat, hi: Nat) -> Map<&2,ThreadTrace>:
+def record_row(entry: Map<&2,ThreadTrace> & ThreadTrace, +row: S.Evidence, +lo: Nat, +hi: Nat) -> Map<&2,ThreadTrace>:
   match entry:
     case (table, ThreadTrace{+key,spans,gaps,stages}):
-      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,project(row,lo,hi,spans),Gaps.count(gaps,Gaps.row(row,lo)),stages})
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,project(row,lo,hi,spans),Gaps.count(gaps,Gaps.row(row,lo)),Stages.ci_stages(row,lo,hi,stages)})
 
 def collect(rows: List<&2,S.Evidence>, +lo: Nat, +hi: Nat, +table: Map<&2,ThreadTrace>) -> Map<&2,ThreadTrace>:
   match rows:

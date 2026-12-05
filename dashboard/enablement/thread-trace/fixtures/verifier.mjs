@@ -13,6 +13,11 @@ const platformJob = { ...job, eventId: 'platform-job', jobId: '735', jobName: 'p
 const platformStep = { ...step, eventId: 'platform-verifier', jobId: platformJob.jobId,
   stepName: 'Platform verification (action)', action: 'platform/enablement/verify.sh',
   toolInput: 'bash platform/enablement/verify.sh --etl' };
+const commandsJob = { ...job, eventId: 'commands-job', jobId: '736', jobName: 'Command checks',
+  createdMs: start + 490_000, startedMs: start + 490_000, completedMs: start + 500_000, timestampMs: start + 500_000 };
+const commands = { ...step, eventId: 'ci-compound-commands', jobId: commandsJob.jobId, stepNumber: 1,
+  stepName: 'Build and inspect', program: null, action: null, logCoverage: 'available',
+  toolInput: 'npm ci; cat | head', startedMs: start + 491_000, completedMs: start + 495_000, timestampMs: start + 495_000 };
 const link = { kind: 't3_pr_link', eventId: 'verifier-link', repository: ci.repository, prNumber: attempt.prNumber,
   threadId: 'fixture:verifier', timestampMs: start + 8_000 };
 const sessionId = 'fixture-verifier-session';
@@ -40,7 +45,9 @@ const rows = [
     startedMs: start + 465_000, completedMs: start + 488_000, timestampMs: start + 488_000 },
   { ...platformStep, eventId: 'generic-platform-replay', stepName: 'Run bash', program: null, action: null, toolInput: 'bash',
     observedMs: start + 504_000 },
-  platformStep, platformJob, job, attempt,
+  { ...commands, eventId: 'ci-failed-commands', stepNumber: 2, stepName: 'Failed build and inspect',
+    conclusion: 'failure', startedMs: start + 495_000, completedMs: start + 499_000, timestampMs: start + 499_000 },
+  commands, commandsJob, platformStep, platformJob, job, attempt,
 ];
 const stream = (source, records) => ({ stream: { plow_source: source },
   values: records.map(row => [String(BigInt(row.timestampMs) * 1_000_000n), JSON.stringify(row)]) });
