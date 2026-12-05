@@ -6,6 +6,8 @@ The hooks verify the SHA-256 digests of their compiler and package sources on ea
 
 The installer and verification can also read a complete local bundle through the absolute path in `PLOW_BEND_BUNDLE`. The same pinned digests apply. In a fresh CI checkout, `npm run verify` provisions those inputs once and shares them across its integration tests. Generated modules and the installed bundle stay outside the tracked tree.
 
+Integration tests can launch their own collectors and Bend2 compilers. To leave room for those subprocesses, the verification runner limits concurrent tests to half the admitted T3 build workers or half the available CPU count on CI, rounded down with a minimum of one.
+
 ## Commit hook
 
 Each commit may touch only one top-level directory. Root-level files form their own scope. Both sides of a move count, so a cross-directory migration needs separate commits. The pull request can contain commits from several scopes. Hosted verification checks the pull request or push diff for source token limits and directory width and warns about non-Bend2 paths.
