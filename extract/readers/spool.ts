@@ -77,12 +77,13 @@ export function resume<T>(path: string, initial: T): T {
   }
 }
 
-export function ordered(policy: Capture, items: { id: string; updated: number; retry?: number }[], replay?: ReadonlySet<string>) {
+export function ordered(policy: Capture, items: { id: string; updated: number; retry?: number }[],
+    replay?: ReadonlySet<string>, reserved?: ReadonlySet<string>) {
   const output: string[] = [];
   const now = Date.now();
   const ranked = wireList<Target>(items.map(({ id, updated, retry }) => ({
     $: "Target", id, updated: policy.poll_priority(updated, retry ?? 0, now),
-    replayRetry: (retry ?? 0) > 0 && replay?.has(id) === true,
+    replayRetry: reserved?.has(id) === true || ((retry ?? 0) > 0 && replay?.has(id) === true),
   })));
   for (let list = replay ? policy.backfill_inventory(ranked) : policy.inventory(ranked);
     list.$ === "Con"; list = list.tail) output.push(list.head.id);

@@ -10,6 +10,7 @@ import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
 import { projectResults, type ResultPolicy } from "./results/input.ts";
 import { archiveBytes, extendArchive } from "./source/archive.ts";
+import { needsForkUsageReplay } from "./source/ownership.ts";
 
 type CodexPolicy = ResultPolicy & {
   codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails): string;
@@ -51,7 +52,7 @@ const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
 type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean;
   usage?: UsageContext; ownerMode?: OwnerMode; projectionRevision?: number; replayedThrough?: number;
-  legacy?: { session: string; usage: UsageContext } };
+  legacy?: { session: string; usage: UsageContext }; repairingFork?: boolean };
 type CodexState = { started: number; last: number; oldest: number; newest?: number; count: number; paths: Record<string, Mark>; retries?: Record<string, number> };
 
 function codexInventory(roots: string[]) {
@@ -219,13 +220,14 @@ export async function captureCodex(lane: string, once: boolean) {
       const forkReplayAfter = now - forkUsageReplayAgeMs;
       const turnReplayAfter = now - actionTurnReplayAgeMs;
       const current = items.filter(item => lane === "backfill" || item.updated >= state.started || state.paths[item.id]);
+      const forks = new Set(current.filter(({ id, updated }) => lane === "backfill" && updated >= forkReplayAfter &&
+        state.paths[id] && needsForkUsageReplay(id, state.paths[id])).map(({ id }) => id));
+      const repairing = new Set([...forks, ...current.filter(({ id }) => state.paths[id]?.repairingFork).map(({ id }) => id)]);
       const replay = new Set(current.filter(({ id, updated }) => {
         const mark = state.paths[id];
         const version = mark?.projectionRevision ?? 0;
         if (lane !== "backfill" || mark === undefined) return false;
-        const forkReplay = !mark.legacy && updated >= forkReplayAfter &&
-          (mark.ownerMode === "fork_local" || mark.ownerMode === "fork_prefix" || mark.ownerMode === undefined);
-        return forkReplay || (calls !== undefined &&
+        return forks.has(id) || (calls !== undefined &&
           ((version < patchProjectionRevision && updated >= replayAfter) ||
             (version < projectionRevision && updated >= turnReplayAfter)));
       }).map(({ id }) => id));
@@ -236,22 +238,24 @@ export async function captureCodex(lane: string, once: boolean) {
           replay.has(item.id);
       });
       scanned = current.length - pending.length;
-      const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })), lane === "backfill" ? replay : undefined);
+      const queue = ordered(policy, pending.map(item => ({ ...item, retry: retries[item.id] })),
+        lane === "backfill" ? replay : undefined, repairing);
       for (const file of queue.slice(0, 8)) {
         try {
           const previous = state.paths[file];
           const reproject = replay.has(file);
           const result = await codexFile(file, previous, reproject, project, events, details, turnReplayAfter);
           publish(join(spool, "codex"), scope + "-" + lane, result.lines, 1024);
-          state.paths[file] = { ...result.mark, projectionRevision: calls ? projectionRevision : undefined };
+          state.paths[file] = { ...result.mark, projectionRevision: calls ? projectionRevision : undefined,
+            repairingFork: repairing.has(file) && !result.done ? true : undefined };
           delete retries[file];
           if (result.oldest) state.oldest = state.oldest ? Math.min(state.oldest, result.oldest) : result.oldest;
           state.newest = Math.max(state.newest ?? 0, result.newest);
           state.count += result.lines.length;
           scanned += Number(result.done);
           checkpoint(statePath, state);
-          continuingRecentReplay ||= lane === "backfill" && policy.continues_recent_replay(
-            result.done, reproject ? 0 : previous?.offset ?? 0, result.mark.offset, result.mark.updated, replayAfter);
+          continuingRecentReplay ||= repairing.has(file) || (lane === "backfill" && policy.continues_recent_replay(
+            result.done, reproject ? 0 : previous?.offset ?? 0, result.mark.offset, result.mark.updated, replayAfter));
         } catch (error) {
           retries[file] = Date.now();
           reason = error instanceof Error && ["record_limit", "incomplete_projection"].includes(error.message)
