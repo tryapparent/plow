@@ -28,6 +28,15 @@ def url(receipt: String) -> String:
 def key(receipt: String) -> String:
   receipt_key(String.split(receipt,'|'))
 
+def observed_parts(parts: List<&2,String>, repository: String, head: String, receipt: String) -> String:
+  match parts:
+    case "ci-success" <> repo <> _ <> _ <> sha <> []:
+      Bool.pick(String,Bool.and(String.eq(repo,repository),String.eq(head,sha)),receipt,"")
+    case _: ""
+
+def observed_phase(+value: String, repository: String, head: String) -> String:
+  observed_parts(String.split(value,'|'),repository,head,value)
+
 def phase_id(id: String, phase: String) -> String:
   String.concat(["wait-phase:",phase,":",id])
 

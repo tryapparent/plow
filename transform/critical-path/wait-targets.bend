@@ -86,12 +86,6 @@ def retain(span: Link.Span, state: WaitGrouping) -> WaitGrouping:
   match state:
     case WaitGrouping{groups,trace}: WaitGrouping{groups,span <> trace}
 
-def observed_parts(parts: List<&2,String>, repository: String, head: String, receipt: String) -> String:
-  match parts:
-    case "ci-success" <> repo <> _ <> _ <> sha <> []:
-      Bool.pick(String,Bool.and(String.eq(repo,repository),String.eq(head,sha)),receipt,"")
-    case _: ""
-
 def path_slice(+id: String, parent: String, +lo: Nat, +hi: Nat, +receipt: String, +activity: String, name: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   Bool.pick(List<&2,Link.Span>,Nat.is_lt(lo,hi),
     Link.Span{String.concat(["credited-wait:",activity,":",id]),parent,name,"transform",id,"",lo,hi,CI.url(receipt),"","",CI.key(receipt),"",activity} <> out,out)
@@ -154,31 +148,30 @@ def group_known(span: Link.Span, fact: Command.WaitFact, +producer: WaitProducer
       collect_poll(span,fact,process_for(producer_result(producer),index,lo),missing,state)
     case _ _: retain(span,state)
 
-def observed_phase(+value: String, repository: String, head: String) -> String:
-  observed_parts(String.split(value,'|'),repository,head,value)
-
 def progress(polls: List<&2,WaitPoll>, +repo: String, +head: String, +url: P.TextClaim, +at: Nat) -> WaitProgress:
   match polls:
     case []: WaitProgress{P.text_value(url),at}
     case WaitPoll{Link.Span{_,_,_,_,_,_,_,+end,_,_,_,_,_,_},phase} <> rest:
-      +candidate = observed_phase(phase,repo,head)
+      +candidate = CI.observed_phase(phase,repo,head)
       +earliest = Bool.pick(Nat,W.named(candidate),Bool.pick(Nat,Nat.is_eq(at,0n),end,Nat.min(at,end)),at)
       progress(rest,repo,head,P.text_claim(url,candidate),earliest)
 
-def emit_polls(polls: List<&2,WaitPoll>, +group: String, +parent: String, +ci: WaitProgress, +out: WaitProjection) -> WaitProjection:
+def emit_polls(polls: List<&2,WaitPoll>, +group: String, +parent: String, +observer: String, +ci: WaitProgress, +out: WaitProjection) -> WaitProjection:
   match polls ci out:
     case [] _ _: out
     case WaitPoll{Link.Span{+id,_,+name,source,evidence,status,+a,+b,source_url,tool,input,fp,classification,activity},_} <> rest
          WaitProgress{+url,+at} WaitProjection{trace,path}:
       +confirmed = W.named(url)
-      +split = Bool.pick(Nat,confirmed,Nat.max(a,Nat.min(at,b)),a)
+      +literal = Bool.and(String.eq(name,"GitHub Actions wait"),W.named(observer))
+      +split = Bool.pick(Nat,confirmed,Nat.max(a,Nat.min(at,b)),Bool.pick(Nat,literal,b,a))
       +phase_parent = Bool.pick(String,Nat.is_le(b,at),CI.phase_id(group,"main-ci"),
         Bool.pick(String,Nat.is_le(at,a),CI.phase_id(group,"rollout"),group))
       +visible_parent = Bool.pick(String,confirmed,phase_parent,group)
       +row : Link.Span = Link.Span{id,visible_parent,name,source,evidence,status,a,b,source_url,tool,input,fp,classification,activity}
       +after = Bool.pick(String,confirmed,"Rollout and Viewer verification",name)
-      +next = path_slice(id,parent,a,split,url,"ci_wait","GitHub Actions wait",path_slice(id,parent,split,b,"","process_wait",after,path))
-      emit_polls(rest,group,parent,WaitProgress{url,at},WaitProjection{row <> trace,next})
+      +receipt = W.prefer(url,Bool.pick(String,literal,observer,""))
+      +next = path_slice(id,parent,a,split,receipt,"ci_wait","GitHub Actions wait",path_slice(id,parent,split,b,"","process_wait",after,path))
+      emit_polls(rest,group,parent,observer,WaitProgress{url,at},WaitProjection{row <> trace,next})
 
 def emit_group(+id: String, +parent: String, title: String, target: String, preview: String, +observer: String, +lo: Nat, +hi: Nat,
     polls: List<&2,WaitPoll>, +ci: WaitProgress, out: WaitProjection) -> WaitProjection:
@@ -188,7 +181,7 @@ def emit_group(+id: String, +parent: String, title: String, target: String, prev
       +phases = Bool.pick(List<&2,Link.Span>,W.named(url),
         CI.phase_span(id,"rollout","Dashboard rollout and Viewer verification",at,hi,"",
           CI.phase_span(id,"main-ci","Main CI",lo,at,url,trace)),trace)
-      emit_polls(polls,id,parent,ci,WaitProjection{group <> phases,path})
+      emit_polls(polls,id,parent,observer,ci,WaitProjection{group <> phases,path})
 
 def group_request(parts: List<&2,String>, +request: String, span: Link.Span, fact: Command.WaitFact,
     +index: Map<&2,List<&2,Command.WaitFact>>, +at: Nat, +lo: Nat, is_wait: Bool, state: WaitGrouping) -> WaitGrouping:
