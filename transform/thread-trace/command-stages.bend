@@ -58,4 +58,5 @@ def context_stages(contexts: List<&2,WaitCI.Context>, +from: Nat, +to: Nat, +ent
 def intervals(entries: List<&2,Entry>, +path: List<&2,Link.Span>, eligible: List<&2,Link.Span>, spans: List<&2,Link.Span>) -> List<&2,Path.Interval>:
   +labels = operations(entries,Map.new(&2,String))
   +observed = Path.intervals_with_operations(S.concat(~Link.Span,[path,eligible]),labels)
-  Allocation.allocate(Credit.replace(observed,Credit.poll_index(path,Map.new(&2,String)),spans,labels),[])
+  +credited = Credit.replace(observed,Credit.poll_index(path,Map.new(&2,String)),spans,labels)
+  Allocation.allocate(Credit.coalesce(List.reverse(&2,Path.Interval,credited),[]),[])

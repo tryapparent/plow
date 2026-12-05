@@ -46,3 +46,10 @@ def replace(rows: List<&2,Path.Interval>, +polls: Map<&2,String>, +spans: List<&
       List.append(&2,Path.Interval,credit(Path.Interval{"ci_wait",lo,hi,id,operation,estimated,label},attempt,spans,operations),
         replace(rest,polls,spans,operations))
     case row <> rest: row <> replace(rest,polls,spans,operations)
+
+def coalesce(rows: List<&2,Path.Interval>, +out: List<&2,Path.Interval>) -> List<&2,Path.Interval>:
+  match rows:
+    case []: out
+    case Path.Interval{classification,start,end,span,operation,False{},label} <> rest:
+      coalesce(rest,Path.append_interval(classification,span,operation,label,start,end,out))
+    case row <> rest: coalesce(rest,row <> out)
