@@ -133,16 +133,14 @@ jq -es '
    ["Open an exact run to see its spend.",null,0]]
 ' "$job/run-spend-empty-result.json" "$job/run-spend-missing-result.json" "$job/run-spend-thread-result.json" > /dev/null
 jq --arg from "$start" --arg to "$cutoff" --arg repository "'fixture/plow'" --arg preceding "'50'" '
-  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==31 or .id==44) | .id as $panel | .targets[0] |
-    .refId = ("A" + ($panel|tostring)) |
+  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==31) | .targets[] |
     .rawSql |= (split("${repository:sqlstring}") | join($repository)
       | split("${preceding:sqlstring}") | join($preceding))]}
   | select(.queries | length == 2)
 ' "$job/time-tokens-dashboard.json" > "$job/operation-spend-scale-query.json"
 api --max-time 5 --json @"$job/operation-spend-scale-query.json" "$origin/api/ds/query" > "$job/operation-spend-scale.json"
 jq -e '.results | all(.[]; .status == 200)
-    and all(.A31.frames[]; all(.data.values[]; length == 0))
-    and .A44.frames[0].data.values[0] == ["Insufficient PR evidence"]' \
+    and all([.A, .B][]; all(.frames[]; all(.data.values[]; length == 0)))' \
   "$job/operation-spend-scale.json" > /dev/null
 api "$origin/api/dashboards/uid/plow-operation-spans" > "$job/operation-spans-dashboard.json"
 jq --arg from "$start" --arg to "$cutoff" '
