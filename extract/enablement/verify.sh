@@ -2,6 +2,7 @@ set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 npm run verify -- extract
 if [[ ${1:-} == --push ]]; then exit 0; fi
+bash extract/readers/t3/enablement/replay-runs.sh
 export PLOW_LGTM_WORKDIR
 PLOW_LGTM_WORKDIR=$(mktemp -d /tmp/apparent-dev-plow-extract-proof-XXXXXX)
 export PLOW_T3_PROVIDER_LOGS="$PLOW_LGTM_WORKDIR/provider"
