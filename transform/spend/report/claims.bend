@@ -1,6 +1,7 @@
 import Base
 import ../../runtime/json.bend as W
 import ../../runtime/event.bend as E
+import ./fork-retractions.bend as Forks
 
 type Claim is Data:
   Claim{session: String, at: Nat, event: String, kind: String, digest: String, ref: E.Reference, record: W.Value}
@@ -135,19 +136,36 @@ def ingest(decoded: Slot, indexed: Index) -> Index:
       add(Map.get(Slot,Empty{},slots,key),key,Claim{session,at,event,kind,digest,ref,record},unknown)
     case _ Index{slots,unknown}: Index{slots,Nat.add(unknown,1n)}
 
-def accepts(source: String, kind: String, +row: W.Value, +ref: W.Value, indexed: Index) -> Index:
+def retain(found: Map<&2,Bool> & Bool, claim: Slot, indexed: Index) -> Index:
+  match found:
+    case (_,True{}): indexed
+    case (_,False{}): ingest(claim,indexed)
+
+def usage(decoded: Slot, retracted: Map<&2,Bool>, indexed: Index) -> Index:
+  match decoded:
+    case +claim:
+      match claim:
+        case Observed{Claim{session,at,_,_,digest,_,_}}:
+          retain(Map.get(Bool,False{},retracted,Forks.key(session,at,digest)),claim,indexed)
+        case _: ingest(claim,indexed)
+
+def accepts(source: String, kind: String, +row: W.Value, +ref: W.Value, retracted: Map<&2,Bool>, indexed: Index) -> Index:
   match source kind:
-    case "codex_history" "token_count": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
+    case "codex_history" "token_count": usage(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),retracted,indexed)
     case "codex_history" "function_call": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
     case _ _: indexed
 
-def index(rows: List<&2,W.InputRow>, indexed: Index) -> Index:
+def index_rows(rows: List<&2,W.InputRow>, +retracted: Map<&2,Bool>, indexed: Index) -> Index:
   match rows:
     case []: indexed
     case W.InputRow{_,+envelope} <> rest:
       +ref = W.at(envelope,"reference")
       +record = W.at(envelope,"record")
-      index(rest,accepts(W.field(W.at(ref,"labels"),"plow_source"),W.field(record,"kind"),record,ref,indexed))
+      index_rows(rest,retracted,accepts(W.field(W.at(ref,"labels"),"plow_source"),
+        W.field(record,"kind"),record,ref,retracted,indexed))
+
+def index(+rows: List<&2,W.InputRow>, indexed: Index) -> Index:
+  index_rows(rows,Forks.index(rows,Map.new(&2,Bool)),indexed)
 
 def collect(slots: List<&2,Slot>, +claims: List<&2,Claim>, +unknown: Nat) -> List<&2,Claim> & Nat:
   match slots:
