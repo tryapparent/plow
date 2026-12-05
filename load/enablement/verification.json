@@ -1,7 +1,7 @@
 {
   "postMergeInvestigation": {
     "command": "bash load/enablement/verify.sh",
-    "expectedResult": "Publish two PRs on one thread and an exact old-head CI command after its merge. The investigation API credits it once to the first PR, credits the second PR's own post-merge CI, and excludes the unmatched head after the last merge. The delivery time total remains bounded by merge."
+    "expectedResult": "Publish two PRs on one thread and an exact old-head CI command after its merge. The investigation API credits it once to the first PR, credits the second PR's own post-merge CI, and excludes the unmatched head after the last merge. The delivery time total remains bounded by merge. A bounded timing gap before the second PR does not invalidate its time coverage. A post-merge agent gap stays outside both PRs. A post-merge CI gap, unbounded timing gap or legacy snapshot with only an unknown count keeps coverage incomplete."
   },
   "inputs": [
     "package.json"
