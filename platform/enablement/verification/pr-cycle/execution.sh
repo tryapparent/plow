@@ -24,6 +24,10 @@ jq -nc --argjson cutoff "$execution_cutoff" --argjson day "$((cycle_fixture_day 
       (if $r.pr == "4" then empty
        else run($r.open-60000;(if $r.pr == "5" then $cutoff+1 else $r.open-60000 end);
          $r;"-other";"queued";null;null) end),
+      (if $r.pr == "2" then
+         run($r.open-60000;$cutoff+1;$r;"-other";"queued";null;null)
+         | .[0] = (($r.open-60001|tostring)+"000000")
+       else empty end),
       (if $r.pr == "1" then empty
        elif $r.pr == "3" then run($r.open+70000;$r.open+70000;$r;"-other";"completed";$r.open-45000;$r.open+70000)
        else run($r.open+70000;$r.open+70000;$r;"-other";"cancelled";null;$r.open+70000) end),

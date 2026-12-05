@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import { gzipSync, gunzipSync } from "node:zlib";
 import type { Evidence, readThreadTraceHours } from "../../extract/loki.ts";
 import { criticalPathStageTimeoutMs } from "./critical-path-limits.ts";
+import { packCycleRunReceipts } from "./pr-cycle/wire.ts";
 
 const threadTraceOutputLimit = 32 * 1024 * 1024;
 const detailedTraceOutputLimit = 64 * 1024 * 1024;
@@ -74,13 +75,13 @@ export function transformThreadMetadata(cutoffMs: number, result: { evidence: un
   }));
 }
 
-type CycleSlice = { evidence: unknown[]; partial: boolean };
+type CycleSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
 
-function cycleInput(slices: CycleSlice[], maxBytes = 16 * 1024 * 1024): CycleSlice {
-  const evidence: unknown[] = [];
+function cycleInput(slices: CycleSlice[], { maxBytes = 16 * 1024 * 1024, packRuns = false } = {}): CycleSlice {
+  const evidence: CycleSlice["evidence"] = [];
   let bytes = 0;
   for (const slice of slices) {
-    for (const row of slice.evidence) {
+    for (const row of packRuns ? packCycleRunReceipts(slice.evidence) : slice.evidence) {
       bytes += Buffer.byteLength(JSON.stringify(row)) + 1;
       if (bytes > maxBytes) return { evidence, partial: true };
       evidence.push(row);
@@ -95,18 +96,18 @@ export function transformPullRequestCycleTime(windowStartMs: number, cutoffMs: n
   const merged = cycleInput(merges);
   const associations = cycleInput(links.toReversed());
   // Distinct run and trigger revisions retain their clocks for reconciliation.
-  const lifecycle = cycleInput(threads.toReversed(), 64 * 1024 * 1024);
+  const lifecycle = cycleInput(threads.toReversed(), { maxBytes: 64 * 1024 * 1024, packRuns: true });
   // Supplemental reads get a separate budget so they cannot evict the clocks
   // and lifecycle evidence that the first Transform pass already accepted.
-  const recovered = cycleInput(recovery.toReversed());
-  const completed = cycleInput(completions.toReversed());
-  const recoveredRuns = cycleInput(runRecovery.toReversed());
+  const recovered = cycleInput(recovery.toReversed(), { packRuns: true });
+  const completed = cycleInput(completions.toReversed(), { packRuns: true });
+  const recoveredRuns = cycleInput(runRecovery.toReversed(), { packRuns: true });
   return runTransform({ mode: "transform-pr-cycle-time-v1", windowStartMs, cutoffMs,
     evidence: merged.evidence.concat(associations.evidence, lifecycle.evidence, recovered.evidence, completed.evidence, recoveredRuns.evidence),
     partial: merged.partial, t3WindowStartMs: windowStartMs,
     t3Partial: associations.partial || lifecycle.partial || recovered.partial || completed.partial || recoveredRuns.partial,
     ...(usage && { usageWindowStartMs: windowStartMs, usagePartial: usage.some(slice => slice.partial),
-      usageEvidence: usage.toReversed().flatMap(slice => slice.evidence) }) });
+      usageEvidence: usage.toReversed().flatMap(slice => slice.evidence.map(spendReceipt)) }) });
 }
 
 export function transformCiVerifier(windowStartMs: number, cutoffMs: number, slice: { evidence: unknown[]; partial: boolean }) {
@@ -129,18 +130,22 @@ export function transformMergeTrigger(scan: MergeTriggerScan, previous: Pick<Mer
 
 type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
 
+function spendReceipt({ reference, record }: SpendSlice["evidence"][number]) {
+  return [
+    reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
+    [record.kind, record.sessionId, record.eventId, record.timestampMs, record.callId, record.turnId,
+      record.toolName, record.toolInput, record.provider, record.model, record.lastIncludesReasoning,
+      record.forkedFromSessionId, record.last, record.cumulative, record.githubRunLookup, record.spendCommands, record.nestedOperations],
+  ];
+}
+
 export function spendInput(windowStartMs: number, cutoffMs: number, slices: SpendSlice[], ciRetries?: SpendSlice) {
   return { mode: "transform-spend-v2", windowStartMs, cutoffMs, partial: slices.some(slice => slice.partial),
     ...(ciRetries && {
       ciEvidence: ciRetries.evidence, ciRetriesPartial: ciRetries.partial, retryInvestigationEvidence: true,
       retryTargetPartial: slices.some(slice => slice.evidence.some(({ record }) => record.retryTargetPartial === true)),
     }),
-    evidence: slices.flatMap(slice => slice.evidence.map(({ reference, record }) => [
-      reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
-      [record.kind, record.sessionId, record.eventId, record.timestampMs, record.callId, record.turnId,
-        record.toolName, record.toolInput, record.provider, record.model, record.lastIncludesReasoning,
-        record.forkedFromSessionId, record.last, record.cumulative, record.githubRunLookup, record.spendCommands, record.nestedOperations],
-    ])),
+    evidence: slices.flatMap(slice => slice.evidence.map(spendReceipt)),
   };
 }
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { threadTraceHourReader, type ReadIssue, type TraceRead } from "./loki-trace.ts";
+import { readTraceSlice, threadTraceHourReader, type ReadIssue } from "./loki-trace.ts";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
-import { type CycleReader, readPullRequestLinks as readCycleLinks, readPullRequestThreadEvidence as readCycleThreads, readPullRequestUsage as readCycleUsage } from "./readers/cycle.ts";
+import { type CycleReader, readPullRequestLinks as readCycleLinks, readPullRequestThreadEvidence as readCycleThreads, readPullRequestUsage as readCycleUsage, readT3Slice } from "./readers/cycle.ts";
 import { addCommandSyntax, reviewedCommandPreview, type BashSyntax } from "./syntax.ts";
 
 export { readCiVerifier } from "./readers/github/verifier/read.ts";
@@ -124,7 +124,7 @@ async function fetchPage(endpoint: LokiEndpoint, selector: string, start: bigint
 }
 
 async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector = selection, batchSize = pageLimit,
-    deadline = AbortSignal.timeout(30_000)) {
+    deadline = AbortSignal.timeout(30_000), byteBudget = maxScanBytes) {
   const entries = new Map<string, Entry>();
   let from = start;
   let bytes = 0;
@@ -134,7 +134,7 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
     if (entries.size && error instanceof DOMException && error.name === "TimeoutError") return undefined;
     throw error;
   });
-  for (let queries = 0; from < end && queries < scanBudget && bytes < maxScanBytes; queries++) {
+  for (let queries = 0; from < end && queries < scanBudget && bytes < byteBudget; queries++) {
     const limit = end - from === 1n ? exact : batchSize;
     let page = await pageAt(end, limit);
     if (!page) break;
@@ -150,7 +150,7 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
         next = latest;
       } else {
         next = from + 1n;
-        if (limit < exact && queries + 1 < scanBudget && bytes < maxScanBytes) {
+        if (limit < exact && queries + 1 < scanBudget && bytes < byteBudget) {
           page = await pageAt(next, exact);
           if (!page) break;
           queries++;
@@ -171,7 +171,7 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
   }
   const unread = from < end;
   if (unread) issues.add("scan_budget");
-  return { entries, partial: issues.size > 0, unread, issues };
+  return { entries, partial: issues.size > 0, unread, nextStart: from, issues };
 }
 
 export async function discover(input: Window, endpoint: LokiEndpoint) {
@@ -209,12 +209,12 @@ export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
 }
 
 export function readPullRequestLinks(input: Window, endpoint: LokiEndpoint, merges: Evidence["record"][]) {
-  return readCycleLinks(readCycleSource, input, endpoint, merges);
+  return readCycleLinks(readCycleT3Source, input, endpoint, merges);
 }
 
 export function readPullRequestThreadEvidence(input: Window, endpoint: LokiEndpoint, threads: string[],
     recovery: boolean | "completions" = false) {
-  return readCycleThreads(readCycleSource, input, endpoint, threads, recovery);
+  return readCycleThreads(readCycleT3Source, input, endpoint, threads, recovery);
 }
 
 export function readPullRequestUsage(input: Window, endpoint: LokiEndpoint, sessions: string[]) {
@@ -223,6 +223,10 @@ export function readPullRequestUsage(input: Window, endpoint: LokiEndpoint, sess
 
 const readCycleSource: CycleReader = (input, endpoint, selector, deadline) =>
   readEvidence(input, endpoint, selector, 2048, undefined, false, deadline);
+
+const readCycleT3Source: CycleReader = (input, endpoint, selector, deadline) =>
+  readT3Slice(window => readEvidence(window, endpoint, selector, 2048, undefined, false, deadline, 128 * 1024 * 1024),
+    input, deadline);
 
 async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
   const { evidence, partial } = await readTraceSource(input, endpoint,
@@ -252,25 +256,14 @@ export function readTraceSource(input: Window, endpoint: LokiEndpoint, selector:
   return readTraceSourceWithIssues(input, endpoint, selector, commandSyntax, splits).then(({ evidence, partial }) => ({ evidence, partial }));
 }
 
-async function readTraceSourceWithIssues(input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax: boolean, splits = 6):
-    Promise<TraceRead> {
-  const [start, end] = interval(input);
-  const canSplit = splits > 0 && end - start > 1n;
-  try {
-    const result = await readEvidence(input, endpoint, selector, overviewPageLimit, undefined, commandSyntax);
-    if ((!result.unread && !result.syntaxPartial) || !canSplit) return result;
-  } catch (error) {
-    if (!canSplit || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
-  }
-  const middle = String(start + (end - start) / 2n);
-  const first = await readTraceSourceWithIssues({ startNs: input.startNs, endNs: middle }, endpoint, selector, commandSyntax, splits - 1);
-  const second = await readTraceSourceWithIssues({ startNs: middle, endNs: input.endNs }, endpoint, selector, commandSyntax, splits - 1);
-  return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial,
-    issues: new Set([...first.issues, ...second.issues]) };
+async function readTraceSourceWithIssues(input: Window, endpoint: LokiEndpoint, selector: string, syntax: boolean, splits?: number) {
+  interval(input);
+  return readTraceSlice(input, window => readEvidence(window, endpoint, selector, overviewPageLimit, undefined, syntax), splits);
 }
 
 async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, historySelection: string,
-    historyPageLimit = pageLimit, additionalSelection?: string, commandSyntax = false, budget?: AbortSignal) {
+    historyPageLimit = pageLimit, additionalSelection?: string, commandSyntax = false, budget?: AbortSignal,
+    scanBytes?: number) {
   const [start, end] = interval(input);
   const reference = input.reference;
   if (reference !== undefined && !validReference(reference, input.includeThreadObservations)) {
@@ -285,7 +278,7 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
   }
   const selector = input.includeThreadObservations && observationStart === undefined ? overviewSelection : historySelection;
   const [result, observations, additional] = await Promise.all([
-    scan(endpoint, start, end, selector, historyPageLimit, budget),
+    scan(endpoint, start, end, selector, historyPageLimit, budget, scanBytes),
     observationStart === undefined ? undefined : scan(endpoint, observationStart, end, observationSelection),
     additionalSelection === undefined ? undefined : scan(endpoint, start, end, additionalSelection, historyPageLimit),
   ]);
@@ -333,5 +326,6 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
     ({ reference, record }) => commandSyntax ? reviewedCommandPreview(reference.labels.plow_source, record) : undefined,
     ({ reference, record }) => reference.labels.plow_source === "t3_file_actions" && object(record.item) ? record.item.command : undefined);
   if (syntaxPartial) result.issues.add("syntax_budget");
-  return { evidence, partial: result.partial || syntaxPartial, referenceFound, unread: result.unread, syntaxPartial, issues: result.issues };
+  return { evidence, partial: result.partial || syntaxPartial, referenceFound, unread: result.unread,
+    nextStart: result.nextStart, syntaxPartial, issues: result.issues };
 }

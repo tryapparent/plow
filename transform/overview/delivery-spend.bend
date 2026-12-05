@@ -4,6 +4,7 @@ import ../runtime/json.bend as W
 import ../spend/pricing.bend as Price
 import ../spend/reconcile.bend as Reconcile
 import ../spend/report.bend as Usage
+import ../spend/wire.bend as UsageWire
 import ../thread-lifecycle.bend as Life
 
 type Target is Data:
@@ -27,7 +28,7 @@ type Compared is Data:
 
 def input(floor: Maybe<&2,Nat>, partial: Bool, rows: List<&2,W.InputRow>) -> Input:
   match floor:
-    case Some{at}: ObservedUsage{at,partial,rows}
+    case Some{at}: ObservedUsage{at,partial,UsageWire.rows(rows)}
     case None{}: NoUsage{}
 
 def unmeasured(status: String) -> Cost:
