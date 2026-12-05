@@ -355,3 +355,11 @@ deduplicate against that journal, and Alloy imports the receipts on its normal
 path. Original native clocks determine the run interval. The replay clock
 records when Plow recovered the evidence. An absent thread, unsupported
 projection or exceeded read limit stops the batch before staging.
+
+## Guarded Dashboard verification waits
+
+The Codex reader retains a fixed command identity for the literal guarded
+Dashboard thread-trace proof wrapper. This lets Plow follow its process and
+cell handles when the shell body and private log path are omitted. Only the
+reviewed invocation shape qualifies. A script printed by a here-document
+does not identify a launched process.

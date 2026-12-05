@@ -99,5 +99,9 @@ export function processWaitFixture(start, codexCall, criticalThread) {
       toolName: 'exec', nestedOperations: 'empty_process_poll,empty_process_poll',
     }, render),
     ...renderCall('render-patch', 67_000, 68_000, '', '', 'exec', 'apply_patch (arguments omitted)'),
+    ...renderCall('dashboard-proof-launch', 68_000, 68_200, 'command', 'process|48', 'exec'),
+    renderCall('dashboard-proof-launch', 68_000, 68_200, 'command|dashboard/enablement/thread-trace-proof.sh', 'process|48', 'exec')[0],
+    ...renderCall('dashboard-proof-poller', 68_300, 68_500, 'process|48', 'cell|g4:4', 'exec'),
+    ...renderCall('dashboard-proof-cell-wait', 68_800, 69_800, 'cell|g4:4', '', 'wait'),
   ] };
 }

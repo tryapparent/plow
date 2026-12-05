@@ -154,11 +154,16 @@ def empty(id: Identity) -> Call:
   Call{id, Absent{}, Absent{}, Absent{}, NoPlan{}, Missing{}, Missing{}, Missing{},
     False{}, False{}, Map.new(&2, E.Receipt), Absent{}, Preview{0n,Absent{},Absent{},Absent{}}, Absent{}, Absent{}, Absent{}, Absent{}, Absent{}}
 
+# A later projection can identify the reviewed command for the same invocation.
+# Two different specific claims still conflict.
+def wait_extension(+old: String, +next: String) -> Bool:
+  Bool.or(W.parallel_extension(old,next),Bool.and(String.eq(old,"command"),String.starts_with(next,"command|")))
+
 def wait_claim(prior: TextClaim, +next: String) -> TextClaim:
   match prior:
     case AssertedText{+old}:
-      Bool.pick(TextClaim,W.parallel_extension(old,next),AssertedText{next},
-        Bool.pick(TextClaim,W.parallel_extension(next,old),AssertedText{old},text_claim(AssertedText{old},next)))
+      Bool.pick(TextClaim,wait_extension(old,next),AssertedText{next},
+        Bool.pick(TextClaim,wait_extension(next,old),AssertedText{old},text_claim(AssertedText{old},next)))
     case _: text_claim(prior,next)
 
 def observe(+prior: Call, +event: E.InvocationEvent, +conflict: Bool, +from: Nat, +to: Nat) -> Call:
