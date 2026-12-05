@@ -62,6 +62,7 @@ jq -e '.results.A.frames[0].data.values[0] |
         FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
           ON child.thread_key = parent.thread_key AND child.parent = parent.id
         WHERE child.thread_key = 'fixture:render-process' AND parent.activity_classification = 'wait_group'
+          AND child.start_ms < $start + 68000
         ORDER BY child.start_ms") == $'Poll · render.sh|Wait for render.sh|12000|15000\nPoll · render.sh|Wait for render.sh|18000|19000\nPoll · render.sh|Wait for render.sh|21000|26000\nPoll · render.sh|Wait for render.sh|29000|38000\nPoll · cargo build|Wait for cargo build|43000|47000\nPoll · apparent video narrator|Wait for apparent video narrator|50000|52000\nPoll · cargo check|Wait for cargo check|53000|55000\nGuarded push|Guarded push|61000|64000' ]]
 [[ $(db "SELECT tool_input FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:render-process' AND name = 'Wait for render.sh'") == 'exec_command: kill -TERM 100 && /fixture/bin/t3-build --jobs 1 -- bash /fixture/render.sh' ]]
@@ -127,6 +128,8 @@ jq -e '
 [[ $(db "SELECT operation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
         WHERE thread_key = 'fixture:render-process' AND operation IN ('Guarded push','Parallel process poll','File editing')
         GROUP BY operation ORDER BY operation") == $'File editing|1000\nGuarded push|3000\nParallel process poll|1000' ]]
+[[ $(db "SELECT name, end_ms-start_ms FROM plow_read.thread_trace_spans
+        WHERE thread_key = 'fixture:render-process' AND evidence_id = 'dashboard-proof-cell-wait'") == 'Dashboard verification|1000' ]]
 [[ $(db "SELECT classification, sum(end_ms-start_ms) FROM plow_read.span_operation_time
         WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_execution','ci_queue','ci_wait')
         GROUP BY classification ORDER BY classification") == $'ci_execution|8000\nci_queue|1000\nci_wait|1000' ]]
