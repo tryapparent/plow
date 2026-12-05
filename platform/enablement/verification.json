@@ -1,4 +1,8 @@
 {
+  "verificationCommandClocks": {
+    "command": "node --test extract/readers/github/logs/workflow.test.ts",
+    "expectedResult": "Replay numbered prepared-image wrapper logs and verify the actual command clocks and status. The Platform and Grafana Actions entry points emit the same bounded format without command arguments."
+  },
   "inputs": [
     "infra/",
     "verify/",

@@ -147,3 +147,16 @@ export function jobShellBlocks(raw: Buffer) {
   }
   return blocks;
 }
+
+export function verificationCommands(raw: Buffer) {
+  const commands = [];
+  for (const line of decoder.decode(raw).split("\n")) {
+    const match = /^PLOW_CI_COMMAND_V1 ([a-z-]{1,32}) ([0-9]{10})\.([0-9]{6}) ([0-9]{10})\.([0-9]{6}) ([0-9]{1,3})$/.exec(logValue(line));
+    if (!match) continue;
+    if (commands.length >= 16) return [];
+    const [, key, start, startFraction, end, endFraction, status] = match;
+    commands.push({ key, start: Number(start + startFraction.slice(0, 3)),
+      end: Number(end + endFraction.slice(0, 3)), status: Number(status) });
+  }
+  return commands;
+}

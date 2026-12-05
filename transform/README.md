@@ -178,3 +178,9 @@ supplies a resolved GitHub wrapper, the ranking uses its repository and
 root-relative invocation, including the reviewed mode. The ranking credits the
 observed step interval to that invocation. The original trace span remains the
 evidence for the time, including setup inside that step.
+
+Command receipts for prepared verification actions carry measured child clocks
+and outcomes. The waterfall retains both children when proofs run concurrently.
+The critical path uses their measured bounds and credits elapsed overlap once,
+leaving setup or other uncovered time on the wrapper step. Compatible sparse
+replays preserve measured child detail.

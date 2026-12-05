@@ -1,4 +1,8 @@
 {
+  "postMergeInvestigation": {
+    "command": "bash load/enablement/verify.sh",
+    "expectedResult": "Publish two PRs on one thread and an exact old-head CI command after its merge. The investigation API credits it once to the first PR, credits the second PR's own post-merge CI, and excludes the unmatched head after the last merge. The delivery time total remains bounded by merge."
+  },
   "inputs": [
     "package.json"
   ],

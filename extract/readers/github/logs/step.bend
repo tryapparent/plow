@@ -2,6 +2,7 @@ import Base
 import ../evidence.bend as E
 import ./script-path.bend as Path
 import ./workflow.bend as Workflow
+import ./command-receipts.bend as Commands
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as Json
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 import ../../../harness/codex/tool.bend as Codex
@@ -231,7 +232,7 @@ def route_detail(resolved: Bool, confirmed: Bool, repo: String, script: String, 
 
 def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
     status: String, +conclusion: String, +start: Nat, +end: Nat, log: String, +script: String, +name: String,
-    syntax: String, +workflow: String, +path: String, +job_name: String, +bash: Bool, +working: String, composite: Maybe<&2,ActionLog>) -> E.Projection:
+    syntax: String, +workflow: String, +path: String, +job_name: String, +bash: Bool, +working: String, commands: String, composite: Maybe<&2,ActionLog>) -> E.Projection:
   +eligible = Bool.not(String.eq(conclusion,"skipped"))
   +direct = verifier_action(repo,workflow,path,Bool.and(bash,eligible),job_name,name,script)
   +wrapped = wrapped_script(composite,start,end)
@@ -244,7 +245,7 @@ def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: S
   +args = Bool.pick(String,String.ends_with(preview," --etl")," --etl","")
   +resolved = Bool.and(eligible,Bool.not(String.is_empty(working)))
   step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,coverage,
-    route_detail(resolved,confirmed,repo,script,working,wrapper,args,detail))
+    Commands.attach(commands,wrapper,start,end,route_detail(resolved,confirmed,repo,script,working,wrapper,args,detail)))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)

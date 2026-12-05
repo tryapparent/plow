@@ -20,7 +20,7 @@ def duration(opened: Maybe<&2,Nat>, +merged: Nat) -> Maybe<&2,Nat>:
 def previous(rows: List<&2,C.Cycle>) -> Maybe<&2,Nat>:
   match rows:
     case []: None{}
-    case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_} <> _: Some{merged}
+    case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_,_} <> _: Some{merged}
 
 def bound(found: Map<&2,Nat> & Nat) -> Maybe<&2,Nat>:
   match found:
@@ -30,7 +30,7 @@ def bound(found: Map<&2,Nat> & Nat) -> Maybe<&2,Nat>:
 def rank(rows: List<&2,C.Cycle>, +position: Nat, +windows: Map<&2,Nat>) -> List<&2,Sample>:
   match rows:
     case []: []
-    case C.Cycle{+repo,+pr,opened,+merged,_,_,_,_,_,_,_,_} <> +rest:
+    case C.Cycle{+repo,+pr,opened,+merged,_,_,_,_,_,_,_,_,_} <> +rest:
       Sample{repo,pr,position,bound(Map.get(Nat,0n,windows,P.key(repo,pr))),
         duration(opened,merged),duration(previous(rest),merged)} <> rank(rest,Nat.add(position,1n),windows)
 

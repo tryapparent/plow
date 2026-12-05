@@ -66,9 +66,9 @@ def has(row: W.Value, key: String) -> Bool:
 def step_syntax(label: String, +row: W.Value, syntax: W.Value) -> W.Value:
   match label syntax:
     case "github_actions_step" W.ObjectValue{fields}:
-      W.ObjectValue{W.Field{"stepName",W.at(row,"stepName")} <> W.Field{"scriptOperation",W.at(row,"scriptOperation")} <> fields}
+      W.ObjectValue{W.Field{"stepName",W.at(row,"stepName")} <> W.Field{"scriptOperation",W.at(row,"scriptOperation")} <> W.Field{"scriptCommands",W.at(row,"scriptCommands")} <> fields}
     case "github_actions_step" _:
-      W.ObjectValue{[W.Field{"stepName",W.at(row,"stepName")},W.Field{"scriptOperation",W.at(row,"scriptOperation")}]}
+      W.ObjectValue{[W.Field{"stepName",W.at(row,"stepName")},W.Field{"scriptOperation",W.at(row,"scriptOperation")}, W.Field{"scriptCommands",W.at(row,"scriptCommands")}]}
     case _ other: other
 
 def row_status(label: String, marker: W.Value, fallback: String) -> String:

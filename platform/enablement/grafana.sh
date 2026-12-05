@@ -1,10 +1,12 @@
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/../.."
-npm ci --prefix dashboard/access --ignore-scripts
+source platform/enablement/verification/images/command-timing.sh
+
+plow_verification_command grafana-install npm ci --prefix dashboard/access --ignore-scripts
 
 if [[ ${PLOW_VERIFY_PREPARED_IMAGES:-} != 1 ]]; then
-  bash dashboard/access/enablement/check.sh
-  bash dashboard/enablement/thread-trace-proof.sh
+  plow_verification_command grafana-access bash dashboard/access/enablement/check.sh
+  plow_verification_command grafana-trace bash dashboard/enablement/thread-trace-proof.sh
   exit 0
 fi
 
@@ -23,9 +25,9 @@ stop_proofs() {
 trap 'stop_proofs 130' INT
 trap 'stop_proofs 143' TERM
 
-bash dashboard/access/enablement/check.sh &
+(set +m; plow_verification_command grafana-access bash dashboard/access/enablement/check.sh) &
 access_pid=$!
-bash dashboard/enablement/thread-trace-proof.sh &
+(set +m; plow_verification_command grafana-trace bash dashboard/enablement/thread-trace-proof.sh) &
 trace_pid=$!
 
 status=0

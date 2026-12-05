@@ -179,3 +179,10 @@ available artifact builds from source through the ordinary Dockerfile path.
 The runner finishes that worker build before starting Grafana to avoid
 competing with native compilation. Local and production builds use the same
 worker source path.
+
+The prepared Platform and Grafana verification scripts time the commands they
+launch with Bash's runner clock and log only reviewed command IDs, interval
+bounds, and exit status. Parallel proofs keep their individual process groups
+and may overlap. The trace retains their actual intervals, and the elapsed
+ranking credits the overlap once. Uninstrumented setup, cleanup and nested work
+remain on their enclosing command or step.

@@ -103,7 +103,7 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       +key = String.concat([parent,"/step/",step])
       +url = String.concat([ci_url(repo,run),"/job/",job,"#step:",step,":1"])
       Bool.pick(List<&2,Link.Span>,within(s,e,lo,hi),
-        Command.ci_step(command,Link.Span{key,parent,String.append("CI step ",step),source,id,status,s,e,url,"",input,"",C.ci_category(repo,session,group),"ci_execution"},tail),tail)
+        Command.ci_step(command,repo,Link.Span{key,parent,String.append("CI step ",step),source,id,status,s,e,url,"",input,"",C.ci_category(repo,session,group),"ci_execution"},tail),tail)
     case _: tail
 
 def project(row: S.Evidence, lo: Nat, +hi: Nat, tail: List<&2,Link.Span>) -> List<&2,Link.Span>:

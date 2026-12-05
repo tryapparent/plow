@@ -49,7 +49,7 @@ function evidence(source: string, value: unknown, syntax?: unknown) {
     sha: field(row.headSha), job: String(row.jobId ?? ""), toolInput: field(row.toolInput),
     command: { $: "ToolEvidence", commandMatch: field(row.commandMatch),
       syntax: wire(kind === "github_actions_step"
-        ? { ...object(syntax ?? {}, "step command syntax"), stepName: field(row.stepName), scriptOperation: field(row.scriptOperation) }
+        ? { ...object(syntax ?? {}, "step command syntax"), stepName: field(row.stepName), scriptOperation: field(row.scriptOperation), scriptCommands: row.scriptCommands ?? null }
         : syntax ?? null) },
   };
 }

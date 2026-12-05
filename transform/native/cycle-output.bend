@@ -38,9 +38,9 @@ def estimate(found: Map<&2,P.SpendEstimate> & P.SpendEstimate) -> List<&1,String
 
 def sample(value: C.Cycle, estimates: Map<&2,P.SpendEstimate>) -> V.Json:
   match value:
-    case C.Cycle{+repo,+pr,opened,merged,thread,started,elapsed,wait,adjusted,status,C.Phases{before,after},S.Cost{usd,priced,unpriced,spend_status,+before_spend,+after_spend}}:
+    case C.Cycle{+repo,+pr,opened,merged,thread,started,elapsed,wait,adjusted,status,C.Phases{before,after},S.Cost{usd,priced,unpriced,spend_status,+before_spend,+after_spend},head}:
       J.obj(List.append(&1,String & V.Json,[("repository",J.str(repo)),("prNumber",J.str(pr)),("openedMs",O.optional(Nat,O.number,opened)),
-        ("mergedMs",O.number(merged)),("threadKey",O.optional(String,J.str,thread)),
+        ("mergedMs",O.number(merged)),("mergeSha",J.str(head)),("threadKey",O.optional(String,J.str,thread)),
         ("startedMs",O.optional(Nat,O.number,started)),("elapsedMs",O.optional(Nat,O.number,elapsed)),
         ("humanWaitMs",O.optional(Nat,O.number,wait)),("adjustedElapsedMs",O.optional(Nat,O.number,adjusted)),("status",J.str(status)),
         ("estimatedUsdNano",O.optional(Nat,O.number,usd)),("pricedRequests",O.number(priced)),("unpricedRequests",O.number(unpriced)),

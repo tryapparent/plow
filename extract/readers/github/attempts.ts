@@ -24,7 +24,7 @@ export type StepPolicy = {
     conclusion: string, start: number, end: number, log: string, script: string): Projection;
   detailed_step(repo: string, run: string, attempt: number, job: string, head: string, number: number, status: string,
     conclusion: string, start: number, end: number, log: string, script: string, name: string, syntax: string, workflow: string, path: string,
-    jobName: string, bash: boolean, working: string, composite: { $: "Some"; value: ActionLog } | { $: "None" }): Projection;
+    jobName: string, bash: boolean, working: string, commands: string, composite: { $: "Some"; value: ActionLog } | { $: "None" }): Projection;
 };
 export type Job = { steps: Row[]; stepsComplete: boolean; id: string; name: string; status: string; conclusion: string;
   created: number; start: number; end: number; priorExecution: boolean };

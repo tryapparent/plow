@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { archive, checkout, workflow, wrapper } from "./fixture-archive.ts";
+import { archive, assertVerificationClocks, checkout, timedVerificationLog, workflow, wrapper } from "./fixture-archive.ts";
 
 test("collector joins one archive download to step clocks without spooling raw output", { timeout: 180_000 }, async t => {
   const root = mkdtempSync(join(process.env.PLOW_TEST_DIRECTORY ?? "/tmp", "apparent-dev-plow-workflow-logs-"));
@@ -77,7 +77,8 @@ test("collector joins one archive download to step clocks without spooling raw o
   ["platform _ grafana-integration/13_Run bash platform_enablement_grafana.sh.txt", wrapped(480_000, "grafana", [])],
   ["platform _ grafana-integration/14_Run bash platform_enablement_grafana.sh.txt", wrapped(490_000, "grafana", dispatch("grafana").map(line => line === "esac" ? "esac; echo " + secret : line))],
   ["platform _ grafana-integration/15_Run bash platform_enablement_grafana.sh.txt", wrapped(500_000, "etl")],
-  ["platform _ platform/5_Run bash platform_enablement_verify.sh.txt", wrapped(20_000, "etl")],
+  ["platform _ platform/5_Run bash platform_enablement_verify.sh.txt",
+    timedVerificationLog(created, at, wrapped(20_000, "etl"))],
   ["platform _ telemetry/5_Run bash platform_enablement_verification_telemetry.sh.txt", "\uFEFF" + shell(14_000, telemetry).join("\n")]]);
   const run = { id: 7, run_attempt: 1, head_sha: sha, created_at: at(0), run_started_at: at(1000),
     updated_at: at(520_000), workflow_id: 434142952, path: ".github/workflows/repository-policy.yml",
@@ -176,6 +177,7 @@ test("collector joins one archive download to step clocks without spooling raw o
     assert.equal(step.scriptOperation, "tryapparent/plow · " + action + " --etl");
   }
   assert.equal(steps.find(row => row.jobId === "733" && row.stepNumber === 7).scriptOperation, undefined);
+  assertVerificationClocks(steps.find(row => row.jobId === "735" && row.stepNumber === 5).scriptCommands, created);
   assert.equal(steps.find(row => row.stepNumber === 2).stepName, "Run cargo build");
   const compound = steps.find(row => row.jobId === "733" && row.stepNumber === 4);
   assert.equal(compound.stepName, "Build and test");

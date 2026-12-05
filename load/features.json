@@ -79,6 +79,13 @@
       "verification": "load/enablement/verification.json"
     },
     {
+      "id": "post-merge-ci-ranking",
+      "name": "Post-merge CI in the operation ranking",
+      "entryPoint": "Query the current critical-path investigation ranking for merged PRs.",
+      "expectedResult": "Post-merge critical-path CI time belongs to the selected PR with the exact repository, thread and landed SHA. The same receipt does not count in a later PR on the thread. Ordinary elapsed and spend cohorts still end at merge.",
+      "verification": "load/enablement/verification.json"
+    },
+    {
       "id": "overview-publication",
       "name": "Prepared overview snapshots",
       "entryPoint": "Publish a prepared overview with the Load CLI and read it through plow_read.",

@@ -142,3 +142,11 @@ a newer one.
 ## Thread title observations
 
 `plow_read.thread_metadata` exposes the scoped thread key, the observation time, and the screened title when present. The migration seeds retained observations from Overview. The timeline and thread cards use the latest nonempty title for each displayed thread. The Thread Details picker uses observations within its selected range and keeps an exact-run selection available. The publisher deduplicates replay by scoped key and observation time.
+
+
+The investigation ranking also reads post-merge CI intervals. Transform publishes
+the reconciled merge SHA with each PR sample. PostgreSQL uses that prepared
+identity and the published CI span identity to assign each interval to one PR
+and intersect its already credited clock with the trace window. Remaining PR
+timing and spend keep their original merge bounds. Earlier snapshots without a
+merge SHA retain the existing attribution.

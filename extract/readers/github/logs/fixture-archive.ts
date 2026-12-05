@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 
 export function archive(files: [string, string][]) {
@@ -43,3 +44,22 @@ export const workflow = [
   "      - name: Verify dashboard", "        working-directory: dashboard/enablement", "        run: " + wrapper,
   "      - name: Verify dynamic", '        working-directory: ${{ vars.DIRECTORY }}', "        run: " + wrapper,
 ].join("\n");
+
+function commandTiming(key: string, start: number, end: number, status: number) {
+  return `PLOW_CI_COMMAND_V1 ${key} ${(start / 1000).toFixed(6)} ${(end / 1000).toFixed(6)} ${status}`;
+}
+
+export function timedVerificationLog(created: number, at: (offset: number) => string, outer: string) {
+  return [
+    outer,
+    at(42_000) + " " + commandTiming("platform-self-host", created + 24_000, created + 42_000, 0),
+    at(45_000) + " " + commandTiming("platform-etl", created + 25_000, created + 45_000, 7),
+    at(47_000) + " " + commandTiming("grafana-access", created + 25_000, created + 47_000, 0),
+  ].join("\n");
+}
+
+export function assertVerificationClocks(timed: Record<string, { start: number; end: number; status: number }>, created: number) {
+  assert.deepEqual(Object.keys(timed).sort(), ["platform-etl", "platform-self-host"]);
+  assert.deepEqual([timed["platform-etl"].start, timed["platform-etl"].end, timed["platform-etl"].status],
+    [created + 25_000, created + 45_000, 7]);
+}

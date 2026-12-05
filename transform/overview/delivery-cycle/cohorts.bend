@@ -8,7 +8,7 @@ type Phases is Data:
 type Cycle is Data:
   Cycle{repository: String, prNumber: String, openedMs: Maybe<&2,Nat>, mergedMs: Nat,
     threadKey: Maybe<&2,String>, startedMs: Maybe<&2,Nat>, elapsedMs: Maybe<&2,Nat>,
-    humanWaitMs: Maybe<&2,Nat>, adjustedElapsedMs: Maybe<&2,Nat>, status: String, phases: Phases, spend: Spend.Cost}
+    humanWaitMs: Maybe<&2,Nat>, adjustedElapsedMs: Maybe<&2,Nat>, status: String, phases: Phases, spend: Spend.Cost, mergeSha: String}
 
 type Totals is Data:
   Totals{merged: Nat, timed: Nat, elapsed: Nat, unlinked: Nat, ambiguous: Nat, missing: Nat, priced: Nat, spend: Nat}
@@ -60,7 +60,7 @@ def group(rows: List<&2,Cycle>, +start: Nat, +split: Nat, +end: Nat,
     groups: Map<&2,Repository>) -> Map<&2,Repository>:
   match rows:
     case []: groups
-    case Cycle{+repo,_,_,+merged,_,_,_,_,elapsed,status,_,Spend.Cost{spend,_,_,_,_,_}} <> rest:
+    case Cycle{+repo,_,_,+merged,_,_,_,_,elapsed,status,_,Spend.Cost{spend,_,_,_,_,_},_} <> rest:
       group(rest,start,split,end,add_period(Map.get(Repository,Repository{repo,empty(),empty()},groups,repo),repo,
         inside(merged,start,split),inside(merged,split,end),elapsed,status,spend))
 
@@ -118,12 +118,12 @@ def newer_receipt(+x: Nat, +y: Nat, a: Maybe<&2,Nat>, b: Maybe<&2,Nat>) -> Bool:
 
 def newer(a: Cycle, b: Cycle) -> Bool:
   match a b:
-    case Cycle{_,p,_,x,_,_,_,_,_,_,_,_} Cycle{_,q,_,y,_,_,_,_,_,_,_,_}: newer_receipt(x,y,Nat.read(p),Nat.read(q))
+    case Cycle{_,p,_,x,_,_,_,_,_,_,_,_,_} Cycle{_,q,_,y,_,_,_,_,_,_,_,_,_}: newer_receipt(x,y,Nat.read(p),Nat.read(q))
 
 def missing_starts(rows: List<&2,Cycle>, +earliest: Nat) -> List<&2,String>:
   match rows:
     case []: []
-    case Cycle{_,_,_,merged,Some{thread},_,_,_,_,"missing-start",_,_} <> rest:
+    case Cycle{_,_,_,merged,Some{thread},_,_,_,_,"missing-start",_,_,_} <> rest:
       Bool.pick(List<&2,String>,Nat.is_ge(merged,earliest),thread <> missing_starts(rest,earliest),[])
     case _ <> rest: missing_starts(rest,earliest)
 
