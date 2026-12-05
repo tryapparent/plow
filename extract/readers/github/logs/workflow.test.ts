@@ -6,9 +6,9 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { archive, assertVerificationClocks, checkout, timedVerificationLog, workflow, wrapper } from "./fixture-archive.ts";
+import { archive, assertVerificationClocks, checkout, timedVerificationLog, workflow, wrapper, dispatch, wrappedLog, workerPolicyLog, assertWorkerClocks } from "./fixture-archive.ts";
 
-test("collector joins one archive download to step clocks without spooling raw output", { timeout: 180_000 }, async t => {
+test("collector joins one archive download to step clocks without spooling raw output", { timeout: 360_000 }, async t => {
   const root = mkdtempSync(join(process.env.PLOW_TEST_DIRECTORY ?? "/tmp", "apparent-dev-plow-workflow-logs-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const token = join(root, "token");
@@ -27,25 +27,7 @@ test("collector joins one archive download to step clocks without spooling raw o
     at(offset) + " shell: /bin/bash -e {0}",
     at(offset) + " ##[endgroup]",
   ];
-  const dispatch = (suite: string) => [
-    '##[group]Run case "$PLOW_VERIFY_SUITE" in',
-    'case "$PLOW_VERIFY_SUITE" in',
-    "  etl) bash platform/enablement/verify.sh --etl ;;",
-    "  grafana) bash platform/enablement/grafana.sh ;;",
-    "  *) exit 2 ;;",
-    "esac",
-    "shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}",
-    "env:",
-    "  PLOW_VERIFY_PREPARED_IMAGES: 1",
-    "  PLOW_VERIFY_SUITE: " + suite,
-    "##[endgroup]",
-  ];
-  const wrapped = (offset: number, suite: string, commands = dispatch(suite)) => [
-    ...["runner prelude", "##[group]Run ./platform/enablement/verification/images", "with:", "  suite: " + suite, "##[endgroup]"]
-      .map(line => at(offset + 1400) + " " + line),
-    at(offset + 1450) + " cache setup",
-    ...commands.map(line => at(offset + 3000) + " " + line),
-  ].join("\n");
+  const wrapped = (offset: number, suite: string, commands?: string[]) => wrappedLog(at,offset,suite,commands);
   const payload = archive([["build/2_Run cargo build.txt", [
     at(4000) + " ##[group]Run cargo build",
     at(4000) + " \x1b[36;1mcargo build\x1b[0m",
@@ -77,12 +59,13 @@ test("collector joins one archive download to step clocks without spooling raw o
   ["platform _ grafana-integration/13_Run bash platform_enablement_grafana.sh.txt", wrapped(480_000, "grafana", [])],
   ["platform _ grafana-integration/14_Run bash platform_enablement_grafana.sh.txt", wrapped(490_000, "grafana", dispatch("grafana").map(line => line === "esac" ? "esac; echo " + secret : line))],
   ["platform _ grafana-integration/15_Run bash platform_enablement_grafana.sh.txt", wrapped(500_000, "etl")],
+  ["platform _ worker-policies/3_Prepare Platform worker policies.txt",workerPolicyLog(at)],
   ["platform _ platform/5_Run bash platform_enablement_verify.sh.txt",
     timedVerificationLog(created, at, wrapped(20_000, "etl"))],
   ["platform _ telemetry/5_Run bash platform_enablement_verification_telemetry.sh.txt", "\uFEFF" + shell(14_000, telemetry).join("\n")]]);
   const run = { id: 7, run_attempt: 1, head_sha: sha, created_at: at(0), run_started_at: at(1000),
     updated_at: at(520_000), workflow_id: 434142952, path: ".github/workflows/repository-policy.yml",
-    event: "push", head_branch: "feature", status: "completed", conclusion: "success" };
+    event: "push", head_branch: "main", repository: {id:123}, status: "completed", conclusion: "success" };
   const job = { id: 733, run_id: 7, run_attempt: 1, head_sha: sha, runner_id: 2, name: "build",
     status: "completed", conclusion: "success", created_at: at(1000), started_at: at(2000), completed_at: at(17_000),
     steps: [
@@ -115,6 +98,8 @@ test("collector joins one archive download to step clocks without spooling raw o
     ] },
     { ...job, id: 735, name: "platform / platform", completed_at: at(50_000),
       steps: [metadata(4, platform, 12_000, 14_000), metadata(5, platform, 20_000, 48_000)] },
+    { ...job, id: 737, name: "platform / worker-policies", completed_at: at(38_000),
+      steps: [{...metadata(3,"Prepare Platform worker policies",21_000,37_000),name:"Prepare Platform worker policies"}] },
     { ...job, id: 736, name: "platform / telemetry", completed_at: at(30_000),
       steps: [metadata(5, telemetry, 14_000, 28_000)] },
   ];
@@ -135,6 +120,11 @@ test("collector joins one archive download to step clocks without spooling raw o
     if (path === "actions/runs/7/attempts/1/logs") {
       requests++;
       res.writeHead(302, { location: "/fixture.zip" }).end();
+      return;
+    }
+    if (path === "commits/" + sha + "/pulls") {
+      res.end(JSON.stringify([{number:42,merge_commit_sha:sha,merged_at:at(0),base:{repo:{id:123}}},
+        {number:43,merge_commit_sha:"b".repeat(40),merged_at:at(0),base:{repo:{id:123}}}]));
       return;
     }
     if (path === "contents/" + run.path) {
@@ -169,7 +159,9 @@ test("collector joins one archive download to step clocks without spooling raw o
   const steps = lines.trim().split("\n").map(line => JSON.parse(line)).filter(row => row.kind === "github_actions_step");
   assert.equal(requests, 1, JSON.stringify({ paths: [...paths], checkpoint: JSON.parse(readFileSync(join(root,"state","checkpoint.json"),"utf8")) }));
   assert.equal(downloads, 1);
-  assert.equal(steps.length, 22);
+  assert.equal(steps.length, 23);
+  assertWorkerClocks(steps.find(row => row.jobId === "737"),created);
+  assert.equal(lines.trim().split("\n").map(line=>JSON.parse(line)).find(row=>row.kind==="github_actions_attempt").prNumber,"42");
   for (const [number, action] of [[5, "platform/enablement/verify.sh"], [6, "dashboard/enablement/verify.sh"]]) {
     const step = steps.find(row => row.jobId === "733" && row.stepNumber === number);
     assert.equal(step.action, action);

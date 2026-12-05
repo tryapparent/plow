@@ -5,6 +5,7 @@ import { decodeNativeCompile, type NativeCompile } from "../verifier/buildkit.ts
 import type { Verifier } from "../verifier/input.ts";
 import { archiveSteps, jobShellBlocks, numberedAction, numberedEntry, shellBlock, verificationCommands } from "./archive.ts";
 import { workflowFiles } from "./workflow.ts";
+import { workerPolicyClocks } from "./worker-policy.ts";
 
 function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
   const matched = new Map<number, ReturnType<typeof shellBlock> | null>();
@@ -113,7 +114,8 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
       let commands: ReturnType<typeof verificationCommands> = [];
       if (commandEntry) {
         try {
-          commands = verificationCommands(commandEntry.raw);
+          commands = job.name === "platform / worker-policies" && label === "Prepare Platform worker policies"
+            ? workerPolicyClocks(commandEntry.raw) : verificationCommands(commandEntry.raw);
         } catch {
           // A malformed log entry supplies no verified command clocks.
         }

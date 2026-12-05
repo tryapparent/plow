@@ -13,6 +13,6 @@ COPY extract/readers/github/attempts.ts extract/readers/github/cycle.ts extract/
      extract/readers/github/inventory.ts extract/readers/github/main.ts extract/readers/github/store.ts \
      extract/readers/github/*.bend extract/readers/github/
 COPY extract/readers/github/verifier/*.bend extract/readers/github/verifier/input.ts extract/readers/github/verifier/buildkit.ts extract/readers/github/verifier/
-COPY extract/readers/github/logs/archive.ts extract/readers/github/logs/attempt.ts extract/readers/github/logs/*.bend extract/readers/github/logs/workflow.ts extract/readers/github/logs/
+COPY extract/readers/github/logs/archive.ts extract/readers/github/logs/attempt.ts extract/readers/github/logs/*.bend extract/readers/github/logs/workflow.ts extract/readers/github/logs/worker-policy.ts extract/readers/github/logs/
 ENV PLOW_BEND_BUNDLE=/opt/plow/compiler
 ENTRYPOINT ["flock", "-n", "-F", "/state/writer.lock", "node", "extract/readers/github/main.ts"]

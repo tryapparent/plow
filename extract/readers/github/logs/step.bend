@@ -244,8 +244,11 @@ def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: S
   +wrapper = Bool.pick(String,String.is_empty(action),direct,action)
   +args = Bool.pick(String,String.ends_with(preview," --etl")," --etl","")
   +resolved = Bool.and(eligible,Bool.not(String.is_empty(working)))
+  +worker = Bool.and(eligible,Bool.and(verifier_scope(repo,workflow,path),
+    Bool.and(String.eq(job_name,"platform / worker-policies"),String.eq(name,"Prepare Platform worker policies"))))
+  +command_wrapper = Bool.pick(String,worker,"worker-policies",wrapper)
   step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,coverage,
-    Commands.attach(commands,wrapper,start,end,route_detail(resolved,confirmed,repo,script,working,wrapper,args,detail)))
+    Commands.attach(commands,command_wrapper,start,end,route_detail(resolved,confirmed,repo,script,working,wrapper,args,detail)))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)

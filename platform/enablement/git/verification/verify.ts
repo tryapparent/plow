@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prepareCompiler } from "../../bend/compiler.ts";
@@ -26,10 +27,10 @@ try {
     });
     if (!tests.length) throw Error("No tests found for the selected scopes");
     const admitted = Number(env.T3_BUILD_JOBS);
-    const concurrency = Number.isInteger(admitted) && admitted > 0
-      ? ["--test-concurrency=" + Math.max(1, Math.floor(admitted / 2))]
-      : [];
-    execFileSync(process.execPath, ["--test", ...concurrency, ...tests], { cwd, env, stdio: "inherit" });
+    const workers = Number.isInteger(admitted) && admitted > 0 ? admitted : availableParallelism();
+    // Integration tests launch compiler and collector processes of their own.
+    const concurrency = Math.max(1, Math.floor(workers / 2));
+    execFileSync(process.execPath, ["--test", "--test-concurrency=" + concurrency, ...tests], { cwd, env, stdio: "inherit" });
   }
 } catch (error) {
   const status = (error as { status?: number }).status;
