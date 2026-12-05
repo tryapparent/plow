@@ -93,6 +93,8 @@ def target_parts(parts: List<&2,String>, id: String, launch: LaunchPreview, requ
       WaitTarget{id,"Guarded push","","","Guarded push",preview,""}
     case "command" <> "dashboard/enablement/verify.sh" <> [] LaunchPreview{preview,_}:
       WaitTarget{id,"Dashboard verification","","","Dashboard verification",preview,""}
+    case "command" <> "dashboard/enablement/thread-trace-proof.sh" <> [] LaunchPreview{_,_}:
+      WaitTarget{id,"Dashboard verification","","","Dashboard verification","",""}
     case "command" <> "github-actions-wait" <> [] LaunchPreview{preview,_}:
       WaitTarget{id,"GitHub Actions wait","","","GitHub Actions wait",preview,""}
     case _ LaunchPreview{+preview,operation}:
