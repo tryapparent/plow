@@ -203,6 +203,8 @@ async function startMcp() {
   const grafana = socketPath ? { socketPath } : { hostname, port: 3000 }
   const server = createServer((incoming, response) => {
     const send = status => response.writeHead(status).end()
+    const explain = (status, error, next_action) =>
+      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify({ error, next_action }))
     const [path] = incoming.url.split('?')
     const query = incoming.method === 'POST' && path === '/api/ds/query'
     const read = incoming.method === 'GET' && (path === '/api/search' ||
@@ -215,7 +217,8 @@ async function startMcp() {
     let target, session
     if (sessionDecision) {
       session = sessionQuery(new URL(incoming.url, 'http://localhost').searchParams)
-      if (!session) return send(400)
+      if (!session) return explain(400, 'invalid_session_scope',
+        'Use 1–4 distinct scoped thread keys and an increasing Unix millisecond window of at most 48 hours. If selecting preceding PRs, include repository and use 50, 100, 500, or all.')
       target = session.sql
     }
     if (repositoryReadout) {
@@ -241,6 +244,16 @@ async function startMcp() {
     const upstream = request({
       ...grafana, method: readout ? 'POST' : incoming.method, path: (socketPath ? app : '') + upstreamPath, headers,
     }, async result => {
+      if (result.statusCode === 401) {
+        result.resume()
+        return explain(401, 'viewer_authentication_failed',
+          'Reconnect the Plow Viewer MCP to load its configured token. If authentication still fails, ask the Plow operator to check the Viewer credential.')
+      }
+      if (result.statusCode === 403) {
+        result.resume()
+        return explain(403, 'viewer_access_denied',
+          'Ask the Plow operator to check Viewer access to this dashboard or data source.')
+      }
       if (readout) {
         if (result.statusCode !== 200) {
           result.resume()

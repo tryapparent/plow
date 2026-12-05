@@ -11,6 +11,11 @@ Use the authenticated Plow Grafana Viewer MCP tool `grafana_api_request`. Start 
 
 Read **Plow health** (`plow-health`) for the current thread trace window and source cutoff. Select two to four distinct threads and a UTC interval of at most 48 hours inside that publication. The interval must contain the selected runs in full. An in-progress or clipped run can invalidate the cohort.
 
+If the Viewer responds with HTTP 401, report an unavailable decision and follow
+the returned credential recovery guidance. Reconnect once to load the
+configured token before asking the operator to check it. HTTP 403 requires the
+operator to check Viewer access. Both statuses prevent reading the evidence.
+
 Call `GET /api/plow/session-decision?thread=KEY1&thread=KEY2&from=START_MS&to=END_MS` with repeated, URL-encoded `thread` values and Unix millisecond bounds. Add `repository=OWNER%2FREPO` when the decision should require that GitHub repository linkage. Use the readout's `choice` as the Plow or Plant score. Keep the requested, observed and usable session counts, window, cutoff, coverage and decisive receipts with it.
 
 - **Plant** means report the decision and the next product-work action from the readout. End the Plow workflow there.

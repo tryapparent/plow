@@ -23,6 +23,12 @@ the condition for each requested session. A repository name without a session
 selection returns HTTP 400. A valid selection with zero observed sessions
 returns an abstention and instructions to find a covered window.
 
+HTTP 400 includes `invalid_session_scope` and the accepted request shape.
+HTTP 401 includes `viewer_authentication_failed`. Reconnect the Viewer MCP to
+load its configured token. If authentication still fails, ask the Plow
+operator to check the Viewer credential. HTTP 403 from Grafana includes
+`viewer_access_denied` and points to dashboard or datasource access.
+
 Read the choice, next action, case for each option and caveat together. Follow
 the linked PR receipts and the selected thread waterfalls before spending the
 work block. A merge receipt establishes the merge clock. Rollout and verified
