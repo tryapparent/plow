@@ -78,13 +78,14 @@ def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Jso
 
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
-    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps,windows,stages}:
+    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps,windows,stages,spend}:
       J.obj(("threadKey",J.str(threadKey)) <>
         ("spans",O.array(~Link.Span,~span,spans)) <>
         ("unknown",O.number(unknown)) <>
         ("criticalPath",O.array(~Critical.Interval,~interval,critical_path)) <>
         ("timingGaps",O.array(~Gaps.TimingGap,~timing_gap,gaps)) <>
-        ("timingGapWindows",O.array(~Gaps.GapWindow,~gap_window,windows)) <> command_stage_field(stages))
+        ("timingGapWindows",O.array(~Gaps.GapWindow,~gap_window,windows)) <>
+        ("spendParts",O.array(~Critical.Interval,~interval,spend)) <> command_stage_field(stages))
 
 def publication(value: T.Publication) -> V.Json:
   match value:

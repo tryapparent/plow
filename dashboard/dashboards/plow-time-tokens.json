@@ -527,7 +527,7 @@
       "id": 31,
       "type": "marcusolsson-treemap-panel",
       "title": "Estimated API spend by operation",
-      "description": "Totals across the selected merged PRs. Coverage shows how many selected PRs have complete evidence from the retained publications. Select an operation to open an example contributing thread.",
+      "description": "Estimated API cost for the selected merged PRs. Compound calls divide the request estimate evenly across sequential stages, then across commands in each pipeline. Select a tile to see contributing spans.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -572,14 +572,14 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "Open example thread",
-                    "url": "d/plow-thread-details/plow-thread-details?var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                    "title": "Browse contributing spans",
+                    "url": "d/plow-operation-spans/plow-operation-spans?var-operation=${__data.fields[\"Operation\"]:percentencode}&var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
                   }
                 ]
               },
               {
                 "id": "decimals",
-                "value": 4
+                "value": 6
               }
             ]
           },

@@ -63,3 +63,6 @@ def intervals(entries: List<&2,Entry>, +path: List<&2,Link.Span>, eligible: List
   +observed = Path.intervals_with_operations(S.concat(~Link.Span,[path,eligible]),labels)
   +credited = Credit.replace(List.reverse(&2,Path.Interval,observed),Credit.poll_index(path,Map.new(&2,String)),spans,labels,[])
   Allocation.allocate(credited,[])
+
+def spend_parts(entries: List<&2,Entry>, spans: List<&2,Link.Span>) -> List<&2,Path.Interval>:
+  Allocation.spend_rows(spans,(operations(entries,Map.new(&2,String)),[]))

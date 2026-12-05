@@ -42,7 +42,11 @@ subcommands such as `git switch` and `git checkout`. **Estimated time** is
 included in each tile’s credited time. The tooltip shows the estimated share
 and the contributing span and PR counts. Open a tile’s example span to check
 the original command, timing and evidence. **Estimated API spend by operation**
-continues to show exact price matches at the call level.
+uses the same command labels and stages for matched Codex requests. It
+divides each priced compound call across sequential stages, then across
+commands within a pipeline. The shares add up to the exact request estimate.
+A tile counts each contributing priced request once, even when the command
+repeats in the same call. Open a tile to see its contributing spans.
 
 Operation tooltips and saved query results show how many selected PRs have
 complete timing or spend evidence. The bottleneck and regression panels
@@ -83,7 +87,7 @@ rollups and coverage read the currently retained records.
 The drill-down shows full duration alongside credited time, exactly matched
 estimated API cost, and the available tool input or enclosing wait target.
 For a supported compound Codex shell call, the input cell lists the numbered
-Bash stages. An arrow connects commands in a pipeline. Each command’s time row shows its estimated share alongside the call’s full duration. The spend row keeps the matched price once. Both open the original measured span. Use the cell inspector for
+Bash stages. An arrow connects commands in a pipeline. Each command’s time row shows its estimated share alongside the call’s full duration. Filter by a command to see its allocated estimate. All operations and the compound call itself show the full price once. Both open the original measured span. Use the cell inspector for
 long previews. The waterfall link spans at least one second so Tempo can
 retrieve subsecond calls by their exact span ID. Thread Details can also open
 Operation spans scoped to the selected thread or exact run.
