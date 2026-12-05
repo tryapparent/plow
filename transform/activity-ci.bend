@@ -46,7 +46,7 @@ def key(repo: String,run: String,attempt: String,sha: String) -> String:
 type StepDetail is Data:
   NoDetail{}
   StepDetail{record: S.Evidence, revision: Nat, id: String}
-  DisputedDetail{revision: Nat, script: Bool}
+  DisputedDetail{revision: Nat, detail: Nat}
 
 def step_clock_key(row: S.Evidence) -> String:
   match row:
@@ -60,27 +60,33 @@ def has_step_detail(row: S.Evidence) -> Bool:
       +generic = Bool.and(String.eq(input,"bash"),Bool.or(String.is_empty(label),String.eq(label,"Run bash")))
       Bool.or(nonempty(action),Bool.and(Bool.or(nonempty(input),nonempty(label)),Bool.not(generic)))
 
-def has_script(row: S.Evidence) -> Bool:
+def measured(value: W.Value) -> Bool:
+  match value:
+    case W.ObjectValue{_ <> _}: True{}
+    case _: False{}
+
+def detail_depth(row: S.Evidence) -> Nat:
   match row:
-    case S.Evidence{_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,S.ToolEvidence{_,syntax}}:
-      W.named(W.field(syntax,"scriptOperation"))
+    case S.Evidence{_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,S.ToolEvidence{_,+syntax}}:
+      Bool.pick(Nat,measured(W.at(syntax,"scriptCommands")),2n,
+        Bool.pick(Nat,W.named(W.field(syntax,"scriptOperation")),1n,0n))
 
-def prefer_script(+next: Bool, +old: Bool, by_revision: Bool) -> Bool:
-  Bool.pick(Bool,Bool.pick(Bool,next,old,Bool.not(old)),by_revision,next)
+def prefer_detail(+next: Nat, +old: Nat, by_revision: Bool) -> Bool:
+  Bool.pick(Bool,Nat.is_eq(next,old),by_revision,Nat.is_gt(next,old))
 
-def detail_with_script(+prior: StepDetail, +row: S.Evidence, +revision: Nat, +id: String, +script: Bool) -> StepDetail:
+def detail_with_depth(+prior: StepDetail, +row: S.Evidence, +revision: Nat, +id: String, +depth: Nat) -> StepDetail:
   match prior:
     case NoDetail{}: StepDetail{row,revision,id}
     case StepDetail{stored,+at,other}:
-      +old = has_script(stored)
-      +conflict = Bool.and(Bool.pick(Bool,script,old,Bool.not(old)),Bool.and(Nat.is_eq(at,revision),Bool.not(String.eq(id,other))))
-      Bool.pick(StepDetail,prefer_script(script,old,Nat.is_gt(revision,at)),StepDetail{row,revision,id},
-        Bool.pick(StepDetail,conflict,DisputedDetail{at,script},prior))
+      +old = detail_depth(stored)
+      +conflict = Bool.and(Nat.is_eq(depth,old),Bool.and(Nat.is_eq(at,revision),Bool.not(String.eq(id,other))))
+      Bool.pick(StepDetail,prefer_detail(depth,old,Nat.is_gt(revision,at)),StepDetail{row,revision,id},
+        Bool.pick(StepDetail,conflict,DisputedDetail{at,depth},prior))
     case DisputedDetail{at,old}:
-      Bool.pick(StepDetail,prefer_script(script,old,Nat.is_gt(revision,at)),StepDetail{row,revision,id},prior)
+      Bool.pick(StepDetail,prefer_detail(depth,old,Nat.is_gt(revision,at)),StepDetail{row,revision,id},prior)
 
 def detail_version(prior: StepDetail, +row: S.Evidence, revision: Nat, id: String) -> StepDetail:
-  detail_with_script(prior,row,revision,id,has_script(row))
+  detail_with_depth(prior,row,revision,id,detail_depth(row))
 
 def remember(lookup: Map<&2,StepDetail> & StepDetail, clock: String, +row: S.Evidence) -> Map<&2,StepDetail>:
   match lookup row:

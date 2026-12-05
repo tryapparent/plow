@@ -4,6 +4,7 @@ import ./runtime/rank.bend as R
 import ./runtime/shell-plan.bend as Shell
 import ./thread-command-links.bend as Link
 import ./activity-spans.bend as S
+import ./thread-trace/ci-command-spans.bend as Measured
 
 def status(parallel: Bool, stages: Nat) -> String:
   match parallel stages:
@@ -69,9 +70,10 @@ def ci(plan: Shell.CommandPlan, parent: Link.Span, out: List<&2,Link.Span>) -> L
     case Shell.CommandPlan{+values} Link.Span{+id,_,_,_,+evidence,_,+a,+b,+url,_,_,_,_,_}:
       stages(values,id,evidence,url,a,Nat.sub(b,a),stage_count(values,0n),1n,(1n,parent <> out))
 
-def ci_step(command: S.ToolEvidence, span: Link.Span, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+def ci_step(command: S.ToolEvidence, repo: String, span: Link.Span, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match command span:
     case S.ToolEvidence{_,+syntax} Link.Span{id,parent,+base,source,evidence,status,a,b,url,program,input,fingerprint,+category,activity}:
       +fallback = Bool.pick(String,W.named(category),String.concat([base," · ",category]),base)
       +name = W.prefer(W.field(syntax,"stepName"),fallback)
-      ci(Shell.command_plan(syntax),Link.Span{id,parent,name,source,evidence,status,a,b,url,program,input,fingerprint,category,activity},out)
+      +step : Link.Span = Link.Span{id,parent,name,source,evidence,status,a,b,url,program,input,fingerprint,category,activity}
+      Measured.project(W.at(syntax,"scriptCommands"),repo,step,ci(Shell.command_plan(syntax),step,out),out)

@@ -27,7 +27,7 @@ def combine(before: Maybe<&2,Nat>, after: Maybe<&2,Nat>, found: Map<&2,S.Cost> &
 
 def measures(row: C.Cycle, costs: Map<&2,S.Cost>) -> Sample:
   match row:
-    case C.Cycle{repo,pr,_,_,_,_,_,_,_,_,C.Phases{before,after},prior}:
+    case C.Cycle{repo,pr,_,_,_,_,_,_,_,_,C.Phases{before,after},prior,_}:
       combine(before,after,Map.get(S.Cost,prior,costs,key(repo,pr)))
 
 def observe(value: Maybe<&2,Nat>, total: Measure) -> Measure:
@@ -117,9 +117,9 @@ def group(rows: List<&2,C.Cycle>, +threads: Bool, table: Map<&2,Group>) -> Map<&
     case []: table
     case +row <> tail:
       match row threads:
-        case C.Cycle{_,_,_,_,Some{+thread},_,_,_,_,_,_,_} True{}:
+        case C.Cycle{_,_,_,_,Some{+thread},_,_,_,_,_,_,_,_} True{}:
           group(tail,threads,insert(Map.get(Group,Group{thread,[]},table,thread),thread,row))
-        case C.Cycle{+repo,_,_,_,_,_,_,_,_,_,_,_} False{}:
+        case C.Cycle{+repo,_,_,_,_,_,_,_,_,_,_,_,_} False{}:
           group(tail,threads,insert(Map.get(Group,Group{repo,[]},table,repo),repo,row))
         case _ _: group(tail,threads,table)
 
@@ -134,11 +134,11 @@ def report(rows: List<&2,C.Cycle>, costs: Map<&2,S.Cost>) -> List<&2,Report>:
 def previous(rows: List<&2,C.Cycle>) -> Nat:
   match rows:
     case []: 0n
-    case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_} <> _: merged
+    case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_,_} <> _: merged
 
 def window(row: C.Cycle, +prior: Nat, next_open: Maybe<&2,Nat>, +tail: List<&2,S.Target>) -> List<&2,S.Target>:
   match row next_open:
-    case C.Cycle{repo,pr,Some{+opened},+merged,Some{thread},Some{start},_,_,_,_,_,_} Some{next}:
+    case C.Cycle{repo,pr,Some{+opened},+merged,Some{thread},Some{start},_,_,_,_,_,_,_} Some{next}:
       +lo = Nat.max(start,prior)
       +valid = Bool.and(Nat.is_le(lo,opened),Bool.and(Nat.is_lt(lo,merged),Nat.is_le(merged,next)))
       Bool.pick(List<&2,S.Target>,valid,S.Target{key(repo,pr),thread,lo,merged,Some{opened},False{}} <> tail,tail)
@@ -146,7 +146,7 @@ def window(row: C.Cycle, +prior: Nat, next_open: Maybe<&2,Nat>, +tail: List<&2,S
 
 def opening(row: C.Cycle) -> Maybe<&2,Nat>:
   match row:
-    case C.Cycle{_,_,opened,_,_,_,_,_,_,_,_,_}: opened
+    case C.Cycle{_,_,opened,_,_,_,_,_,_,_,_,_,_}: opened
 
 def windows(rows: List<&2,C.Cycle>, next_open: Maybe<&2,Nat>, out: List<&2,S.Target>) -> List<&2,S.Target>:
   match rows:
@@ -180,7 +180,7 @@ def collect_estimates(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, +partial: 
     estimates: Map<&2,SpendEstimate>) -> Map<&2,SpendEstimate>:
   match rows:
     case []: estimates
-    case C.Cycle{+repo,+pr,_,_,_,_,_,_,_,_,_,S.Cost{_,_,_,"ambiguous",_,_}} <> tail:
+    case C.Cycle{+repo,+pr,_,_,_,_,_,_,_,_,_,S.Cost{_,_,_,"ambiguous",_,_},_} <> tail:
       collect_estimates(tail,costs,partial,
         record_estimate(Map.get(S.Cost,S.unmeasured("missing-usage"),costs,key(repo,pr)),W.key(repo,pr),partial,estimates))
     case _ <> tail: collect_estimates(tail,costs,partial,estimates)

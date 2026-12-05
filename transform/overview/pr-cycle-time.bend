@@ -1,12 +1,13 @@
 import Base
 import ../runtime/json.bend as W
+import ../runtime/pair.bend as P
 import ./delivery-cycle.bend as Delivery
 import ./delivery-spend.bend as Spend
 
 type Merge is Data:
   Missing{}
   Conflict{}
-  Merge{repository: String, prNumber: String, opened: OpenClock, mergedMs: Nat}
+  Merge{repository: String, prNumber: String, opened: OpenClock, mergedMs: Nat, head: P.TextClaim}
 
 type OpenClock is Data:
   Unobserved{}
@@ -47,12 +48,12 @@ def reconcile(previous: OpenClock, next: OpenClock) -> OpenClock:
     case Opened{+old} Opened{at}:
       Bool.pick(OpenClock,Nat.is_eq(old,at),Opened{old},Disputed{})
 
-def retain(previous: Merge, +repo: String, +pr: String, opened: OpenClock, +merged: Nat) -> Merge:
+def retain(previous: Merge, +repo: String, +pr: String, opened: OpenClock, +merged: Nat, +head: String) -> Merge:
   match previous:
-    case Missing{}: Merge{repo,pr,opened,merged}
+    case Missing{}: Merge{repo,pr,opened,merged,P.text_claim(P.Absent{},head)}
     case Conflict{}: Conflict{}
-    case Merge{_,_,old_open,old_merge}:
-      Bool.pick(Merge,Nat.is_eq(merged,old_merge),Merge{repo,pr,reconcile(old_open,opened),merged},Conflict{})
+    case Merge{_,_,old_open,old_merge,old_head}:
+      Bool.pick(Merge,Nat.is_eq(merged,old_merge),Merge{repo,pr,reconcile(old_open,opened),merged,P.text_claim(old_head,head)},Conflict{})
 
 type Index is Data:
   Index{merges: Map<&2,Merge>, partial: Bool}
@@ -61,30 +62,30 @@ type Buckets is Data:
   Buckets{days: Map<&2,List<&2,Sample>>, partial: Bool}
 
 def replace_merge(found: Map<&2,Merge> & Merge, key: String, repo: String, pr: String,
-    opened: OpenClock, merged: Nat, partial: Bool) -> Index:
+    opened: OpenClock, merged: Nat, head: String, partial: Bool) -> Index:
   match found:
-    case (table,old): Index{Map.set(&2,Merge,table,key,retain(old,repo,pr,opened,merged)),partial}
+    case (table,old): Index{Map.set(&2,Merge,table,key,retain(old,repo,pr,opened,merged,head)),partial}
 
-def insert(valid: Bool, inside: Bool, +repo: String, +pr: String, opened: OpenClock, merged: Nat, indexed: Index) -> Index:
+def insert(valid: Bool, inside: Bool, +repo: String, +pr: String, opened: OpenClock, merged: Nat, head: String, indexed: Index) -> Index:
   match valid inside indexed:
     case False{} _ Index{merges,_}: Index{merges,True{}}
     case True{} False{} indexed: indexed
     case True{} True{} Index{merges,partial}:
       +key = W.key(repo,pr)
-      replace_merge(Map.get(Merge,Missing{},merges,key),key,repo,pr,opened,merged,partial)
+      replace_merge(Map.get(Merge,Missing{},merges,key),key,repo,pr,opened,merged,head,partial)
 
-def index_merge(opened: Maybe<&2,Nat>, merged: Maybe<&2,Nat>, +repo: String, +pr: String,
+def index_merge(opened: Maybe<&2,Nat>, merged: Maybe<&2,Nat>, +repo: String, +pr: String, head: String,
     from: Nat, to: Nat, indexed: Index) -> Index:
   match merged indexed:
     case Some{+b} indexed:
       insert(Bool.and(W.named(repo),Bool.and(W.named(pr),Nat.is_gt(b,0n))),
-        Bool.and(Nat.is_ge(b,from),Nat.is_lt(b,to)),String.to_lower(repo),pr,open_clock(opened,b),b,indexed)
+        Bool.and(Nat.is_ge(b,from),Nat.is_lt(b,to)),String.to_lower(repo),pr,open_clock(opened,b),b,head,indexed)
     case _ Index{merges,_}: Index{merges,True{}}
 
 def ingest(source: String, kind: String, status: String, +row: W.Value, from: Nat, to: Nat, indexed: Index) -> Index:
   match source kind status:
     case "github_history" "github_pr" "merged":
-      index_merge(W.clock(row,"openedMs"),W.clock(row,"mergedMs"),W.field(row,"repository"),W.field(row,"prNumber"),
+      index_merge(W.clock(row,"openedMs"),W.clock(row,"mergedMs"),W.field(row,"repository"),W.field(row,"prNumber"),W.field(row,"mergeSha"),
         from,to,indexed)
     case _ _ _: indexed
 
@@ -115,7 +116,7 @@ def collect(opened: OpenClock, +merged: Nat, days: Map<&2,List<&2,Sample>>, part
 def group(merges: List<&2,Merge>, buckets: Buckets) -> Buckets:
   match merges buckets:
     case [] buckets: buckets
-    case Merge{_,_,opened,mergedMs} <> tail Buckets{days,partial}:
+    case Merge{_,_,opened,mergedMs,_} <> tail Buckets{days,partial}:
       group(tail,collect(opened,mergedMs,days,partial))
     case Conflict{} <> tail Buckets{days,_}: group(tail,Buckets{days,True{}})
     case _ <> tail buckets: group(tail,buckets)
@@ -196,8 +197,8 @@ def opened_at(clock: OpenClock) -> Maybe<&2,Nat>:
 def cohort(rows: List<&2,Merge>, state: Cohort) -> Cohort:
   match rows state:
     case [] state: state
-    case Merge{repository,pr,opened,merged} <> rest Cohort{pulls,partial}:
-      cohort(rest,Cohort{Delivery.PullRequest{repository,pr,opened_at(opened),merged} <> pulls,partial})
+    case Merge{repository,pr,opened,merged,head} <> rest Cohort{pulls,partial}:
+      cohort(rest,Cohort{Delivery.PullRequest{repository,pr,opened_at(opened),merged,P.text_value(head)} <> pulls,partial})
     case Conflict{} <> rest Cohort{pulls,_}: cohort(rest,Cohort{pulls,True{}})
     case _ <> rest state: cohort(rest,state)
 

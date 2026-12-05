@@ -11,7 +11,7 @@ import ./delivery-cycle/run-wire.bend as RunWire
 import ../activity-spans.bend as S
 
 type PullRequest is Data:
-  PullRequest{repository: String, prNumber: String, openedMs: Maybe<&2,Nat>, mergedMs: Nat}
+  PullRequest{repository: String, prNumber: String, openedMs: Maybe<&2,Nat>, mergedMs: Nat, mergeSha: String}
 
 type Start is Data:
   Unknown{}
@@ -86,8 +86,8 @@ def thread_starts(rows: List<&2,Start>, table: Map<&2,Start>) -> Map<&2,Start>:
 
 def missing(pr: PullRequest, thread: Maybe<&2,String>, +status: String) -> C.Cycle:
   match pr:
-    case PullRequest{repo,number,opened,merged}:
-      C.Cycle{repo,number,opened,merged,thread,None{},None{},None{},None{},status,C.Phases{None{},None{}},Spend.unmeasured(status)}
+    case PullRequest{repo,number,opened,merged,head}:
+      C.Cycle{repo,number,opened,merged,thread,None{},None{},None{},None{},status,C.Phases{None{},None{}},Spend.unmeasured(status),head}
 
 def phases(opened: Maybe<&2,Nat>, +thread: String, +start: Nat, merged: Nat, total_wait: Nat,
     waits: Map<&2,List<&2,Wait.Interval>>) -> C.Phases:
@@ -101,11 +101,11 @@ def phases(opened: Maybe<&2,Nat>, +thread: String, +start: Nat, merged: Nat, tot
 def timed(valid: Bool, +pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
   match valid pr:
     case False{} pr: missing(pr,Some{thread},"missing-start")
-    case True{} PullRequest{repo,number,opened,+merged}:
+    case True{} PullRequest{repo,number,opened,+merged,head}:
       +elapsed = Nat.sub(merged,at)
       +waiting = Wait.elapsed(waits,thread,at,merged)
       C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{elapsed},Some{waiting},
-        Some{Nat.sub(elapsed,waiting)},"measured",phases(opened,thread,at,merged,waiting,waits),Spend.unmeasured("missing-usage")}
+        Some{Nat.sub(elapsed,waiting)},"measured",phases(opened,thread,at,merged,waiting,waits),Spend.unmeasured("missing-usage"),head}
 
 def clock_or(clock: Maybe<&2,Nat>, fallback: Nat) -> Nat:
   match clock:
@@ -119,7 +119,7 @@ def start_in_window(found: Map<&2,Nat> & Nat, floor: Nat) -> Bool:
 def linked_timing(found: Map<&2,Start> & Start, +pr: PullRequest, +thread: String, +floor: Nat,
     created: Map<&2,Nat>, waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
   match found pr:
-    case (_,Observed{_,+at}) PullRequest{_,_,opened,merged}:
+    case (_,Observed{_,+at}) PullRequest{_,_,opened,merged,_}:
       +inside = Bool.and(Nat.is_ge(at,floor),Nat.is_le(at,clock_or(opened,merged)))
       timed(Bool.and(inside,start_in_window(Map.get(Nat,0n,created,thread),floor)),pr,thread,at,waits)
     case (_,Disputed{_}) pr: missing(pr,Some{thread},"ambiguous")
@@ -139,7 +139,7 @@ def samples(rows: List<&2,PullRequest>, +links: Map<&2,Link.Link>, +creators: Ma
     case []: []
     case +pr <> rest:
       match pr:
-        case PullRequest{repo,number,_,_}:
+        case PullRequest{repo,number,_,_,_}:
           +key = W.key(repo,number)
           +bound = Ownership.owner(Link.binding(Map.get(Link.Link,Link.Unlinked{},creators,key)),
             Link.binding(Map.get(Link.Link,Link.Unlinked{},links,key)))
@@ -153,7 +153,7 @@ def shared(found: Map<&2,Link.Link> & Link.Link) -> Bool:
 def targets(rows: List<&2,C.Cycle>, +threads: Map<&2,Link.Link>, +from: Nat, +end: Nat) -> List<&2,Spend.Target>:
   match rows:
     case []: []
-    case C.Cycle{repo,number,opened,+merged,Some{+thread},Some{at},_,_,_,"measured",_,_} <> rest:
+    case C.Cycle{repo,number,opened,+merged,Some{+thread},Some{at},_,_,_,"measured",_,_,_} <> rest:
       +tail = targets(rest,threads,from,end)
       Bool.pick(List<&2,Spend.Target>,C.inside(merged,from,end),
         Spend.Target{W.key(repo,number),thread,at,merged,opened,shared(Map.get(Link.Link,Link.Unlinked{},threads,thread))} <> tail,tail)
@@ -166,9 +166,9 @@ def spend_result(found: Map<&2,Spend.Cost> & Spend.Cost) -> Spend.Cost:
 def credited(rows: List<&2,C.Cycle>, +costs: Map<&2,Spend.Cost>) -> List<&2,C.Cycle>:
   match rows:
     case []: []
-    case C.Cycle{+repo,+number,opened,merged,thread,started,elapsed,wait,adjusted,status,phases,prior} <> rest:
+    case C.Cycle{+repo,+number,opened,merged,thread,started,elapsed,wait,adjusted,status,phases,prior,head} <> rest:
       +cost = spend_result(Map.get(Spend.Cost,prior,costs,W.key(repo,number)))
-      C.Cycle{repo,number,opened,merged,thread,started,elapsed,wait,adjusted,status,phases,cost} <> credited(rest,costs)
+      C.Cycle{repo,number,opened,merged,thread,started,elapsed,wait,adjusted,status,phases,cost,head} <> credited(rest,costs)
 
 type Bounds is Data:
   Bounds{lo: Nat, hi: Nat}
