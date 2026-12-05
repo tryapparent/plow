@@ -107,4 +107,8 @@ decision 'thread=fixture%3Ano-history&preceding=all' wider-cohort | jq -e '
   and .repository_score == {plant_bps:4415, quality_bps:7096, cutoff_ms:1796335200000, preceding:"all"}
 ' > /dev/null
 
-printf 'Grafana MCP session decision verified measured choices, abstention and provisional repository coverage recovery.\n'
+printf '%s\n' invalid-fixture-token > "$job/invalid-mcp-token"
+chmod 444 "$job/invalid-mcp-token"
+PLOW_MCP_TOKEN_FILE="$job/invalid-mcp-token" PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp \
+  node dashboard/enablement/grafana-mcp.ts --auth-failure -p "$project" -f "$job/compose.yaml"
+printf 'Grafana MCP session decision verified measured choices, abstention, provisional coverage recovery and Viewer errors.\n'

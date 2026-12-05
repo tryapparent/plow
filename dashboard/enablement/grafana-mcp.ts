@@ -7,12 +7,13 @@ const args = process.argv.slice(2);
 const statusMode = args[0] === "--status";
 const readoutMode = args[0] === "--readout";
 const decisionMode = args[0] === "--session-decision";
+const authFailureMode = args[0] === "--auth-failure";
 if (statusMode && ["--help", "-h"].includes(args[1])) {
   console.log("Usage: bash dashboard/enablement/verify.sh --mcp-status [COMPOSE_ARGS...]\n\nOpen a fresh read-only Grafana Viewer session and check that Overview is provisioned. Use the same Compose files, project, and runtime inputs as the existing registration. Set PLOW_MCP_COMPOSE_SERVICE if it uses a service other than grafana-mcp.");
   process.exit(0);
 }
 const [queryFile, directFile, resultFile, comparison] = args;
-const composeArgs = args.slice(statusMode ? 1 : readoutMode || decisionMode ? 2 : 4);
+const composeArgs = args.slice(statusMode || authFailureMode ? 1 : readoutMode || decisionMode ? 2 : 4);
 const service = process.env.PLOW_MCP_COMPOSE_SERVICE ?? "grafana-mcp";
 const dashboardUid = process.env.PLOW_MCP_VERIFY_DASHBOARD_UID ?? "plow-time-tokens";
 const child = spawn("docker", ["compose", ...composeArgs,
@@ -52,16 +53,29 @@ try {
   });
   const decode = (result: { structuredContent?: unknown; content: { text: string }[] }) =>
     result.structuredContent ?? JSON.parse(result.content[0].text);
-  const search = decode(await api({ endpoint: "/api/search?type=dash-db" }));
-  assert.equal(search.status, 200);
-  assert.ok(search.data.some((entry: { uid: string }) => entry.uid === dashboardUid));
-  const dashboard = decode(await api({
-    endpoint: "/api/dashboards/uid/" + dashboardUid,
-    ...(!statusMode && { headers: { Authorization: "Bearer invalid" } }),
-  }));
-  assert.equal(dashboard.status, 200);
-  assert.equal(dashboard.data.meta.provisioned, true);
-  if (decisionMode) {
+  if (!authFailureMode) {
+    const search = decode(await api({ endpoint: "/api/search?type=dash-db" }));
+    assert.equal(search.status, 200);
+    assert.ok(search.data.some((entry: { uid: string }) => entry.uid === dashboardUid));
+    const dashboard = decode(await api({
+      endpoint: "/api/dashboards/uid/" + dashboardUid,
+      ...(!statusMode && { headers: { Authorization: "Bearer invalid" } }),
+    }));
+    assert.equal(dashboard.status, 200);
+    assert.equal(dashboard.data.meta.provisioned, true);
+  }
+  if (authFailureMode) {
+    for (const endpoint of ["/api/search?type=dash-db", "/api/plow/repository-readout?repository=example%2Fapp",
+      "/api/plow/session-decision?thread=fixture%3Await-a&from=1796331500000&to=1796335200000"]) {
+      const readout = decode(await api({ endpoint }));
+      assert.equal(readout.status, 401, endpoint);
+      assert.equal(readout.data.error, "viewer_authentication_failed", endpoint);
+      assert.match(readout.data.next_action, /Reconnect the Plow Viewer MCP/);
+    }
+    const invalid = decode(await api({ endpoint: "/api/plow/session-decision" }));
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.data.error, "invalid_session_scope");
+  } else if (decisionMode) {
     const endpoint = args[1];
     assert.ok(endpoint?.startsWith("/api/plow/session-decision?"));
     const result = await api({ endpoint });
