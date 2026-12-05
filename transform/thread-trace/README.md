@@ -33,3 +33,17 @@ For a PR-watch match whose attempt started before registration, an observed
 job completion for the same repository, run, attempt and head may establish
 overlap. The completion is a binding witness only. Credit still comes from
 measured job and step intervals clipped to the wait.
+
+## Command spend attribution
+
+Trace preparation emits price-independent command shares for identified Codex
+calls. It uses the same stage and pipeline allocator as time on a partition
+of one billion parts. The shares describe the parsed command structure, so
+a short, overlapping or clipped interval still has a complete allocation.
+Exact receipt matching and pricing remain at request level.
+
+PostgreSQL joins the independent trace and usage snapshots at read time.
+It applies each part by subtracting the rounded-down amounts at adjacent
+boundaries. This preserves the original whole nanodollar amount on each
+receipt. Older trace snapshots use the original span operation until the
+next native trace publication. CI job clocks remain timing evidence.

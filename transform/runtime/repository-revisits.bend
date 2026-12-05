@@ -34,7 +34,7 @@ def ci_repository(spans: List<&2,Link.Span>, +state: CIRepository) -> String:
 def repository_index(threads: List<&2,Trace.PublishedThread>, +table: Map<&2,String>) -> Map<&2,String>:
   match threads:
     case []: table
-    case Trace.PublishedThread{thread,spans,_,_,_,_,_} <> rest:
+    case Trace.PublishedThread{thread,spans,_,_,_,_,_,_} <> rest:
       repository_index(rest,Map.set(&2,String,table,thread,ci_repository(spans,CIRepository{Pair.Absent{},False{}})))
 
 def repositories(publication: Trace.Publication) -> Map<&2,String>:
