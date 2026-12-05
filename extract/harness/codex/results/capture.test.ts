@@ -62,7 +62,9 @@ test("Codex reader replays only the allowlisted push-result observations at exac
       request("exact-observer", `text(await tools.exec_command(${JSON.stringify({cmd: launch})}))`),
       request("observer-in-quote", `text(await tools.exec_command(${JSON.stringify({cmd: "cat <<'EOF'\n" + launch + "\nEOF"})}))`),
       request("dashboard-proof", `text(await tools.exec_command(${JSON.stringify({cmd: proof})}))`),
-      request("dashboard-proof-in-heredoc", `text(await tools.exec_command(${JSON.stringify({cmd: "cat <<'EOF'\n" + proof + "\nEOF"})}))`),
+      request("dashboard-proof-in-heredoc", `text(await tools.exec_command(${JSON.stringify({
+        cmd: "cat <<'EOF'\n" + proof.replace(privateText, "example comment") + "\nEOF",
+      })}))`),
       request("mapped-polls", map),
       request("literal-polls", 'text(await Promise.allSettled([tools.write_stdin({session_id:501,chars:""}),tools.write_stdin({session_id:502,chars:""})]))'),
       request("typed-parallel", 'text(await Promise.allSettled([' +
