@@ -7,11 +7,14 @@ Open the **plow** dashboard at UID `plow-time-tokens` and choose the
 and the selected **Preceding PRs**. Choose 50 (default), 100, 500, or All.
 All uses every earlier merge available in the current publication, which spans
 up to 28 UTC days.
-Plant is the equal-weight average of four mean comparisons. A score of
-50% means unchanged. Data quality is the share of expected measurements available, with four
-possible measurements per PR. A numeric baseline includes its requested number
-of PRs in that denominator. All uses the number of available preceding merges. A partial cohort leaves
-Plant provisional, and a missing component leaves the Plant gauge unavailable.
+Plant gives equal weight to the comparisons of mean total delivery time and
+mean total estimated spend. Each comparison uses PRs with both phases observed
+for that metric. A score of 50% means unchanged. Data quality is the share of
+expected phase measurements available, with four possible measurements per PR.
+A numeric baseline includes its requested number of PRs in that denominator.
+All uses the number of available preceding merges. Incomplete coverage makes
+Plant provisional. The gauge is unavailable if either metric has no paired
+PR totals in either cohort.
 Spend attributed between consecutive merges can include the previous PR's
 post-merge work. Use **Open PR cycle evidence** to inspect individual PRs.
 

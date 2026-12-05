@@ -23,7 +23,7 @@
       "name": "Plant and Data quality gauges",
       "command": "bash platform/enablement/verify.sh --etl",
       "fixture": "dashboard/README.md#time-and-tokens",
-      "evidence": "Read both saved gauge rows with component scores and cohort counts for 50, 100, 500, and All. Confirm a provisional Plant value and partial data quality from the scheduled PR fixture, and null Plant with zero coverage in the unlinked fixture. In Grafana Plow and Dark at 1440 and 1024 pixels wide, inspect populated and unavailable values, change the preceding PR count by keyboard, and keyboard-open PR cycle evidence."
+      "evidence": "Read both saved gauge rows with component scores and cohort counts for 50, 100, 500, and All. Confirm a provisional Plant value of 64.41% from the paired time and spend totals, and 18.33% data quality for the default preceding cohort. Check that the panel description explains when a PR contributes to a metric. The unlinked fixture shows null Plant and zero coverage. In Grafana Plow and Dark at 1440 and 1024 pixels wide, inspect populated and unavailable values, change the preceding PR count by keyboard, and keyboard-open PR cycle evidence."
     },
     {
       "id": "session-plow-or-plant",
