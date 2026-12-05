@@ -1,6 +1,7 @@
 import Base
 import ./activity-input.bend as Input
 import ./delivery-cycle/execution.bend as Execution
+import ./delivery-cycle/run-wire.bend as RunWire
 import ../activity.bend as A
 import ../activity-spans.bend as S
 import ../thread-lifecycle.bend as Life
@@ -17,9 +18,11 @@ def trigger(+row: W.Value, kind: String) -> S.Evidence:
     Input.clock(row,"timestampMs"),Input.clock(row,"observedMs"),Input.clock(row,"revisionMs"),
     0n,0n,0n,"","","","","",S.no_tool_evidence()}
 
-def append(kind: String, row: W.Value, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+def append(kind: String, row: W.Value, observations: List<&2,W.Value>, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match kind:
-    case "t3_activity_run": Input.activity_run(row) <> out
+    case "t3_activity_run":
+      +run = Input.activity_run(row)
+      RunWire.append(observations,run,run <> out)
     case +kind: Bool.pick(List<&2,S.Evidence>,Life.trigger_kind(kind),trigger(row,kind) <> out,out)
 
 def source_rows(rows: List<&2,W.InputRow>, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
@@ -28,7 +31,8 @@ def source_rows(rows: List<&2,W.InputRow>, +out: List<&2,S.Evidence>) -> List<&2
     case W.InputRow{_,+envelope} <> rest:
       +row = W.at(envelope,"record")
       +source = W.field(W.at(W.at(envelope,"reference"),"labels"),"plow_source")
-      source_rows(rest,Bool.pick(List<&2,S.Evidence>,String.eq(source,"t3_history"),append(W.field(row,"kind"),row,out),out))
+      source_rows(rest,Bool.pick(List<&2,S.Evidence>,String.eq(source,"t3_history"),
+        append(W.field(row,"kind"),row,W.rows(W.at(envelope,"runObservations")),out),out))
 
 def put(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, key: String, interval: Interval) -> Map<&2,List<&2,Interval>>:
   match found:

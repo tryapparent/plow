@@ -21,4 +21,5 @@ def envelope(values: List<&2,W.Value>) -> W.Value:
 def rows(items: List<&2,W.InputRow>) -> List<&2,W.InputRow>:
   match items:
     case []: []
-    case W.InputRow{_,value} <> rest: W.InputRow{"",envelope(W.rows(value))} <> rows(rest)
+    case W.InputRow{_,W.ArrayValue{values}} <> rest: W.InputRow{"",envelope(values)} <> rows(rest)
+    case item <> rest: item <> rows(rest)

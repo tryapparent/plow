@@ -7,6 +7,7 @@ import ./activity-input.bend as Input
 import ./delivery-cycle/cohorts.bend as C
 import ./delivery-cycle/plant.bend as Plant
 import ./delivery-cycle/ownership.bend as Ownership
+import ./delivery-cycle/run-wire.bend as RunWire
 import ../activity-spans.bend as S
 
 type PullRequest is Data:
@@ -61,7 +62,8 @@ def read_rows(rows: List<&2,W.InputRow>, +cutoff: Nat, +inputs: Inputs) -> Input
     case W.InputRow{_,+envelope} <> rest:
       +row = W.at(envelope,"record")
       +source = W.field(W.at(W.at(envelope,"reference"),"labels"),"plow_source")
-      +admitted = Bool.and(String.eq(source,"t3_history"),Nat.is_le(Input.clock(row,"observedMs"),cutoff))
+      +admitted = Bool.and(String.eq(source,"t3_history"),
+        RunWire.observed_by(row,W.rows(W.at(envelope,"runObservations")),cutoff))
       read_rows(rest,cutoff,Bool.pick(Inputs,admitted,ingest(W.field(row,"kind"),row,cutoff,inputs),inputs))
 
 def earliest(prior: Start, +thread: String, at: Nat) -> Start:
