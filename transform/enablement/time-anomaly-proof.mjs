@@ -142,7 +142,7 @@ const wrappers = ["dashboard/enablement/verify.sh", "platform/enablement/verify.
   const toolInput = "bash " + path + " --etl";
   return row("github_history",{...identity,kind:"github_actions_step",eventId:"wrapper-"+index,
     startedMs,completedMs,timestampMs:completedMs,stepNumber:index+1,conclusion:index ? "failure" : "success",
-    stepName:"Run verifier",toolInput,scriptOperation:identity.repository+" · "+toolInput});
+    stepName:"Run verifier",toolInput,scriptOperation:identity.repository+" · "+path+" --etl"});
 });
 const trace = run([
   watchRun("watch-before",watchStart+1000,watchStart+2000,watchStart+30_000),

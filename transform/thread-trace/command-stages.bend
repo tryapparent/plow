@@ -28,7 +28,7 @@ def ci_step(id: String, syntax: W.Value, +entries: List<&2,Entry>) -> List<&2,En
 
 def ci_stages(row: S.Evidence, lo: Nat, hi: Nat, +entries: List<&2,Entry>) -> List<&2,Entry>:
   match row:
-    case S.Evidence{"github_history","github_actions_step",_,_,run,_,_,status,_,_,_,number,+start,+end,repo,attempt,head,job,_,S.ToolEvidence{_,syntax}}:
+    case S.Evidence{"github_history","github_actions_step",_,_,run,_,_,status,_,_,_,number,+start,+end,repo,attempt,head,job,_,S.ToolEvidence{_,+syntax}}:
       +id = String.concat([ci_key(repo,run,attempt,head),"/job/",job,"/step/",Nat.show(number)])
       +visible = Bool.and(S.valid(start,end),Bool.and(Nat.is_le(lo,end),Nat.is_le(start,hi)))
       +script = W.field(syntax,"scriptOperation")

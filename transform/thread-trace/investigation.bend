@@ -34,7 +34,7 @@ def span_label(source: String, activity: String, +name: String, +single: String)
     case "command_execution": Bool.pick(String,String.eq(source,"codex_history"),command(single),"")
     case "tool_call": Bool.pick(String,String.eq(source,"codex_history"),tool_label(name),"")
     case "ci_execution":
-      +wrapper = Bool.or(String.contains(single," · bash "),Bool.or(String.contains(single," · sh "),String.contains(single," · ./")))
+      +wrapper = Bool.and(String.contains(single," · "),Bool.or(String.ends_with(single,".sh"),String.ends_with(single,".sh --etl")))
       +fallback = Bool.pick(String,String.starts_with(name,"Run "),W.prefer(command(single),named_step(name)),named_step(name))
       +step = Bool.pick(String,wrapper,single,fallback)
       +job = Bool.pick(String,String.starts_with(name,"CI job · "),named_job(String.split(String.drop(name,9n),'#')),"")
