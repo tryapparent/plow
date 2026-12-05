@@ -16,7 +16,7 @@ const styles = `
 `;
 
 const integer = new Intl.NumberFormat('en');
-const statPanelKeys = ['panel-56', 'panel-57', 'panel-58', 'panel-59'];
+const statPanelKeys = ['panel-60', 'panel-61', 'panel-62', 'panel-63'];
 const statPanelSelector = statPanelKeys.map(key => `[data-viz-panel-key="${key}"]`).join(',');
 const phaseStyles = `
   [data-plow-phase-change] {

@@ -72,6 +72,13 @@
       "verification": "dashboard/enablement/verification.json#pr-phase-stats"
     },
     {
+      "id": "pr-heatmaps",
+      "name": "Time and spend heatmaps for merged PRs",
+      "entryPoint": "Select a repository on Time and Tokens and open Total PR delivery time and Total estimated PR spend below the operation treemaps.",
+      "expectedResult": "Compare the latest 10 and selected preceding merges in two side-by-side heatmaps, newest first. Each PR has one total adjusted time and one total estimated API spend, combining the measurements before and after PR open. The spend heatmap can fill a shared-thread PR with a labeled estimate from a non-overlapping sequential window. A total stays blank when either phase is unavailable. Exponential opacity helps smaller totals remain visible alongside outliers. Inspect exact totals and coverage or open the PR.",
+      "verification": "dashboard/enablement/verification.json#pr-heatmaps"
+    },
+    {
       "id": "exact-run-waterfall",
       "name": "Exact-run waterfall lookup",
       "entryPoint": "Open a linked thread in the Threads chart or send its thread and run keys to the Thread Details datasource.",

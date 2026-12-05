@@ -259,6 +259,13 @@
       "command": "bash dashboard/enablement/verify.sh --session-decision",
       "fixture": "Publish eleven rolling cohort points with measured zeros and a missing latest spend phase.",
       "evidence": "The four native Stat tiles sit to the right of the gauge in a 2×2 grid. Verify that only the signed percentage is shown below the current value over its sparkline. Increases are red and decreases green. Check the chronological series, selected preceding cohort, zero, and unavailable states in saved Viewer targets. Inspect at 1440 and 1024 pixels in Plow and Grafana Dark."
+    },
+    {
+      "id": "pr-heatmaps",
+      "name": "Per-PR delivery time and API spend heatmaps",
+      "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 58 and 57.",
+      "fixture": "Use a publication with at least 512 merges, measured phase totals, a zero, an unknown phase, partial observed spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the side-by-side Slate Blue and Meadow heatmaps below the operation treemaps and their Inspect Data frames. Verify 60, 110, 510, and 512 matching PR identities for 50, 100, 500, and All in descending merge order regardless of the dashboard time range. Check that the heatmap rank domain follows each change. Check that time and USD values equal the two known phases combined. A shared-thread PR with a sequential subtotal in both phases shows the estimate and partial-sequential-estimate coverage. Exact values and missing rows retain their existing behavior. With one much larger PR, verify that lower totals still have visible opacity and the brightest level follows the maximum. Inspect Data distinguishes a measured zero from null even when both cells appear blank. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
     }
   ]
 }

@@ -25,7 +25,7 @@ with both phases observed for the metric. The sparkline shows equally spaced mer
 The signed percentage below each value compares the latest ten with the selected preceding cohort. Increases are red and decreases are green. An unavailable or zero baseline with a nonzero current value leaves the change unshown.
 Time excludes observed waits for human input. Estimated spend uses the same
 sequential attribution as the Plant score. Through Grafana MCP, query the
-saved targets A from panels 56–59 for the same repository and preceding cohort.
+saved targets A from panels 60–63 for the same repository and preceding cohort.
 
 **Credited time** ranks specific commands, named CI steps,
 and waits with an identified target across the selected merged PRs. During a
@@ -57,6 +57,13 @@ native sparkline and current-value formatting continue to work. The series
 name comes from the same Bend2 cohort publication as the score. The treemap
 SQL groups presentation rows after the existing attributed-operation query,
 which preserves the ranked evidence and its existing retention rules.
+
+**Total PR delivery time** and **Total estimated PR spend** sit below the
+operation treemaps. Both show the selected merges newest first, with one column
+per PR. Blank cells mark missing totals. Inspect Data for exact values, measured
+zeros and coverage, or select a cell to open its PR. The saved Viewer targets
+are panels 58 and 57. Grafana adds one blank position to size a singleton and
+fits the rank axis to the selected cohort.
 
 **PR open to merge** shows each selected PR’s open-to-merge duration.
 **Time between merged PRs** shows the gap between adjacent merges in the

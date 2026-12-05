@@ -52,7 +52,9 @@ jq -ce --slurpfile ci "$job/ci-dashboard.json" \
   {from:$from,to:$to,queries:([.dashboard.panels[] | .id as $panel | .targets[]?
     | select(.datasource.uid=="plow-runtime-postgres") | .refId += ($panel | tostring)
     | .rawSql |= (split("${repository:sqlstring}") | join($repo)
-      | split("${preceding:sqlstring}") | join($preceding))] + [$recovery | .refId = "A45"])}
+      | split("${preceding:sqlstring}") | join($preceding)
+      | split("${__from}") | join($from)
+      | split("${__to}") | join($to))] + [$recovery | .refId = "A45"])}
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
 [[ $(db "SELECT EXISTS (SELECT FROM plow_read.thread_critical_path WHERE classification = 'scheduled_wait')
@@ -67,7 +69,7 @@ jq -e --argjson cutoff "$cutoff" '
     [$r[$query].frames[0].schema.fields[].name] as $names |
     rows($query) | map(. as $row | [range($names|length) | {key:$names[.],value:$row[.]}] | from_entries);
   if all($r[]; .status == 200 and .error == null) then {
-    prPhaseTargets: (all(["A56","A57","A58","A59"][]; rows(.) == [])),
+    prPhaseTargets: (all(["A60","A61","A62","A63"][]; rows(.) == [])),
     cardRun: (rows("A17") | length == 1 and .[0][0:4] == [null,null,"Thread unavailable","#15"]),
     prDurationSamples: (rows("A15") | length == 1 and .[0][0:2] == ["#15",120000]),
     prCadence: (rows("A19") | length == 1 and .[0][0:2] == ["#15",null]),

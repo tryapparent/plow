@@ -25,7 +25,7 @@ SQL
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/pr-phase-dashboard.json"
 jq -e '.dashboard.panels as $panels
   | ($panels[] | select(.id == 50) | .gridPos) as $gauge
-  | [$panels[] | select(.id | IN(56,57,58,59))] as $stats
+  | [$panels[] | select(.id | IN(60,61,62,63))] as $stats
   | ($stats | length) == 4
     and all($stats[]; .type == "stat" and .options.graphMode == "area"
       and (.options.wideLayout or .options.showPercentChange | not))
@@ -36,10 +36,12 @@ jq -e '.dashboard.panels as $panels
 query_phase() {
   jq -e --arg repo "'fixture/$1'" '
     {from:"now-1h",to:"now",queries:[.dashboard.panels[] | .id as $panel |
-      select(.type == "stat" and (.id | IN(56,57,58,59))) | .targets[0] |
+      select(.type == "stat" and (.id | IN(60,61,62,63))) | .targets[] |
       .refId += ($panel | tostring) |
       .rawSql |= (split("${repository:sqlstring}") | join($repo)
-        | split("${preceding:sqlstring}") | join("\u002750\u0027"))]}
+        | split("${preceding:sqlstring}") | join("\u002750\u0027")
+        | split("${__from}") | join("1796331600000")
+        | split("${__to}") | join("1796335200000"))]}
   ' "$job/pr-phase-dashboard.json" > "$job/pr-phase-query.json"
   api --json @"$job/pr-phase-query.json" "$origin/api/ds/query"
 }
@@ -47,11 +49,18 @@ query_phase() {
 query_phase chart > "$job/pr-phase-frames.json"
 jq -e '.results |
   all(.[]; .status == 200 and (.frames[0].data.values[0] | length) == 11)
-  and ([.A56,.A57,.A58,.A59] | map(.frames[0].schema.fields[1].name))
+  and ([.A60,.A61,.A62,.A63] | map(.frames[0].schema.fields[1].name))
     == ["+100%","−50%","0%","Change unavailable"]
-  and .A56.frames[0].data.values[1] == [range(1;12)]
-  and .A57.frames[0].data.values[1] == [range(1;12)]
-  and .A58.frames[0].data.values[1] == [range(1;12) | . / 10]
-  and .A59.frames[0].data.values[1] == ([range(0;10) | 0] + [null])' "$job/pr-phase-frames.json" > /dev/null
+  and .A60.frames[0].data.values[1] == [range(1;12)]
+  and .A61.frames[0].data.values[1] == [range(1;12)]
+  and .A62.frames[0].data.values[1] == [range(1;12) | . / 10]
+  and .A63.frames[0].data.values[1] == ([range(0;10) | 0] + [null])
+' "$job/pr-phase-frames.json" > /dev/null
+jq -e '.results as $r |
+  all(range(60;64) | tostring; . as $id |
+    ($r["B"+$id].frames[0].data.values) as $visual |
+    $visual[0] == [range(11) | 1796331600000 + . * 360000]
+    and $visual[1] == $r["A"+$id].frames[0].data.values[1])
+' "$job/pr-phase-frames.json" > /dev/null
 query_phase legacy | jq -e 'all(.results[]; .status == 200 and .frames[0].data.values == [])' > /dev/null
 printf 'Grafana Viewer verified four aligned phase stats, chronological series, zero and unknown coverage.\n'

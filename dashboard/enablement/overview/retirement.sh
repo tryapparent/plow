@@ -2,7 +2,7 @@ api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens.json"
 jq -e '.meta.provisioned
   and .dashboard.time == {from:"now-24h",to:"now"}
   and all(.dashboard.panels[]; .timeFrom == null)
-  and any(.dashboard.panels[]; .id == 50 and .title == "Plant score · 50% = unchanged" and .type == "gauge" and .gridPos.y == 3)
+  and any(.dashboard.panels[]; .id == 50 and .title == "Plant score · 50% neutral" and .type == "gauge" and .gridPos.y == 3)
   and all(.dashboard.panels[]; .id | IN(11,13,16,20,24,32,42,43,44,53) | not)
   and all(.dashboard.panels[] | select(.id == 12 or .id == 31);
     .type == "marcusolsson-treemap-panel" and [.targets[].refId] == ["A","B"])
