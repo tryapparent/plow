@@ -43,8 +43,7 @@ jq -e '.dashboard |
     and all(.panels[]; .id != 11 and .id != 32)
     and any(.panels[]; .id == 50 and .type == "gauge"
       and any(.transformations[]; .id == "rowsToFields"))
-    and any(.panels[]; .id == 13 and any(.transformations[];
-      .id == "partitionByValues" and .options.fields == ["Thread key","Thread"]))
+    and all(.panels[]; .id != 13)
   ' "$job/time-tokens-dashboard.json" > /dev/null
 api "$origin/api/dashboards/uid/plow-ci-verifier" > "$job/ci-dashboard.json"
 jq -ce --slurpfile ci "$job/ci-dashboard.json" \
@@ -67,15 +66,9 @@ jq -e --argjson cutoff "$cutoff" '
   def records($query):
     [$r[$query].frames[0].schema.fields[].name] as $names |
     rows($query) | map(. as $row | [range($names|length) | {key:$names[.],value:$row[.]}] | from_entries);
-  (rows("A13") | map(.[2:4])) as $blocks |
   if all($r[]; .status == 200 and .error == null) then {
     prChartTargets: ($r | has("A56") and has("B56")),
     prRegressions: (all(["A16","A44"][]; rows(.) == [["Insufficient PR evidence",null,null,null,null,null,null,0,0]])),
-    threadTimeline: (any($blocks[]; . == ["fixture:thread-selected", "run:fixture-run"])
-      and ([$blocks[] | select(.[0] == "fixture:critical-overlap") | .[1]] | unique
-        | index("run:scheduled-run") != null and index("run:handoff-run") != null)),
-    runningThread: ((rows("A13") | map(select(.[3] == "run:observed-running") | .[:6])) ==
-      [[$cutoff-15000,$cutoff-7000,"fixture:observed-running","run:observed-running","Review a running thread","running"]]),
     cardRun: (rows("A17") | length == 1 and .[0][0:4] == [null,null,"Thread unavailable","#15"]),
     prDurationSamples: (rows("A15") | length == 1 and .[0][0:2] == ["#15",120000]),
     prCadence: (rows("A19") | length == 1 and .[0][0:2] == ["#15",null]),
