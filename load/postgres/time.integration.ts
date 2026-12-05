@@ -71,3 +71,41 @@ assert.equal(read(`
   FROM plow_read.time_anomalies
 `), "10|1000|1000|fixture/repo|125|2|" + "5".repeat(40));
 console.log("Load time proof passed for cutoff reconciliation, coverage, replay and reader permissions.");
+
+const repository = "fixture/repo";
+const threadKey = "fixture:post-merge-rank";
+const oldHead = "a".repeat(40);
+const newHead = "b".repeat(40);
+const merge = cutoff + 1000;
+const nextMerge = cutoff + 2000;
+const tracesAt = cutoff + 4000;
+const samples = [
+  {repository, prNumber:"11", mergedMs:merge, threadKey, mergeSha:oldHead},
+  {repository, prNumber:"12", mergedMs:nextMerge, threadKey, mergeSha:newHead},
+];
+receipt({cutoffMs:tracesAt,partial:false,days:Array.from({length:28},(_,i)=>({dayMs:1795996800000-i*86400000,mergedCount:0,sampleCount:0})),deliveryCycle:{samples,overviewSamples:[
+  {repository,prNumber:"12",rank:1,startMs:merge},
+  {repository,prNumber:"11",rank:2,startMs:cutoff},
+]}}, "publish-pr-cycle-time");
+const rows = [
+  {head:oldHead, name:"Pre-merge check", start:cutoff+800, end:merge+100},
+  {head:oldHead, name:"Older PR measured child", start:merge+100, end:merge+400},
+  {head:newHead, name:"Newer PR measured child", start:nextMerge+100, end:nextMerge+400},
+  {head:"c".repeat(40), name:"Unmatched post-merge check", start:nextMerge+400, end:nextMerge+500},
+];
+const spans = rows.map(({head,name,start,end},i) => ({
+  id:`ci:12:${repository}1:${i+1}1:1${head}/job/12/step/4/command/verify`,
+  parent:"",name,source:"github_history",evidenceId:"fixture-"+i,status:"success",start,end,url:"",
+}));
+receipt({version:1,windowStartMs:cutoff,cutoffMs:tracesAt,partial:false,ciPartial:false,unlinkedCodex:0,
+  threads:[{threadKey,unknown:0,spans,criticalPath:spans.map(s => ({
+    classification:"ci_execution",spanId:s.id,start:s.start,end:s.end,investigation:s.name,
+  }))}]}, "publish-thread-traces");
+assert.equal(read(`
+  SELECT merge_rank || '|' || operation || '|' || amount
+  FROM plow_read.pr_overview_operations('fixture/repo','50','investigation')
+  ORDER BY 1
+`), "1|Newer PR measured child|300\n1|Pre-merge check|100\n2|Older PR measured child|300\n2|Pre-merge check|200");
+assert.equal(read(`
+  SELECT sum(amount) FROM plow_read.pr_overview_operations('fixture/repo','50','time')
+`), "600");
