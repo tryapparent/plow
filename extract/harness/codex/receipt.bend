@@ -53,13 +53,17 @@ def turn_field(kind: String, value: J.Val, fields: List<&1,Bytes.Bytes & J.Val>)
     case "function_call" J.Str{turn}: (J.utf8("turnId"),J.Str{turn}) <> fields
     case _ _: fields
 
-def label_fields(kind: String, +labels: String, details: T.ToolDetails, +fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+def project_labels(private_wrapper: Bool, labels: String, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match private_wrapper:
+    case True{}: fields
+    case False{}: P.clock_field("toolInputRevision",2n) <> P.text_field("commandLabels",labels) <> fields
+
+def label_fields(kind: String, +labels: String, details: T.ToolDetails, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
   match kind labels details:
     case "function_call" "" _: fields
     case "function_call" _ T.ToolDetails{_,_,_,_,_,_,+request,_,_}:
       +private_wrapper = Bool.or(String.starts_with(request,"ci-observer|"),String.eq(request,"command|dashboard/enablement/thread-trace-proof.sh"))
-      Bool.pick(List<&1,Bytes.Bytes & J.Val>,private_wrapper,fields,
-        P.clock_field("toolInputRevision",2n) <> P.text_field("commandLabels",labels) <> fields)
+      project_labels(private_wrapper,labels,fields)
     case _ _ _: fields
 
 def codex(wire_kind: String,+session: String,+call: String,clock: String, turn: String, +details: T.ToolDetails, labels: String) -> String:
