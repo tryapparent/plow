@@ -89,6 +89,18 @@ The asset patch reverses the numeric display scale and reads labels from the PR
 field in the same frame. Viewer ranks retain their newest-first order, and the
 extra blank position for a singleton has no label.
 
+**Largest increases in credited time** and **Largest increases in estimated
+spend** show up to three operations each, sorted by the increase in mean per
+merged PR. They use the same attributed operation amounts and completeness
+checks as the treemaps. The means include every complete PR in each cohort,
+including those with zero for the operation. Both cohorts need five complete
+PRs for a comparison. The panels show the complete and selected PR counts and
+distinguish unavailable comparisons from cohorts with no increases. Select an
+operation to inspect its latest contributing complete PR's span evidence.
+Saved targets A in panels 16 and 44 include every increase, both means, cohort
+counts, and the same drill-down fields for Viewer and MCP use. The dashboard
+projects the first three operations from those query results.
+
 **PR open to merge** shows each selected PR’s open-to-merge duration.
 **Time between merged PRs** shows the gap between adjacent merges in the
 selection. Both use merge rank, most recent first. Select a bar to open

@@ -267,6 +267,13 @@
       "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the header key and the four native Stats to the right of the gauge. Read the value, signed percentage and rolling line in that order. Check that the signed chip stays clear of the line and that red increases and green decreases are distinguishable by their signs. Use the keyboard to select 100, then All. The single baseline label follows the selection, the signed percentage updates or disappears as appropriate, and each trend retains its shape. Check the measured zero and unavailable latest value, and open a repository with no rolling points. Saved target A preserves exact merge timestamps, and target B spreads the same points across the plot. Their numeric series stay fixed across baseline changes."
     },
     {
+      "id": "operation-increases",
+      "name": "Operation increases in Time and Tokens",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh",
+      "fixture": "For the populated check, publish recent and preceding cohorts with at least five complete PRs each, at least four increasing operations, a newly observed operation, one complete PR with zero for an operation, and one incomplete PR with observed contributions. Also check unchanged complete cohorts and a cohort with only four complete PRs.",
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check panels 16 and 44 side by side below the heatmaps. Read the three largest positive changes in each metric, both means per complete PR, and both cohort counts. Verify a missing operation in a complete PR contributes zero and a partial PR contributes neither amount nor denominator. Changing Preceding PRs changes the comparison. Confirm unchanged cohorts show No increases and the undersized cohort shows Comparison unavailable. Tab to each ranked operation and open the same exact span or contributing spans as its treemap link. Replay saved targets A as a Viewer or through Grafana MCP to verify every positive change and its drill-down fields."
+    },
+    {
       "id": "pr-heatmaps",
       "name": "Per-PR delivery time and API spend heatmaps",
       "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 58 and 57.",

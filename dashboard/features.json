@@ -72,6 +72,13 @@
       "verification": "dashboard/enablement/verification.json#pr-phase-stats"
     },
     {
+      "id": "operation-increases",
+      "name": "Largest operation time and spend increases",
+      "entryPoint": "On Time and Tokens, select a repository and Preceding PRs, then look below the heatmaps.",
+      "expectedResult": "Separate ranked bars show up to three increases in mean credited time or estimated spend per complete PR. Each cohort needs five complete PRs. Coverage accompanies the result, and unavailable and no increases have distinct messages. Operation links open the same span evidence as the treemaps. Saved targets A in panels 16 and 44 include every increase.",
+      "verification": "dashboard/enablement/verification.json#operation-increases"
+    },
+    {
       "id": "pr-heatmaps",
       "name": "Time and spend heatmaps for merged PRs",
       "entryPoint": "Select a repository on Time and Tokens and open Total PR delivery time and Total estimated PR spend below the operation treemaps.",

@@ -13,74 +13,11 @@ const styles = `
   .plow-chart-track { height:7px; border-radius:2px; background:rgba(163,179,149,.17); margin:4px 0 2px; }
   .plow-chart-bar { display:block; height:100%; border-radius:2px; background:#A3B395; }
   .plow-chart-empty { padding-top:5px; }
+  .plow-operation-increases { padding-inline:12px; }
+  .plow-operation-increases > .plow-chart-context:first-of-type { margin-bottom:6px; }
 `;
 
 const integer = new Intl.NumberFormat('en');
-const statPanelKeys = ['panel-60', 'panel-61', 'panel-62', 'panel-63'];
-const statPanelSelector = statPanelKeys.map(key => `[data-viz-panel-key="${key}"]`).join(',');
-const phaseStyles = `
-  :is(${statPanelSelector}) .uplot {
-    transform: scaleY(.6); transform-origin: bottom;
-  }
-  :is(${statPanelSelector}) div:has(> [data-plow-phase-change]) {
-    transform: translateY(-15px);
-  }
-  [data-plow-phase-change] {
-    order: 2; font-weight: 650; font-variant-numeric: tabular-nums;
-    padding: 1px 6px; border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
-    border-radius: 4px;
-  }
-  [data-plow-phase-change="increase"] { color: #ff8f89; }
-  [data-plow-phase-change="decrease"] { color: #acd59c; }
-  [data-plow-phase-change="unavailable"] { visibility: hidden; }
-`;
-
-// Grafana's native Stat stacks the series name above its value and draws the
-// sparkline behind both. Reserve room for the line below the cohort change.
-export function stylePrPhaseStats(heading, selectedPreceding) {
-  const grid = heading.closest('.react-grid-layout');
-  if (!grid) return;
-
-  function updateKey() {
-    const key = heading.querySelector('[data-plow-phase-baseline]');
-    if (!key) return;
-    const preceding = selectedPreceding();
-    const baseline = preceding === 'all' ? 'all preceding PRs'
-      : /^\d+$/.test(preceding) ? `preceding ${preceding}`
-      : 'selected preceding PRs';
-    const label = `Latest 10 vs ${baseline}`;
-    if (key.textContent !== label) key.textContent = label;
-  }
-
-  updateKey();
-  if (heading.querySelector('style[data-plow-phase]')) return;
-  const style = document.createElement('style');
-  style.dataset.plowPhase = '';
-  style.textContent = phaseStyles;
-  heading.append(style);
-
-  function update() {
-    updateKey();
-    for (const panel of grid.querySelectorAll(statPanelSelector)) {
-      const stack = panel.querySelector('div[style*="flex-flow: column wrap"]');
-      const name = stack?.firstElementChild;
-      if (!name || !stack.children[1]) continue;
-      const change = name.textContent.trim();
-      const direction = change === 'Change unavailable' ? 'unavailable'
-        : /^[+][0-9]+%$/.test(change) ? 'increase'
-        : /^−[0-9]+%$/.test(change) ? 'decrease'
-        : change === '0%' ? 'unchanged' : null;
-      if (direction) name.dataset.plowPhaseChange = direction;
-      else if (name.hasAttribute('data-plow-phase-change')) delete name.dataset.plowPhaseChange;
-    }
-  }
-  const observer = new MutationObserver(() => {
-    if (style.isConnected) update();
-    else observer.disconnect();
-  });
-  observer.observe(grid, { childList: true, subtree: true, characterData: true });
-  update();
-}
 
 const fromGrafana = frames => frames.flatMap(({ fields, length }) =>
   Array.from({ length }, (_, index) => Object.fromEntries(fields.map(({ name, values }) => [name, values[index]]))));
@@ -178,6 +115,48 @@ function threads(root, rows) {
   }
 }
 
+function operationLink(row, spend) {
+  if (!row._thread) return null;
+  const params = new URLSearchParams({ 'var-thread': row._thread });
+  if (spend && measured(row._from) && measured(row._to)) {
+    params.set('var-operation', row.Operation);
+    params.set('from', row._from);
+    params.set('to', row._to);
+    return `d/plow-operation-spans/plow-operation-spans?${params}`;
+  }
+  if (!spend && row._span && measured(row._span_from) && measured(row._span_to)) {
+    params.set('viewPanel', 'panel-1');
+    params.set('var-span', row._span);
+    params.set('from', row._span_from);
+    params.set('to', row._span_to);
+    return `d/plow-thread-details/plow-thread-details?${params}`;
+  }
+  return null;
+}
+
+const seconds = new Intl.NumberFormat('en', { maximumSignificantDigits: 4 });
+const usd = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumSignificantDigits: 4 });
+
+function operationIncreases(root, rows, spend) {
+  root.classList.add('plow-operation-increases');
+  const first = rows[0];
+  const coverage = `Complete PRs · Latest ${first['Latest complete PRs']}/${first['Latest selected PRs']} · Preceding ${first['Preceding complete PRs']}/${first['Preceding selected PRs']}`;
+  if (first.Status !== 'Increases') {
+    empty(root, first.Status, coverage);
+    if (first.Status === 'Comparison unavailable') context(root, 'At least 5 complete PRs are needed in each cohort.');
+    return;
+  }
+
+  const format = spend ? value => usd.format(value) : value => `${seconds.format(value / 1000)} s`;
+  const maximum = first.Increase;
+  context(root, coverage);
+  for (const row of rows.slice(0, 3)) {
+    const item = mark(root, { title: row.Operation, value: row.Increase, detail: `+${format(row.Increase)}`,
+      href: operationLink(row, spend) }, maximum);
+    context(item, `Mean per PR · Preceding ${format(row['Preceding mean'])} · Latest ${format(row['Latest mean'])}`);
+  }
+}
+
 export function renderOverviewChart(root, frames, name) {
   const rows = fromGrafana(frames);
   root.classList.add('plow-chart');
@@ -190,6 +169,8 @@ export function renderOverviewChart(root, frames, name) {
   switch (name) {
     case 'recoveries': recoveries(root, rows); break;
     case 'pr-threads': threads(root, rows); break;
+    case 'pr-time': operationIncreases(root, rows, false); break;
+    case 'pr-spend': operationIncreases(root, rows, true); break;
   }
 }
 
