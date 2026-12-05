@@ -16,3 +16,7 @@ GitHub job receipts do not provide the workflow dependency graph.
 Command estimates use the same allocator as other shell spans. They retain
 the step's span ID. Queue and uncovered wait intervals remain in the
 coverage denominator. The waterfall retains the original agent wait.
+
+The wait-credit pass accumulates intervals in clock order without retaining
+one stack frame per interval. A single thread can contain thousands of
+intervals. Adjacent slices are coalesced before allocating command estimates.
