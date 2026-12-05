@@ -21,12 +21,15 @@ type Totals is Data:
 type Cohort is Data:
   Cohort{observed: Nat, usable: Nat, delivered: Nat, wait_sessions: Nat, ci: Nat, linked_ci: Nat, process: Nat, pulls: List<&2,String>}
 
+type Score is Data:
+  Score{plant: Nat, quality: Nat}
 type Decision is Data:
   Decision{choice: String, next_action: String, plow_case: String, plant_case: String, caveat: String}
 
 type Readout is Data:
   Readout{policy: String, horizon: String, observed: Nat, usable: Nat, delivered: Nat, wait_sessions: Nat,
-    complete: Bool, ci_wait_ms: Nat, linked_ci_wait_ms: Nat, process_wait_ms: Nat, pull_count: Nat, pull_urls: List<&2,String>, decision: Decision}
+    complete: Bool, ci_wait_ms: Nat, linked_ci_wait_ms: Nat, process_wait_ms: Nat, pull_count: Nat, pull_urls: List<&2,String>,
+    decision_basis: String, decision: Decision}
 
 def clip(+start: Nat, +end: Nat, +from: Nat, +to: Nat) -> Nat:
   Nat.sub(Bool.pick(Nat, Nat.is_le(end, to), end, to),
@@ -135,15 +138,32 @@ def propose(observed: Bool, qualified: Bool, repeated_ci: Bool, product_case: Bo
         "The selected sessions give limited evidence for repeating the current delivery mechanics.",
         "A generic process wait measures an observed block. It does not identify the process runtime or cause."}
 
-def summarize_readout(cohort: Cohort, +complete: Bool, +requested: Nat) -> Readout:
+def recovery_eligible(decision: Decision, score: Maybe<&2,Score>) -> Bool:
+  match decision score:
+    case Decision{"abstain",_,_,_,_} Some{Score{plant,quality}}:
+      Bool.and(Nat.is_lt(plant,5000n),Nat.is_lt(quality,7500n))
+    case _ _: False{}
+
+def recover(decision: Decision, needs_recovery: Bool) -> Decision:
+  match decision needs_recovery:
+    case Decision{_,_,_,plant_case,_} True{}:
+      Decision{"plow","Use the next work block to recover missing repository timing and spend evidence. Recheck the score when data quality reaches at least 75%.",
+        "The published Plant score is below 50% and repository data quality is below 75%.",
+        plant_case,
+        "This provisional decision uses the latest repository score. The selected sessions provide insufficient evidence to rank delivery bottlenecks."}
+    case decision False{}: decision
+
+def summarize_readout(cohort: Cohort, +complete: Bool, +requested: Nat, score: Maybe<&2,Score>) -> Readout:
   match cohort:
     case Cohort{+observed,+usable,+delivered,+wait_sessions,+ci,+linked,+process,+pulls}:
       +pull_count = List.length(&2,String,pulls)
-      Readout{"session-plow-or-plant-v1","next working day",observed,usable,delivered,wait_sessions,complete,ci,linked,process,pull_count,pulls,
-        propose(Nat.is_lt(0n,observed),
+      +decision = propose(Nat.is_lt(0n,observed),
           Bool.and(complete,Bool.and(Nat.is_eq(usable,requested),Nat.is_ge(usable,2n))),
           Bool.and(Nat.is_ge(wait_sessions,2n),Bool.and(Nat.is_ge(pull_count,2n),Nat.is_ge(linked,600000n))),
-          Bool.and(Nat.is_ge(delivered,2n),Bool.and(Nat.is_lt(ci,300000n),Nat.is_lt(process,300000n))))}
+          Bool.and(Nat.is_ge(delivered,2n),Bool.and(Nat.is_lt(ci,300000n),Nat.is_lt(process,300000n))))
+      +needs_recovery = recovery_eligible(decision,score)
+      Readout{"session-plow-or-plant-v1","next working day",observed,usable,delivered,wait_sessions,complete,ci,linked,process,pull_count,pulls,
+        Bool.pick(String,needs_recovery,"repository_coverage","session_evidence"),recover(decision,needs_recovery)}
 
-def decide(rows: List<&2,Session>, +from: Nat, +to: Nat, trace: Trace, requested: Nat) -> Readout:
-  summarize_readout(summarize(rows,from,to,Cohort{0n,0n,0n,0n,0n,0n,0n,[]}),trace_complete(trace,from,to),requested)
+def decide(rows: List<&2,Session>, +from: Nat, +to: Nat, trace: Trace, requested: Nat, score: Maybe<&2,Score>) -> Readout:
+  summarize_readout(summarize(rows,from,to,Cohort{0n,0n,0n,0n,0n,0n,0n,[]}),trace_complete(trace,from,to),requested,score)
