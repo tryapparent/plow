@@ -18,7 +18,7 @@ COPY transform/overview/ transform/overview/
 COPY transform/spend/*.bend transform/spend/
 COPY transform/spend/report/ transform/spend/report/
 COPY transform/spend/retries/ transform/spend/retries/
-RUN mkdir policy && NODE_OPTIONS="--max-old-space-size=12288 --max-semi-space-size=64" \
+RUN mkdir policy && NODE_OPTIONS="--max-old-space-size=13312 --max-semi-space-size=64" \
     node transform/cli/main.ts --compile-native-source policy
 
 FROM native-source AS native-source-ready
