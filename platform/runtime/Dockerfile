@@ -28,7 +28,7 @@ FROM trace-inputs AS thread-trace
 COPY transform/critical-path/ transform/critical-path/
 COPY transform/overview/anomalies.bend transform/overview/
 COPY transform/spend/attribution.bend transform/spend/codex.bend transform/spend/pricing.bend transform/spend/reconcile.bend transform/spend/report.bend transform/spend/votes.bend transform/spend/
-COPY transform/spend/report/claims.bend transform/spend/report/
+COPY transform/spend/report/claims.bend transform/spend/report/fork-retractions.bend transform/spend/report/
 # Order Bend2 compiles by mounting only the stable completion marker, so native C can change without invalidating the trace cache.
 RUN --mount=type=bind,from=native-source-ready,source=/tmp/native-source-ready,target=/tmp/native-source-ready \
     mkdir policy && NODE_OPTIONS=--max-old-space-size=10240 node transform/cli/main.ts --compile-thread-trace policy
