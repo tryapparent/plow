@@ -3,7 +3,7 @@ import type { Job, Projected, Read, Run, StepPolicy } from "../attempts.ts";
 import { clock, SourceError, text, u32 } from "../http.ts";
 import { decodeNativeCompile, type NativeCompile } from "../verifier/buildkit.ts";
 import type { Verifier } from "../verifier/input.ts";
-import { archiveSteps, jobShellBlocks, numberedAction, numberedEntry, shellBlock } from "./archive.ts";
+import { archiveSteps, jobShellBlocks, numberedAction, numberedEntry, shellBlock, verificationCommands } from "./archive.ts";
 import { workflowFiles } from "./workflow.ts";
 
 function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
@@ -108,8 +108,18 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
       const syntax = detailed && block?.bash ? await bashSyntax(block.script, true) : undefined;
       const working = detailed && unique && block?.bash && policy.wrapper_candidate(block.script)
         ? await workingDirectory(job, number, label, block.script) : "";
+      const commandEntry = readAction && unique && job.stepsComplete && entry?.name === label.replaceAll("/", "_")
+        ? entry : undefined;
+      let commands: ReturnType<typeof verificationCommands> = [];
+      if (commandEntry) {
+        try {
+          commands = verificationCommands(commandEntry.raw);
+        } catch {
+          // A malformed log entry supplies no verified command clocks.
+        }
+      }
       const step = detailed ? policy.detailed_step(...args, label, JSON.stringify(syntax ?? {}),
-        metadata.workflow, metadata.path, job.stepsComplete ? job.name : "", block?.bash ?? false, working,
+        metadata.workflow, metadata.path, job.stepsComplete ? job.name : "", block?.bash ?? false, working, JSON.stringify(commands),
         action ? { $: "Some", value: action } : { $: "None" }) : policy.step(...args);
       if (step.$ === "Projected") result.push(step);
     }

@@ -132,3 +132,11 @@ Run `node --test extract/readers/github/logs/workflow.test.ts transform/cli/tran
 For Bash step logs with a literal script invocation, the collector can read the workflow at the observed push SHA through the GitHub Contents API. A same-repository reusable workflow is read at the same SHA. Each file is read at most once per attempt. The GitHub token needs Contents read access as well as Actions read access. The YAML decoder runs in the host because Bend2 has no YAML reader. Bend2 matches unique workflow jobs and steps, checks the preceding default checkout, and applies step, job, then workflow working-directory precedence.
 
 The receipt carries the repository and normalized root-relative command, including the reviewed `--etl` mode. It omits arbitrary arguments. Ambiguous steps, dynamic or absolute directories, parent traversal, and events without a verified workflow revision keep their earlier timing and preview evidence. The existing reviewed Plow verifier action dispatch also retains its explicit script path. Recent attempts are revisited once through the existing two-day collection window. A denied or missing workflow file leaves the new path attribution unavailable.
+
+
+The prepared Platform and Grafana verification actions emit versioned command
+timing records from their tracked Bash entry points. The archive decoder keeps
+only literal command identifiers and clocks from a uniquely matched numbered
+step. Bend2 admits the known identifiers for that wrapper and clips them to the
+outer step clock. Invalid, duplicate or unreviewed records supply no child
+timing. Raw runner text and command argument values stay outside the receipt.
