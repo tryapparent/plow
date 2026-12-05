@@ -216,21 +216,17 @@ def rooted(repo: String, script: String, working: String,
     detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
   rooted_detail(repo,Path.command(working,String.split(script,' ')),detail)
 
-def existing_path(repo: String, command: String & String & String,
+def existing_wrapper(repo: String, path: String, args: String,
     detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
-  match command detail:
-    case (_,path,args) (identity,fields):
+  match detail:
+    case (identity,fields):
       (identity,E.string("scriptOperation",String.concat([repo," · ",path,args])) <> fields)
 
-def existing_wrapper(repo: String, script: String,
-    detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
-  existing_path(repo,Path.command(".",String.split(script,' ')),detail)
-
-def route_detail(resolved: Bool, confirmed: Bool, repo: String, script: String, working: String, preview: String,
+def route_detail(resolved: Bool, confirmed: Bool, repo: String, script: String, working: String, path: String, args: String,
     detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
   match resolved confirmed:
     case True{} _: rooted(repo,script,working,detail)
-    case False{} True{}: existing_wrapper(repo,preview,detail)
+    case False{} True{}: existing_wrapper(repo,path,args,detail)
     case False{} False{}: detail
 
 def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
@@ -244,9 +240,11 @@ def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: S
   detail = action_detail(repo,name,script,syntax,direct,action,wrapped,Bool.and(bash,eligible))
   +confirmed = Bool.or(Bool.not(String.is_empty(direct)),Bool.not(String.is_empty(action)))
   +preview = Bool.pick(String,String.is_empty(action),script,wrapped)
+  +wrapper = Bool.pick(String,String.is_empty(action),direct,action)
+  +args = Bool.pick(String,String.ends_with(preview," --etl")," --etl","")
   +resolved = Bool.and(eligible,Bool.not(String.is_empty(working)))
   step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,coverage,
-    route_detail(resolved,confirmed,repo,script,working,preview,detail))
+    route_detail(resolved,confirmed,repo,script,working,wrapper,args,detail))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)
