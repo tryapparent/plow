@@ -75,7 +75,7 @@ def spend_id(span: Link.Span) -> String:
   match span:
     case Link.Span{id,_,_,_,_,_,_,_,_,_,_,_,_,_}: id
 
-def spend_rows(spans: List<&2,Link.Span>, +state: Map<&2,String> & List<&2,Path.Interval>) -> List<&2,Path.Interval>:
+def spend_rows(spans: List<&2,Link.Span>, state: Map<&2,String> & List<&2,Path.Interval>) -> List<&2,Path.Interval>:
   match spans state:
     case [] Tuple{_,out}: List.reverse(&2,Path.Interval,out)
     case +span <> rest Tuple{plans,out}:
