@@ -13,7 +13,6 @@ import ./runtime/json.bend as W
 import ./runtime/pair.bend as P
 import ./runtime/transform-v1.bend as V
 import ./thread-trace/command-stages.bend as Stages
-import ./thread-trace/command-allocation.bend as Allocation
 import ./thread-trace/timing-gaps.bend as Gaps
 
 type ThreadTrace is Data:
@@ -36,9 +35,6 @@ type Timelines is Data:
 type Session is Data:
   Session{owner: P.TextClaim, runs: List<&2,S.Evidence>}
 
-def named(value: String) -> Bool:
-  Bool.not(String.is_empty(value))
-
 def within(+a: Nat, +b: Nat, +lo: Nat, hi: Nat) -> Bool:
   Bool.and(Nat.is_gt(a,0n),Bool.and(Nat.is_le(a,b),Bool.and(Nat.is_le(lo,b),Nat.is_le(a,hi))))
 
@@ -58,7 +54,7 @@ def command_operation(command: S.ToolEvidence, source: String, +id: String, run:
   match command:
     case S.ToolEvidence{fingerprint,syntax}:
       +measured : Link.Span = Link.Span{String.append("operation:",id),t3_key(run),name,source,id,status,s,e,"","",input,fingerprint,"","command_execution"}
-      Bool.pick(List<&2,Link.Span>,Bool.and(named(name),within(s,e,lo,hi)),Command.command(syntax,measured,tail),tail)
+      Bool.pick(List<&2,Link.Span>,Bool.and(W.named(name),within(s,e,lo,hi)),Command.command(syntax,measured,tail),tail)
 
 def project_kind(kind: String, +source: String, +id: String, +run: String, session: String, +group: String,
     +status: String, first: Nat, +s: Nat, +e: Nat, +repo: String, +attempt: String, sha: String, +job: String,
@@ -92,7 +88,7 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       add(Link.Span{key,input,name,source,id,status,s,e,url,"","","","","ci_execution"},lo,hi,wait)
     case "github_actions_job":
       +workflow = Stages.ci_key(repo,run,attempt,sha)
-      +parent = Bool.pick(String,named(input),input,workflow)
+      +parent = Bool.pick(String,W.named(input),input,workflow)
       +key = String.concat([workflow,"/job/",job])
       +url = String.concat([ci_url(repo,run),"/job/",job])
       +wait = add(Link.Span{String.append("queue:",key),parent,"CI job queue",source,id,"",first,s,url,"","","","","ci_queue"},lo,hi,tail)
@@ -127,7 +123,7 @@ def collect(rows: List<&2,S.Evidence>, +lo: Nat, +hi: Nat, +table: Map<&2,Thread
     case +row <> rest:
       match row:
         case S.Evidence{_,_,_,+key,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
-          collect(rest,lo,hi,Bool.pick(Map<&2,ThreadTrace>,named(key),
+          collect(rest,lo,hi,Bool.pick(Map<&2,ThreadTrace>,W.named(key),
             record_row(Map.get(ThreadTrace,ThreadTrace{key,[],Gaps.empty(),[]},table,key),row,lo,hi),table))
 
 def record_session(found: Map<&2,Session> & Session, +session: String, thread: String, row: S.Evidence) -> Map<&2,Session>:
@@ -141,7 +137,7 @@ def sessions(rows: List<&2,S.Evidence>, +table: Map<&2,Session>) -> Map<&2,Sessi
     case +row <> rest:
       match row:
         case S.Evidence{_,_,_,+thread,_,+session,_,_,_,_,_,_,_,_,_,_,_,_,_,_}:
-          sessions(rest,Bool.pick(Map<&2,Session>,Bool.and(named(thread),named(session)),
+          sessions(rest,Bool.pick(Map<&2,Session>,Bool.and(W.named(thread),W.named(session)),
             record_session(Map.get(Session,Session{P.Absent{},[]},table,session),session,thread,row),table))
 
 def codex_span(+key: String, +session: String, +invocation: String, start: P.Claim, end: P.Claim, conflict: Bool,
@@ -151,7 +147,7 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
     case P.Known{+a} P.Known{+b} False{} Tuple{table, ThreadTrace{_,spans,gaps,+stages}}:
       +id = String.concat(["codex:",W.key(session,invocation)])
       +tool = P.text_value(name_claim)
-      +has_tool = named(tool)
+      +has_tool = W.named(tool)
       +input = Bool.pick(String,has_tool,P.preview_value(input_claim),"")
       +outline = Bool.pick(String,has_tool,P.preview_stages(input_claim),"")
       +placed = add(Link.codex_command(id,invocation,a,b,tool,input,outline,P.fingerprint_value(match_claim),
@@ -188,17 +184,20 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
 def empty_codex() -> V.Input:
   V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
 
+def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+  project(row,from,to,out)
+
 def finish_thread(key: String, gaps: Gaps.TimingGaps, stages: List<&2,Stages.Entry>,
     value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat) -> PublishedThread:
   match gaps value:
     case Gaps.TimingGaps{unknown,reasons,windows} Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
-      +spans = WaitCI.context_spans(~project,extra,from,to,trace)
+      +spans = WaitCI.context_spans(~project_context,extra,from,to,trace)
       +entries = Stages.context_stages(extra,from,to,stages)
       PublishedThread{key,spans,unknown,Stages.intervals(entries,path,eligible,spans),
         Map.values(&2,Gaps.TimingGap,reasons),windows,Stages.compound(entries,[]),
-        Allocation.spend_rows(trace,(Stages.operations(stages,Map.new(&2,String)),[]))}
+        Stages.spend_parts(stages,trace)}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
