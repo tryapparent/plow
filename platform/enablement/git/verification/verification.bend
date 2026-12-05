@@ -56,6 +56,17 @@ def generated_import(+path: String, +expression: String) -> Bool:
   Bool.or(Bool.and(String.eq(path, "platform/enablement/bend/compiler.ts"), String.eq(expression, "pathToFileURL(path).href")),
     Bool.and(String.eq(path, "transform/cli/main.ts"), String.eq(expression, "pathToFileURL(module).href")))
 
-def allowed_import(owner: String, +path: String, callee: String, expression: String, value: String, target: String, target_owner: String) -> Bool:
+def adapter_import(+value: String, adapters: List<&2, String>) -> Bool:
+  match adapters:
+    case []: False{}
+    case +package <> rest:
+      Bool.or(String.eq(value, package),
+        Bool.or(String.starts_with(value, String.append(package, "/")), adapter_import(value, rest)))
+
+def transform_adapter(value: String) -> Bool:
+  adapter_import(value, ["@restatedev/restate-sdk", "pg", "postgres", "node:sqlite", "web-tree-sitter", "tree-sitter-bash"])
+
+def allowed_import(+owner: String, +path: String, callee: String, expression: String, +value: String, target: String, target_owner: String) -> Bool:
   Bool.or(Bool.and(String.eq(callee, "import"), generated_import(path, expression)),
-    ordinary_import(value, owner, target, target_owner))
+    Bool.and(Bool.not(Bool.and(String.eq(owner, "transform"), transform_adapter(value))),
+      ordinary_import(value, owner, target, target_owner)))

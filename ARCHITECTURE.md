@@ -55,6 +55,17 @@ Load publishes a snapshot with its source cutoff, coverage, and policy revision 
 
 The first ranking shows the top three categories by **cumulative observed tool runtime in the last 24 hours**, with execution count and share of all observed active threads. Distinct concurrent invocations contribute their own runtime. Select one supported timing level per execution to avoid counting an outer wrapper and its children for the same work. Unknown clocks, conflicting evidence, and unavailable source coverage remain visible. Individual commands in a compound shell keep their measured durations unknown until separate timing evidence exists. Transform v1 reports labeled sequential and parallel estimates separately when execution evidence confirms the child occurrences.
 
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Codex rollout | The event log of a Codex session. |
+| Source evidence | An observed record from an input such as a Codex rollout, T3 log, or GitHub workflow. |
+| Source reference | A locator for reading a specific source record again. |
+| Tool envelope | The interval between an observed tool request and its result when both clocks are known. |
+| Coverage | Which sources and time windows the analysis could observe, including gaps. |
+| Ranking snapshot | A published ranking tied to a source cutoff, coverage, and policy revision. |
+
 ## Evidence and verification
 
 Preserve source IDs and clocks through each stage. Keep high-cardinality IDs in Loki structured metadata or record bodies. Follow the [evidence and privacy rules](AGENTS.md#evidence-and-privacy) for local analysis, private runtime data, and any shared output.
