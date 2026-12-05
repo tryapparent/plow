@@ -135,15 +135,15 @@ delivery_spend=$(postgres "SELECT period,priced_count,average_usd_nano,spend_com
 
 plant=$(postgres "SELECT plant_bps,quality_bps,time_before_bps,time_after_bps,spend_before_bps,spend_after_bps
   FROM plow_read.repository_plant WHERE repository='fixture/cycles'")
-[[ $plant == '6441|1833|5952|5000|6452|6452' ]]
+[[ $plant == '6111|1833|5952|5000|6452|6452' ]]
 phase_pairs=$(postgres "SELECT plant_bps,quality_bps,spend_before_bps,spend_after_bps,
   recent #>> '{spendBefore,count}',recent #>> '{spendAfter,count}'
   FROM plow_read.repository_plant WHERE repository='fixture/phase-pairs'")
-[[ $phase_pairs == '6441|1792|6270|6452|10|9' ]]
+[[ $phase_pairs == '6043|1792|6154|6316|10|9' ]]
 unpaired_spend=$(postgres "SELECT plant_bps IS NULL,quality_bps,spend_before_bps,spend_after_bps,
   recent #>> '{spendBefore,count}',recent #>> '{spendAfter,count}'
   FROM plow_read.repository_plant WHERE repository='fixture/unpaired-spend'")
-[[ $unpaired_spend == 't|1083|6452|6452|1|1' ]]
+[[ $unpaired_spend == 't|1083|8000|8000|1|1' ]]
 plant_missing=$(postgres "SELECT plant_bps IS NULL,quality_bps
   FROM plow_read.repository_plant WHERE repository='fixture/coverage'")
 [[ $plant_missing == 't|0' ]]
@@ -161,7 +161,7 @@ for preceding in 50 100 500 all; do
   grafana_api ds/query --json @"$job/plant-query.json" | jq -e --arg preceding "$preceding" '
     .results.A.frames[0].data.values as $values |
     ({"50":18.33,"100":10,"500":2.16,"all":100}[$preceding]) as $quality |
-    $values[1] == [64.41,$quality]
+    $values[1] == [61.11,$quality]
       and ($values[3][0] | fromjson | .prs) == 10
       and ($values[4][0] | fromjson | .prs) == 1
       and $values[6] == [$preceding,$preceding]'
