@@ -36,7 +36,8 @@ def expected_missing(kind: String, status: String, start: Nat, end: Nat) -> Bool
         "cancelled","skipped","neutral","timed_out","action_required","startup_failure","stale"],status)
       Bool.and(terminal,Nat.is_eq(end,0n))
     case "github_actions_job":
-      Bool.and(String.eq(status,"skipped"),Bool.and(Nat.is_eq(start,0n),Nat.is_eq(end,0n)))
+      Bool.and(List.contains(~String,~String.eq,["skipped","prior_attempt_execution"],status),
+        Bool.and(Nat.is_eq(start,0n),Nat.is_eq(end,0n)))
     case _: False{}
 
 def row(row: S.Evidence, lo: Nat) -> String:
