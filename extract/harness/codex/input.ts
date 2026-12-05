@@ -184,6 +184,17 @@ function literalCiObserver(command: string) {
   return ["ci-observer", repo.toLowerCase(), run, attempt, head].join("|");
 }
 
+// Decode the literal guarded shell argument without retaining its body or log path.
+function dashboardProof(command: string) {
+  const body = command.replace(/^python3 - <<'PY'\r?\n[\s\S]*?^PY\r?\n/m, "");
+  const prelude = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:[^\s'"`;&|<>]+|\$\([^\r\n]*\))\r?\n)*$/;
+  const guarded = /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"\r\n]*"|[^\s'"`;&|<>]+)[ \t]+)*(?:[\w./-]*\/)?t3-build(?: --jobs [1-9][0-9]*)? -- bash -c '([^']+)'(?:[ \t]+>[ \t]*"\$[A-Za-z_][A-Za-z0-9_]*\/[\w.-]+\.log"[ \t]+2>&1)?$/m.exec(body.trimEnd());
+  if (!guarded || !prelude.test(body.slice(0, guarded.index)) ||
+      guarded.index + guarded[0].length !== body.trimEnd().length) return false;
+  const script = guarded[1];
+  return !script.includes("<<") && /&&[ \t]*\r?\n[ \t]*bash dashboard\/enablement\/thread-trace-proof\.sh[ \t]*$/.test(script.trimEnd());
+}
+
 function waitInput(name: string, values: Fields | undefined, nested: NestedCall | undefined, command: unknown) {
   if (/^(?:functions\.)?wait$/.test(name) && typeof values?.cell_id === "string" &&
       /^(?:g[0-9]{1,9}:)?[0-9]{1,15}$/.test(values.cell_id)) return "cell|" + values.cell_id;
@@ -199,6 +210,7 @@ function waitInput(name: string, values: Fields | undefined, nested: NestedCall 
       /^(?:exec )?bash platform\/enablement\/git\/transport\/push\.sh(?:[ \t]+[A-Za-z0-9_./:-]+)*$/.test(command.trim())) {
     return "command|platform/enablement/git/transport/push.sh";
   }
+  if (dashboardProof(command)) return "command|dashboard/enablement/thread-trace-proof.sh";
   if (/^(?:[\w./-]*\/)?t3-build(?: [^\r\n]*?)? -- bash "\$proof\/(?:dashboard-)?verify\.sh"(?= |$)/m.test(command)) {
     return "command|dashboard/enablement/verify.sh";
   }

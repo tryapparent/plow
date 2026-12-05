@@ -240,7 +240,8 @@ def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & 
   match kind details:
     case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,+request,_,_}:
       +name = tool_name(raw)
-      +preview = Bool.pick(String,String.starts_with(request,"ci-observer|"),"",tool_input(name,nested,details,stdin))
+      +private_wrapper = Bool.or(String.starts_with(request,"ci-observer|"),String.eq(request,"command|dashboard/enablement/thread-trace-proof.sh"))
+      +preview = Bool.pick(String,private_wrapper,"",tool_input(name,nested,details,stdin))
       +multiline_batch = Bool.and(String.starts_with(preview,"exec_commands:"),String.contains(preview," ⏎ "))
       fields = preview_fields(multiline_batch,tail)
       optional_tool_field("toolName",name,optional_tool_field("toolInput",preview,

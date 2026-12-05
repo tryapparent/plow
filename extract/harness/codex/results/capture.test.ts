@@ -49,10 +49,20 @@ test("Codex reader replays only the allowlisted push-result observations at exac
     const launch = 'job=$(mktemp -d /tmp/apparent-dev-' + privateText.replaceAll("_", "-") + '-XXXXXX) || exit\n' +
       `printf '%s\\n' "$job"\npython3 /fixture/gh_owned_wait.py 410 --repo fixture/repo --head ${head} --attempt 1 --timeout 1200 --interval 60 >"$job/ci.log" 2>&1`;
     const map = 'await Promise.all([501,502].map(async id=>text({id,...await tools.write_stdin({session_id:id,chars:"",yield_time_ms:60000,max_output_tokens:1000})})))';
+    const proof = [
+      "python3 - <<'PY'", "# " + privateText, "PY",
+      "job=/tmp/apparent-dev-fixture-private",
+      `PLOW_PROOF_JOB="$job" t3-build --jobs 3 -- bash -c '`,
+      "  (cd \"$PLOW_PROOF_JOB\" && node typecheck.mjs) &&",
+      "  bash dashboard/enablement/thread-trace-proof.sh",
+      `' > "$job/integration-data-retry.log" 2>&1`,
+    ].join("\n");
     const rollout = [
       metadata, directResult, wrapperResult, fixture, parallel, batch,
       request("exact-observer", `text(await tools.exec_command(${JSON.stringify({cmd: launch})}))`),
       request("observer-in-quote", `text(await tools.exec_command(${JSON.stringify({cmd: "cat <<'EOF'\n" + launch + "\nEOF"})}))`),
+      request("dashboard-proof", `text(await tools.exec_command(${JSON.stringify({cmd: proof})}))`),
+      request("dashboard-proof-in-heredoc", `text(await tools.exec_command(${JSON.stringify({cmd: "cat <<'EOF'\n" + proof + "\nEOF"})}))`),
       request("mapped-polls", map),
       request("literal-polls", 'text(await Promise.allSettled([tools.write_stdin({session_id:501,chars:""}),tools.write_stdin({session_id:502,chars:""})]))'),
       request("typed-parallel", 'text(await Promise.allSettled([' +
@@ -96,6 +106,9 @@ test("Codex reader replays only the allowlisted push-result observations at exac
     assert.equal(detail("typed-parallel")?.waitRequest, "parallel|2;command|platform/enablement/git/transport/push.sh;command");
     assert.equal(detail("dynamic-polls")?.waitRequest, undefined);
     assert.equal(detail("observer-in-quote")?.waitRequest, "command");
+    assert.equal(detail("dashboard-proof")?.waitRequest, "command|dashboard/enablement/thread-trace-proof.sh");
+    assert.doesNotMatch(JSON.stringify(detail("dashboard-proof")), /\/tmp\/|typecheck\.mjs|integration-data-retry/);
+    assert.equal(detail("dashboard-proof-in-heredoc")?.waitRequest, "command");
     const receipts = read("fixture-plain");
     assert.equal(receipts.length, 2);
     const [processResult, observation] = receipts;
