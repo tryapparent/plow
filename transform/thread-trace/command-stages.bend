@@ -28,10 +28,13 @@ def ci_step(id: String, syntax: W.Value, +entries: List<&2,Entry>) -> List<&2,En
 
 def ci_stages(row: S.Evidence, lo: Nat, hi: Nat, +entries: List<&2,Entry>) -> List<&2,Entry>:
   match row:
-    case S.Evidence{"github_history","github_actions_step",_,_,run,_,_,"success",_,_,_,number,+start,+end,repo,attempt,head,job,_,S.ToolEvidence{_,syntax}}:
+    case S.Evidence{"github_history","github_actions_step",_,_,run,_,_,status,_,_,_,number,+start,+end,repo,attempt,head,job,_,S.ToolEvidence{_,syntax}}:
       +id = String.concat([ci_key(repo,run,attempt,head),"/job/",job,"/step/",Nat.show(number)])
       +visible = Bool.and(S.valid(start,end),Bool.and(Nat.is_le(lo,end),Nat.is_le(start,hi)))
-      Bool.pick(List<&2,Entry>,visible,ci_step(id,syntax,entries),entries)
+      +script = W.field(syntax,"scriptOperation")
+      +fallback = Bool.pick(List<&2,Entry>,String.eq(status,"success"),ci_step(id,syntax,entries),entries)
+      +selected = Bool.pick(List<&2,Entry>,W.named(script),Entry{id,"",script} <> entries,fallback)
+      Bool.pick(List<&2,Entry>,visible,selected,entries)
     case _: entries
 
 def compound(entries: List<&2,Entry>, +out: List<&2,Entry>) -> List<&2,Entry>:

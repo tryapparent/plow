@@ -29,12 +29,14 @@ def tool_label(name: String) -> String:
     case "Image inspection": "Image inspection"
     case _: ""
 
-def span_label(source: String, activity: String, +name: String, single: String) -> String:
+def span_label(source: String, activity: String, +name: String, +single: String) -> String:
   match activity:
     case "command_execution": Bool.pick(String,String.eq(source,"codex_history"),command(single),"")
     case "tool_call": Bool.pick(String,String.eq(source,"codex_history"),tool_label(name),"")
     case "ci_execution":
-      +step = Bool.pick(String,String.starts_with(name,"Run "),W.prefer(command(single),named_step(name)),named_step(name))
+      +wrapper = Bool.or(String.contains(single," · bash "),Bool.or(String.contains(single," · sh "),String.contains(single," · ./")))
+      +fallback = Bool.pick(String,String.starts_with(name,"Run "),W.prefer(command(single),named_step(name)),named_step(name))
+      +step = Bool.pick(String,wrapper,single,fallback)
       +job = Bool.pick(String,String.starts_with(name,"CI job · "),named_job(String.split(String.drop(name,9n),'#')),"")
       +label = W.prefer(step,job)
       Bool.pick(String,String.eq(source,"github_history"),label,"")
