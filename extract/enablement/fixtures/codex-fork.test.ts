@@ -38,7 +38,8 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   writeFileSync(parent, rolloutLines(fork.parentRecords));
   writeFileSync(child, rolloutLines(fork.prefix));
   capture("backfill");
-  const forkRows = () => rows().filter(row => [fork.parent, fork.child].includes(row.sessionId));
+  const forkRows = () => rows().filter(row => row.kind !== "token_count_retraction" &&
+    [fork.parent, fork.child].includes(row.sessionId));
   assert.deepEqual(forkRows().map(row => row.sessionId), [fork.parent]);
   const checkpointPath = join(state, "codex-fixture-backfill.json");
   const forkState = JSON.parse(readFileSync(checkpointPath, "utf8"));
@@ -67,5 +68,14 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   const replayed = forkRows().map(({ chunkId, ...row }) => row).sort((a, b) => a.eventId.localeCompare(b.eventId));
   assert.deepEqual(replayed, [...distinct, ...distinct.filter(row => row.sessionId === fork.child)]
     .sort((a, b) => a.eventId.localeCompare(b.eventId)));
+  const corrections = () => rows().filter(row => row.kind === "token_count_retraction");
+  assert.equal(new Set(corrections().map(row => row.retractedSha256)).size, 1);
+  assert.ok(corrections().every(row => row.sessionId === fork.parent && row.correctedSessionId === fork.child &&
+    row.timestampMs === Date.parse(fork.local[2].timestamp)));
+  const beforeUpgrade = JSON.parse(readFileSync(checkpointPath, "utf8"));
+  delete beforeUpgrade.paths[child].legacy;
+  writeFileSync(checkpointPath, JSON.stringify(beforeUpgrade));
+  capture("backfill");
+  assert.ok(JSON.parse(readFileSync(checkpointPath, "utf8")).paths[child].legacy);
   assert.ok(!rows().some(row => row.sessionId === "fixture-fork-unbound" || row.callId === "copied-action"));
 });

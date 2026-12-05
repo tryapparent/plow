@@ -6,6 +6,10 @@ import { join } from "node:path";
 import { forkRollouts, rolloutLines } from "./extract/enablement/fixtures/codex-fork.mjs";
 const [root, base] = process.argv.slice(2);
 const { parentRecords, prefix, local, ambiguous } = forkRollouts(Number(base));
+const parentLast = parentRecords.at(-1);
+const parentEarlier = { ...structuredClone(parentLast), timestamp: local[2].timestamp };
+parentLast.payload.info.total_token_usage.total_tokens += parentEarlier.payload.info.last_token_usage.total_tokens;
+parentRecords.splice(-1, 0, parentEarlier);
 for (const [name, records] of [["parent", parentRecords], ["child", [...prefix, ...local]], ["unknown", ambiguous]]) {
   writeFileSync(join(root, "rollout-" + name + ".jsonl"), rolloutLines(records));
 }
@@ -16,12 +20,32 @@ compose run --rm -T --no-deps codex-backfill sh -ec '
   exec cat /spool/codex/*.jsonl
 ' < /dev/null | jq -s '
   map(select(.sessionId) | del(.chunkId)) as $rows |
-  if ($rows|length) != 5 then error("Expected only the parent and child receipts") else
+  if ($rows|length) != 7 then error("Expected only the parent, child, and exact correction receipts") else
     {streams:["initial","replay"] | map({
       stream:{plow_source:"codex_history",fixture:("fork-"+.)},
       values:[$rows[]|[(.timestampMs|tostring)+"000000",tojson]]|sort_by(.[0])
     })}
   end' > "$job/fork-evidence.json"
+node --input-type=module - "$job/fork-evidence.json" <<'JS'
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+const path = process.argv[2];
+const fixture = JSON.parse(readFileSync(path, "utf8"));
+const rows = fixture.streams[0].values.map(([, line]) => JSON.parse(line));
+const correction = rows.find(row => row.kind === "token_count_retraction");
+const child = rows.find(row => row.kind === "token_count" && row.sessionId === correction.correctedSessionId &&
+  row.timestampMs === correction.timestampMs);
+const digest = value => createHash("sha256").update(value).digest("hex");
+const legacy = JSON.stringify({ ...child, sessionId: correction.sessionId, provider: "copied-provider",
+  eventId: "codex-usage:" + digest(correction.sessionId + ":" + correction.timestampMs), forkedFromSessionId: null });
+assert.equal(digest(legacy), correction.retractedSha256);
+for (const stream of fixture.streams) {
+  stream.values.push([String(correction.timestampMs) + "000000", legacy]);
+  stream.values.sort(([a], [b]) => a.localeCompare(b));
+}
+writeFileSync(path, JSON.stringify(fixture));
+JS
 old_spend=$(postgres "SELECT md5(s::text) FROM plow_load.spend s WHERE cutoff_ms = $spend_next")
 [[ -n $old_spend ]]
 loki_http loki/api/v1/push --json @"$job/fork-evidence.json"
@@ -44,12 +68,12 @@ viewer_api ds/query --json @"$job/fork-query.json" > "$job/fork-grafana.json"
 parent_id=$(printf 'fixture-fork-parent:%s' "$((fork_base + 40))" | sha256sum | cut -d' ' -f1)
 jq -e --arg parent "codex-usage:$parent_id" --argjson base "$fork_base" '
   .results.A.frames[0].data.values as $v |
-  $v[0] == ["fixture-fork-child","fixture-fork-child","fixture-fork-parent","fixture-fork-child"]
-  and $v[1] == [$base+30,$base+40,$base+40,$base+50]
-  and $v[2][2] == $parent and ($v[2] | unique | length) == 4
-  and $v[3] == [null,350000,310000,null]
-  and $v[4] == ["fork_without_prior_usage","estimated","estimated","repeated"]
-  and $v[5] == [null,"child-action",null,null]
+  $v[0] == ["fixture-fork-child","fixture-fork-parent","fixture-fork-child","fixture-fork-parent","fixture-fork-child"]
+  and $v[1] == [$base+30,$base+30,$base+40,$base+40,$base+50]
+  and $v[2][3] == $parent and ($v[2] | unique | length) == 5
+  and $v[3] == [null,310000,350000,310000,null]
+  and $v[4] == ["fork_without_prior_usage","estimated","estimated","estimated","repeated"]
+  and $v[5] == [null,null,"child-action",null,null]
   and all($v[6][]; test("^[a-f0-9]{64}$"))
 ' "$job/fork-grafana.json"
 [[ $(postgres "SELECT unresolved_receipts FROM plow_read.spend_latest WHERE cutoff_ms = $fork_cutoff") == 0 ]]

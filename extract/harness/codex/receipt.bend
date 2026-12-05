@@ -90,6 +90,21 @@ def codex_usage(session: String, clock: String, provider: String, model: String,
     last: List<&2,UsageCounter>, cumulative: List<&2,UsageCounter>, reasoning: String) -> String:
   token_count(session,P.clock(clock),provider,model,turn,forked_from,last,cumulative,reasoning)
 
+def usage_retraction(+legacy_line: String, +parent: String, +child: String, clock: Maybe<&2,Nat>) -> String:
+  match clock:
+    case Some{at}:
+      +digest = Sha.hex_of_text(legacy_line)
+      +valid = Bool.and(Bool.not(String.is_empty(legacy_line)),
+        Bool.and(P.token(parent),Bool.and(P.token(child),Bool.not(String.eq(parent,child)))))
+      Bool.pick(String,valid,P.render(J.Obj{[
+        P.text_field("kind","token_count_retraction"),P.text_field("eventId",String.append("codex-fork-retraction:",digest)),
+        P.text_field("sessionId",parent),P.text_field("correctedSessionId",child),
+        P.text_field("retractedSha256",digest),P.clock_field("timestampMs",at)]}),"")
+    case None{}: ""
+
+def codex_usage_retraction(legacy_line: String, parent: String, child: String, clock: String) -> String:
+  usage_retraction(legacy_line,parent,child,P.clock(clock))
+
 
 def codex_push_result(session: String, call: String, clock: String, offset: String, exit: String, lines: List<&2,R.ResultLine>) -> String:
   R.push_result(session,call,clock,offset,exit,lines)

@@ -10,6 +10,7 @@ COPY --from=syntax-dependencies /syntax/node_modules/@repomix/tree-sitter-wasms/
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
 COPY extract/shell.ts extract/shell.ts
 COPY extract/harness/codex/*.ts extract/harness/codex/*.bend extract/harness/codex/
+COPY extract/harness/codex/source/ extract/harness/codex/source/
 COPY extract/harness/codex/results/input.ts extract/harness/codex/results/project.bend extract/harness/codex/results/
 COPY extract/harness/wire.ts extract/harness/wire.ts
 COPY extract/readers/spool.ts extract/readers/*.bend extract/readers/

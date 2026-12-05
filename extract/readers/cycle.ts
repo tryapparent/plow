@@ -143,6 +143,6 @@ export async function readPullRequestThreadEvidence(read: CycleReader, input: Wi
 
 export function readPullRequestUsage(read: CycleReader, input: Window, endpoint: LokiEndpoint, sessions: string[]) {
   return readByKey(read, input, endpoint, sessions,
-    '{plow_source="codex_history"} |= "token_count"', '| json cycle_kind="kind", cycle_key="sessionId" | cycle_kind="token_count"',
+    '{plow_source="codex_history"} |= "token_count"', '| json cycle_kind="kind", cycle_key="sessionId" | cycle_kind=~"token_count|token_count_retraction"',
     rows => rows.map(({ record, reference }) => ({ record: codexSpendRecord(record), reference })));
 }

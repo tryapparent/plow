@@ -71,7 +71,7 @@
     {
       "name": "Protected Viewer fork receipt ownership",
       "command": "bash platform/enablement/verify.sh --etl",
-      "evidence": "Pass a synthetic parent and copied fork through the packaged Codex reader, Loki, native Transform and the protected Grafana Viewer. The parent keeps its receipt ID and estimate when the child has a different request at the same clock. The child's first unverified cumulative baseline stays unpriced, the following request matches the child action, repeated observations contribute no second estimate, and replay leaves the prior publication intact."
+      "evidence": "Pass a synthetic parent and copied fork through the packaged Codex reader, Loki, native Transform and the protected Grafana Viewer. The parent keeps its receipt ID and estimate when the child has a different request at the same clock. Include the obsolete parent-attributed version of an observed child request and verify its exact correction prevents that stale receipt from being priced. The child's first unverified cumulative baseline stays unpriced, the following request matches the child action, repeated observations contribute no second estimate, and replay leaves the prior publication intact."
     },
     {
       "name": "Protected Time and Tokens release",
