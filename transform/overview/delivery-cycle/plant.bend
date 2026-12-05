@@ -48,7 +48,7 @@ def append(row: Sample, total: Cohort) -> Cohort:
         observe(phase_total(a,b),time),observe(phase_total(c,d),spend)}
 
 def empty() -> Cohort:
-  +zero = Measure{0n,0n}
+  +zero : Measure = Measure{0n,0n}
   Cohort{0n,zero,zero,zero,zero,zero,zero}
 
 def gather(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) -> Cohort:
