@@ -37,6 +37,13 @@
       "verification": "extract/enablement/verification.json"
     },
     {
+      "id": "t3-retained-run-replay",
+      "name": "Recover retained T3 run receipts",
+      "entryPoint": "Run the T3 retained-run replay against a local V2 projection for explicit threads and UTC bounds.",
+      "expectedResult": "Terminal native run clocks and available provider links enter the normal backfill spool without importing transcript bodies. A replay stages each unchanged receipt once.",
+      "verification": "extract/enablement/verification.json"
+    },
+    {
       "id": "t3-thread-observations",
       "name": "Current T3 thread observations",
       "entryPoint": "Run the T3 live reader or enable the standalone Compose t3 profile, then check thread observations in Extract readback.",

@@ -334,3 +334,24 @@ Each record retains both clocks, native thread, turn and item IDs, status, exit
 code, working directory and the structured command actions. Bend2 determines
 which paths represent counted reads and handles replayed evidence. Coverage
 depends on retained provider logs and the command parser's recognized actions.
+
+## Replay retained T3 run clocks
+
+On the T3 host, use its local V2 SQLite projection when the bounded history
+exposes an activity item but the full thread snapshot cannot supply its run.
+This keeps the replay independent of transcript size. Use the same capture
+alias, state and spool directories as the active T3 collector.
+
+```sh
+node extract/readers/t3/replay-runs.ts /path/to/statev2.sqlite \
+  2026-01-01T00:00:00.000Z 2026-01-02T00:00:00.000Z THREAD_ID
+```
+
+The command reads up to 16 explicitly named threads and at most 512 runs per
+thread in the half-open request-time window. It opens a read-only transaction
+and uses the standard T3 projector for terminal runs, provider identities and
+turn links. It writes through the existing backfill receipt journal. Replays
+deduplicate against that journal, and Alloy imports the receipts on its normal
+path. Original native clocks determine the run interval. The replay clock
+records when Plow recovered the evidence. An absent thread, unsupported
+projection or exceeded read limit stops the batch before staging.
