@@ -1,3 +1,4 @@
+import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { array, wireList, type WireList as List } from "../spool.ts";
 
 export type Binding = { $: "T3Binding"; owner: string; driver: string; native_driver: string; strength: string; session: string; reference: string };
@@ -123,6 +124,45 @@ export type HistoryPolicy = {
   run_history_gap(history: boolean, saturated: boolean): boolean;
 };
 
+export type RevisionPolicy = HistoryPolicy & {
+  run_open(status: string): boolean;
+  run_terminal(status: string): boolean;
+  revision_targets(head: List<string>, pending: List<string>, runs: List<HistoricalRun>, floor: number): List<string>;
+};
+
+function decodeRun(input: unknown, fallback?: unknown): HistoricalRun {
+  const row = object(input);
+  return { $: "HistoricalRun", id: text(row.id), owner: text(row.threadId), status: text(row.status),
+    requested: ms(row.requestedAt), started: ms(row.startedAt), completed: ms(row.completedAt),
+    updated: ms(row.updatedAt ?? fallback), provider: text(row.providerThreadId), active: text(row.activeAttemptId) };
+}
+
+export async function reconcileRuns(policy: RevisionPolicy, scope: string, thread: string, observed: number,
+    head: string[], pending: string[], recoverRecent: boolean, load: () => ReturnType<typeof read>) {
+  const lines: string[] = [];
+  if (!recoverRecent && !pending.length) return { lines, pending };
+  const projection = object((await load()).projection);
+  const owner = object(projection.thread);
+  if (owner.id !== thread) throw Error("T3 reconciliation returned another thread");
+  const runs = list(projection.runs, 4096, row => decodeRun(row, owner.updatedAt));
+  const wanted = recoverRecent
+    ? policy.revision_targets(wireList(head), wireList(pending), runs, observed - 2 * 86_400_000)
+    : wireList(pending);
+  const selected = unpack(policy.history_runs(thread, thread, wanted, runs), 4096);
+  const resolved = new Set<string>();
+  const refs = bindings(projection);
+  const trace = policy.trace_data(JSON.stringify(projection.attempts ?? null), JSON.stringify(projection.providerTurns ?? null));
+  for (const row of selected) {
+    if (!policy.run_terminal(row.status) || !Number.isFinite(Number(row.completed))) continue;
+    const line = policy.run(scope, thread, row.id, row.owner, row.status, row.requested, row.started,
+      row.completed, row.updated, String(observed), row.provider, refs, row.active, trace);
+    if (!line) continue;
+    lines.push(line);
+    resolved.add(row.id);
+  }
+  return { lines, pending: pending.filter(id => !resolved.has(id)) };
+}
+
 function unpack<T>(wire: List<T>, cap: number): T[] {
   const result: T[] = [];
   for (let list = wire; list.$ === "Con" && result.length < cap; list = list.tail) result.push(list.head);
@@ -147,12 +187,7 @@ export async function repair(policy: HistoryPolicy, scope: string, thread: strin
     if (!policy.repair_history("", wireList(wanted))) return [];
     const projection = object((await load(null)).projection);
     const owner = text(object(projection.thread).id);
-    const selected = policy.history_runs(thread, owner, wireList(wanted), list<HistoricalRun>(projection.runs, 4096, raw => {
-      const row = object(raw);
-      return { $: "HistoricalRun", id: text(row.id), owner: text(row.threadId), status: text(row.status),
-        requested: ms(row.requestedAt), started: ms(row.startedAt), completed: ms(row.completedAt),
-        updated: ms(row.updatedAt), provider: text(row.providerThreadId), active: text(row.activeAttemptId) };
-    }));
+    const selected = policy.history_runs(thread, owner, wireList(wanted), list(projection.runs, 4096, raw => decodeRun(raw)));
     if (selected.$ === "Nil") return [];
     const refs = bindings(projection);
     const trace = policy.trace_data(JSON.stringify(projection.attempts ?? null), JSON.stringify(projection.providerTurns ?? null));
@@ -161,4 +196,23 @@ export async function repair(policy: HistoryPolicy, scope: string, thread: strin
   } catch {
     return [];
   }
+}
+
+type Run = { $: "T3Run"; owner: string; id: string; started: string; completed: string; provider: string };
+type Policy = { t3_run(thread: string, requested: string, refs: List<Binding>, runs: List<Run>): string };
+
+export async function projectT3Run(scratch: string, thread: string, requested: string, input: unknown) {
+  const projection = object(object(input).projection);
+  if (object(projection.thread).id !== thread) throw Error("T3 response belongs to another thread");
+  const ref = bindings(projection);
+  const runs = list<Run>(projection.runs, 4096, value => {
+    const item = object(value);
+    return { $: "T3Run", owner: text(item.threadId), id: text(item.id),
+      started: ms(item.startedAt), completed: ms(item.completedAt), provider: text(item.providerThreadId) };
+  });
+  const module = process.env.PLOW_T3_RUN_MODULE ?? await buildPolicy(scratch, new URL("../project.bend", import.meta.url), "t3-run.mjs");
+  const policy = await loadPolicy<Policy>(module);
+  const result = policy.t3_run(thread, requested, ref, runs);
+  if (!result) throw Error("T3 run or Codex session binding is missing or ambiguous");
+  return result;
 }

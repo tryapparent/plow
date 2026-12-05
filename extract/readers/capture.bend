@@ -37,6 +37,15 @@ def missing_runs(head: List<&2,String>, saved: List<&2,String>, current: List<&2
 def history_runs(thread: String, owner: String, wanted: List<&2,String>, runs: List<&2,H.HistoricalRun>) -> List<&2,H.HistoricalRun>:
   H.exact(thread,owner,wanted,runs)
 
+def run_open(status: String) -> Bool:
+  H.run_open(status)
+
+def run_terminal(status: String) -> Bool:
+  H.run_terminal(status)
+
+def revision_targets(head: List<&2,String>, pending: List<&2,String>, runs: List<&2,H.HistoricalRun>, floor: Nat) -> List<&2,String>:
+  H.revision_targets(head,pending,runs,floor)
+
 def repair_history(next: String, wanted: List<&2,String>) -> Bool:
   match wanted:
     case []: False{}
@@ -44,30 +53,6 @@ def repair_history(next: String, wanted: List<&2,String>) -> Bool:
 
 def run_history_gap(history: Bool, saturated: Bool) -> Bool:
   Bool.or(history,saturated)
-
-def run_status(status: String) -> String:
-  match status:
-    case "idle": "idle"
-    case "preparing": "preparing"
-    case "queued": "queued"
-    case "starting": "starting"
-    case "waiting": "waiting"
-    case "rolled_back": "rolled_back"
-    case "pending": "pending"
-    case "running": "running"
-    case "completed": "completed"
-    case "failed": "failed"
-    case "cancelled": "cancelled"
-    case "interrupted": "interrupted"
-    case _: "unknown"
-
-def terminal_trace(status: String) -> Bool:
-  match status:
-    case "completed": True{}
-    case "failed": True{}
-    case "cancelled": True{}
-    case "interrupted": True{}
-    case _: False{}
 
 def trace_data(attempts: String, turns: String) -> T.TraceData:
   T.trace_data(attempts,turns)
@@ -82,7 +67,7 @@ def run(+scope: String,+thread: String,+id: String,owner: String,+status: String
   +seen = value(observed)
   +at = Nat.max(r,Nat.max(s,e))
   +session = P.chosen_run(P.binding(thread,provider,refs,P.Missing{}))
-  +turn = Bool.pick(String,Bool.and(terminal_trace(status),Bool.and(Nat.is_gt(s,0n),Nat.is_le(s,e))),
+  +turn = Bool.pick(String,Bool.and(H.terminal_trace(status),Bool.and(Nat.is_gt(s,0n),Nat.is_le(s,e))),
     T.lookup(id,provider,session,active,trace),"")
   +valid = Bool.and(Bool.and(P.token(scope),H.stock_id(thread)),Bool.and(H.stock_id(id),String.eq(thread,owner)))
   +key = fresh_identity(scope,id)
@@ -90,7 +75,7 @@ def run(+scope: String,+thread: String,+id: String,owner: String,+status: String
     ms(Bool.pick(Nat,Nat.is_gt(at,0n),at,Nat.max(1n,rev))),num("revisionMs",rev),num("observedMs",seen),
     str("threadKey",fresh_identity(scope,thread)),
     (J.utf8("run"),J.Obj{[str("id",id),str("threadId",thread),str("sessionId",session),
-      str("status",run_status(status)),num("requestedMs",r),num("startedMs",s),num("completedMs",e),str("codexTurnId",turn)]})]}
+      str("status",H.run_status(status)),num("requestedMs",r),num("startedMs",s),num("completedMs",e),str("codexTurnId",turn)]})]}
   Bool.pick(String,valid,P.render(row),"")
 
 def operation_fields(empty: Bool,key: String,input: String, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:

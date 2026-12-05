@@ -219,12 +219,21 @@ identity, the run's own clocks and revision, and the same strong Codex
 binding rules as the bounded head. Only normalized evidence is spooled.
 The full projection stays in memory.
 
+The bounded head can drop an earlier run before capture sees its terminal
+revision. A pre-start cancellation may have no activity item to reference.
+Live capture checkpoints each observed open run ID and checks the retained
+projection when it disappears from the head. It stages the exact terminal
+revision with the original identity and source clocks. Backfill also checks
+recently updated heads once to repair retained terminal revisions from the
+last 48 hours, including runs with no activity item. A failed reconciliation
+stages the bounded head and retries without advancing the checkpoint. The
+full read uses the same byte and record caps as historical repair.
+
 A failed or capped full read leaves the history cursor progress intact,
 including evidence from its final page. There is no second full read for
 the same completed traversal. Missing clocks stay null. Health continues
 to report `incomplete_projection` after a historical traversal because
-turn items cannot establish coverage for unreferenced runs. Already
-exhausted checkpoints are not replayed by this change. Failed history
+turn items cannot establish coverage for unreferenced runs. The recent terminal-revision repair is independent of historical cursor exhaustion. Failed history
 pages retain the cursor and retry behind unread work. An HTTP 400 for a
 saved cursor triggers a fresh head read. No collection predicate uses the
 Grafana range.

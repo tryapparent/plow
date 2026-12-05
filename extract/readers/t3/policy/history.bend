@@ -81,3 +81,48 @@ def owned(valid: Bool, thread: String, wanted: List<&2,String>, runs: List<&2,Hi
 
 def exact(+thread: String, owner: String, wanted: List<&2,String>, runs: List<&2,HistoricalRun>) -> List<&2,HistoricalRun>:
   owned(String.eq(thread,owner),thread,wanted,runs)
+
+def run_status(status: String) -> String:
+  match status:
+    case "idle": "idle"
+    case "preparing": "preparing"
+    case "queued": "queued"
+    case "starting": "starting"
+    case "waiting": "waiting"
+    case "rolled_back": "rolled_back"
+    case "pending": "pending"
+    case "running": "running"
+    case "completed": "completed"
+    case "failed": "failed"
+    case "cancelled": "cancelled"
+    case "interrupted": "interrupted"
+    case _: "unknown"
+
+def terminal_trace(status: String) -> Bool:
+  match status:
+    case "completed": True{}
+    case "failed": True{}
+    case "cancelled": True{}
+    case "interrupted": True{}
+    case _: False{}
+
+def run_open(status: String) -> Bool:
+  List.contains(~String,~String.eq,["preparing","queued","starting","waiting","pending","running"],status)
+
+def run_terminal(+status: String) -> Bool:
+  Bool.or(terminal_trace(status),String.eq(status,"rolled_back"))
+
+def completed_recently(clock: Maybe<&2,Nat>, floor: Nat) -> Bool:
+  match clock:
+    case Some{at}: Nat.is_ge(at,floor)
+    case None{}: False{}
+
+def recent_terminal_ids(runs: List<&2,HistoricalRun>, +floor: Nat, +out: List<&2,String>) -> List<&2,String>:
+  match runs:
+    case []: out
+    case HistoricalRun{id,_,status,_,_,completed,_,_,_} <> rest:
+      +recent = completed_recently(P.clock(completed),floor)
+      recent_terminal_ids(rest,floor,Bool.pick(List<&2,String>,Bool.and(run_terminal(status),recent),id <> out,out))
+
+def revision_targets(head: List<&2,String>, pending: List<&2,String>, runs: List<&2,HistoricalRun>, floor: Nat) -> List<&2,String>:
+  missing(head,pending,recent_terminal_ids(runs,floor,[]))
