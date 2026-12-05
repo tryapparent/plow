@@ -257,8 +257,8 @@
       "id": "pr-phase-stats",
       "name": "Native PR-phase Stat tiles",
       "command": "bash dashboard/enablement/verify.sh --session-decision",
-      "fixture": "Publish eleven rolling cohort points with measured zeros and a missing latest spend phase.",
-      "evidence": "The four native Stat tiles sit to the right of the gauge in a 2×2 grid. Verify that only the signed percentage is shown below the current value over its sparkline. Increases are red and decreases green. Check the chronological series, selected preceding cohort, zero, and unavailable states in saved Viewer targets. Inspect at 1440 and 1024 pixels in Plow and Grafana Dark."
+      "fixture": "Publish eleven rolling cohort points with measured zeros, a missing latest spend phase, distinct 50 and 100 PR baselines, and an unavailable All baseline.",
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the header key and the four native Stats to the right of the gauge. Read the value, signed percentage and rolling line in that order. Check that the signed chip stays clear of the line and that red increases and green decreases are distinguishable by their signs. Use the keyboard to select 100, then All. The single baseline label follows the selection, the signed percentage updates or disappears as appropriate, and each trend retains its shape. Check the measured zero and unavailable latest value, and open a repository with no rolling points. Saved target A preserves exact merge timestamps, and target B spreads the same points across the plot. Their numeric series stay fixed across baseline changes."
     },
     {
       "id": "pr-heatmaps",
