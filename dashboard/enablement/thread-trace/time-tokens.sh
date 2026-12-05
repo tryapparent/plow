@@ -38,7 +38,7 @@ api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens-dashboard.
 jq -e '.meta.provisioned and all(.dashboard.panels[].targets[]?; .scenarioId == null)' "$job/time-tokens-dashboard.json" >/dev/null
 jq -e '.dashboard |
     .time == {from:"now-24h",to:"now"}
-    and (.description | contains("preceding PR count"))
+    and (.description | contains("selected preceding cohort"))
     and all(.panels[]; .type != "table")
     and all(.panels[]; .id != 11 and .id != 32)
     and any(.panels[]; .id == 50 and .type == "gauge"
@@ -68,11 +68,10 @@ jq -e --argjson cutoff "$cutoff" '
     rows($query) | map(. as $row | [range($names|length) | {key:$names[.],value:$row[.]}] | from_entries);
   if all($r[]; .status == 200 and .error == null) then {
     prPhaseTargets: (all(["A56","A57","A58","A59"][]; rows(.) == [])),
-    prRegressions: (all(["A16","A44"][]; rows(.) == [["Insufficient PR evidence",null,null,null,null,null,null,0,0]])),
     cardRun: (rows("A17") | length == 1 and .[0][0:4] == [null,null,"Thread unavailable","#15"]),
     prDurationSamples: (rows("A15") | length == 1 and .[0][0:2] == ["#15",120000]),
     prCadence: (rows("A19") | length == 1 and .[0][0:2] == ["#15",null]),
-    unrelatedOperations: (rows("A12") == [] and rows("A31") == []),
+    unrelatedOperations: (all(["A12","A31","B12","B31"][]; rows(.) == [])),
     plantGauges: (records("A50") |
       map([.Gauge,.Value,.Status,.["Cutoff ms"]]) ==
         [["Plant score",null,"Insufficient evidence",$cutoff],

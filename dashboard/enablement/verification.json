@@ -160,10 +160,11 @@
       "fixture": "dashboard/README.md#time-and-tokens"
     },
     {
-      "id": "time-and-tokens-top-three",
-      "name": "Top three in the Time and Tokens ranking charts",
+      "id": "time-and-tokens-top-five",
+      "name": "Top five operations and Other",
       "fixture": "dashboard/README.md#time-and-tokens",
-      "evidence": "Verify that repeated operations and regressions display up to three results in saved ranking order. Inspect the saved Viewer frame for the full selected PR cohort. Open a ranked label to inspect the example thread."
+      "evidence": "Query saved targets A and B on panels 12 and 31. Verify five named tiles in descending amount order, an Other tile preserving the remainder, and no Other for five or fewer operations. In Plow and Dark, verify cohort coverage, the Other tooltip and named operation evidence.",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh"
     },
     {
       "name": "Overview frames from prepared PostgreSQL data",
@@ -193,7 +194,7 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens with prepared evidence",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "Open plow (plow-time-tokens) at 1440 and 1024 pixels wide in Plow and Grafana Dark. Change Preceding PRs by keyboard and inspect both gauges, operation rankings, PR bars, and thread cards. Confirm that Timing and attribution coverage and Token spend coverage are absent and that the bottleneck and runtime regression panels sit directly below the operation charts. Confirm known and unavailable measurements, an example thread link, repeated operations across two PRs, and visible complete-evidence counts. Only the live thread timeline uses its two-hour window."
+      "evidence": "Open plow at 1440 and 1024 pixels wide in Plow and Grafana Dark. Change Preceding PRs by keyboard. Confirm one Plant gauge, four phase Stats, two operation treemaps with coverage, and the supporting PR evidence. Verify signed colors, an available change and unknown change, named tile evidence, and the muted Other tile."
     },
     {
       "name": "Time and estimated API spend by operation and span",
@@ -257,7 +258,7 @@
       "name": "Native PR-phase Stat tiles",
       "command": "bash dashboard/enablement/verify.sh --session-decision",
       "fixture": "Publish eleven rolling cohort points with measured zeros and a missing latest spend phase.",
-      "evidence": "The four native Stat tiles sit to the right of the gauge in a 2×2 grid without a row toggle. Check the chronological series, latest value and inverted percent-change colors, and zero and unavailable states in the saved Viewer targets. Inspect the tiles at 1440 and 1024 pixels in Plow and Grafana Dark."
+      "evidence": "The four native Stat tiles sit to the right of the gauge in a 2×2 grid. Verify that only the signed percentage is shown below the current value over its sparkline. Increases are red and decreases green. Check the chronological series, selected preceding cohort, zero, and unavailable states in saved Viewer targets. Inspect at 1440 and 1024 pixels in Plow and Grafana Dark."
     }
   ]
 }

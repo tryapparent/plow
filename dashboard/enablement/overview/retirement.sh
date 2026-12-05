@@ -2,12 +2,10 @@ api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/time-tokens.json"
 jq -e '.meta.provisioned
   and .dashboard.time == {from:"now-24h",to:"now"}
   and all(.dashboard.panels[]; .timeFrom == null)
-  and any(.dashboard.panels[]; .id == 50 and .title == "Plow or Plant" and .type == "gauge" and .gridPos.y == 3)
-  and all(.dashboard.panels[]; .id | IN(11,13,20,24,32,42,43) | not)
-  and ((.dashboard.panels[] | select(.id == 12) | .gridPos | .y + .h) as $operationEnd
-    | [.dashboard.panels[] | select(.id == 53 or .id == 16) | [.gridPos.x, .gridPos.y]]
-      == [[0,$operationEnd],[12,$operationEnd]])
-  and any(.dashboard.panels[]; .id == 53 and .targets[0].panelId == 12)
+  and any(.dashboard.panels[]; .id == 50 and .title == "Plant score · 50% = unchanged" and .type == "gauge" and .gridPos.y == 3)
+  and all(.dashboard.panels[]; .id | IN(11,13,16,20,24,32,42,43,44,53) | not)
+  and all(.dashboard.panels[] | select(.id == 12 or .id == 31);
+    .type == "marcusolsson-treemap-panel" and [.targets[].refId] == ["A","B"])
   and any(.dashboard.panels[]; .id == 19 and .title == "Time between merged PRs")' "$job/time-tokens.json" > /dev/null
 for uid in plow-overview plow-pr-cycle-time plow-runtime-ranking; do
   [[ $(api --no-fail "$origin/api/dashboards/uid/$uid" -o /dev/null -w '%{http_code}') == 404 ]]
