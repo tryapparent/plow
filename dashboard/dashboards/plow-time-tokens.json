@@ -851,7 +851,7 @@
       "id": 58,
       "type": "heatmap",
       "title": "Total PR delivery time",
-      "description": "Each column is one merged PR. Rank 1 is the newest merge. The heatmap uses the latest 10 and the selected number of preceding published merges for this repository. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
+      "description": "Each column is one merged PR, ordered from oldest on the left to newest on the right. Ticks show PR numbers. The dashed line marks where the latest 10 merges begin when preceding merges are available. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,
@@ -962,7 +962,7 @@
       "id": 57,
       "type": "heatmap",
       "title": "Total estimated PR spend",
-      "description": "Each column is one merged PR. Rank 1 is the newest merge. The heatmap uses the latest 10 and the selected number of preceding published merges for this repository. Spend combines both observed phase estimates for priced requests. On a shared thread, non-overlapping PRs can use spend between consecutive merges. Inspect → Data labels sequential and partial sequential estimates. These estimates can include follow-up work after the previous merge. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
+      "description": "Each column is one merged PR, ordered from oldest on the left to newest on the right. Ticks show PR numbers. The dashed line marks where the latest 10 merges begin when preceding merges are available. Spend combines both observed phase estimates for priced requests. On a shared thread, non-overlapping PRs can use spend between consecutive merges. Inspect → Data labels sequential and partial sequential estimates. These estimates can include follow-up work after the previous merge. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,

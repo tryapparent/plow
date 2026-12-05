@@ -66,11 +66,18 @@ SQL groups presentation rows after the existing attributed-operation query,
 which preserves the ranked evidence and its existing retention rules.
 
 **Total PR delivery time** and **Total estimated PR spend** sit below the
-operation treemaps. Both show the selected merges newest first, with one column
-per PR. Blank cells mark missing totals. Inspect Data for exact values, measured
-zeros and coverage, or select a cell to open its PR. The saved Viewer targets
-are panels 58 and 57. Grafana adds one blank position to size a singleton and
-fits the rank axis to the selected cohort.
+operation treemaps. Both show one column per PR, with the oldest selected merge
+on the left and the newest on the right. Ticks show PR numbers. The dashed line
+marks the start of the latest ten when preceding merges are available. Blank
+cells can indicate measured zeros or missing totals. Inspect Data for exact
+values and coverage, or select a cell to open its PR. The saved Viewer targets
+are panels 58 and 57.
+
+The pinned Grafana heatmap uses numeric scanlines for equal-width cells and
+row-indexed evidence links. Its native tick formatter handles time fields only.
+The asset patch reverses the numeric display scale and reads labels from the PR
+field in the same frame. Viewer ranks retain their newest-first order, and the
+extra blank position for a singleton has no label.
 
 **PR open to merge** shows each selected PR’s open-to-merge duration.
 **Time between merged PRs** shows the gap between adjacent merges in the
