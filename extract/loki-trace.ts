@@ -13,6 +13,24 @@ const lanes = {
   codex_calls: ['{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""', false],
 } as const;
 
+export async function readTraceSlice(input: Window, read: (input: Window) => Promise<TraceRead &
+    { unread: boolean; syntaxPartial: boolean }>, splits = 6): Promise<TraceRead> {
+  const start = BigInt(input.startNs);
+  const end = BigInt(input.endNs);
+  const canSplit = splits > 0 && end - start > 1n;
+  try {
+    const result = await read(input);
+    if ((!result.unread && !result.syntaxPartial) || !canSplit) return result;
+  } catch (error) {
+    if (!canSplit || !(error instanceof DOMException) || error.name !== "TimeoutError") throw error;
+  }
+  const middle = String(start + (end - start) / 2n);
+  const first = await readTraceSlice({ startNs: input.startNs, endNs: middle }, read, splits - 1);
+  const second = await readTraceSlice({ startNs: middle, endNs: input.endNs }, read, splits - 1);
+  return { evidence: [...first.evidence, ...second.evidence], partial: first.partial || second.partial,
+    issues: new Set([...first.issues, ...second.issues]) };
+}
+
 type TraceSource = (input: Window, endpoint: LokiEndpoint, selector: string, commandSyntax: boolean) => Promise<TraceRead>;
 
 async function readThreadTraceSlice(input: Window, endpoint: LokiEndpoint, read: TraceSource, codexCommandSyntax: boolean) {
