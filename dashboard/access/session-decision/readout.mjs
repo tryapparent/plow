@@ -8,11 +8,14 @@ const repositoryKey = /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/
 export function sessionQuery(params) {
   const threads = params.getAll('thread')
   const repository = params.get('repository')
+  const comparison = params.get('preceding')
+  const preceding = comparison ?? '50'
   const start = params.get('from')
   const end = params.get('to')
   const from = Number(start)
   const to = Number(end)
-  if (params.size !== threads.length + 2 + Number(repository !== null) ||
+  if (params.size !== threads.length + 2 + Number(repository !== null) + Number(comparison !== null) ||
+      (comparison !== null && (repository === null || !['50', '100', '500', 'all'].includes(comparison))) ||
       threads.length === 0 || threads.length > 4 || new Set(threads).size !== threads.length ||
       threads.some(thread => !threadKey.test(thread)) ||
       (repository !== null && (repository.length > 140 || !repositoryKey.test(repository))) ||
@@ -24,6 +27,7 @@ export function sessionQuery(params) {
     from, to, repository: repository?.toLowerCase() ?? null, threads,
     sql: template.replace('__FROM__', start).replace('__TO__', end)
       .replace('__REPOSITORY__', repository === null ? 'NULL' : "'" + repository.toLowerCase() + "'")
+      .replace('__PRECEDING__', "'" + preceding + "'")
       .replace('__THREADS__', threads.map(thread => "('" + thread + "')").join(', ')),
   }
 }

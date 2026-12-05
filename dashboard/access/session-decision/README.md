@@ -57,9 +57,11 @@ conflicts and truncation all cause the session policy to abstain.
   observed sample with ambiguous friction.
 
 If that policy would abstain and the request names a repository whose latest
-published default-cohort Plant score is below 50% and data quality is below
+published Plant score is below 50% and data quality is below
 75%, return a provisional **Plow** for recovering missing timing and spend
-evidence. The response includes the score in basis points and its source cutoff
+evidence. The default comparison uses 50 preceding PRs. Set `preceding` to
+`50`, `100`, `500`, or `all` to match the dashboard comparison. The response
+includes the comparison, its scores in basis points and its source cutoff
 in `repository_score`. The `repository_coverage` decision basis identifies
 this case. Session counts and coverage continue to describe the actual
 selection. A decision based on measured sessions takes precedence.
