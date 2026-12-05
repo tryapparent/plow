@@ -187,7 +187,7 @@ def empty_codex() -> V.Input:
 def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   project(row,from,to,out)
 
-def finish_thread(key: String, gaps: Gaps.TimingGaps, stages: List<&2,Stages.Entry>,
+def finish_thread(key: String, gaps: Gaps.TimingGaps, +stages: List<&2,Stages.Entry>,
     value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat) -> PublishedThread:
   match gaps value:
     case Gaps.TimingGaps{unknown,reasons,windows} Targets.WaitProjection{+trace,path}:
