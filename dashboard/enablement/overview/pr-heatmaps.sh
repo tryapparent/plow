@@ -36,9 +36,11 @@ jq -e '.dashboard.templating.list[] | select(.name == "preceding")
   "$job/pr-heatmaps-dashboard.json" > /dev/null
 jq -e '.dashboard.panels as $panels
   | ($panels[] | select(.id == 12 and .type == "marcusolsson-treemap-panel") | .gridPos) as $operations
+  | ($panels[] | select(.id == 64 and .targets[0].panelId == 12) | .gridPos) as $inspector
   | ($panels[] | select(.id == 58 and .type == "heatmap") | .gridPos) as $time
   | ($panels[] | select(.id == 57 and .type == "heatmap") | .gridPos) as $spend
-  | $time.y == ($operations.y + $operations.h) and $time.y == $spend.y
+  | $inspector.y == ($operations.y + $operations.h)
+    and $time.y == ($inspector.y + $inspector.h) and $time.y == $spend.y
     and $time.h == $spend.h and $time.w == $spend.w
     and ($time.x + $time.w) == $spend.x
 ' "$job/pr-heatmaps-dashboard.json" > /dev/null

@@ -55,6 +55,12 @@ amount in **Other**. The muted tile shows the sum and how many operation
 categories it contains. The titles show complete PRs out of the selected
 cohort. Partial PRs can contribute observed amounts. Target A preserves the
 full Viewer ranking and exact evidence fields. Target B projects it to tiles.
+Open **Inspect operations** below either chart with the keyboard to read the
+full category names and amounts, including tiles too small for a label.
+Underlined names open an exact time example or the contributing spend spans
+when the evidence is available. **Other** shows the aggregate and its operation
+count. Selecting the **Other** tile also opens the inspector. Press Escape or
+use **Close** to return to the control.
 
 Grafana's Stat plugin exposes the series name above its value in a vertical
 stack. The dashboard moves the signed series name below the value and gives
@@ -64,6 +70,10 @@ continues to use its own ten-merge window. Both come from the same Bend2
 cohort publication as the score. The treemap
 SQL groups presentation rows after the existing attributed-operation query,
 which preserves the ranked evidence and its existing retention rules.
+The compact inspectors use Grafana's Dashboard data source to read the same
+target B frames as the treemaps. The signed treemap plugin exposes its tile
+details through pointer events. Business Text supplies the keyboard path with
+a native dialog and links, using the existing evidence coordinates.
 
 **Total PR delivery time** and **Total estimated PR spend** sit below the
 operation treemaps. Both show one column per PR, with the oldest selected merge

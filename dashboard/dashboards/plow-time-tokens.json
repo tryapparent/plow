@@ -572,13 +572,13 @@
       "id": 12,
       "type": "marcusolsson-treemap-panel",
       "title": "Credited time · Top 5 + Other · ${time_coverage}",
-      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Tile tooltips show how many selected PRs have complete timing evidence. Other groups the rest of the ranked operations. Coverage is for the whole cohort.",
+      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Tile tooltips show how many selected PRs have complete timing evidence. Other groups the rest of the ranked operations. Coverage is for the whole cohort. Use Inspect operations below the chart to read every tile and open available evidence.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
       "gridPos": {
-        "h": 9,
+        "h": 8,
         "w": 12,
         "x": 0,
         "y": 11
@@ -715,13 +715,13 @@
       "id": 31,
       "type": "marcusolsson-treemap-panel",
       "title": "Observed spend · Top 5 + Other · ${spend_coverage}",
-      "description": "Estimated API cost for the selected merged PRs. Compound calls divide the request estimate evenly across sequential stages, then across commands in each pipeline. Select a tile to see contributing spans. Other groups the rest of the ranked operations. Coverage is for the whole cohort.",
+      "description": "Estimated API cost for the selected merged PRs. Compound calls divide the request estimate evenly across sequential stages, then across commands in each pipeline. Select a named tile to see contributing spans. Other groups the rest of the ranked operations. Coverage is for the whole cohort. Use Inspect operations below the chart to read every tile and open available evidence.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
       "gridPos": {
-        "h": 9,
+        "h": 8,
         "w": 12,
         "x": 12,
         "y": 11
@@ -846,6 +846,70 @@
           "editorMode": "code"
         }
       ]
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 12,
+        "x": 0,
+        "y": 19
+      },
+      "id": 64,
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "allRows",
+        "content": "<div class=\"plow-operation-inspector\"></div>",
+        "defaultContent": "<div class=\"plow-operation-inspector\"></div>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; }",
+        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=8', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Credited time\");\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 12,
+          "withTransforms": false
+        }
+      ],
+      "transparent": true,
+      "type": "marcusolsson-dynamictext-panel"
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 12,
+        "x": 12,
+        "y": 19
+      },
+      "id": 65,
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "allRows",
+        "content": "<div class=\"plow-operation-inspector\"></div>",
+        "defaultContent": "<div class=\"plow-operation-inspector\"></div>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; }",
+        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=8', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Estimated API cost\");\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 31,
+          "withTransforms": false
+        }
+      ],
+      "transparent": true,
+      "type": "marcusolsson-dynamictext-panel"
     },
     {
       "id": 58,

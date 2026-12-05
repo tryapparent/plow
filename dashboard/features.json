@@ -61,7 +61,7 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens dashboard",
       "entryPoint": "Open the plow dashboard by UID plow-time-tokens.",
-      "expectedResult": "The Plant gauge and four phase Stats compare the latest 10 merges with the selected preceding cohort. Credited time and observed estimated spend show the top five named operations and an Other tile for remaining observed amounts. Read per-cohort coverage in the titles and follow named operation links to evidence. Saved target A retains the full ranking. PR evidence, Thread Details and Plow health remain available.",
+      "expectedResult": "The Plant gauge and four phase Stats compare the latest 10 merges with the selected preceding cohort. Credited time and observed estimated spend show the top five named operations and an Other tile for remaining observed amounts. Read per-cohort coverage in the titles. Open Inspect operations with the keyboard to read every displayed category's full name, amount and available evidence. Other shows its aggregate amount and operation count. Saved target A retains the full ranking. PR evidence, Thread Details and Plow health remain available.",
       "verification": "dashboard/enablement/verification.json"
     },
     {

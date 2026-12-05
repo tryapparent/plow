@@ -6,6 +6,11 @@ jq -e '.meta.provisioned
   and all(.dashboard.panels[]; .id | IN(11,13,16,20,24,32,42,43,44,53) | not)
   and all(.dashboard.panels[] | select(.id == 12 or .id == 31);
     .type == "marcusolsson-treemap-panel" and [.targets[].refId] == ["A","B"])
+  and ([.dashboard.panels[] | select(.id == 64 or .id == 65)
+    | select(.type == "marcusolsson-dynamictext-panel"
+      and .datasource.uid == "-- Dashboard --"
+      and (.options.afterRender | contains("renderOperationInspector")))
+    | [.id, .targets[0].panelId]] == [[64,12],[65,31]])
   and any(.dashboard.panels[]; .id == 19 and .title == "Time between merged PRs")' "$job/time-tokens.json" > /dev/null
 for uid in plow-overview plow-pr-cycle-time plow-runtime-ranking; do
   [[ $(api --no-fail "$origin/api/dashboards/uid/$uid" -o /dev/null -w '%{http_code}') == 404 ]]
