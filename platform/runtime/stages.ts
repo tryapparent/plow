@@ -131,11 +131,13 @@ export function transformMergeTrigger(scan: MergeTriggerScan, previous: Pick<Mer
 type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
 
 function spendReceipt({ reference, record }: SpendSlice["evidence"][number]) {
+  const correction = record.kind === "token_count_retraction" ? [record.retractedSha256, record.correctedSessionId] : [];
   return [
     reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
     [record.kind, record.sessionId, record.eventId, record.timestampMs, record.callId, record.turnId,
       record.toolName, record.toolInput, record.provider, record.model, record.lastIncludesReasoning,
-      record.forkedFromSessionId, record.last, record.cumulative, record.githubRunLookup, record.spendCommands, record.nestedOperations],
+      record.forkedFromSessionId, record.last, record.cumulative, record.githubRunLookup, record.spendCommands, record.nestedOperations,
+      ...correction],
   ];
 }
 
