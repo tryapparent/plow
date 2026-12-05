@@ -198,7 +198,7 @@ def finish_thread(key: String, gaps: Gaps.TimingGaps, stages: List<&2,Stages.Ent
       +entries = Stages.context_stages(extra,from,to,stages)
       PublishedThread{key,spans,unknown,Stages.intervals(entries,path,eligible,spans),
         Map.values(&2,Gaps.TimingGap,reasons),windows,Stages.compound(entries,[]),
-        Allocation.spend_rows(trace,Stages.operations(stages,Map.new(&2,String)),[])}
+        Allocation.spend_rows(trace,(Stages.operations(stages,Map.new(&2,String)),[]))}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
