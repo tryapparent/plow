@@ -25,11 +25,6 @@ def day(value: T.Daily) -> V.Json:
     case T.Daily{at,merged,samples,p50,p90,p95,p99,hours}:
       J.obj(("dayMs",O.number(at)) <> ("hours",O.array(~T.Hour,~hour,hours)) <> fields(merged,samples,p50,p90,p95,p99))
 
-def phase_spend_total(before: Maybe<&2,Nat>, after: Maybe<&2,Nat>) -> Maybe<&2,Nat>:
-  match before after:
-    case Some{left} Some{right}: Some{Nat.add(left,right)}
-    case _ _: None{}
-
 def estimate(found: Map<&2,P.SpendEstimate> & P.SpendEstimate) -> List<&1,String & V.Json>:
   match found:
     case (_,P.NoEstimate{}): []
@@ -47,7 +42,7 @@ def sample(value: C.Cycle, estimates: Map<&2,P.SpendEstimate>) -> V.Json:
         ("spendStatus",J.str(spend_status)),
         ("beforeOpenAdjustedMs",O.optional(Nat,O.number,before)),("afterOpenAdjustedMs",O.optional(Nat,O.number,after)),
         ("observedBeforeOpenUsdNano",O.optional(Nat,O.number,before_spend)),("observedAfterOpenUsdNano",O.optional(Nat,O.number,after_spend)),
-        ("observedTotalUsdNano",O.optional(Nat,O.number,phase_spend_total(before_spend,after_spend)))],
+        ("observedTotalUsdNano",O.optional(Nat,O.number,P.phase_total(before_spend,after_spend)))],
         estimate(Map.get(P.SpendEstimate,P.NoEstimate{},estimates,W.key(repo,pr)))))
 
 def samples(rows: List<&2,C.Cycle>, +estimates: Map<&2,P.SpendEstimate>) -> V.Json:
@@ -76,7 +71,7 @@ def measure(row: P.Measure) -> V.Json:
 
 def cohort(row: P.Cohort) -> V.Json:
   match row:
-    case P.Cohort{count,a,b,c,d}:
+    case P.Cohort{count,a,b,c,d,_,_}:
       J.obj([("prs",O.number(count)),("timeBefore",measure(a)),("timeAfter",measure(b)),
         ("spendBefore",measure(c)),("spendAfter",measure(d))])
 

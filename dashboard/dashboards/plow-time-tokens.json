@@ -121,7 +121,7 @@
       "id": 50,
       "type": "gauge",
       "title": "Plow or Plant",
-      "description": "Latest 10 merged PRs versus the selected preceding merges. Plant averages four equal scores across time and estimated spend before and after PR open. 50% means unchanged. Time excludes observed waits for people. Spend on a sequential shared thread can include the previous PR’s post-merge work. Data quality is the share of expected PR measurements available. A Plant score based on incomplete coverage is provisional.",
+      "description": "Latest 10 merged PRs versus the selected preceding merges. Plant gives equal weight to total delivery time and total estimated spend. Each comparison uses PRs with both phases observed for that metric. 50% means unchanged. Time excludes observed waits for people. Spend on a sequential shared thread can include the previous PR’s post-merge work. Data quality is the share of expected PR measurements available. A Plant score based on incomplete coverage is provisional.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
