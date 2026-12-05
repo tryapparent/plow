@@ -30,7 +30,7 @@
       "name": "Plow or Plant from observed agent sessions",
       "command": "bash dashboard/enablement/verify.sh --session-decision",
       "fixture": "dashboard/access/session-decision/README.md",
-      "evidence": "Read synthetic cohorts through fresh Viewer MCP sessions. Check that a later gap at the exclusive decision-window end leaves the covered cohort usable. Repeat with a wider window that includes the gap and with legacy evidence without bounds. Both requests abstain. Confirm repeated exact PR waits support Plow, two quiet sessions with linked merges support Plant, and unknown sessions for the same repository, a clipped window and a conflicting repository link produce abstentions. After rollout repeat with real covered, unobserved and partial cohorts and have a fresh reader trace the decisive source."
+      "evidence": "Read synthetic cohorts through fresh Viewer MCP sessions. Check that a later gap at the exclusive decision-window end leaves the covered cohort usable. Repeat with a wider window that includes the gap and with legacy evidence without bounds. Both requests abstain. Seed a published Plant score below 50% and quality below 75%, then verify that incomplete sessions return provisional Plow with the repository scores and cutoff. A measured session decision still wins. Check that each exact threshold leaves abstention in place. Confirm repeated exact PR waits support Plow, two quiet sessions with linked merges support Plant, and unknown sessions for the same repository, a clipped window and a conflicting repository link produce abstentions. After rollout repeat with real covered, unobserved and partial cohorts and have a fresh reader trace the decisive source."
     },
     {
       "id": "plow-opportunity-skill",

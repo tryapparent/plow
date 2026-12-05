@@ -42,7 +42,7 @@ function waterfall(thread, from, to) {
 
 export function sessionReadout(policy, request, evidence) {
   const { from, to, repository, threads } = request
-  const { trace, sessions, slice_limit_reached, run_limit_reached } = evidence
+  const { trace, sessions, slice_limit_reached, run_limit_reached, repository_score } = evidence
   const publication = {
     $: 'Trace', start: trace?.window_start_ms ?? 0, cutoff: trace?.cutoff_ms ?? 0,
     partial: trace?.partial !== false, ci_partial: trace?.ci_partial !== false,
@@ -65,10 +65,15 @@ export function sessionReadout(policy, request, evidence) {
       $: 'Slice', kind: slice.classification, start: slice.start_ms, end: slice.end_ms, pull: slice.pull ?? '',
     }))),
   }))
+  const basisPoints = value => Number.isInteger(value) && value >= 0 && value <= 10000
+  const score = basisPoints(repository_score?.plant_bps) && basisPoints(repository_score?.quality_bps)
+    ? { $: 'Some', value: { $: 'Score', plant: repository_score.plant_bps, quality: repository_score.quality_bps } }
+    : { $: 'None' }
   const { $: _readout, decision: { $: _decision, ...decision }, pull_urls, complete, ...summary } =
-    policy.decide(list(inputs), from, to, publication, threads.length)
+    policy.decide(list(inputs), from, to, publication, threads.length, score)
   return {
     ...decision, ...summary, from_ms: from, to_ms: to, repository, requested_sessions: threads.length,
+    repository_score,
     coverage: { trace, complete, slice_limit_reached, run_limit_reached },
     pr_wait_receipts: array(pull_urls),
     sessions: sessions.map(({ slices: _slices, timing_gap_windows: _windows, merges, thread_key, ...session }) => ({

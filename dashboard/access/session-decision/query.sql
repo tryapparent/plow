@@ -62,6 +62,9 @@ runs AS MATERIALIZED (
   FROM selected
 )
 SELECT jsonb_build_object(
+  'repository_score', (SELECT jsonb_build_object(
+     'plant_bps', p.plant_bps, 'quality_bps', p.quality_bps, 'cutoff_ms', p.cutoff_ms)
+    FROM plow_read.repository_plant p JOIN request ON p.repository = request.repository),
   'trace', (SELECT to_jsonb(p) - 'diagnostics' || jsonb_build_object(
      'diagnostics_available', diagnostics->'inputAvailable',
      'revision_conflicts', diagnostics->'revisionConflicts')

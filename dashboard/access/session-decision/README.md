@@ -42,7 +42,7 @@ when its known start is at or after the window end. The thread-wide diagnostic
 count remains available in the readout. A legacy publication without gap windows
 uses that count conservatively. The requested window must be covered by the trace
 publication. Incomplete source reads, unavailable diagnostics, excluded revision
-conflicts and truncation all cause the readout to abstain.
+conflicts and truncation all cause the session policy to abstain.
 
 - **Plow** when at least two selected sessions each spent two minutes or more
   in confirmed PR-linked check waits across at least two different PRs, and
@@ -55,6 +55,14 @@ conflicts and truncation all cause the readout to abstain.
 - **Abstain** when the selected history or evidence does not support either
   move. Distinguish an empty selection from an incomplete sample and an
   observed sample with ambiguous friction.
+
+If that policy would abstain and the request names a repository whose latest
+published default-cohort Plant score is below 50% and data quality is below
+75%, return a provisional **Plow** for recovering missing timing and spend
+evidence. The response includes the score in basis points and its source cutoff
+in `repository_score`. The `repository_coverage` decision basis identifies
+this case. Session counts and coverage continue to describe the actual
+selection. A decision based on measured sessions takes precedence.
 
 These are initial intervention thresholds for a single working day. They need
 independent evaluation before wider use. A process wait measures an observed
