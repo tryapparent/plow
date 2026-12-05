@@ -141,7 +141,7 @@ const wrappers = ["dashboard/enablement/verify.sh", "platform/enablement/verify.
   const completedMs = startedMs+3000;
   const toolInput = "bash " + path + " --etl";
   return row("github_history",{...identity,kind:"github_actions_step",eventId:"wrapper-"+index,
-    startedMs,completedMs,timestampMs:completedMs,stepNumber:index+1,conclusion:index ? "failure" : "success",
+    startedMs,completedMs,createdMs:undefined,timestampMs:completedMs,stepNumber:index+1,conclusion:index ? "failure" : "success",
     stepName:"Run verifier",toolInput,scriptOperation:identity.repository+" · "+path+" --etl"});
 });
 const trace = run([
@@ -156,7 +156,7 @@ const trace = run([
     observedMs:watchStart+98_000,stepName:"Verify source",toolInput:"bash"}),
 ],false,undefined,"--thread-trace-stream").threads.find(thread=>thread.threadKey===ownerThread);
 assert.deepEqual(trace.criticalPath.filter(x=>x.investigation?.startsWith("fixture/repo · "))
-  .map(x=>[x.investigation,x.end-x.start,x.estimated]),wrappers.map(x=>[x.record.scriptOperation,3000,undefined]));
+  .map(x=>[x.investigation,x.end-x.start,x.estimated]),wrappers.map(x=>[x.record.scriptOperation,3000,false]));
 
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
 const startOnlyOperation = row("t3_history", {...completedOperation.record,
@@ -229,4 +229,4 @@ const rolling = run([...retained,episode(retained.length,cutoff-day-5000,1000)[0
 assert.equal(rolling.total.durationMs,retained.length*3000);
 assert.equal(rolling.total.modelMs,rolling.total.durationMs);
 assert.deepEqual(rolling.timeline,[]);
-console.log("Time anomaly stream verified.");
+console.log("Trace verified.");
