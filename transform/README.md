@@ -147,7 +147,24 @@ least two retained merges and exact attribution is ambiguous. Both phases
 must have an estimate. The publication labels partial and complete sequential
 estimates and keeps them separate from exact PR-cycle evidence.
 
-Each component uses the measured cohort means. The ratio is prior mean divided by the sum of both means, with two observed zero means yielding 50%. The Plant score averages the four component percentages equally and is unavailable if any is missing. Bend2 prepares each supported baseline from the same publications so Grafana selects among prepared results. Data quality counts available PR-metric pairs against four slots per PR. Numeric baselines include slots for absent PRs in short cohorts. All uses the number of preceding published merges. Time phases exclude observed human waits. Observed priced receipts can contribute provisional spend subtotals.
+Plant adds the before-open and after-open amounts for each PR, separately for
+time and estimated spend. A PR contributes to a metric's mean when both of
+its phases are known. Time and spend can use different subsets of PRs.
+Pairing phases on the PR keeps one phase's missing values from skewing a
+comparison of totals.
+
+Each metric scores the prior cohort mean divided by the sum of the prior and
+recent means. Two observed zero means yield 50%. The metric scores and their
+equal-weight average are rounded half up to whole basis points. Plant is
+unavailable if either metric has no paired PR totals in either cohort.
+Time excludes observed human waits. Spend can include provisional subtotals
+when both phases have observed priced receipts.
+
+The four independent phase scores and their sample counts remain available
+for diagnosis. Data quality counts available phase measurements against four
+slots per PR. Numeric baselines include slots for absent PRs in short cohorts.
+All uses the number of preceding published merges. Bend2 prepares each
+supported baseline for Grafana to select.
 
 ### Process wait targets
 

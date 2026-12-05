@@ -10,7 +10,8 @@ type Measure is Data:
   Measure{count: Nat, sum: Nat}
 
 type Cohort is Data:
-  Cohort{count: Nat, before: Measure, after: Measure, beforeSpend: Measure, afterSpend: Measure}
+  Cohort{count: Nat, before: Measure, after: Measure, beforeSpend: Measure, afterSpend: Measure,
+    totalTime: Measure, totalSpend: Measure}
 
 type Scores is Data:
   Scores{before: Maybe<&2,Nat>, after: Maybe<&2,Nat>, beforeSpend: Maybe<&2,Nat>, afterSpend: Maybe<&2,Nat>}
@@ -35,13 +36,20 @@ def observe(value: Maybe<&2,Nat>, total: Measure) -> Measure:
     case Some{n} Measure{count,sum}: Measure{Nat.add(count,1n),Nat.add(sum,n)}
     case None{} total: total
 
+def phase_total(before: Maybe<&2,Nat>, after: Maybe<&2,Nat>) -> Maybe<&2,Nat>:
+  match before after:
+    case Some{a} Some{b}: Some{Nat.add(a,b)}
+    case _ _: None{}
+
 def append(row: Sample, total: Cohort) -> Cohort:
   match row total:
-    case Sample{a,b,c,d} Cohort{count,w,x,y,z}:
-      Cohort{Nat.add(count,1n),observe(a,w),observe(b,x),observe(c,y),observe(d,z)}
+    case Sample{+a,+b,+c,+d} Cohort{count,w,x,y,z,time,spend}:
+      Cohort{Nat.add(count,1n),observe(a,w),observe(b,x),observe(c,y),observe(d,z),
+        observe(phase_total(a,b),time),observe(phase_total(c,d),spend)}
 
 def empty() -> Cohort:
-  Cohort{0n,Measure{0n,0n},Measure{0n,0n},Measure{0n,0n},Measure{0n,0n}}
+  +zero = Measure{0n,0n}
+  Cohort{0n,zero,zero,zero,zero,zero,zero}
 
 def gather(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) -> Cohort:
   match rows:
@@ -72,25 +80,28 @@ def score(recent: Measure, prior: Measure) -> Maybe<&2,Nat>:
       +base = Nat.mul(ps,rn)
       Some{search_score(14n,base,Nat.add(base,Nat.mul(rs,pn)),0n,10000n)}
 
-def average(scores: Scores) -> Maybe<&2,Nat>:
-  match scores:
-    case Scores{Some{a},Some{b},Some{c},Some{d}}:
-      Some{Nat.div(Nat.add(Nat.add(Nat.add(a,b),Nat.add(c,d)),2n),4n)}
-    case _: None{}
+def average(time: Maybe<&2,Nat>, spend: Maybe<&2,Nat>) -> Maybe<&2,Nat>:
+  match time spend:
+    case Some{a} Some{b}: Some{Nat.div(Nat.add(Nat.add(a,b),1n),2n)}
+    case _ _: None{}
+
+def total_score(recent: Cohort, prior: Cohort) -> Maybe<&2,Nat>:
+  match recent prior:
+    case Cohort{_,_,_,_,_,time,spend} Cohort{_,_,_,_,_,prior_time,prior_spend}:
+      average(score(time,prior_time),score(spend,prior_spend))
 
 def components(recent: Cohort, prior: Cohort) -> Scores:
   match recent prior:
-    case Cohort{_,a,b,c,d} Cohort{_,w,x,y,z}: Scores{score(a,w),score(b,x),score(c,y),score(d,z)}
+    case Cohort{_,a,b,c,d,_,_} Cohort{_,w,x,y,z,_,_}: Scores{score(a,w),score(b,x),score(c,y),score(d,z)}
 
 def observed(cohort: Cohort) -> Nat:
   match cohort:
-    case Cohort{_,Measure{a,_},Measure{b,_},Measure{c,_},Measure{d,_}}: Nat.add(Nat.add(a,b),Nat.add(c,d))
+    case Cohort{_,Measure{a,_},Measure{b,_},Measure{c,_},Measure{d,_},_,_}: Nat.add(Nat.add(a,b),Nat.add(c,d))
 
 def compare(repository: String, preceding: String, +target: Nat, +recent: Cohort, +prior: Cohort) -> Report:
-  +scores = components(recent,prior)
   +count = Nat.add(observed(recent),observed(prior))
   +slots = Nat.mul(4n,Nat.add(10n,target))
-  Report{repository,preceding,recent,prior,scores,average(scores),
+  Report{repository,preceding,recent,prior,components(recent,prior),total_score(recent,prior),
     Nat.div(Nat.add(Nat.mul(count,10000n),Nat.div(slots,2n)),slots)}
 
 def limited(repository: String, +size: Nat, recent: Cohort, prior: List<&2,C.Cycle>, costs: Map<&2,S.Cost>) -> Report:
