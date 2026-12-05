@@ -304,7 +304,7 @@ def codex_activity(tool: String, +input: String, +fingerprint: String) -> String
   +preview = Bool.or(String.starts_with(input,"exec_command: "),String.starts_with(input,"exec_commands:"))
   +matched = Bool.and(Wire.named(fingerprint),Bool.not(String.eq(fingerprint,"!")))
   +wrapped = Bool.and(String.eq(leaf,"exec"),Bool.or(preview,matched))
-  +wait = String.eq(input,"write_stdin (empty input)")
+  +wait = Bool.or(String.eq(leaf,"wait"),String.eq(input,"write_stdin (empty input)"))
   Bool.pick(String,Bool.or(shell,wrapped),"command_execution",Bool.pick(String,wait,"process_wait","tool_call"))
 
 def receipt_category(tool: String, actions: List<&2, Wire.Value>) -> String:

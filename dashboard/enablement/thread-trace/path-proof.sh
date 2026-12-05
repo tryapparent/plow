@@ -54,10 +54,14 @@ jq -e '.results.A.frames[0].data.values[0] |
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start, span_id
         FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_wait', 'process_wait')
-        ORDER BY start_ms") == $'process_wait|4000|5000|codex:16:process-observerobserver-prior-cell\nci_wait|23000|24000|codex:16:process-observerobserver-wait-ci\nprocess_wait|26000|30000|codex:16:process-observerobserver-wait-rollout' ]]
+        ORDER BY start_ms") == $'process_wait|4000|5000|codex:16:process-observerobserver-prior-cell\nci_wait|23000|24000|codex:16:process-observerobserver-wait-ci\nprocess_wait|26000|30000|codex:16:process-observerobserver-wait-rollout\nprocess_wait|35000|36000|codex:16:process-observerobserver-ambiguous-wait\nprocess_wait|36000|37000|codex:16:process-observerobserver-legacy-wait' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:process-observer' AND name IN ('Wait · process link unresolved', 'Wait · cell handle missing')
-          AND parent = 'run:process-observer'") == 2 ]]
+          AND parent = 'run:process-observer' AND activity_classification = 'process_wait'") == 2 ]]
+[[ $(db "SELECT count(*) FROM plow_read.thread_critical_path
+        WHERE thread_key = 'fixture:process-observer' AND span_id IN (
+          'codex:16:process-observerobserver-ambiguous-wait', 'codex:16:process-observerobserver-legacy-wait'
+        ) AND investigation IS NULL") == 2 ]]
 [[ $(db "SELECT child.name, parent.name, child.start_ms - $start, child.end_ms - $start
         FROM plow_read.thread_trace_spans child JOIN plow_read.thread_trace_spans parent
           ON child.thread_key = parent.thread_key AND child.parent = parent.id
