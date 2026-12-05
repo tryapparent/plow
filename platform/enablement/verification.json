@@ -114,7 +114,7 @@
     {
       "name": "PR spend and T3 execution ownership",
       "command": "bash platform/enablement/verify.sh --etl",
-      "evidence": "Publish PRs with a common Codex session on the observed execution and a second T3 run. Confirm both priced spend phases when the second run remains queued or was observed queued before its cancellation with no execution evidence. Verify spend stays unknown for overlapping executions, cancellation without a timely queue observation, and a cancellation with earlier execution evidence.",
+      "evidence": "Publish PRs with a common Codex session on the observed execution and a second T3 run. Confirm both priced spend phases when the second run remains queued or was observed queued before its cancellation with no execution evidence. Replay a repeated queue observation delivered late alongside the earlier eligible observation and verify both clock pairs survive the compact handoff. Verify spend stays unknown for overlapping executions, cancellation without a timely queue observation, and a cancellation with earlier execution evidence.",
       "fixture": "platform/enablement/verification/pr-cycle/execution.sh"
     },
     {
