@@ -53,6 +53,7 @@ const path = `SELECT coalesce(json_agg(json_build_array(classification, start_ms
 const previous = batch(cutoff, [timing]);
 const previousReceipt = receipt(previous);
 const storedTimingGaps = "SELECT timing_gaps FROM plow_read.thread_trace_threads";
+const storedGapWindows = "SELECT timing_gap_windows FROM plow_read.thread_trace_threads";
 const storedDiagnostics = "SELECT diagnostics FROM plow_read.thread_trace_publication";
 for (let attempt = 0; attempt < 2; attempt++) {
   execFileSync("bash", [migrate, "--schema-only", "-f", process.env.PLOW_LOAD_COMPOSE!], {
@@ -63,6 +64,7 @@ for (let attempt = 0; attempt < 2; attempt++) {
   assert.deepEqual(JSON.parse(read(path)), []);
   assert.equal(read(storedDiagnostics), "");
   assert.equal(read(storedTimingGaps), "");
+  assert.equal(read(storedGapWindows), "");
 }
 
 const interval = { classification: "command_execution", start: mixed.start, end: mixed.end };
@@ -70,8 +72,10 @@ const diagnostics = { inputAvailable: true, inputGaps: [
   { source: "codex_calls", reason: "invalid_record", fromMs: cutoff - 3600000, toMs: cutoff },
 ], revisionConflicts: 0 };
 const gaps = [{ reason: "codex_missing_request", count: 2 }];
+const windows = [{ fromMs: 0, toMs: cutoff - 8 }, { fromMs: 0, toMs: cutoff - 6 }];
 const next = batch(cutoff + 1, [timing, mixed], [interval]);
-const update = { ...next, partial: true, diagnostics, threads: [{ ...next.threads[0], unknown: 2, timingGaps: gaps }] };
+const update = { ...next, partial: true, diagnostics,
+  threads: [{ ...next.threads[0], unknown: 2, timingGaps: gaps, timingGapWindows: windows }] };
 const current = receipt(update);
 for (const [cutoffMs, expected] of [[cutoff, current], [cutoff + 1, current], [cutoff + 2, null]] as const) {
   const found = spawnSync(process.execPath, [writer, "read-thread-trace-receipt"], {
@@ -86,6 +90,7 @@ const viewerLookup = spawnSync(process.execPath, [writer, "read-thread-trace-rec
 assert.equal(viewerLookup.status, 1);
 assert.match(viewerLookup.stderr, /42501/);
 assert.deepEqual(JSON.parse(read(storedTimingGaps)), gaps);
+assert.deepEqual(JSON.parse(read(storedGapWindows)), windows);
 assert.deepEqual(JSON.parse(read(storedDiagnostics)), diagnostics);
 const currentPath = [[interval.classification, interval.start, interval.end]];
 assert.deepEqual(JSON.parse(read(path)), currentPath);
@@ -98,6 +103,10 @@ const invalidGaps = (timingGaps: unknown) => ({
   ...update, cutoffMs: cutoff + 2, windowStartMs: cutoff + 2 - 172800000,
   threads: [{ ...update.threads[0], timingGaps }],
 });
+const invalidWindows = (timingGapWindows: unknown) => ({
+  ...update, cutoffMs: cutoff + 2, windowStartMs: cutoff + 2 - 172800000,
+  threads: [{ ...update.threads[0], timingGapWindows }],
+});
 for (const [invalid, state] of [
   [batch(cutoff + 1, [mixed]), /23505/],
   [invalidGaps(null), /22023/],
@@ -105,6 +114,8 @@ for (const [invalid, state] of [
   [invalidGaps([{ ...gaps[0], payload: "private fixture" }]), /22023/],
   [invalidGaps([{ ...gaps[0], reason: "private fixture" }]), /22023/],
   [invalidGaps([gaps[0], { ...gaps[0], count: 1 }]), /22023/],
+  [invalidWindows([windows[0]]), /22023/],
+  [invalidWindows([windows[0], { fromMs: cutoff, toMs: cutoff - 1 }]), /22023/],
   [batch(cutoff + 2, [mixed], [{ ...interval, end: interval.start }]), /23514/],
   [batch(cutoff + 2, [{ ...mixed, toolInput: { cmd: "cargo test" } }]), /23502/],
   [batch(cutoff + 2, [{ ...mixed, toolInput: "é".repeat(1025) }]), /23514/],
