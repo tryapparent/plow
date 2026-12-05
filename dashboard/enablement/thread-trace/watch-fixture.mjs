@@ -15,6 +15,11 @@ export function watchFixture(start, criticalThread, trigger, link, attempt, job)
       { ...link, eventId: 'watch-pr', threadId: watchThread, prNumber: '84' },
     ],
     github: [
+      { ...attempt, eventId: 'watched-clockless-attempt', runId: '9293', prNumber: '84', createdMs: start + 25_000,
+        executionStartedMs: null, executionCompletedMs: null, timestampMs: start + 39_000,
+        status: 'completed', conclusion: 'success', lastJobCompletedMs: start + 39_000 },
+      { ...job, eventId: 'watched-earlier-job', runId: '9293', jobId: '930', jobName: 'Earlier check',
+        createdMs: start + 25_000, startedMs: start + 26_000, completedMs: start + 39_000, timestampMs: start + 39_000 },
       { ...attempt, eventId: 'watched-attempt', runId: '94', prNumber: '84', createdMs: start + 40_000,
         executionStartedMs: start + 44_000, executionCompletedMs: null, timestampMs: start + 75_000,
         status: 'completed', conclusion: 'failure', lastJobCompletedMs: start + 75_000 },
