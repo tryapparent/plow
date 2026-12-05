@@ -61,7 +61,7 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens dashboard",
       "entryPoint": "Open the plow dashboard by UID plow-time-tokens.",
-      "expectedResult": "The Plant gauge and four phase Stats compare the latest 10 merges with the selected preceding cohort. Credited time and observed estimated spend show the top five named operations and an Other tile for remaining observed amounts. Read per-cohort coverage in the titles. Open Inspect operations with the keyboard to read every displayed category's full name, amount and available evidence. Other shows its aggregate amount and operation count. Saved target A retains the full ranking. PR evidence, Thread Details and Plow health remain available.",
+      "expectedResult": "The Plant gauge and four phase Stats compare the latest 10 merges with the selected preceding cohort. Credited time and attributed spend show the top five named operations and an Other tile for remaining amounts. Both treemaps can use partial evidence. The note beside Inspect operations gives the complete PR count for the whole selection and native panel info explains the coverage criteria. Open Inspect operations with the keyboard to read every displayed category's full name, amount and available evidence. Other shows its aggregate amount and operation count. Saved target A retains the full ranking. PR evidence, Thread Details and Plow health remain available.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
@@ -75,7 +75,7 @@
       "id": "operation-increases",
       "name": "Largest operation time and spend increases",
       "entryPoint": "On Time and Tokens, select a repository and Preceding PRs, then look immediately below Inspect operations in each metric column.",
-      "expectedResult": "Separate ranked bars show up to three increases in mean credited time or estimated spend per complete PR. Each cohort needs five complete PRs. Coverage accompanies the result, and unavailable and no increases have distinct messages. Operation links open the same span evidence as the treemaps. Saved targets A in panels 16 and 44 include every increase.",
+      "expectedResult": "Separate ranked bars show up to three increases in mean credited time or attributed spend per complete PR. Each cohort needs five complete PRs. Latest comes before Preceding in the coverage counts and in each operation’s means. Unavailable comparisons and no increases have distinct messages. Operation links open the same span evidence as the treemaps. Saved targets A in panels 16 and 44 include every increase.",
       "verification": "dashboard/enablement/verification.json#operation-increases"
     },
     {

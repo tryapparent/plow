@@ -43,18 +43,21 @@ commands in a pipeline share their stage. Command names preserve reviewed
 subcommands such as `git switch` and `git checkout`. **Estimated time** is
 included in each tile’s credited time. The tooltip shows the estimated share
 and the contributing span and PR counts. Open a tile’s example span to check
-the original command, timing and evidence. **Observed spend**
-uses the same command labels and stages for matched Codex requests. It
-divides each priced compound call across sequential stages, then across
-commands within a pipeline. The shares add up to the exact request estimate.
+the original command, timing and evidence. **Attributed spend**
+shows estimated API cost allocated to named operations using the same command
+labels as credited time. Each priced compound call divides its cost across
+sequential stages, then across commands within a pipeline. The shares add up
+to the exact request estimate.
 A tile counts each contributing priced request once, even when the command
 repeats in the same call. Open a tile to see its contributing spans.
 
 Both treemaps show five named operations and group the remaining observed
 amount in **Other**. The muted tile shows the sum and how many operation
-categories it contains. The titles show complete PRs out of the selected
-cohort. Partial PRs can contribute observed amounts. Target A preserves the
-full Viewer ranking and exact evidence fields. Target B projects it to tiles.
+categories it contains. Beside **Inspect operations**, the coverage count
+shows complete PRs out of all selected merges. Tiles can use amounts from
+partial PRs. Panel info explains the completeness checks for each metric.
+Target A preserves the full Viewer ranking and exact evidence fields.
+Target B projects it to tiles.
 Open **Inspect operations** below either chart with the keyboard to read the
 full category names and amounts, including tiles too small for a label.
 Underlined names open an exact time example or the contributing spend spans
@@ -75,14 +78,14 @@ target B frames as the treemaps. The signed treemap plugin exposes its tile
 details through pointer events. Business Text supplies the keyboard path with
 a native dialog and links, using the existing evidence coordinates.
 
-**Largest increases in credited time** and **Largest increases in estimated
+**Largest increases in credited time** and **Largest increases in attributed
 spend** sit immediately below their corresponding operation inspectors so each
 metric’s breakdown and changes can be read together. They show up to three
-operations each, sorted by the increase in mean per merged PR. They use the
+operations each, sorted by the increase in mean per complete PR. They use the
 same attributed operation amounts and completeness checks as the treemaps.
 The means include every complete PR in each cohort, including those with zero
 for the operation. Both cohorts need five complete PRs for a comparison.
-The panels show the complete and selected PR counts and
+The panels list Latest before Preceding in both the counts and the means and
 distinguish unavailable comparisons from cohorts with no increases. Select an
 operation to inspect its latest contributing complete PR's span evidence.
 Saved targets A in panels 16 and 44 include every increase, both means, cohort

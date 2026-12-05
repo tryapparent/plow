@@ -140,20 +140,20 @@ const usd = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', ma
 function operationIncreases(root, rows, spend) {
   root.classList.add('plow-operation-increases');
   const first = rows[0];
-  const coverage = `Complete PRs · Latest ${first['Latest complete PRs']}/${first['Latest selected PRs']} · Preceding ${first['Preceding complete PRs']}/${first['Preceding selected PRs']}`;
+  const coverage = `Latest ${first['Latest complete PRs']}/${first['Latest selected PRs']} · Preceding ${first['Preceding complete PRs']}/${first['Preceding selected PRs']}`;
   if (first.Status !== 'Increases') {
-    empty(root, first.Status, coverage);
+    empty(root, first.Status, `Complete PRs · ${coverage}`);
     if (first.Status === 'Comparison unavailable') context(root, 'At least 5 complete PRs are needed in each cohort.');
     return;
   }
 
   const format = spend ? value => usd.format(value) : value => `${seconds.format(value / 1000)} s`;
   const maximum = first.Increase;
-  context(root, coverage);
+  context(root, `Mean per complete PR · ${coverage}`);
   for (const row of rows.slice(0, 3)) {
     const item = mark(root, { title: row.Operation, value: row.Increase, detail: `+${format(row.Increase)}`,
       href: operationLink(row, spend) }, maximum);
-    context(item, `Mean per PR · Preceding ${format(row['Preceding mean'])} · Latest ${format(row['Latest mean'])}`);
+    context(item, `Latest ${format(row['Latest mean'])} · Preceding ${format(row['Preceding mean'])}`);
   }
 }
 
@@ -175,7 +175,8 @@ export function renderOverviewChart(root, frames, name) {
 }
 
 const operationInspectorStyles = `
-  .plow-operation-inspector { padding:2px 6px; }
+  .plow-operation-inspector { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; padding:2px 6px; }
+  .plow-inspector-coverage { font-size:12px; opacity:.88; }
   .plow-operation-inspector button {
     font:inherit; color:inherit; background:none; border:0; cursor:pointer;
     min-height:24px; padding:0 4px; text-decoration:underline; text-underline-offset:3px;
@@ -242,19 +243,20 @@ function operationEvidence(row, time) {
   return `d/plow-operation-spans/plow-operation-spans?${params}`;
 }
 
-export function renderOperationInspector(root, { state, series }, amountField) {
+export function renderOperationInspector(root, { state, series }, amountField, coverage) {
   const time = amountField === 'Credited time';
+  const metric = time ? 'Credited time' : 'Attributed spend';
   inspectAggregateTile(root, time);
   const rows = fromGrafana(series.filter(frame => frame.refId === 'B'));
   let content = root.querySelector('.plow-inspector-content');
   if (!content) {
     const button = element('button', 'Inspect operations');
     button.type = 'button';
-    button.setAttribute('aria-label', time ? 'Inspect credited time operations' : 'Inspect observed spend operations');
+    button.setAttribute('aria-label', `Inspect operations by ${metric.toLowerCase()}`);
     button.setAttribute('aria-haspopup', 'dialog');
     const dialog = element('dialog');
     const header = element('header');
-    const title = element('h2', time ? 'Credited time by operation' : 'Observed spend by operation');
+    const title = element('h2', `${metric} by operation`);
     title.id = time ? 'plow-credited-operations' : 'plow-spend-operations';
     dialog.setAttribute('aria-labelledby', title.id);
     const close = element('button', 'Close');
@@ -276,8 +278,10 @@ export function renderOperationInspector(root, { state, series }, amountField) {
     header.append(title, close);
     content = element('div', null, 'plow-inspector-content');
     dialog.append(header, content);
-    root.replaceChildren(element('style', operationInspectorStyles), button, dialog);
+    root.replaceChildren(element('style', operationInspectorStyles), button,
+      element('span', null, 'plow-inspector-coverage'), dialog);
   }
+  root.querySelector('.plow-inspector-coverage').textContent = `${coverage} · Can use partial evidence`;
 
   if (state === 'Error') {
     content.replaceChildren(element('p', 'Operations unavailable. Refresh the dashboard to try again.'));
@@ -288,7 +292,7 @@ export function renderOperationInspector(root, { state, series }, amountField) {
   } else {
     const table = element('table');
     const headings = table.createTHead().insertRow();
-    for (const column of ['Operation', amountField]) {
+    for (const column of ['Operation', metric]) {
       const cell = element('th', column);
       cell.scope = 'col';
       headings.append(cell);
