@@ -92,9 +92,9 @@ def observed_parts(parts: List<&2,String>, repository: String, head: String, rec
       Bool.pick(String,Bool.and(String.eq(repo,repository),String.eq(head,sha)),receipt,"")
     case _: ""
 
-def path_slice(+id: String, parent: String, +lo: Nat, +hi: Nat, url: String, +activity: String, name: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+def path_slice(+id: String, parent: String, +lo: Nat, +hi: Nat, +receipt: String, +activity: String, name: String, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   Bool.pick(List<&2,Link.Span>,Nat.is_lt(lo,hi),
-    Link.Span{String.concat(["credited-wait:",activity,":",id]),parent,name,"transform",id,"",lo,hi,url,"","","","",activity} <> out,out)
+    Link.Span{String.concat(["credited-wait:",activity,":",id]),parent,name,"transform",id,"",lo,hi,CI.url(receipt),"","",CI.key(receipt),"",activity} <> out,out)
 
 def handles(rows: List<&2,Command.WaitFact>, +out: Map<&2,List<&2,Command.WaitFact>>) -> Map<&2,List<&2,Command.WaitFact>>:
   match rows:
@@ -177,7 +177,7 @@ def emit_polls(polls: List<&2,WaitPoll>, +group: String, +parent: String, +ci: W
       +visible_parent = Bool.pick(String,confirmed,phase_parent,group)
       +row : Link.Span = Link.Span{id,visible_parent,name,source,evidence,status,a,b,source_url,tool,input,fp,classification,activity}
       +after = Bool.pick(String,confirmed,"Rollout and Viewer verification",name)
-      +next = path_slice(id,parent,a,split,CI.url(url),"ci_wait","GitHub Actions wait",path_slice(id,parent,split,b,"","process_wait",after,path))
+      +next = path_slice(id,parent,a,split,url,"ci_wait","GitHub Actions wait",path_slice(id,parent,split,b,"","process_wait",after,path))
       emit_polls(rest,group,parent,WaitProgress{url,at},WaitProjection{row <> trace,next})
 
 def emit_group(+id: String, +parent: String, title: String, target: String, preview: String, +observer: String, +lo: Nat, +hi: Nat,

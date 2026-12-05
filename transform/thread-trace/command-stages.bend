@@ -7,6 +7,8 @@ import ./command-allocation.bend as Allocation
 import ../runtime/shell-plan.bend as Shell
 import ../activity-spans.bend as S
 import ../activity-ci.bend as CI
+import ../critical-path/wait-ci.bend as WaitCI
+import ./ci-credit.bend as Credit
 
 type Entry is Data:
   Entry{spanId: String, outline: String, operation: String}
@@ -43,5 +45,17 @@ def operations(entries: List<&2,Entry>, +out: Map<&2,String>) -> Map<&2,String>:
     case []: out
     case Entry{id,_,operation} <> rest: operations(rest,Map.set(&2,String,out,id,operation))
 
-def intervals(entries: List<&2,Entry>, spans: List<&2,Link.Span>) -> List<&2,Path.Interval>:
-  Allocation.allocate(Path.intervals_with_operations(spans,operations(entries,Map.new(&2,String))),[])
+def add_ci_rows(rows: List<&2,S.Evidence>, +from: Nat, +to: Nat, +entries: List<&2,Entry>) -> List<&2,Entry>:
+  match rows:
+    case []: entries
+    case row <> rest: add_ci_rows(rest,from,to,ci_stages(row,from,to,entries))
+
+def context_stages(contexts: List<&2,WaitCI.Context>, +from: Nat, +to: Nat, +entries: List<&2,Entry>) -> List<&2,Entry>:
+  match contexts:
+    case []: entries
+    case WaitCI.Context{_,_,rows} <> rest: context_stages(rest,from,to,add_ci_rows(rows,from,to,entries))
+
+def intervals(entries: List<&2,Entry>, +path: List<&2,Link.Span>, eligible: List<&2,Link.Span>, spans: List<&2,Link.Span>) -> List<&2,Path.Interval>:
+  +labels = operations(entries,Map.new(&2,String))
+  +observed = Path.intervals_with_operations(S.concat(~Link.Span,[path,eligible]),labels)
+  Allocation.allocate(Credit.replace(observed,Credit.poll_index(path,Map.new(&2,String)),spans,labels),[])
