@@ -87,9 +87,11 @@ def parent(waits: List<&2,S.Evidence>, +repo: String, +pr: String, +head: String
     case []: out
     case S.Evidence{_,_,id,_,_,_,number,_,_,_,_,_,+lo,+hi,other_repo,_,other_head,_,_,_} <> rest:
       +at = Bool.pick(Nat,Nat.is_gt(start,0n),start,first)
+      +started_inside = Bool.and(Nat.is_le(lo,at),Nat.is_lt(at,hi))
+      +finished_inside = Bool.and(Nat.is_lt(at,lo),Bool.and(Nat.is_lt(lo,end),Nat.is_le(end,hi)))
       +matches = Bool.and(Bool.and(String.eq(repo,other_repo),Bool.and(String.eq(pr,number),String.eq(head,other_head))),
-        Bool.and(Nat.is_le(lo,at),Nat.is_lt(at,hi)))
-      +timed = Bool.and(Nat.is_gt(start,0n),Bool.and(Nat.is_le(start,end),Nat.is_le(end,hi)))
+        Bool.or(started_inside,finished_inside))
+      +timed = Bool.and(Nat.is_gt(start,0n),Nat.is_lt(start,end))
       parent(rest,repo,pr,head,first,start,end,Bool.pick(Parent,matches,
         bind(Parent{String.append("ci-wait:",id),lo,hi,timed},out),out))
 
@@ -111,8 +113,8 @@ def index_attempts(rows: List<&2,S.Evidence>, state: Map<&2,List<&2,S.Evidence>>
 def span_parent(found: Map<&2,Parent> & Parent, kind: String, start: Nat, end: Nat) -> String:
   match found:
     case (_,Parent{id,lo,hi,timed}):
-      +inside = Bool.and(Nat.is_le(lo,start),Nat.is_le(end,hi))
-      Bool.pick(String,Bool.and(inside,Bool.or(String.eq(kind,"github_actions_attempt"),Bool.not(timed))),id,"")
+      +overlap = Bool.and(Nat.is_lt(lo,end),Nat.is_lt(start,hi))
+      Bool.pick(String,Bool.and(overlap,Bool.or(String.eq(kind,"github_actions_attempt"),Bool.not(timed))),id,"")
     case _: ""
 
 def linked(rows: List<&2,S.Evidence>, +parents: Map<&2,Parent>, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
