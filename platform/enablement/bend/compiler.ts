@@ -169,7 +169,18 @@ export function linkNativePolicy(directory: string, source: string, filename: st
   }
 }
 
-export async function buildPolicies(directory: string, policies: ReadonlyArray<readonly [URL, string]>,
+export class PolicyCompileTimeout extends Error {
+  readonly filename: string;
+  readonly timeoutMs: number;
+
+  constructor(filename: string, timeoutMs: number, input: string, cause: unknown) {
+    super(`Bend2 compiler timed out after ${timeoutMs / 1_000}s building ${filename} from ${input}`, { cause });
+    this.filename = filename;
+    this.timeoutMs = timeoutMs;
+  }
+}
+
+export async function buildPolicies(directory: string, policies: ReadonlyArray<readonly [URL, string, number?]>,
   bundle = configuredCompiler(), native: boolean | "source" = false) {
   const scratch = mkdtempSync(join(resolve(directory), "bend-"));
   try {
@@ -202,10 +213,10 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
       });
       writeFileSync(output, source);
     `;
-    return policies.map(([source, filename]) => {
+    return policies.map(([source, filename, deadline]) => {
       const output = resolve(directory, filename);
       const threadTrace = !native && filename === "thread-trace.mjs";
-      const timeout = native ? 480_000 : threadTrace ? 180_000 : 60_000;
+      const timeout = deadline ?? (native ? 480_000 : threadTrace ? 180_000 : 60_000);
       const artifact = native ? join(scratch, "policy.c") : threadTrace ? join(scratch, filename) : output;
       const input = fileURLToPath(source);
       try {
@@ -227,7 +238,7 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
         });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
-          throw Error(`Bend2 compiler timed out after ${timeout / 1_000}s building ${filename} from ${input}`, { cause: error });
+          throw new PolicyCompileTimeout(filename, timeout, input, error);
         }
         throw error;
       }
