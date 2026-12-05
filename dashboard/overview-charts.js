@@ -12,16 +12,58 @@ const styles = `
   .plow-chart-context { color:inherit; opacity:.88; font-size:12px; line-height:1.45; }
   .plow-chart-track { height:7px; border-radius:2px; background:rgba(163,179,149,.17); margin:4px 0 2px; }
   .plow-chart-bar { display:block; height:100%; border-radius:2px; background:#A3B395; }
-  .plow-chart-recent { background:#80A764; }
-  .plow-chart-anomaly { background:#92A5D5; }
   .plow-chart-empty { padding-top:5px; }
 `;
 
 const integer = new Intl.NumberFormat('en');
-const dollars = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumFractionDigits: 9 });
-const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
-// Cap the displayed ranks without truncating the saved Viewer and MCP frames.
-const rankedRowLimit = 3;
+const statPanelKeys = ['panel-60', 'panel-61', 'panel-62', 'panel-63'];
+const statPanelSelector = statPanelKeys.map(key => `[data-viz-panel-key="${key}"]`).join(',');
+const phaseStyles = `
+  [data-plow-phase-change] {
+    order: 2; position: relative; z-index: 2; font-weight: 650;
+    background: var(--plow-phase-background, #1a130d);
+    padding: 2px 6px; border-radius: 4px;
+  }
+  [data-plow-phase-change="increase"] { color: #ff8f89; }
+  [data-plow-phase-change="decrease"] { color: #acd59c; }
+  [data-plow-phase-change="unavailable"] { display: none; }
+`;
+
+// Grafana's native Stat stacks the series name above its value. Its plugin
+// options do not expose the inverse order or color for a supplied cohort delta.
+export function stylePrPhaseStats(heading) {
+  const grid = heading.closest('.react-grid-layout');
+  if (!grid || heading.querySelector('style[data-plow-phase]')) return;
+  const style = document.createElement('style');
+  style.dataset.plowPhase = '';
+  style.textContent = phaseStyles;
+  heading.append(style);
+
+  function update() {
+    for (const panel of grid.querySelectorAll(statPanelSelector)) {
+      const stack = panel.querySelector('div[style*="flex-flow: column wrap"]');
+      const name = stack?.firstElementChild;
+      if (!name || !stack.children[1]) continue;
+      const change = name.textContent.trim();
+      const direction = change === 'Change unavailable' ? 'unavailable'
+        : /^[+][0-9]+%$/.test(change) ? 'increase'
+        : /^−[0-9]+%$/.test(change) ? 'decrease'
+        : change === '0%' ? 'unchanged' : null;
+      if (direction) {
+        name.dataset.plowPhaseChange = direction;
+        const background = getComputedStyle(document.body).backgroundColor;
+        name.style.setProperty('--plow-phase-background', background);
+      }
+    }
+  }
+  const observer = new MutationObserver(() => {
+    if (style.isConnected) update();
+    else observer.disconnect();
+  });
+  observer.observe(grid, { childList: true, subtree: true, characterData: true });
+  update();
+}
+
 const fromGrafana = frames => frames.flatMap(({ fields, length }) =>
   Array.from({ length }, (_, index) => Object.fromEntries(fields.map(({ name, values }) => [name, values[index]]))));
 const measured = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -65,14 +107,14 @@ function threadLink({ _thread, _from, _to }, run) {
   return `d/plow-thread-details/plow-thread-details?${params}`;
 }
 
-function mark(parent, { title, value, detail, href, tone }, maximum) {
+function mark(parent, { title, value, detail, href }, maximum) {
   const row = element('div', null, 'plow-chart-row');
   const caption = element('div', null, 'plow-chart-caption');
   caption.append(label(title, href), element('span', detail, 'plow-chart-value'));
   row.append(caption);
   if (measured(value)) {
     const track = element('div', null, 'plow-chart-track');
-    const bar = element('span', null, `plow-chart-bar ${tone ?? ''}`);
+    const bar = element('span', null, 'plow-chart-bar');
     track.setAttribute('aria-hidden', 'true');
     bar.style.width = `${maximum ? value / maximum * 100 : 0}%`;
     track.append(bar);
@@ -89,35 +131,6 @@ function context(parent, content) {
 function empty(root, title, detail) {
   root.append(element('p', title, 'plow-chart-empty'));
   context(root, detail);
-}
-
-function repeatedOperations(root, rows) {
-  const repeated = rows.filter(row => row.PRs >= 2).slice(0, rankedRowLimit);
-  const maximum = limit(repeated.map(row => row['Credited time']));
-  for (const row of repeated) {
-    const value = row['Credited time'];
-    const item = mark(root, { title: row.Operation, value, href: threadLink(row), detail: duration(value) }, maximum);
-    context(item, `${integer.format(row.PRs)} merged PRs`);
-  }
-  if (!repeated.length) empty(root, 'No operation with measured time on two selected PRs');
-}
-
-function regressions(root, rows, format) {
-  const displayed = rows.slice(0, rankedRowLimit);
-  const maximum = limit(displayed.map(row => row.Increase));
-  for (const row of displayed) {
-    const coverage = `${row['Recent PRs']} recent · ${row['Prior PRs']} preceding PRs with complete evidence`;
-    if (!measured(row.Increase)) {
-      empty(root, row.Operation, coverage);
-      continue;
-    }
-    const before = row['Prior mean'];
-    const change = before > 0 ? `+${percent.format(row.Increase / before)}` : 'New';
-    const item = mark(root, { title: row.Operation, value: row.Increase, href: threadLink(row),
-      detail: change, tone: 'plow-chart-anomaly' }, maximum);
-    context(item, `${format(row['Recent mean'])} recent · ${format(before)} preceding per PR`);
-    context(item, coverage);
-  }
 }
 
 function recoveries(root, rows) {
@@ -157,9 +170,6 @@ export function renderOverviewChart(root, frames, name) {
     return;
   }
   switch (name) {
-    case 'operations': repeatedOperations(root, rows); break;
-    case 'pr-time': regressions(root, rows, duration); break;
-    case 'pr-spend': regressions(root, rows, value => dollars.format(value)); break;
     case 'recoveries': recoveries(root, rows); break;
     case 'pr-threads': threads(root, rows); break;
   }

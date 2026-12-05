@@ -154,16 +154,17 @@
       "evidence": "Publish and replay the file-reads fixture. Query the saved Thread Details Viewer target for the exact run. Expect build/Dockerfile with three inferred reads and the latest call bounds. A duplicate receipt, search, pipeline, redacted preview, glob and single read add no rows. A different run with one read of the same path has no row. In Grafana Plow and Dark at 1440 and 1024 pixels wide, check that the path and count are visible. Tab to the path, check its focus ring and press Enter. The waterfall zooms to the latest file read and shows its original command in Span attributes. Open the other run and verify the empty table."
     },
     {
-      "name": "Thread activity grouped by thread",
+      "name": "Time and Tokens without live activity",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "Open Time and Tokens in the Grafana candidate at 1440 and 1024 pixels wide in Plow and Grafana Dark. With two published runs for one thread, expect one labeled row with both sets of activity bands and a visible gap. With a current timeline publication, open the focused Thread activity link (viewPanel=panel-13) with yesterday’s absolute from and to values. Expect the URL to use from=now-2h and to=now and the timeline to show bands. Open the dashboard and another focused panel with explicit bounds and confirm their URL ranges are preserved. Confirm the Inspector still returns both run keys. With a running T3 receipt, verify the Last seen running band ends at the latest observed clock. Open it to see the running run in the waterfall. Use a fixture with a title wider than the timeline axis and a wait_group band. Check that the legend reads Grouped wait. Tab to the Read full thread titles link in the panel header, check visible focus, and press Enter. In Threads, confirm the full title wraps within its card, then Tab to that title and press Enter to open only the latest exact run. Return to Thread activity and open a band to see the thread waterfall. Compare the saved target through Grafana MCP with the direct Viewer response, including the complete Thread value, raw wait_group classification, and unchanged band clocks. Verify the populated timeline preserves its bands and that the empty and unavailable publications render no extra timeline row. In native Grafana, open the Thread activity panel help and check that its guidance is readable at both widths and in both themes. Open Plow health from the dashboard for the trace window. From Viewer dashboard search, read the saved Time and Tokens description and follow its panel 13 and Thread Details lookup route. Run the saved target with its datasource over a 24-hour request. Verify every band carries the same two-hour publication window, cutoff, publication clock, coverage and timeline partial flag. Reuse the request after a later empty publication and verify one metadata-only row with the new cutoff and no bands. With no publication, verify one Unavailable row with null band fields, publication clocks and timeline partial flag. Use a published band's keys and clocks, bounded to the separate 48-hour trace publication, to resolve an exact run and confirm its source evidence in native Tempo. Verify that an unavailable run reports no measured spans.",
+      "evidence": "The provisioned dashboard omits panel 13 and keeps the PR evidence row and Thread Details link. The retained timeline fixture still covers populated, empty and missing publications and exact-run drill-down.",
       "fixture": "dashboard/README.md#time-and-tokens"
     },
     {
-      "id": "time-and-tokens-top-three",
-      "name": "Top three in the Time and Tokens ranking charts",
+      "id": "time-and-tokens-top-five",
+      "name": "Top five operations and Other",
       "fixture": "dashboard/README.md#time-and-tokens",
-      "evidence": "Verify that repeated operations and regressions display up to three results in saved ranking order. Inspect the saved Viewer frame for the full selected PR cohort. Open a ranked label to inspect the example thread."
+      "evidence": "Query saved targets A and B on panels 12 and 31. Verify five named tiles in descending amount order, an Other tile preserving the remainder, and no Other for five or fewer operations. In Plow and Dark, verify cohort coverage, the Other tooltip and named operation evidence.",
+      "command": "bash dashboard/enablement/thread-trace-proof.sh"
     },
     {
       "name": "Overview frames from prepared PostgreSQL data",
@@ -193,7 +194,7 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens with prepared evidence",
       "command": "bash dashboard/enablement/thread-trace-proof.sh",
-      "evidence": "Open plow (plow-time-tokens) at 1440 and 1024 pixels wide in Plow and Grafana Dark. Change Preceding PRs by keyboard and inspect both gauges, operation rankings, PR bars, and thread cards. Confirm that Timing and attribution coverage and Token spend coverage are absent and that the bottleneck and runtime regression panels sit directly below the operation charts. Confirm known and unavailable measurements, an example thread link, repeated operations across two PRs, and visible complete-evidence counts. Only the live thread timeline uses its two-hour window."
+      "evidence": "Open plow at 1440 and 1024 pixels wide in Plow and Grafana Dark. Change Preceding PRs by keyboard. Confirm one Plant gauge, four phase Stats, two operation treemaps with coverage, and the supporting PR evidence. Verify signed colors, an available change and unknown change, named tile evidence, and the muted Other tile."
     },
     {
       "name": "Time and estimated API spend by operation and span",
@@ -253,18 +254,18 @@
       "evidence": "If a bounded tool wait returns before completion, expect empty output and resume the original process handle. At exit, check status 0, the private log, the fixture evidence path and successful teardown. Repeat the block with PLOW_ETL_GRAFANA_IMAGE=127.0.0.1:1/plow-dashboard-fixture:missing set for the verifier. Expect a nonzero process exit matching the terminal summary, the Grafana startup failure in verify.log, and Compose and teardown logs in the fixture evidence directory. Check that fixture credentials and Compose resources were removed."
     },
     {
-      "id": "pr-cycle-chart",
-      "name": "Per-PR delivery time and estimated spend line chart",
-      "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer targets. Open Time and Tokens (plow-time-tokens) and select the fixture repository.",
-      "fixture": "Use 512 merges with tied merge times, measured zeros, a leading unknown time, consecutive time gaps, independent spend gaps, partial sequential spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
-      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, see a solid Original Cream delivery-time line and solid Meadow spend line to the right of Plow or Plant. Verify the separate time and USD axes and check that both lines are marker-free. Change Preceding PRs and verify that the chart follows the latest 60, 110, 510 or 512 merge positions regardless of the dashboard time range. Check that the time line starts at the first available value, both lines preserve zero and carry their own previous value through later gaps, and Inspect Data identifies the source PR for each carry. Use the panel menu by keyboard to inspect values. Select a point and verify that the link targets its PR even when the value comes from an earlier PR. Read a single measurement in Inspect Data. A repository without samples shows No data."
+      "id": "pr-phase-stats",
+      "name": "Native PR-phase Stat tiles",
+      "command": "bash dashboard/enablement/verify.sh --session-decision",
+      "fixture": "Publish eleven rolling cohort points with measured zeros and a missing latest spend phase.",
+      "evidence": "The four native Stat tiles sit to the right of the gauge in a 2×2 grid. Verify that only the signed percentage is shown below the current value over its sparkline. Increases are red and decreases green. Check the chronological series, selected preceding cohort, zero, and unavailable states in saved Viewer targets. Inspect at 1440 and 1024 pixels in Plow and Grafana Dark."
     },
     {
       "id": "pr-heatmaps",
       "name": "Per-PR delivery time and API spend heatmaps",
       "command": "Run bash dashboard/enablement/verify.sh for the saved Viewer queries. Open Time and Tokens (plow-time-tokens) in Grafana and select a repository to check panels 58 and 57.",
       "fixture": "Use a publication with at least 512 merges, measured phase totals, a zero, an unknown phase, partial observed spend and an older complete spend estimate. Also check a single PR and a repository without samples.",
-      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the side-by-side Slate Blue and Meadow heatmaps below the trend chart and their Inspect Data frames. Verify 60, 110, 510, and 512 matching PR identities for 50, 100, 500, and All in descending merge order regardless of the dashboard time range. Check that the heatmap rank domain follows each change. Check that time and USD values equal the two known phases combined. A shared-thread PR with a sequential subtotal in both phases shows the estimate and partial-sequential-estimate coverage. Exact values and missing rows retain their existing behavior. With one much larger PR, verify that lower totals still have visible opacity and the brightest level follows the maximum. Inspect Data distinguishes a measured zero from null even when both cells appear blank. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
+      "evidence": "At 1440 and 1024 pixels in Plow and Grafana Dark, check the side-by-side Slate Blue and Meadow heatmaps below the operation treemaps and their Inspect Data frames. Verify 60, 110, 510, and 512 matching PR identities for 50, 100, 500, and All in descending merge order regardless of the dashboard time range. Check that the heatmap rank domain follows each change. Check that time and USD values equal the two known phases combined. A shared-thread PR with a sequential subtotal in both phases shows the estimate and partial-sequential-estimate coverage. Exact values and missing rows retain their existing behavior. With one much larger PR, verify that lower totals still have visible opacity and the brightest level follows the maximum. Inspect Data distinguishes a measured zero from null even when both cells appear blank. Use the panel menu by keyboard to read values and coverage and open an identified GitHub PR from its cell."
     }
   ]
 }

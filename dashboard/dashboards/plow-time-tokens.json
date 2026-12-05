@@ -1,5 +1,5 @@
 {
-  "description": "Select a repository and preceding PR count to compare the latest 10 merged PRs with the preceding cohort. The PR delivery time and spend chart, operation totals, regressions and supporting evidence use this selection. The live two-hour thread timeline keeps its own publication. In saved Viewer targets, pass the SQL-quoted repository and preceding variables. For Grafana MCP, send the saved Thread activity · Last 2 hours target (panel 13) unchanged to POST /api/ds/query. In Thread Details use view=threadTrace and threadId from Thread key, and runKey from Run key.",
+  "description": "Compare the latest 10 merged PRs with the selected preceding cohort. The gauge and Stat comparisons use the Plant publication. Operation treemaps show the top five and group the remaining observed operations as Other. Use target A of panels 12 and 31 for full operation results. Open Thread Details to find a thread or inspect an exact run. Heatmaps below the operation treemaps show total time and estimated spend per merged PR.",
   "editable": true,
   "links": [
     {
@@ -87,6 +87,34 @@
             "selected": false
           }
         ]
+      },
+      {
+        "name": "time_coverage",
+        "type": "query",
+        "hide": 2,
+        "skipUrlSync": true,
+        "refresh": 2,
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "query": "SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*)) AS __text,\n       format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*)) AS __value\nFROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})",
+        "definition": "SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*)) AS __text,\n       format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*)) AS __value\nFROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})",
+        "options": []
+      },
+      {
+        "name": "spend_coverage",
+        "type": "query",
+        "hide": 2,
+        "skipUrlSync": true,
+        "refresh": 2,
+        "datasource": {
+          "type": "postgres",
+          "uid": "plow-runtime-postgres"
+        },
+        "query": "SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_spend), count(*)) AS __text,\n       format('%s/%s PRs complete', count(*) FILTER (WHERE complete_spend), count(*)) AS __value\nFROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})",
+        "definition": "SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_spend), count(*)) AS __text,\n       format('%s/%s PRs complete', count(*) FILTER (WHERE complete_spend), count(*)) AS __value\nFROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})",
+        "options": []
       }
     ]
   },
@@ -105,7 +133,8 @@
       "id": 10,
       "options": {
         "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1></div>",
-        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #FFF4DF; background: #392820 url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }"
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #FFF4DF; background: #392820 url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }",
+        "afterRender": "void import(new URL('public/build/plow-brand/overview-charts.js?v=7', document.baseURI).href)\n  .then(({ stylePrPhaseStats }) => stylePrPhaseStats(context.element))\n  .catch(console.error);"
       },
       "targets": [
         {
@@ -120,8 +149,8 @@
     {
       "id": 50,
       "type": "gauge",
-      "title": "Plow or Plant",
-      "description": "Latest 10 merged PRs versus the selected preceding merges. Plant gives equal weight to total delivery time and total estimated spend. Each comparison uses PRs with both phases observed for that metric. 50% means unchanged. Time excludes observed waits for people. Spend on a sequential shared thread can include the previous PR’s post-merge work. Data quality is the share of expected PR measurements available. A Plant score based on incomplete coverage is provisional.",
+      "title": "Plant score · 50% neutral",
+      "description": "Latest 10 merged PRs versus the selected preceding merges. Plant gives equal weight to total delivery time and total estimated spend. Each comparison uses PRs with both phases observed for that metric. 50% means unchanged. Time excludes observed waits for people. Spend on a sequential shared thread can include the previous PR’s post-merge work. Score input coverage, available in Inspect Data, is the share of expected PR measurements available. A Plant score based on incomplete coverage is provisional.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -192,11 +221,29 @@
       ],
       "gridPos": {
         "h": 8,
-        "w": 9,
+        "w": 8,
         "x": 0,
         "y": 3
       },
       "transformations": [
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "exclude",
+            "match": "all",
+            "filters": [
+              {
+                "fieldName": "Gauge",
+                "config": {
+                  "id": "equal",
+                  "options": {
+                    "value": "Data quality"
+                  }
+                }
+              }
+            ]
+          }
+        },
         {
           "id": "filterFieldsByName",
           "options": {
@@ -226,48 +273,341 @@
       ]
     },
     {
-      "id": 56,
-      "type": "xychart",
-      "title": "PR delivery time and estimated spend",
-      "description": "One position per merge, oldest to newest, for the latest 10 and the selected preceding PRs. Delivery time combines both adjusted phases and excludes observed human waits. Estimated spend sums priced requests and can include partial or sequential estimates. Each line carries its last known value through later gaps. It starts at the first available value. Inspect → Data shows carried values and their source PR. Select a PR on a line to open it. Read isolated values in Inspect → Data.",
-      "gridPos": {
-        "h": 8,
-        "w": 15,
-        "x": 9,
-        "y": 3
-      },
+      "id": 60,
+      "title": "Time before open",
+      "type": "stat",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
+      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more time.",
+      "gridPos": {
+        "x": 8,
+        "y": 3,
+        "w": 8,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": false,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 32
+        }
+      },
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "show": "lines",
-            "lineWidth": 2
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
+          },
+          "decimals": 0,
+          "noValue": "—",
+          "unit": "suffix: min"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'timeBefore'->>'sum')::numeric / nullif((recent->'timeBefore'->>'count')::int, 0) AS latest,\n         (prior->'timeBefore'->>'sum')::numeric / nullif((prior->'timeBefore'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'timeBefore'->>'sum')::numeric\n         / nullif((point->'cohort'->'timeBefore'->>'count')::int, 0) / 60000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'timeBefore'->>'sum')::numeric / nullif((recent->'timeBefore'->>'count')::int, 0) AS latest,\n         (prior->'timeBefore'->>'sum')::numeric / nullif((prior->'timeBefore'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((\n         ${__from}::numeric + (${__to}::numeric - ${__from}::numeric) *\n           (row_number() OVER (ORDER BY (point->>'mergedMs')::bigint, ordinal DESC) - 1)\n           / greatest(count(*) OVER () - 1, 1)\n       ) / 1000.0) AS time,\n       (point->'cohort'->'timeBefore'->>'sum')::numeric\n         / nullif((point->'cohort'->'timeBefore'->>'count')::int, 0) / 60000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "title": "Time to merge",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more time.",
+      "gridPos": {
+        "x": 16,
+        "y": 3,
+        "w": 8,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": false,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 32
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
+          },
+          "decimals": 0,
+          "noValue": "—",
+          "unit": "suffix: min"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'timeAfter'->>'sum')::numeric / nullif((recent->'timeAfter'->>'count')::int, 0) AS latest,\n         (prior->'timeAfter'->>'sum')::numeric / nullif((prior->'timeAfter'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'timeAfter'->>'sum')::numeric\n         / nullif((point->'cohort'->'timeAfter'->>'count')::int, 0) / 60000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'timeAfter'->>'sum')::numeric / nullif((recent->'timeAfter'->>'count')::int, 0) AS latest,\n         (prior->'timeAfter'->>'sum')::numeric / nullif((prior->'timeAfter'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((\n         ${__from}::numeric + (${__to}::numeric - ${__from}::numeric) *\n           (row_number() OVER (ORDER BY (point->>'mergedMs')::bigint, ordinal DESC) - 1)\n           / greatest(count(*) OVER () - 1, 1)\n       ) / 1000.0) AS time,\n       (point->'cohort'->'timeAfter'->>'sum')::numeric\n         / nullif((point->'cohort'->'timeAfter'->>'count')::int, 0) / 60000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "title": "Spend before open",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more estimated API spend.",
+      "gridPos": {
+        "x": 8,
+        "y": 7,
+        "w": 8,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": false,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 32
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
+          },
+          "decimals": 2,
+          "noValue": "—",
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'spendBefore'->>'sum')::numeric / nullif((recent->'spendBefore'->>'count')::int, 0) AS latest,\n         (prior->'spendBefore'->>'sum')::numeric / nullif((prior->'spendBefore'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'spendBefore'->>'sum')::numeric\n         / nullif((point->'cohort'->'spendBefore'->>'count')::int, 0) / 1000000000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'spendBefore'->>'sum')::numeric / nullif((recent->'spendBefore'->>'count')::int, 0) AS latest,\n         (prior->'spendBefore'->>'sum')::numeric / nullif((prior->'spendBefore'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((\n         ${__from}::numeric + (${__to}::numeric - ${__from}::numeric) *\n           (row_number() OVER (ORDER BY (point->>'mergedMs')::bigint, ordinal DESC) - 1)\n           / greatest(count(*) OVER () - 1, 1)\n       ) / 1000.0) AS time,\n       (point->'cohort'->'spendBefore'->>'sum')::numeric\n         / nullif((point->'cohort'->'spendBefore'->>'count')::int, 0) / 1000000000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "title": "Spend to merge",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more estimated API spend.",
+      "gridPos": {
+        "x": 16,
+        "y": 7,
+        "w": 8,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "vertical",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": false,
+        "text": {
+          "titleSize": 14,
+          "valueSize": 32
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
+          },
+          "decimals": 2,
+          "noValue": "—",
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'spendAfter'->>'sum')::numeric / nullif((recent->'spendAfter'->>'count')::int, 0) AS latest,\n         (prior->'spendAfter'->>'sum')::numeric / nullif((prior->'spendAfter'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'spendAfter'->>'sum')::numeric\n         / nullif((point->'cohort'->'spendAfter'->>'count')::int, 0) / 1000000000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH comparison AS (\n  SELECT (recent->'spendAfter'->>'sum')::numeric / nullif((recent->'spendAfter'->>'count')::int, 0) AS latest,\n         (prior->'spendAfter'->>'sum')::numeric / nullif((prior->'spendAfter'->>'count')::int, 0) AS baseline\n  FROM plow_read.repository_plant_cohorts\n  WHERE repository = ${repository:sqlstring} AND preceding = ${preceding:sqlstring}\n), delta AS (\n  SELECT CASE WHEN latest = 0 AND baseline = 0 THEN 0\n              ELSE round(100 * (latest / nullif(baseline, 0) - 1)) END AS change\n  FROM comparison\n)\nSELECT to_timestamp((\n         ${__from}::numeric + (${__to}::numeric - ${__from}::numeric) *\n           (row_number() OVER (ORDER BY (point->>'mergedMs')::bigint, ordinal DESC) - 1)\n           / greatest(count(*) OVER () - 1, 1)\n       ) / 1000.0) AS time,\n       (point->'cohort'->'spendAfter'->>'sum')::numeric\n         / nullif((point->'cohort'->'spendAfter'->>'count')::int, 0) / 1000000000 AS value,\n       CASE WHEN change IS NULL THEN 'Change unavailable'\n            ELSE concat(CASE WHEN change > 0 THEN '+' WHEN change < 0 THEN '−' END, abs(change), '%') END AS metric\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nCROSS JOIN delta\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "marcusolsson-treemap-panel",
+      "title": "Credited time · Top 5 + Other · ${time_coverage}",
+      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Tile tooltips show how many selected PRs have complete timing evidence. Other groups the rest of the ranked operations. Coverage is for the whole cohort.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 11
+      },
+      "options": {
+        "textField": "Tile",
+        "sizeField": "Credited time",
+        "colorByField": "_color",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Operation",
+          "Operations",
+          "_estimated_label",
+          "_frequency_label",
+          "Coverage"
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
           }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Merge order"
-            },
-            "properties": [
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Merge order (oldest to newest)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Delivery time"
+              "options": "Credited time"
             },
             "properties": [
               {
@@ -275,118 +615,75 @@
                 "value": "ms"
               },
               {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#FFF4DF"
-                }
-              },
-              {
                 "id": "links",
                 "value": [
                   {
-                    "title": "Open PR ${__data.fields[\"PR\"]}",
-                    "url": "${__data.fields[\"PR URL\"]}",
-                    "targetBlank": true
+                    "title": "Open an exact contributing span",
+                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-span=${__data.fields[\"_span\"]}&var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_span_from\"]}&to=${__data.fields[\"_span_to\"]}"
                   }
                 ]
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "left"
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Delivery time"
-              },
-              {
-                "id": "custom.axisSoftMin",
-                "value": 0
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Estimated spend"
+              "options": "Estimated time"
             },
             "properties": [
               {
                 "id": "unit",
-                "value": "currencyUSD"
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#6A934F"
-                }
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open PR ${__data.fields[\"PR\"]}",
-                    "url": "${__data.fields[\"PR URL\"]}",
-                    "targetBlank": true
-                  }
-                ]
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "right"
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Estimated spend"
-              },
-              {
-                "id": "custom.axisGridShow",
-                "value": false
-              },
-              {
-                "id": "custom.axisSoftMin",
-                "value": 0
+                "value": "ms"
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "PR URL"
+              "options": "Share"
             },
             "properties": [
               {
-                "id": "custom.hideFrom",
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_color"
+            },
+            "properties": [
+              {
+                "id": "color",
                 "value": {
-                  "tooltip": true
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#A3B395",
+                      "value": null
+                    },
+                    {
+                      "color": "#A39887",
+                      "value": 1
+                    }
+                  ]
                 }
               }
             ]
           }
         ]
-      },
-      "options": {
-        "mapping": "auto",
-        "series": [
-          {
-            "x": {
-              "matcher": {
-                "id": "byName",
-                "options": "Merge order"
-              }
-            }
-          }
-        ],
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "single"
-        }
       },
       "targets": [
         {
@@ -397,8 +694,9 @@
           "refId": "A",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN before_open_adjusted_ms IS NOT NULL AND after_open_adjusted_ms IS NOT NULL THEN adjusted_elapsed_ms END AS total,\n         status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT CASE ${preceding:sqlstring}\n    WHEN '100' THEN 110 WHEN '500' THEN 510 WHEN 'all' THEN NULL ELSE 60 END\n), ordered AS (\n  SELECT *, row_number() OVER (ORDER BY merged_ms, pr_number::numeric) AS merge_order\n  FROM latest\n), chart AS (\n  SELECT *, max(merge_order) FILTER (WHERE total IS NOT NULL)\n    OVER (ORDER BY merge_order ROWS UNBOUNDED PRECEDING) AS value_order\n  FROM ordered\n)\nSELECT chart.merge_order AS \"Merge order\",\n       source.total AS \"Delivery time\",\n       '#' || chart.pr_number AS \"PR\",\n       'https://github.com/' || chart.repository || '/pull/' || chart.pr_number AS \"PR URL\",\n       to_timestamp(chart.merged_ms / 1000.0) AS \"Merged\",\n       chart.coverage AS \"Coverage\",\n       to_timestamp(chart.cutoff_ms / 1000.0) AS \"Source cutoff\",\n       CASE WHEN chart.total IS NULL THEN '#' || source.pr_number END AS \"Carried forward from\"\nFROM chart\nJOIN ordered AS source ON source.merge_order = chart.value_order\nORDER BY chart.merge_order",
-          "editorMode": "code"
+          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation')\n  GROUP BY operation\n), estimates AS (\n  SELECT operation, sum(amount) AS amount\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation_estimated')\n  GROUP BY operation\n)\nSELECT totals.operation AS \"Operation\", totals.amount::double precision AS \"Credited time\",\n       observations AS \"Spans\", prs AS \"PRs\",\n       totals.amount::double precision / nullif(sum(totals.amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*))\n        FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       coalesce(estimates.amount, 0)::double precision AS \"Estimated time\",\n       encode(substring(sha256(convert_to(example.span_id, 'UTF8')) FOR 8), 'hex') AS \"_span\",\n       example.span_start_ms / 1000 * 1000 AS \"_span_from\",\n       (example.span_end_ms / 1000 + 1) * 1000 AS \"_span_to\",\n       format('%s%% estimated', round(100 * coalesce(estimates.amount, 0) / totals.amount)) AS \"_estimated_label\",\n       format('Spans %s · PRs %s', observations, prs) AS \"_frequency_label\"\nFROM totals LEFT JOIN estimates USING (operation)\nLEFT JOIN LATERAL (\n    SELECT t.span_id, t.span_start_ms, t.span_end_ms\n    FROM plow_read.span_operation_time t\n    WHERE t.thread_key = totals.thread_key AND t.investigation = totals.operation\n      AND t.span_id IS NOT NULL AND t.start_ms < totals.to_ms AND t.end_ms > totals.from_ms\n    ORDER BY least(t.end_ms, totals.to_ms) - greatest(t.start_ms, totals.from_ms) DESC,\n             t.start_ms, t.span_id\n    LIMIT 1\n) example ON true\nWHERE totals.amount > 0\nORDER BY totals.amount DESC, totals.operation",
+          "editorMode": "code",
+          "hide": true
         },
         {
           "datasource": {
@@ -408,21 +706,146 @@
           "refId": "B",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         COALESCE(\n           CASE WHEN observed_before_open_usd_nano IS NOT NULL AND observed_after_open_usd_nano IS NOT NULL\n                THEN COALESCE(observed_total_usd_nano, estimated_usd_nano) END,\n           sequential_spend_usd_nano) / 1e9 AS total,\n         COALESCE(sequential_spend_coverage, spend_status) AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT CASE ${preceding:sqlstring}\n    WHEN '100' THEN 110 WHEN '500' THEN 510 WHEN 'all' THEN NULL ELSE 60 END\n), ordered AS (\n  SELECT *, row_number() OVER (ORDER BY merged_ms, pr_number::numeric) AS merge_order\n  FROM latest\n), chart AS (\n  SELECT *, max(merge_order) FILTER (WHERE total IS NOT NULL)\n    OVER (ORDER BY merge_order ROWS UNBOUNDED PRECEDING) AS value_order\n  FROM ordered\n)\nSELECT chart.merge_order AS \"Merge order\",\n       source.total AS \"Estimated spend\",\n       '#' || chart.pr_number AS \"PR\",\n       'https://github.com/' || chart.repository || '/pull/' || chart.pr_number AS \"PR URL\",\n       to_timestamp(chart.merged_ms / 1000.0) AS \"Merged\",\n       chart.coverage AS \"Coverage\",\n       to_timestamp(chart.cutoff_ms / 1000.0) AS \"Source cutoff\",\n       CASE WHEN chart.total IS NULL THEN '#' || source.pr_number END AS \"Carried forward from\"\nFROM chart\nJOIN ordered AS source ON source.merge_order = chart.value_order\nORDER BY chart.merge_order",
+          "rawSql": "WITH ranked AS (\nWITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation')\n  GROUP BY operation\n), estimates AS (\n  SELECT operation, sum(amount) AS amount\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation_estimated')\n  GROUP BY operation\n)\nSELECT totals.operation AS \"Operation\", totals.amount::double precision AS \"Credited time\",\n       observations AS \"Spans\", prs AS \"PRs\",\n       totals.amount::double precision / nullif(sum(totals.amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*))\n        FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       coalesce(estimates.amount, 0)::double precision AS \"Estimated time\",\n       encode(substring(sha256(convert_to(example.span_id, 'UTF8')) FOR 8), 'hex') AS \"_span\",\n       example.span_start_ms / 1000 * 1000 AS \"_span_from\",\n       (example.span_end_ms / 1000 + 1) * 1000 AS \"_span_to\",\n       format('%s%% estimated', round(100 * coalesce(estimates.amount, 0) / totals.amount)) AS \"_estimated_label\",\n       format('Spans %s · PRs %s', observations, prs) AS \"_frequency_label\"\nFROM totals LEFT JOIN estimates USING (operation)\nLEFT JOIN LATERAL (\n    SELECT t.span_id, t.span_start_ms, t.span_end_ms\n    FROM plow_read.span_operation_time t\n    WHERE t.thread_key = totals.thread_key AND t.investigation = totals.operation\n      AND t.span_id IS NOT NULL AND t.start_ms < totals.to_ms AND t.end_ms > totals.from_ms\n    ORDER BY least(t.end_ms, totals.to_ms) - greatest(t.start_ms, totals.from_ms) DESC,\n             t.start_ms, t.span_id\n    LIMIT 1\n) example ON true\nWHERE totals.amount > 0\nORDER BY totals.amount DESC, totals.operation\n), ordered AS (\n  SELECT *, row_number() OVER (ORDER BY \"Credited time\" DESC, \"Operation\") AS rank FROM ranked\n), tiles AS (\n  SELECT \"Operation\", \"Credited time\", \"Spans\", \"PRs\", \"Share\", \"Coverage\", \"_from\", \"_to\", \"_thread\", \"Estimated time\", \"_span\", \"_span_from\", \"_span_to\", \"_estimated_label\", \"_frequency_label\", 0 AS \"_color\", NULL::text AS \"Operations\"\n  FROM ordered WHERE rank <= 5\n  UNION ALL\n  SELECT 'Other', sum(\"Credited time\"), sum(\"Spans\") AS \"Spans\", NULL AS \"PRs\", sum(\"Share\") AS \"Share\", max(\"Coverage\") AS \"Coverage\", NULL AS \"_from\", NULL AS \"_to\", NULL AS \"_thread\", sum(\"Estimated time\") AS \"Estimated time\", NULL AS \"_span\", NULL AS \"_span_from\", NULL AS \"_span_to\", NULL AS \"_estimated_label\", NULL AS \"_frequency_label\", 1,\n         concat(count(*), ' more operations')\n  FROM ordered WHERE rank > 5 HAVING count(*) > 0\n)\nSELECT *, CASE \"Operation\"\n  WHEN 'Prepare Platform worker policies' THEN 'Worker policies'\n  WHEN 'Grafana integration (action)' THEN 'Grafana'\n  WHEN 'Platform verification (action)' THEN 'Platform'\n  WHEN 'Extract verification' THEN 'Extract'\n  WHEN 'Wait · process link unresolved' THEN 'Wait'\n  WHEN 'Shell script' THEN 'Script'\n  WHEN 'Mixed tool batch' THEN 'Batch'\n  WHEN 'Shell command' THEN 'Cmd'\n  ELSE \"Operation\" END AS \"Tile\"\nFROM tiles\nORDER BY \"Credited time\" DESC, \"Operation\" ",
           "editorMode": "code"
         }
-      ],
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "pattern": ".+"
-            }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "marcusolsson-treemap-panel",
+      "title": "Observed spend · Top 5 + Other · ${spend_coverage}",
+      "description": "Estimated API cost for the selected merged PRs. Compound calls divide the request estimate evenly across sequential stages, then across commands in each pipeline. Select a tile to see contributing spans. Other groups the rest of the ranked operations. Coverage is for the whole cohort.",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 11
+      },
+      "options": {
+        "textField": "Tile",
+        "sizeField": "Estimated API cost",
+        "colorByField": "_color",
+        "tiling": "treemapSquarify",
+        "labelFields": [
+          "Operation",
+          "Operations",
+          "Priced requests",
+          "PRs",
+          "Share",
+          "Coverage"
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#A3B395"
           }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estimated API cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Browse contributing spans",
+                    "url": "d/plow-operation-spans/plow-operation-spans?var-operation=${__data.fields[\"Operation\"]:percentencode}&var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
+                  }
+                ]
+              },
+              {
+                "id": "decimals",
+                "value": 6
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "_color"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#A3B395",
+                      "value": null
+                    },
+                    {
+                      "color": "#A39887",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'spend')\n  GROUP BY operation\n)\nSELECT operation AS \"Operation\", amount::double precision / 1000000000 AS \"Estimated API cost\",\n       observations AS \"Priced requests\", prs AS \"PRs\",\n       amount::double precision / nullif(sum(amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_spend), count(*))\n        FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\"\nFROM totals\nWHERE amount > 0\nORDER BY amount DESC, operation",
+          "editorMode": "code",
+          "hide": true
+        },
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "B",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH ranked AS (\nWITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'spend')\n  GROUP BY operation\n)\nSELECT operation AS \"Operation\", amount::double precision / 1000000000 AS \"Estimated API cost\",\n       observations AS \"Priced requests\", prs AS \"PRs\",\n       amount::double precision / nullif(sum(amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_spend), count(*))\n        FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\"\nFROM totals\nWHERE amount > 0\nORDER BY amount DESC, operation\n), ordered AS (\n  SELECT *, row_number() OVER (ORDER BY \"Estimated API cost\" DESC, \"Operation\") AS rank FROM ranked\n), tiles AS (\n  SELECT \"Operation\", \"Estimated API cost\", \"Priced requests\", \"PRs\", \"Share\", \"Coverage\", \"_from\", \"_to\", \"_thread\", 0 AS \"_color\", NULL::text AS \"Operations\"\n  FROM ordered WHERE rank <= 5\n  UNION ALL\n  SELECT 'Other', sum(\"Estimated API cost\"), sum(\"Priced requests\") AS \"Priced requests\", NULL AS \"PRs\", sum(\"Share\") AS \"Share\", max(\"Coverage\") AS \"Coverage\", NULL AS \"_from\", NULL AS \"_to\", NULL AS \"_thread\", 1,\n         concat(count(*), ' more operations')\n  FROM ordered WHERE rank > 5 HAVING count(*) > 0\n)\nSELECT *, CASE \"Operation\"\n  WHEN 'Prepare Platform worker policies' THEN 'Worker policies'\n  WHEN 'Grafana integration (action)' THEN 'Grafana'\n  WHEN 'Platform verification (action)' THEN 'Platform'\n  WHEN 'Extract verification' THEN 'Extract'\n  WHEN 'Wait · process link unresolved' THEN 'Wait'\n  WHEN 'Shell script' THEN 'Script'\n  WHEN 'Mixed tool batch' THEN 'Batch'\n  WHEN 'Shell command' THEN 'Cmd'\n  ELSE \"Operation\" END AS \"Tile\"\nFROM tiles\nORDER BY \"Estimated API cost\" DESC, \"Operation\" ",
+          "editorMode": "code"
         }
-      ],
-      "pluginVersion": "12.3.0"
+      ]
     },
     {
       "id": 58,
@@ -433,7 +856,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 11
+        "y": 20
       },
       "datasource": {
         "type": "postgres",
@@ -544,7 +967,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 11
+        "y": 20
       },
       "datasource": {
         "type": "postgres",
@@ -647,308 +1070,6 @@
       ]
     },
     {
-      "id": 12,
-      "type": "marcusolsson-treemap-panel",
-      "title": "Time by identified operation",
-      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Tile tooltips show how many selected PRs have complete timing evidence.",
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 17
-      },
-      "options": {
-        "textField": "Operation",
-        "sizeField": "Credited time",
-        "colorByField": "_color",
-        "tiling": "treemapSquarify",
-        "labelFields": [
-          "_estimated_label",
-          "_frequency_label",
-          "Coverage"
-        ]
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#A3B395"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Credited time"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open an exact contributing span",
-                    "url": "d/plow-thread-details/plow-thread-details?viewPanel=panel-1&var-span=${__data.fields[\"_span\"]}&var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_span_from\"]}&to=${__data.fields[\"_span_to\"]}"
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Estimated time"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Share"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percentunit"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          }
-        ]
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation')\n  GROUP BY operation\n), estimates AS (\n  SELECT operation, sum(amount) AS amount\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation_estimated')\n  GROUP BY operation\n)\nSELECT totals.operation AS \"Operation\", totals.amount::double precision AS \"Credited time\",\n       observations AS \"Spans\", prs AS \"PRs\",\n       totals.amount::double precision / nullif(sum(totals.amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_time), count(*))\n        FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       coalesce(estimates.amount, 0)::double precision AS \"Estimated time\",\n       encode(substring(sha256(convert_to(example.span_id, 'UTF8')) FOR 8), 'hex') AS \"_span\",\n       example.span_start_ms / 1000 * 1000 AS \"_span_from\",\n       (example.span_end_ms / 1000 + 1) * 1000 AS \"_span_to\",\n       format('%s%% estimated', round(100 * coalesce(estimates.amount, 0) / totals.amount)) AS \"_estimated_label\",\n       format('Spans %s · PRs %s', observations, prs) AS \"_frequency_label\"\nFROM totals LEFT JOIN estimates USING (operation)\nLEFT JOIN LATERAL (\n    SELECT t.span_id, t.span_start_ms, t.span_end_ms\n    FROM plow_read.span_operation_time t\n    WHERE t.thread_key = totals.thread_key AND t.investigation = totals.operation\n      AND t.span_id IS NOT NULL AND t.start_ms < totals.to_ms AND t.end_ms > totals.from_ms\n    ORDER BY least(t.end_ms, totals.to_ms) - greatest(t.start_ms, totals.from_ms) DESC,\n             t.start_ms, t.span_id\n    LIMIT 1\n) example ON true\nWHERE totals.amount > 0\nORDER BY totals.amount DESC, totals.operation",
-          "editorMode": "code"
-        }
-      ]
-    },
-    {
-      "id": 31,
-      "type": "marcusolsson-treemap-panel",
-      "title": "Estimated API spend by operation",
-      "description": "Estimated API cost for the selected merged PRs. Compound calls divide the request estimate evenly across sequential stages, then across commands in each pipeline. Select a tile to see contributing spans.",
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 17
-      },
-      "options": {
-        "textField": "Operation",
-        "sizeField": "Estimated API cost",
-        "colorByField": "_color",
-        "tiling": "treemapSquarify",
-        "labelFields": [
-          "Priced requests",
-          "PRs",
-          "Share",
-          "Coverage"
-        ]
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#A3B395"
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Estimated API cost"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyUSD"
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Browse contributing spans",
-                    "url": "d/plow-operation-spans/plow-operation-spans?var-operation=${__data.fields[\"Operation\"]:percentencode}&var-thread=${__data.fields[\"_thread\"]:percentencode}&from=${__data.fields[\"_from\"]}&to=${__data.fields[\"_to\"]}"
-                  }
-                ]
-              },
-              {
-                "id": "decimals",
-                "value": 6
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Share"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percentunit"
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          }
-        ]
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH totals AS (\n  SELECT operation, sum(amount) AS amount, sum(observations)::bigint AS observations,\n         count(*) AS prs, (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'spend')\n  GROUP BY operation\n)\nSELECT operation AS \"Operation\", amount::double precision / 1000000000 AS \"Estimated API cost\",\n       observations AS \"Priced requests\", prs AS \"PRs\",\n       amount::double precision / nullif(sum(amount) OVER (), 0) AS \"Share\", 0 AS \"_color\",\n       (SELECT format('%s/%s PRs complete', count(*) FILTER (WHERE complete_spend), count(*))\n        FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})) AS \"Coverage\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\"\nFROM totals\nWHERE amount > 0\nORDER BY amount DESC, operation",
-          "editorMode": "code"
-        }
-      ]
-    },
-    {
-      "id": 53,
-      "type": "marcusolsson-dynamictext-panel",
-      "title": "Persistent bottlenecks · repeated operations",
-      "description": "Operations with credited time on at least two selected merged PRs. Bar length shows total credited time.",
-      "datasource": {
-        "type": "datasource",
-        "uid": "-- Dashboard --"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "panelId": 12,
-          "withTransforms": false
-        }
-      ],
-      "options": {
-        "editor": {
-          "format": "html"
-        },
-        "renderMode": "data",
-        "content": "<div class=\"plow-overview-plot\"></div>",
-        "defaultContent": "<p>No operation data</p>",
-        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=6', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'operations');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 0,
-        "y": 25
-      }
-    },
-    {
-      "id": 16,
-      "gridPos": {
-        "h": 9,
-        "w": 12,
-        "x": 12,
-        "y": 25
-      },
-      "title": "Recent regressions · wait & runtime",
-      "type": "marcusolsson-dynamictext-panel",
-      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Each cohort needs at least five PRs with complete evidence. Shows increases of 50% or more and operations newly observed in the recent cohort.",
-      "options": {
-        "editor": {
-          "format": "html"
-        },
-        "renderMode": "data",
-        "content": "<div class=\"plow-overview-plot\"></div>",
-        "defaultContent": "<p>No wait or runtime comparison data</p>",
-        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=6', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-time');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
-      },
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete_time) AS recent,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete_time) AS prior\n  FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n), totals AS (\n  SELECT operation,\n         coalesce(sum(amount) FILTER (WHERE merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(amount) FILTER (WHERE merge_rank > 10), 0) AS prior_total,\n         (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation') WHERE complete\n  GROUP BY operation\n), means AS (\n  SELECT operation, recent_total / nullif(counts.recent, 0) / 1 AS latest,\n         prior_total / nullif(counts.prior, 0) / 1 AS previous, from_ms, to_ms, thread_key\n  FROM totals CROSS JOIN counts WHERE counts.recent >= 5 AND counts.prior >= 5\n), outliers AS (\n  SELECT * FROM means WHERE latest > 0 AND latest >= previous * 1.5\n)\nSELECT operation AS \"Operation\", latest::double precision AS \"Recent mean\",\n       previous::double precision AS \"Prior mean\", (latest - previous)::double precision AS \"Increase\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\", counts.recent AS \"Recent PRs\", counts.prior AS \"Prior PRs\"\nFROM outliers CROSS JOIN counts\nUNION ALL\nSELECT CASE WHEN recent < 5 OR prior < 5 THEN 'Insufficient PR evidence' ELSE 'No PR regressions' END,\n       NULL, NULL, NULL, NULL, NULL, NULL, recent, prior FROM counts WHERE NOT EXISTS (SELECT FROM outliers)\nORDER BY \"Increase\" DESC NULLS LAST, \"Operation\"",
-          "editorMode": "code"
-        }
-      ]
-    },
-    {
-      "id": 44,
-      "gridPos": {
-        "x": 0,
-        "y": 34,
-        "w": 24,
-        "h": 9
-      },
-      "title": "Recent regressions · operation spend",
-      "type": "marcusolsson-dynamictext-panel",
-      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Each cohort needs at least five PRs with complete evidence. Shows increases of 50% or more and operations newly observed in the recent cohort.",
-      "options": {
-        "editor": {
-          "format": "html"
-        },
-        "renderMode": "data",
-        "content": "<div class=\"plow-overview-plot\"></div>",
-        "defaultContent": "<p>No token spend comparison data</p>",
-        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=6', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Chart unavailable'; });"
-      },
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete_spend) AS recent,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete_spend) AS prior\n  FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})\n), totals AS (\n  SELECT operation,\n         coalesce(sum(amount) FILTER (WHERE merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(amount) FILTER (WHERE merge_rank > 10), 0) AS prior_total,\n         (array_agg(\"from\" ORDER BY merge_rank))[1] AS from_ms,\n         (array_agg(\"to\" ORDER BY merge_rank))[1] AS to_ms,\n         (array_agg(thread_key ORDER BY merge_rank))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'spend') WHERE merge_rank IN (SELECT merge_rank\n    FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring}) WHERE complete_spend)\n  GROUP BY operation\n), means AS (\n  SELECT operation, recent_total / nullif(counts.recent, 0) / 1000000000 AS latest,\n         prior_total / nullif(counts.prior, 0) / 1000000000 AS previous, from_ms, to_ms, thread_key\n  FROM totals CROSS JOIN counts WHERE counts.recent >= 5 AND counts.prior >= 5\n), outliers AS (\n  SELECT * FROM means WHERE latest > 0 AND latest >= previous * 1.5\n)\nSELECT operation AS \"Operation\", latest::double precision AS \"Recent mean\",\n       previous::double precision AS \"Prior mean\", (latest - previous)::double precision AS \"Increase\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\", counts.recent AS \"Recent PRs\", counts.prior AS \"Prior PRs\"\nFROM outliers CROSS JOIN counts\nUNION ALL\nSELECT CASE WHEN recent < 5 OR prior < 5 THEN 'Insufficient PR evidence' ELSE 'No PR regressions' END,\n       NULL, NULL, NULL, NULL, NULL, NULL, recent, prior FROM counts WHERE NOT EXISTS (SELECT FROM outliers)\nORDER BY \"Increase\" DESC NULLS LAST, \"Operation\"",
-          "editorMode": "code"
-        }
-      ]
-    },
-    {
       "id": 55,
       "title": "PR and thread evidence",
       "type": "row",
@@ -958,7 +1079,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 26
       }
     },
     {
@@ -1000,7 +1121,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 44
+        "y": 27
       },
       "hideTimeOverride": true,
       "id": 15,
@@ -1085,7 +1206,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 44
+        "y": 27
       },
       "hideTimeOverride": true,
       "id": 19,
@@ -1141,7 +1262,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 52
+        "y": 35
       },
       "id": 17,
       "options": {
@@ -1169,253 +1290,6 @@
       ],
       "title": "Threads linked to merged PRs",
       "type": "marcusolsson-dynamictext-panel"
-    },
-    {
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "description": "One row per thread in the latest two-hour publication. Open a band for the thread waterfall. Gaps separate observed activity. A Grouped wait combines related waits. A Last seen running band ends at the latest published observation. If a trace is unavailable, check the Thread traces window in Plow health.",
-      "links": [
-        {
-          "title": "Browse Thread Details",
-          "url": "d/plow-thread-details/plow-thread-details"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "fixedColor": "#A3B395",
-            "mode": "fixed"
-          },
-          "custom": {
-            "fillOpacity": 100,
-            "lineWidth": 0,
-            "axisWidth": 305
-          },
-          "displayName": "${__field.labels.Thread}",
-          "links": [
-            {
-              "title": "Open thread waterfall",
-              "url": "d/plow-thread-details/plow-thread-details?var-thread=${__field.labels[\"Thread key\"]:percentencode}&from=${__from}&to=${__to}"
-            }
-          ],
-          "mappings": [
-            {
-              "options": {
-                "model_call": {
-                  "color": "#6A934F",
-                  "index": 0,
-                  "text": "Model call"
-                },
-                "Agent run": {
-                  "color": "#6A934F",
-                  "index": 1,
-                  "text": "Agent run"
-                },
-                "human_wait": {
-                  "color": "#D1C66B",
-                  "index": 2,
-                  "text": "Waiting for human input"
-                },
-                "admission_wait": {
-                  "color": "#A3B395",
-                  "index": 3,
-                  "text": "Admission wait"
-                },
-                "notification_wait": {
-                  "color": "#A3B395",
-                  "index": 4,
-                  "text": "Waiting for notification"
-                },
-                "scheduled_wait": {
-                  "color": "#A3B395",
-                  "index": 14,
-                  "text": "Between scheduled runs"
-                },
-                "agent_handoff_wait": {
-                  "color": "#A3B395",
-                  "index": 15,
-                  "text": "Waiting for agent handoff"
-                },
-                "command_execution": {
-                  "color": "#A3B395",
-                  "index": 5,
-                  "text": "Command execution"
-                },
-                "ci_wait": {
-                  "color": "#A3B395",
-                  "text": "Waiting for CI"
-                },
-                "ci_queue": {
-                  "color": "#A3B395",
-                  "index": 6,
-                  "text": "CI queue"
-                },
-                "ci_execution": {
-                  "color": "#A3B395",
-                  "index": 7,
-                  "text": "CI execution"
-                },
-                "process_wait": {
-                  "color": "#A3B395",
-                  "index": 8,
-                  "text": "Waiting for process output"
-                },
-                "tool_call": {
-                  "color": "#A3B395",
-                  "index": 9,
-                  "text": "Tool call"
-                },
-                "Rust test": {
-                  "color": "#92A5D5",
-                  "index": 10,
-                  "text": "Rust test"
-                },
-                "JavaScript test": {
-                  "color": "#92A5D5",
-                  "index": 11,
-                  "text": "JavaScript test"
-                },
-                "Rust build": {
-                  "color": "#C685C6",
-                  "index": 12,
-                  "text": "Rust build"
-                },
-                "unlabeled": {
-                  "color": "#A3B395",
-                  "index": 13,
-                  "text": "Unlabeled"
-                },
-                "Implement": {
-                  "index": 16,
-                  "color": "#6A934F",
-                  "text": "Implement"
-                },
-                "Verify": {
-                  "index": 17,
-                  "color": "#92A5D5",
-                  "text": "Verify"
-                },
-                "Investigate": {
-                  "index": 18,
-                  "color": "#FFF4DF",
-                  "text": "Investigate"
-                },
-                "Delivery": {
-                  "index": 19,
-                  "color": "#A36E9D",
-                  "text": "Delivery"
-                },
-                "Report": {
-                  "index": 20,
-                  "color": "#A3B395",
-                  "text": "Report"
-                },
-                "Unattributed": {
-                  "index": 21,
-                  "color": "#7C826B",
-                  "text": "Unattributed"
-                },
-                "running": {
-                  "index": 22,
-                  "color": "#69C4B4",
-                  "text": "Last seen running"
-                },
-                "wait_group": {
-                  "index": 23,
-                  "color": "#A3B395",
-                  "text": "Grouped wait"
-                }
-              },
-              "type": "value"
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 15,
-        "w": 24,
-        "x": 0,
-        "y": 59
-      },
-      "id": 13,
-      "interval": "1ms",
-      "options": {
-        "alignValue": "center",
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "mergeValues": false,
-        "perPage": 10,
-        "rowHeight": 0.54,
-        "showValue": "never",
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT to_timestamp(b.start_ms / 1000.0) AS time, to_timestamp(b.end_ms / 1000.0) AS timeend,\n       b.thread_key AS \"Thread key\", b.run_key AS \"Run key\",\n       coalesce(t.title, b.thread_key) AS \"Thread\", b.classification AS \"Classification\",\n       to_timestamp(p.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(p.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       p.published_at AS \"Published (UTC)\",\n       CASE WHEN p.cutoff_ms IS NULL THEN 'Unavailable'\n            WHEN p.partial THEN 'Partial' ELSE 'Complete' END AS \"Coverage\",\n       p.partial AS \"Timeline partial\"\nFROM (VALUES (1)) AS requested(slot)\nLEFT JOIN plow_read.timeline_publication p ON true\nLEFT JOIN plow_read.timeline_blocks b ON b.cutoff_ms = p.cutoff_ms\nLEFT JOIN LATERAL (\n  SELECT title FROM plow_read.thread_metadata\n  WHERE thread_key = b.thread_key AND title IS NOT NULL\n  ORDER BY observed_at DESC\n  LIMIT 1\n) t ON true\nORDER BY b.start_ms, b.thread_key, b.run_key",
-          "editorMode": "code"
-        }
-      ],
-      "title": "Thread activity · Last 2 hours",
-      "type": "state-timeline",
-      "timeFrom": "2h",
-      "transformations": [
-        {
-          "id": "filterByValue",
-          "options": {
-            "type": "include",
-            "match": "all",
-            "filters": [
-              {
-                "fieldName": "time",
-                "config": {
-                  "id": "isNotNull",
-                  "options": {}
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "time",
-                "timeend",
-                "Thread key",
-                "Thread",
-                "Classification"
-              ]
-            }
-          }
-        },
-        {
-          "id": "partitionByValues",
-          "options": {
-            "fields": [
-              "Thread key",
-              "Thread"
-            ],
-            "keepFields": false
-          }
-        }
-      ]
     }
   ],
   "version": 1

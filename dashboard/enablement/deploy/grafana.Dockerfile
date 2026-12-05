@@ -204,13 +204,6 @@ writeFileSync(indexPath, index.replace(boot, `      {
           url.searchParams.set('viewPanel', 'panel-' + panel);
           window.history.replaceState(window.history.state, '', url);
         }
-        const dashboard = new URL('d/plow-time-tokens/plow', document.baseURI);
-        if (url.pathname === dashboard.pathname && url.searchParams.get('viewPanel') === 'panel-13' &&
-            (url.searchParams.get('from') !== 'now-2h' || url.searchParams.get('to') !== 'now')) {
-          url.searchParams.set('from', 'now-2h');
-          url.searchParams.set('to', 'now');
-          window.history.replaceState(window.history.state, '', url);
-        }
       }
 ${boot}`));
 JS

@@ -3,13 +3,13 @@
 ## Time and Tokens
 
 Open the **plow** dashboard at UID `plow-time-tokens` and choose the
-**Repository**. **Plow or Plant** shows two gauges for the latest 10 merged PRs
+**Repository**. The **Plant score** gauge compares the latest 10 merged PRs
 and the selected **Preceding PRs**. Choose 50 (default), 100, 500, or All.
 All uses every earlier merge available in the current publication, which spans
 up to 28 UTC days.
 Plant gives equal weight to the comparisons of mean total delivery time and
 mean total estimated spend. Each comparison uses PRs with both phases observed
-for that metric. A score of 50% means unchanged. Data quality is the share of
+for that metric. A score of 50% means unchanged. Score input coverage, available in the saved gauge target, is the share of
 expected phase measurements available, with four possible measurements per PR.
 A numeric baseline includes its requested number of PRs in that denominator.
 All uses the number of available preceding merges. Incomplete coverage makes
@@ -18,33 +18,16 @@ PR totals in either cohort.
 Spend attributed between consecutive merges can include the previous PR's
 post-merge work. Use **Open PR cycle evidence** to inspect individual PRs.
 
-**PR delivery time and estimated spend** sits to the right of **Plow or Plant**.
-It shows the latest 10 merges and the selected preceding merges, oldest to
-newest, independently of the dashboard time picker. Delivery time uses the
-left axis and excludes observed waits for human input. Estimated API spend
-uses the right axis and sums observed, priced requests. Shared-thread PRs can
-use a sequential spend estimate that includes work after the previous merge.
+Four native Stats sit to the right of the **Plant score**. Time is on the
+top row and estimated API spend is on the bottom. Before-open values are on
+the left. The current value averages the latest ten merges using the PRs
+with both phases observed for the metric. The sparkline shows equally spaced merges. Saved target A preserves their exact timestamps.
+The signed percentage below each value compares the latest ten with the selected preceding cohort. Increases are red and decreases are green. An unavailable or zero baseline with a nonzero current value leaves the change unshown.
+Time excludes observed waits for human input. Estimated spend uses the same
+sequential attribution as the Plant score. Through Grafana MCP, query the
+saved targets A from panels 60–63 for the same repository and preceding cohort.
 
-Each line starts at its first available value and carries that value through
-later gaps until a new value is available. The chart preserves measured zeros.
-An empty cohort shows **No data**.
-Use **Inspect → Data** to read isolated measurements, coverage, the publication
-cutoff, and the source PR for each carried value. Select a PR on a line to
-open it. Through Grafana MCP, send both saved targets from panel 56 with the
-same repository and baseline substitutions as panel 50.
-
-**Total PR delivery time** and **Total estimated PR spend** sit below the
-trend chart. Both show the same selected merges newest first, with one column
-per PR. Blank cells mark missing totals. Use **Inspect → Data** for exact
-values, measured zeros, spend coverage, and the publication cutoff. Select a
-cell to open its PR. The saved Viewer targets are panels 58 and 57.
-
-The native Grafana 12.3 heatmap needs two X positions to size a column, so
-the query adds a blank position for a single merge. The Grafana image resets
-the heatmap's rank axis when the cohort size changes and removes cell gaps
-when the columns become too narrow to show with gaps.
-
-**Time by identified operation** ranks specific commands, named CI steps,
+**Credited time** ranks specific commands, named CI steps,
 and waits with an identified target across the selected merged PRs. During a
 GitHub Actions wait, the ranking credits commands, steps, and jobs from linked
 CI evidence. Queue and unmatched wait intervals without an identified operation
@@ -55,24 +38,32 @@ commands in a pipeline share their stage. Command names preserve reviewed
 subcommands such as `git switch` and `git checkout`. **Estimated time** is
 included in each tile’s credited time. The tooltip shows the estimated share
 and the contributing span and PR counts. Open a tile’s example span to check
-the original command, timing and evidence. **Estimated API spend by operation**
+the original command, timing and evidence. **Observed spend**
 uses the same command labels and stages for matched Codex requests. It
 divides each priced compound call across sequential stages, then across
 commands within a pipeline. The shares add up to the exact request estimate.
 A tile counts each contributing priced request once, even when the command
 repeats in the same call. Open a tile to see its contributing spans.
 
-Operation tooltips and saved query results show how many selected PRs have
-complete timing or spend evidence. The bottleneck and regression panels
-follow the operation charts.
+Both treemaps show five named operations and group the remaining observed
+amount in **Other**. The muted tile shows the sum and how many operation
+categories it contains. The titles show complete PRs out of the selected
+cohort. Partial PRs can contribute observed amounts. Target A preserves the
+full Viewer ranking and exact evidence fields. Target B projects it to tiles.
 
-**Persistent bottlenecks** ranks operations with time attributed to at least
-two selected PRs. Both recent regression panels compare means per merged PR
-across the latest 10 and the selected preceding PRs. They require at least
-five completely measured PRs in each cohort and show increases of at least
-50%, including newly observed operations. They display the number of PRs
-used for each mean. Each ranking shows up to three entries. Saved Viewer
-queries retain all ranked rows.
+Grafana's Stat plugin exposes the series name above its value in a vertical
+stack. The dashboard styles the signed series name below the value so the
+native sparkline and current-value formatting continue to work. The series
+name comes from the same Bend2 cohort publication as the score. The treemap
+SQL groups presentation rows after the existing attributed-operation query,
+which preserves the ranked evidence and its existing retention rules.
+
+**Total PR delivery time** and **Total estimated PR spend** sit below the
+operation treemaps. Both show the selected merges newest first, with one column
+per PR. Blank cells mark missing totals. Inspect Data for exact values, measured
+zeros and coverage, or select a cell to open its PR. The saved Viewer targets
+are panels 58 and 57. Grafana adds one blank position to size a singleton and
+fits the rank axis to the selected cohort.
 
 **PR open to merge** shows each selected PR’s open-to-merge duration.
 **Time between merged PRs** shows the gap between adjacent merges in the
@@ -85,7 +76,7 @@ For Grafana MCP, send the saved PostgreSQL targets with SQL string
 literals substituted for `${repository:sqlstring}` and
 `${preceding:sqlstring}` (`50`, `100`, `500`, or `all`). The operation
 targets (panels 12 and 31) include evidence completeness counts when there
-are ranked operations. The **Plow or Plant** target (panel 50) includes
+are ranked operations. The **Plant score** target (panel 50) includes
 component scores, sample counts, and cutoff. Read per-PR timing in **PR cycle evidence**
 (`plow-pr-cycle-evidence`, panel 1), and use the repository readout for
 the separate seven-day comparison.
@@ -134,73 +125,12 @@ The window table reports CI source, usage and lookup-target coverage
 separately. The saved investigation target also returns the exact attempt
 bounds, receipt identities and locator data for Viewer and MCP replay.
 
-**Thread activity · Last 2 hours** uses one row per scoped thread. Separate
-activity bands retain their original bounds and gaps. A **Last seen running**
-band shows a run from its start to the latest observation included in the
-publication, clipped to the two-hour window. The band records run status
-and does not contribute model time. A later publication draws the completed
-run using its recorded activity and end time. **Grouped wait** marks
-related waits shown together. Open any band to see the thread waterfall
-in the timeline’s time range. The panel link opens **Thread Details**. The saved target returns the complete title and
-the raw classification `wait_group`.
-
-Opening a focused Thread activity bookmark starts at the rolling last two
-hours, even if the bookmark contains fixed dates. The Grafana startup script
-uses the browser History API to set the range before Grafana reads the URL.
-
-### Find timeline evidence through Grafana MCP
-
-1. Use `GET /api/search?type=dash-db` and open the dashboard description
-   for **plow** (`plow-time-tokens`) with `GET /api/dashboards/uid/<uid>`.
-2. Send the saved **Thread activity · Last 2 hours** target (panel 13)
-   unchanged in `queries` to `POST /api/ds/query`. Keep its datasource
-   and `refId` and send `from` and `to` as epoch-millisecond strings.
-   The query always reads the latest two-hour publication. Use the
-   returned **Window start (UTC)** and **Source cutoff (UTC)** for the
-   timeline window, and **Published (UTC)** for the publication clock.
-   Every band carries the same publication clocks, **Coverage**, and
-   **Timeline partial**. The query reads the metadata and its bands at
-   the same cutoff in a single statement. The 24-hour critical-path target
-   and 48-hour trace publication each report their own coverage.
-   A response with one row and null band clocks and keys has zero bands.
-   **Partial** or **Complete** describe that published window.
-   **Unavailable** means there is no timeline publication, and its
-   clocks and partial flag are null. A query error is reported by Grafana.
-3. Use a band's `time` and `timeend` as epoch-millisecond lookup bounds.
-   Intersect the interval with the separate 48-hour **Thread traces**
-   window and cutoff from [Plow health](#plow-health). If the intervals
-   do not overlap, choose another band. In **Plow Thread Details**
-   (`plow-thread-details`), use the saved `traceId` variable's datasource
-   in a query with `refId`, `view: "threadTrace"`, and `threadId` set to
-   **Thread key**. Add `runKey` from **Run key** to scope the lookup to
-   that exact run, including retained running observations.
-4. Read **Coverage** alongside the resulting **Trace ID**. Send
-   `queryType: "traceId"` and `query` set to that ID, with a `refId`
-   and the datasource from the native Tempo panel in **Plow Thread
-   Details**. Keep the bounded `from` and `to` in the request. If the
-   lookup reports no measured spans, check the thread or run key and
-   the trace window and source coverage in **Plow health**. Even within
-   the published window, some source records or clocks may be missing.
-
-### Inspect an anomaly receipt
-
-In **Recent regressions · wait & runtime**, open the linked activity
-with a source locator. The receipt is for the longest recent observation
-in that group. Grafana checks the saved Loki query with Viewer
-access and compares the SHA-256 digest of receipts at the retained source
-clock. The drill-down shows the source, nanosecond UTC clock, digest and
-match result. **Copy Viewer query** copies the exact request body for
-`POST /api/ds/query` through the authenticated Grafana API or Grafana MCP.
-If the check fails, use **Try again**. Rows without a source locator have
-no receipt action.
-
-The receipt route carries the saved query and digest so a newer
-publication cannot change the selected receipt. Grafana's Business Text
-panel uses the browser's Viewer session, Web Crypto and clipboard APIs.
+Open **Plow Thread Details** from the dashboard links to inspect a thread or
+run. The two-hour timeline publication remains available to evidence readers
+and integration fixtures. The dashboard focuses on repository delivery.
 
 Run the [Time and Tokens verification recipe](enablement/verification.json)
-to compare the prepared shares, delivery and provider data, and the keyed
-timeline drill-down as a Viewer.
+to compare the prepared shares, delivery and provider data as a Viewer.
 
 ## Opt-in candidate
 
@@ -241,7 +171,7 @@ leads in one Viewer call.
 ### Start with an existing Viewer connection
 
 1. Call `GET /api/search?type=dash-db` and find **plow** (UID `plow-time-tokens`).
-2. Read `GET /api/dashboards/uid/plow-time-tokens` and copy the saved Plow or Plant target (panel 50), including its datasource UID, and substitute the selected repository and preceding PR count. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
+2. Read `GET /api/dashboards/uid/plow-time-tokens` and copy the saved Plant score target (panel 50), including its datasource UID, and substitute the selected repository and preceding PR count. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
 3. Call `POST /api/ds/query` with that target in `queries` and `from` and `to` in epoch milliseconds, encoded as strings. Compare the prepared window and source cutoff with the question’s time range.
 4. Use [Thread Details](#thread-details) for elapsed time on one thread and [Plow health](#plow-health) for publication and collector freshness.
 
@@ -314,7 +244,7 @@ In Codex, start with `exec_command` at `yield_time_ms: 30000`. If it returns a s
 
 On failure or interruption, use the path printed at launch to inspect `verify.log`. If teardown ran, the log points to the fixture evidence directory with `compose.log` and `cleanup.log` when available. Keep both directories private and disposable under `/tmp`. Regenerate evidence through the same recipe if host cleanup removes it.
 
-For the Time and Tokens timeline, use [the verification recipe](enablement/verification.json) with two published runs for one thread. In Plow and Grafana Dark at 1440 and 1024 pixels wide, check that the row contains both groups of activity bands with a gap. Open the thread waterfall from a band. Then use the keyboard to open the latest exact run from the corresponding card.
+For dashboard placement and removal checks, use the [Time and Tokens verification recipe](enablement/verification.json).
 
 Runtime breakdown is available in **Drill-downs**. **Command runtime by classification** reads measured commands and estimated command parts from published thread traces. Measured and estimated time are shown separately. Estimated parallel parts can overlap.
 
@@ -357,7 +287,7 @@ Grafana's native Loki query backend serves both Extract panels. The image limits
 
 **Unlinked Codex calls** counts the calls seen across that published trace window whose Codex session has no unique T3 thread owner. Ownership can be absent or ambiguous. Transform groups receipts by source, session and invocation, so each visible call group counts once, even when it has multiple receipts, incomplete clocks, or no emitted span. Partial source coverage can leave calls, receipts or ownership evidence unobserved. Thread Details separately counts timing gaps across the selected published thread.
 
-Use the saved target from the Published outputs table (panel 16) through Grafana MCP to read the trace window start, trace and CI coverage flags, and cutoff. Read the unlinked call count from the saved field `Unlinked Codex records`. The saved response keeps its historical `Snapshot` field empty for current outputs. A missing trace publication yields null for that field and a dash in the table. The dashboard time picker changes the Extract panels. Published outputs shows the latest publication for each output. Read measurement completeness for the selected PRs from the **Plow or Plant** target (panel 50) in Time and Tokens (listed as **plow** in search). Substitute the repository and preceding variables. The saved **Thread activity** target (panel 13) reports a separate two-hour window and its coverage. For a lookup in **Plow Thread Details**, clip a band’s clocks to the 48-hour **Thread traces** window and use its thread and run keys. If there is no overlap, choose a band within the trace window.
+Use the saved target from the Published outputs table (panel 16) through Grafana MCP to read the trace window start, trace and CI coverage flags, and cutoff. Read the unlinked call count from the saved field `Unlinked Codex records`. The saved response keeps its historical `Snapshot` field empty for current outputs. A missing trace publication yields null for that field and a dash in the table. The dashboard time picker changes the Extract panels. Published outputs shows the latest publication for each output. Read measurement completeness for the selected PRs from the **Plant score** target (panel 50) in Time and Tokens (listed as **plow** in search). Substitute the repository and preceding variables.
 
 **Thread trace coverage diagnostics** (panel 18) shows the affected scan interval, input source and failure reason recorded during publication. Transform reports how many conflicting source revisions it excluded. CI coverage and unlinked Codex calls appear separately. Match **Cutoff (UTC)** with the Thread traces cutoff from Published outputs or the coverage line above the waterfall. The saved target is a Viewer diagnostic reference keyed by that cutoff, source and interval. A scan-budget or timestamp-limit row identifies the bounded input read for an operator to investigate. The interval bounds the affected scan. **Input diagnostics unavailable** means the publication predates these receipts or the producer supplied no input diagnostics. The panel follows the latest publication. Earlier causes require a diagnostic retained when that cutoff was prepared. Collector reports give lane status at their own clocks.
 
@@ -369,8 +299,8 @@ Run `bash dashboard/enablement/thread-trace-proof.sh` to publish the synthetic l
 
 ## Thread Details
 
-Select a thread in **Thread activity** on Time and Tokens and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs, Codex tool calls, and linked GitHub Actions attempts, jobs and named steps. Select a Codex call or GitHub step and open **Span attributes** for its available safe input and command classification. GitHub step spans use the measured whole-step clock. The `(action)` verifier label indicates prepared-image verification, whose step includes image preparation. The Bash preview identifies the dispatched entry point. The time inside it is unknown. Supported compound steps have child spans labeled **estimated**. Successful
-steps also contribute per-command estimates to **Time by identified operation**.
+Search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs, Codex tool calls, and linked GitHub Actions attempts, jobs and named steps. Select a Codex call or GitHub step and open **Span attributes** for its available safe input and command classification. GitHub step spans use the measured whole-step clock. The `(action)` verifier label indicates prepared-image verification, whose step includes image preparation. The Bash preview identifies the dispatched entry point. The time inside it is unknown. Supported compound steps have child spans labeled **estimated**. Successful
+steps also contribute per-command estimates to **Credited time**.
 Failed steps retain step-level credit because the observed script does not identify
 which commands ran before failure. Their attributes show the timing method and link to the original step log. Codex tool spans use the rollout request and result clocks. T3 supplies lifecycle and ownership. Use the time picker to narrow the published 48-hour window. The waterfall includes the parents of visible spans for context. The line above the waterfall shows the source cutoff and flags incomplete coverage and unknown timing. Use the **Trace coverage** link to read the matching publication’s diagnostics in Plow health. The unknown-timing count covers the whole selected thread in that publication, including when you narrow the time range or open one run. The same saved lookup returns this wording in the `Coverage` field and the count in the resolved Tempo root's `plow.evidence.unknown_timing` attribute. Publication coverage flags describe source availability. Plow health counts unlinked Codex calls across the publication. A confirmed PR-watch block appears as **Waiting for CI** with a link to the PR. Expand the span to inspect matching GitHub evidence that falls within the wait.
 

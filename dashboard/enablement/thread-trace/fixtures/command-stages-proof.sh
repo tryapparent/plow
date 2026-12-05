@@ -8,8 +8,8 @@ jq -e '
   then true else error("Expected one priced compound span, got " + ($rows|tojson)) end
 ' "$job/command-stages-result.json" > /dev/null
 jq --arg from "$start" --arg to "$cutoff" --arg repository "'fixture/compound-operations'" --arg preceding "'50'" '
-  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==12 or .id==31) | .id as $panel | .targets[0] |
-    .refId = ("A" + ($panel|tostring)) |
+  {from:$from,to:$to,queries:[.dashboard.panels[] | select(.id==12 or .id==31) | .id as $panel | .targets[] |
+    .refId += ($panel|tostring) |
     .rawSql |= (split("${repository:sqlstring}") | join($repository)
       | split("${preceding:sqlstring}") | join($preceding))]}
 ' "$job/time-tokens-dashboard.json" > "$job/compound-operation-ranking-query.json"
@@ -25,6 +25,11 @@ jq -e '
   and (.results.A31.frames[0].data.values | transpose |
        map([.[0], (.[1] * 1000000000 | round), .[2]]) | sort) ==
       [["cat",51667,1], ["git switch",103333,1], ["head",51667,1], ["sed",103333,1]]
+  and ((.results.B12.frames[0].data.values | transpose) as $tiles |
+    ($tiles | length) == 6 and ($tiles | map(.[1]) | add) == ($ranking | map(.[1]) | add)
+    and ($tiles | map(select(.[0] == "Other") | .[0:2])) == [["Other",71]])
+  and (.results.B31.frames[0].data.values[0] | length) == 4
+  and (.results.B31.frames[0].data.values[0] | index("Other")) == null
 ' "$job/compound-operation-ranking-result.json" > /dev/null
 [[ $(db "SELECT sum(amount) = 6368
   FROM plow_read.pr_overview_operations('fixture/compound-operations', '50', 'investigation_missing')") == t ]]

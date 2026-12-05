@@ -69,16 +69,25 @@ def measure(row: P.Measure) -> V.Json:
   match row:
     case P.Measure{count,sum}: J.obj([("count",O.number(count)),("sum",O.number(sum))])
 
-def cohort(row: P.Cohort) -> V.Json:
+def cohort_fields(row: P.Cohort) -> List<&1,String & V.Json>:
   match row:
     case P.Cohort{count,a,b,c,d,_,_}:
-      J.obj([("prs",O.number(count)),("timeBefore",measure(a)),("timeAfter",measure(b)),
-        ("spendBefore",measure(c)),("spendAfter",measure(d))])
+      [("prs",O.number(count)),("timeBefore",measure(a)),("timeAfter",measure(b)),
+        ("spendBefore",measure(c)),("spendAfter",measure(d))]
+
+def cohort(row: P.Cohort) -> V.Json:
+  J.obj(cohort_fields(row))
+
+def phase_point(row: P.PhasePoint) -> V.Json:
+  match row:
+    case P.PhasePoint{merged,values}:
+      J.obj([("mergedMs",O.number(merged)),("cohort",cohort(values))])
 
 def plant(row: P.Report) -> V.Json:
   match row:
-    case P.Report{repo,preceding,recent,prior,P.Scores{a,b,c,d},score,quality}:
-      J.obj([("repository",J.str(repo)),("preceding",J.str(preceding)),("recent",cohort(recent)),("prior",cohort(prior)),
+    case P.Report{repo,preceding,recent,prior,P.Scores{a,b,c,d},score,quality,trend}:
+      +current = J.obj(("phaseTrend",O.array(~P.PhasePoint,~phase_point,trend)) <> cohort_fields(recent))
+      J.obj([("repository",J.str(repo)),("preceding",J.str(preceding)),("recent",current),("prior",cohort(prior)),
         ("timeBeforeBps",O.optional(Nat,O.number,a)),("timeAfterBps",O.optional(Nat,O.number,b)),
         ("spendBeforeBps",O.optional(Nat,O.number,c)),("spendAfterBps",O.optional(Nat,O.number,d)),
         ("plantBps",O.optional(Nat,O.number,score)),("qualityBps",O.number(quality))])

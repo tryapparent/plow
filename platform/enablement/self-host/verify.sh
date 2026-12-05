@@ -195,10 +195,11 @@ trace="SELECT EXISTS (SELECT FROM plow_read.thread_trace_spans
 await_sql "$title"
 await_sql "$trace"
 grafana_api dashboards/uid/plow-time-tokens > "$job/dashboard.json"
-jq -c --arg cutoff "$cutoff" '
+jq -e 'all(.dashboard.panels[]; .id != 13)' "$job/dashboard.json" >/dev/null
+jq -nc --arg cutoff "$cutoff" --slurpfile timeline dashboard/fixtures/thread-timeline-target.json '
   {from: ($cutoff|tonumber| .-7200000|tostring), to:$cutoff,
-   queries:[.dashboard.panels[]|select(.id==13)|.targets[0]]}
-' "$job/dashboard.json" > "$job/query.json"
+   queries:$timeline}
+' > "$job/query.json"
 grafana_api ds/query --json @"$job/query.json" > "$job/grafana.json"
 jq -e '.results.A.status == 200 and any(.results.A.frames[];
   (.schema.fields | map(.name) | index("Thread")) as $title |

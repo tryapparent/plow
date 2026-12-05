@@ -147,9 +147,7 @@ unpaired_spend=$(postgres "SELECT plant_bps IS NULL,quality_bps,spend_before_bps
 plant_missing=$(postgres "SELECT plant_bps IS NULL,quality_bps
   FROM plow_read.repository_plant WHERE repository='fixture/coverage'")
 [[ $plant_missing == 't|0' ]]
-plant_counts=$(postgres "SELECT preceding,recent->>'prs',prior->>'prs',quality_bps
-  FROM plow_read.repository_plant_cohorts WHERE repository='fixture/merge-count' ORDER BY preceding")
-[[ $plant_counts == $'100|10|100|0\n50|10|50|0\n500|10|500|0\nall|10|502|0' ]]
+source platform/enablement/verification/pr-cycle/phase-trend.sh
 source platform/enablement/verification/pr-cycle/overview.sh
 for preceding in 50 100 500 all; do
   jq --arg repository "'fixture/cycles'" --arg preceding "'$preceding'" '

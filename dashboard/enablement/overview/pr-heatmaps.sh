@@ -1,3 +1,7 @@
+for migration in 034-pr-phase-evidence 036-pr-observed-spend-total 038-pr-sequential-spend-estimate; do
+  sql < "load/postgres/migrations/pr-cycle-time/$migration.sql" > /dev/null
+done
+
 sql <<'SQL' > /dev/null
 WITH samples AS (
   SELECT jsonb_build_object(
@@ -31,10 +35,10 @@ jq -e '.dashboard.templating.list[] | select(.name == "preceding")
   | .current.value == "50" and [.options[].value] == ["50","100","500","all"]' \
   "$job/pr-heatmaps-dashboard.json" > /dev/null
 jq -e '.dashboard.panels as $panels
-  | ($panels[] | select(.id == 56 and .type == "xychart") | .gridPos) as $trend
+  | ($panels[] | select(.id == 12 and .type == "marcusolsson-treemap-panel") | .gridPos) as $operations
   | ($panels[] | select(.id == 58 and .type == "heatmap") | .gridPos) as $time
   | ($panels[] | select(.id == 57 and .type == "heatmap") | .gridPos) as $spend
-  | $time.y == ($trend.y + $trend.h) and $time.y == $spend.y
+  | $time.y == ($operations.y + $operations.h) and $time.y == $spend.y
     and $time.h == $spend.h and $time.w == $spend.w
     and ($time.x + $time.w) == $spend.x
 ' "$job/pr-heatmaps-dashboard.json" > /dev/null

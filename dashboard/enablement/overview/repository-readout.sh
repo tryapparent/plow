@@ -83,7 +83,7 @@ readout example/app-empty empty | jq -e '
 
 if [[ ${1:-} != --repository-readout ]]; then
   source dashboard/enablement/overview/session-decision.sh
-  source dashboard/enablement/overview/pr-cycle-chart.sh
+  source dashboard/enablement/overview/pr-phase-stats.sh
   source dashboard/enablement/overview/pr-heatmaps.sh
 fi
 
