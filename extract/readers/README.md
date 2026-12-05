@@ -262,7 +262,11 @@ preserves a recognized program and, where recognized, its literal action
 such as `cargo test`. For reviewed literal command forms, the projection also
 keeps recognized switches, such as `npm ci --ignore-scripts`, including the
 standard `t3-build -- npm ci` wrapper. It appends `[arguments omitted]` when
-additional shell arguments are excluded. A static single-call
+additional shell arguments are excluded. For overlength commands, the Bash
+decoder also projects an independent sequence of reviewed executable names
+and subcommands. It keeps pipeline members together and omits the plan when
+an executable is unknown or control flow makes the stages ambiguous. This field carries no argument values,
+paths, assignment values, or redirection targets. A static single-call
 `text(await tools.…({…}))` wrapper accepts quoted strings and literal template
 strings without interpolation or escapes. It can also report whether
 `write_stdin` received empty input. The reader never evaluates the wrapper.

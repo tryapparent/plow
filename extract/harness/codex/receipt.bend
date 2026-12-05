@@ -53,7 +53,20 @@ def turn_field(kind: String, value: J.Val, fields: List<&1,Bytes.Bytes & J.Val>)
     case "function_call" J.Str{turn}: (J.utf8("turnId"),J.Str{turn}) <> fields
     case _ _: fields
 
-def codex(wire_kind: String,+session: String,+call: String,clock: String, turn: String, details: T.ToolDetails) -> String:
+def project_labels(private_wrapper: Bool, labels: String, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match private_wrapper:
+    case True{}: fields
+    case False{}: P.clock_field("toolInputRevision",2n) <> P.text_field("commandLabels",labels) <> fields
+
+def label_fields(kind: String, +labels: String, details: T.ToolDetails, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match kind labels details:
+    case "function_call" "" _: fields
+    case "function_call" _ T.ToolDetails{_,_,_,_,_,_,+request,_,_}:
+      +private_wrapper = Bool.or(String.starts_with(request,"ci-observer|"),String.eq(request,"command|dashboard/enablement/thread-trace-proof.sh"))
+      project_labels(private_wrapper,labels,fields)
+    case _ _ _: fields
+
+def codex(wire_kind: String,+session: String,+call: String,clock: String, turn: String, +details: T.ToolDetails, labels: String) -> String:
   +kind = codex_kind(wire_kind)
   +at = clock_value(P.clock(clock))
   +key = String.concat([session,":",call,":",kind,":",Nat.show(at)])
@@ -62,7 +75,7 @@ def codex(wire_kind: String,+session: String,+call: String,clock: String, turn: 
   fields : List<&1,Bytes.Bytes & J.Val> = [
     P.text_field("kind",kind),P.text_field("eventId",String.append("codex:",Sha.hex_of_text(key))),
     P.text_field("sessionId",session),P.text_field("callId",call),P.clock_field("timestampMs",at)]
-  row : J.Val = J.Obj{T.tool_fields(kind,details,turn_field(kind,usage_identifier(turn),fields))}
+  row : J.Val = J.Obj{T.tool_fields(kind,details,label_fields(kind,labels,details,turn_field(kind,usage_identifier(turn),fields)))}
   Bool.pick(String,Bool.and(valid,type_valid),P.render(row),"")
 
 def usage_reasoning(value: String) -> J.Val:

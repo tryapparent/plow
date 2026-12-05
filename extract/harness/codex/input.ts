@@ -1,5 +1,6 @@
 import { wireList, type WireList } from "../../readers/spool.ts";
 import { bashCommand } from "../../shell.ts";
+import { boundedCommandLabels } from "../../syntax.ts";
 import { count } from "../wire.ts";
 import { waitOutput } from "./results/input.ts";
 
@@ -246,4 +247,15 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
     waitResult: "",
     waitPhase: "",
   };
+}
+
+export async function longCommandLabels(tool: ToolDetails): Promise<string> {
+  const wrapped = tool.name === "exec" || tool.name === "functions.exec";
+  if (wrapped && tool.nested !== "exec_command") return "";
+  const shell = tool.shell;
+  if ("head" in shell && !("head" in shell.tail) &&
+      shell.head.input.length > 1024 && [...shell.head.input].length > 1024) {
+    return boundedCommandLabels(shell.head.input);
+  }
+  return "";
 }

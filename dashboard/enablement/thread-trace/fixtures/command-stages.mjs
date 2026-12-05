@@ -11,8 +11,8 @@ export function commandStagesFixture(t3, codex, criticalThread, codexCall) {
   }, compound);
   codex.push(
     ...codexCall('call-compound', 3000, 3212, {
-      toolName: 'exec', toolInput: 'exec_command: git switch -c fixture\nsed -n \'2,4p\' notes.md\ncat notes.md | head -15',
-      toolInputRevision: 1,
+      toolName: 'exec', toolInput: 'exec_command: [input redacted]',
+      commandLabels: 'git switch; sed; cat | head', toolInputRevision: 2,
     }, compound),
     { ...older, eventId: older.eventId + '-older-preview' },
     { ...disputed, eventId: disputed.eventId + '-conflicting-preview' },

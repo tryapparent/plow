@@ -44,6 +44,80 @@ export async function bashSyntax(source: string, retainCommands = false): Promis
   }
 }
 
+const projectedPrograms = new Set("awk bash cargo cat chmod cmp cp curl date docker echo find git gh head jq ls mkdir mktemp mv node npm printf python python3 rg sed sh sort tail t3-build tee test timeout tr uniq wc xargs".split(" "));
+const projectedActions = new Map([
+  ["git", new Set("checkout clone commit diff fetch log merge pull push rebase restore rev-parse show status switch".split(" "))],
+  ["cargo", new Set("build check clippy fmt test".split(" "))],
+  ["npm", new Set("ci install test".split(" "))],
+  ["docker", new Set("build compose inspect logs ps pull run".split(" "))],
+  ["gh", new Set(["pr", "run"])],
+]);
+const projectedGroups = new Set("checks diff list ps run status up view watch".split(" "));
+
+function approvedWords(program: string, action?: string, subcommand?: string): boolean {
+  if (!projectedPrograms.has(program)) return false;
+  if (action === undefined) return true;
+  if (!projectedActions.get(program)?.has(action)) return false;
+  return subcommand === undefined ||
+    ((program === "gh" || (program === "docker" && action === "compose")) && projectedGroups.has(subcommand));
+}
+
+function commandWords(node: number, children: number[][], nodes: SyntaxNode[]) {
+  const name = children[node].find(index => nodes[index].type === "command_name");
+  if (name === undefined || children[name].length !== 1) return undefined;
+  const program = nodes[children[name][0]].text ?? "";
+  if (!projectedPrograms.has(program)) return undefined;
+  const index = children[node].indexOf(name);
+  const action = nodes[children[node][index + 1]]?.text;
+  const subcommand = nodes[children[node][index + 2]]?.text;
+  if (!action || !approvedWords(program, action)) return program;
+  return subcommand && approvedWords(program, action, subcommand)
+    ? [program, action, subcommand].join(" ")
+    : [program, action].join(" ");
+}
+
+function projectedCommand(node: number, children: number[][], nodes: SyntaxNode[]): string | undefined {
+  if (nodes[node].type === "command") return commandWords(node, children, nodes);
+  if (nodes[node].type !== "redirected_statement") return undefined;
+  const body = children[node].filter(index => !nodes[index].type.endsWith("_redirect"));
+  if (body.length !== 1 || nodes[body[0]].type !== "command") return undefined;
+  return commandWords(body[0], children, nodes);
+}
+
+function projectedStage(node: number, children: number[][], nodes: SyntaxNode[]) {
+  if (nodes[node].type !== "pipeline") return projectedCommand(node, children, nodes);
+  const members = children[node].filter(index => !["|", "|&"].includes(nodes[index].type));
+  const parts = members.map(index => projectedCommand(index, children, nodes));
+  return parts.length >= 2 && parts.every(Boolean) ? parts.join(" | ") : undefined;
+}
+
+// Decode only simple sequences and pipelines. Never serialize syntax nodes from private input.
+export async function boundedCommandLabels(input: string): Promise<string> {
+  const script = bashCommand(input);
+  if (!script) return "";
+  const facts = await bashSyntax(script);
+  if (!facts || facts.hasError || facts.nodes[0]?.type !== "program") return "";
+  const { nodes } = facts;
+  if (nodes.some(node => ["command_substitution", "process_substitution", "&"].includes(node.type))) return "";
+  const children: number[][] = nodes.map(() => []);
+  for (let i = 1; i < nodes.length; i++) children[nodes[i].parent].push(i);
+  const stages = children[0].filter(index => ![";", "comment", "variable_assignment"].includes(nodes[index].type));
+  const plans = stages.map(index => projectedStage(index, children, nodes));
+  const plan = plans.join("; ");
+  const parts = plan.split(/; | \| /);
+  return parts.length <= 24 && plans.every(Boolean) ? plan : "";
+}
+
+function retainedCommandLabels(input: unknown): string | undefined {
+  if (typeof input !== "string" || input.length > 1024) return undefined;
+  const parts = input.split(/; | \| /);
+  if (parts.length > 24) return undefined;
+  return parts.every(part => {
+    const words = part.split(" ");
+    return words.length <= 3 && words.every(Boolean) && approvedWords(words[0], words[1], words[2]);
+  }) ? input : undefined;
+}
+
 export function reviewedCommandSyntax(input: string) {
   if (input.length > maxSourceLength || input.endsWith(" [arguments omitted]")) return undefined;
   const script = bashCommand(input);
@@ -54,8 +128,9 @@ function codexCommandPreview(record: Record<string, unknown>) {
   if (record.kind !== "function_call" || typeof record.toolInput !== "string" ||
       record.toolInput.length > 1038 || typeof record.toolName !== "string") return undefined;
   const tool = record.toolName.replace(/^(?:functions|unified_exec)\./, "");
-  if (tool === "exec_command" || tool === "shell_command") return record.toolInput;
-  if (tool === "exec" && record.toolInput.startsWith("exec_command: ")) return record.toolInput.slice(14);
+  const labels = retainedCommandLabels(record.commandLabels);
+  if (tool === "exec_command" || tool === "shell_command") return labels ?? record.toolInput;
+  if (tool === "exec" && record.toolInput.startsWith("exec_command: ")) return labels ?? record.toolInput.slice(14);
 }
 
 export function reviewedCommandPreview(source: string, record: Record<string, unknown>) {
