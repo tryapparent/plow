@@ -128,6 +128,19 @@ def pull_link(+repo_id: String, links: List<&2, Link>) -> String:
       choose(Bool.and(identifier(repo_id), Bool.and(String.eq(repo_id, base), identifier(number))), number)
     case _: ""
 
+type LandedLink is Data:
+  LandedLink{number: String, base: String, head: String, merged: Nat}
+
+def landed_candidates(rows: List<&2,LandedLink>, +head: String, +started: Nat, +out: List<&2,Link>) -> List<&2,Link>:
+  match rows:
+    case []: out
+    case LandedLink{number,base,candidate,merged} <> rest:
+      +match_sha = Bool.and(String.eq(candidate,head),ordered(merged,started))
+      landed_candidates(rest,head,started,Bool.pick(List<&2,Link>,match_sha,Link{number,base} <> out,out))
+
+def landed_pull_link(repo_id: String, head: String, started: Nat, pulls: List<&2,LandedLink>) -> String:
+  pull_link(repo_id,landed_candidates(pulls,head,started,[]))
+
 def exact_attempt(run: String, actual_run: String, attempt: U32, actual_attempt: U32, head: String, actual_head: String) -> Bool:
   Bool.and(String.eq(run, actual_run), Bool.and(U32.is_eq(attempt, actual_attempt), String.eq(head, actual_head)))
 

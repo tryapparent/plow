@@ -13,6 +13,7 @@ export type Run = { run: string; attempt: number; head: string; created: number;
 export type Read = (repo: string, endpoint: string) => Promise<Reply>;
 type Bounds = { lo: number; hi: number };
 type Link = { $: "Link"; number: string; base: string };
+type LandedLink = { $: "LandedLink"; number: string; base: string; head: string; merged: number };
 export type StepPolicy = {
   called_workflow(source: string, name: string): string;
   working_directory(source: string, job: string, script: string, label: string, successful: string): string;
@@ -141,11 +142,27 @@ async function jobInventory(read: Read, repo: string, path: string, run: Run, ev
 function attemptMetadata(row: Row, expected: Run, evidence: Evidence, repo: string, verifier: Verifier | undefined) {
   if (!evidence.exact_attempt(expected.run, id(row.id), expected.attempt, u32(row.run_attempt), expected.head, text(row.head_sha))) mismatch();
   const links = row.pull_requests === undefined ? [] : rows(row.pull_requests);
-  const pr = evidence.pull_link(id(object(row.repository ?? {}).id), list(links.map(link => ({
+  const repoId = id(object(row.repository ?? {}).id);
+  const pr = evidence.pull_link(repoId, list(links.map(link => ({
     $: "Link", number: id(link.number), base: id(object(object(link.base ?? {}).repo ?? {}).id),
   }))));
   return { platformVerifier: platformVerifier(repo, row, verifier), event: text(row.event), workflow: id(row.workflow_id), path: text(row.path), status: text(row.status), conclusion: text(row.conclusion),
-    pr, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
+    pr, repoId, created: clock(row.created_at), started: clock(row.run_started_at), updated: clock(row.updated_at) };
+}
+
+async function landedPull(read: Read, repo: string, run: Run, repoId: string, started: number, evidence: Evidence) {
+  let reply: Reply;
+  try {
+    reply = await read(repo, "commits/" + run.head + "/pulls?per_page=100");
+  } catch (error) {
+    if (error instanceof SourceError && !error.limited && (error.status === 403 || error.status === 404)) return "";
+    throw error;
+  }
+  if (reply.next || !Array.isArray(reply.data)) return "";
+  return evidence.landed_pull_link(repoId, run.head, started, list(rows(reply.data).map((row): LandedLink => ({
+    $: "LandedLink", number: id(row.number), base: id(object(object(row.base ?? {}).repo ?? {}).id),
+    head: text(row.merge_commit_sha), merged: clock(row.merged_at),
+  }))));
 }
 
 export async function collectAttempt(read: Read, repo: string, run: Run, evidence: Evidence, progress: Progress, jobNames: List<string>, verifier: Verifier | undefined, steps?: () => Promise<StepPolicy>, detailed = false, jobsOnly = false) {
@@ -156,7 +173,7 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
     metadata.started, !jobsOnly && (Boolean(steps) || metadata.platformVerifier));
   const confirmed = await load();
   if (metadata.platformVerifier !== confirmed.platformVerifier ||
-      (run.platformVerifier === true && !metadata.platformVerifier) || metadata.status !== confirmed.status || metadata.updated !== confirmed.updated ||
+      (run.platformVerifier === true && !metadata.platformVerifier) || metadata.repoId !== confirmed.repoId || metadata.status !== confirmed.status || metadata.updated !== confirmed.updated ||
       metadata.conclusion !== confirmed.conclusion || metadata.created !== confirmed.created ||
       metadata.started !== confirmed.started || metadata.event !== confirmed.event || metadata.workflow !== confirmed.workflow || metadata.path !== confirmed.path || metadata.pr !== confirmed.pr) mismatch();
   const projected = jobs.map(job => evidence.job_record(repo, run.run, run.attempt, job.id, run.head, job.name, jobNames,
@@ -167,8 +184,10 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
   if (jobsOnly) return { records: projected, ...lifecycle, logsPending: false };
   const first = jobs.reduce((old, job) => progress.job_first(old, job.start), 0);
   const last = jobs.reduce((old, job) => progress.job_last(old, job.end), 0);
+  const pr = metadata.pr || (detailed && metadata.platformVerifier && terminal && jobsTerminal && complete
+    ? await landedPull(read, repo, run, metadata.repoId, metadata.started, evidence) : "");
   const attempt = evidence.attempt_record(repo, run.run, run.attempt, run.head, metadata.workflow, metadata.status,
-    metadata.conclusion, metadata.pr, metadata.created, metadata.started, metadata.updated, first, last, total, complete);
+    metadata.conclusion, pr, metadata.created, metadata.started, metadata.updated, first, last, total, complete);
   const detail = steps && terminal && jobsTerminal && complete
     ? await stepEvidence(read, repo, path, run, jobs, steps, detailed, metadata, verifier) :
     { records: [], pending: false };

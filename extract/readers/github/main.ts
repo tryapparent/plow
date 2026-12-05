@@ -133,6 +133,11 @@ async function main() {
         repoState.scriptPathSince = Math.max(configuredFloor, nowSeconds() - 2 * 86_400);
         repoState.scriptPathRefresh = true;
       }
+      if (repository === "tryapparent/plow" && collectSteps && !repoState.workerPolicyClockRevision) {
+        repoState.scriptPathSince = Math.max(configuredFloor, nowSeconds() - 2 * 86_400);
+        repoState.scriptPathRefresh = true;
+        repoState.workerPolicyClockRevision = true;
+      }
       repoState.throttle ??= layout === "legacy" ? state.throttle : 0;
     }
     const contextFor = (target: Target, read: Context["read"]): Context => ({

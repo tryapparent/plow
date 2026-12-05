@@ -140,3 +140,17 @@ only literal command identifiers and clocks from a uniquely matched numbered
 step. Bend2 admits the known identifiers for that wrapper and clips them to the
 outer step clock. Invalid, duplicate or unreviewed records supply no child
 timing. Raw runner text and command argument values stay outside the receipt.
+
+
+For the prepared worker-policy job, the same numbered-step evidence decodes
+the runner's cache setup and artifact upload clocks and BuildKit's paired
+vertex completion clocks for cache transfers and reviewed compiler phases.
+Cached compiler vertices supply no elapsed command interval. Parallel vertices
+keep their measured intervals, and the critical-path ranking allocates overlap
+once. Uncovered build time stays on the enclosing step.
+
+A repository-policy push with no PR in its attempt metadata can acquire the
+association from GitHub's commit-to-PR source. The policy requires a unique
+same-repository PR with the exact landed SHA and a merge clock no later than
+the attempt start. The collector revisits the preceding 48 hours for the new
+receipts using its normal bounded archive budget and stable attempt identities.

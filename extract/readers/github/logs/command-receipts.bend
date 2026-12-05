@@ -5,6 +5,20 @@ import ./workflow.bend as Input
 import 0x419ec39802735c4664960ab4b9d962e5/json.bend as Json
 import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
+def policy_command(+key: String) -> String:
+  match key:
+    case "native-source": "Generate native worker policy source"
+    case "native-build": "Compile native worker policy"
+    case "native-link": "Link native worker policy"
+    case "thread-trace": "Compile thread-trace policy"
+    case "ci-verifier": "Compile CI verifier policy"
+    case "thread-metadata": "Compile thread metadata policy"
+    case "cache-stage": "Stage worker policy cache inputs"
+    case "cache-identify": "Identify worker policy cache"
+    case "cache-cleanup": "Clean up worker policy cache inputs"
+    case "artifact-upload": "Upload compiled worker policies"
+    case _: Bool.pick(String,String.starts_with(key,"cache-transfer-"),"Transfer worker policy cache","")
+
 def command(wrapper: String, key: String) -> String:
   match wrapper key:
     case "platform/enablement/verify.sh" "platform-self-host": "platform/enablement/self-host/verify.sh --etl"
@@ -12,6 +26,7 @@ def command(wrapper: String, key: String) -> String:
     case "platform/enablement/grafana.sh" "grafana-install": "npm ci --prefix dashboard/access --ignore-scripts"
     case "platform/enablement/grafana.sh" "grafana-access": "dashboard/access/enablement/check.sh"
     case "platform/enablement/grafana.sh" "grafana-trace": "dashboard/enablement/thread-trace-proof.sh"
+    case "worker-policies" _: policy_command(key)
     case _ _: ""
 
 def number(value: Maybe<&2,Nat>) -> Nat:

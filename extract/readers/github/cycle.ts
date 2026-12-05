@@ -16,7 +16,7 @@ type Pending = { run: Run; lanes: Action[]; due: number; failures: number; gap: 
 type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number;
   commandLogsBackfill?: true; investigationSince?: number; investigationRefresh?: boolean; nativeCompileReceipts?: boolean;
   githubJobNames?: true; retryJobClockSince?: number; retryJobClockRefresh?: boolean;
-  scriptPathSince?: number; scriptPathRefresh?: boolean };
+  scriptPathSince?: number; scriptPathRefresh?: boolean; workerPolicyClockRevision?: true };
 export type State = { version: number; floor: number; turn: number; throttle: number; repositories: Record<string, Repository> };
 export type Target = { repository: string; scope: string };
 const history = (lane: Inventory) => lane.endsWith("_backfill");
@@ -134,7 +134,8 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
   const retryRefresh = run.attempt > 1 && state.retryJobClockSince !== undefined && run.created >= state.retryJobClockSince;
   const retryReceipt = retryRefresh ? namedReceipt + "-retry-job-clock-v1" : namedReceipt;
   const scriptPathRefresh = detailed && state.scriptPathSince !== undefined && run.created >= state.scriptPathSince;
-  const receipt = scriptPathRefresh ? retryReceipt + "-script-path-v1" : retryReceipt;
+  const revision = state.workerPolicyClockRevision ? "-worker-policy-clock-v1" : "-script-path-v1";
+  const receipt = scriptPathRefresh ? retryReceipt + revision : retryReceipt;
   if (existsSync(receipt)) {
     if (state.pending[key]) {
       const associated = state.pending[key].lanes;
