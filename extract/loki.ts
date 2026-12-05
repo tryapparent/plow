@@ -229,8 +229,9 @@ const readCycleT3Source: CycleReader = (input, endpoint, selector, deadline) =>
     input, deadline);
 
 async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
+  const kinds = kind === "token_count" ? "token_count|token_count_retraction" : kind;
   const { evidence, partial } = await readTraceSource(input, endpoint,
-    `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind="${kind}" or __error__!=""`);
+    `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind=~"${kinds}" or __error__!=""`);
   const records = includeRunTargets
     ? await Promise.all(evidence.map(({ record, reference }) => codexSpendRecordWithRunTarget(record).then(record => ({ reference, record }))))
     : evidence.map(({ record, reference }) => ({ reference, record: codexSpendRecord(record) }));

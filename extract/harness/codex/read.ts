@@ -1,7 +1,6 @@
-import { closeSync, constants, createReadStream, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { createGunzip, createZstdDecompress } from "node:zlib";
 import { setTimeout as wait } from "node:timers/promises";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, type WireList } from "../../readers/spool.ts";
@@ -10,12 +9,14 @@ import { decode, noToolDetails, toolDetails, usageContext, usageFacts, type Tool
 import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
 import { projectResults, type ResultPolicy } from "./results/input.ts";
+import { archiveBytes, extendArchive } from "./source/archive.ts";
 
 type CodexPolicy = ResultPolicy & {
   codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails): string;
   codex_usage(session: string, clock: string, provider: string, model: string, turn: string, forkedFrom: string,
     last: ReturnType<typeof usageFacts>["last"], cumulative: ReturnType<typeof usageFacts>["cumulative"],
     includesReasoning: string): string;
+  codex_usage_retraction(legacy: string, parent: string, child: string, clock: string): string;
   wrapped_shell_input(command: WireList<string>, exact: string, wrapper: string): string;
 };
 
@@ -44,11 +45,13 @@ export async function fixturePolicy(scratch: string) {
 
 const patchProjectionRevision = 1;
 const projectionRevision = 8;
+const forkUsageReplayAgeMs = 28 * 24 * 60 * 60 * 1000;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
 type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean;
-  usage?: UsageContext; ownerMode?: OwnerMode; projectionRevision?: number; replayedThrough?: number };
+  usage?: UsageContext; ownerMode?: OwnerMode; projectionRevision?: number; replayedThrough?: number;
+  legacy?: { session: string; usage: UsageContext } };
 type CodexState = { started: number; last: number; oldest: number; newest?: number; count: number; paths: Record<string, Mark>; retries?: Record<string, number> };
 
 function codexInventory(roots: string[]) {
@@ -78,43 +81,6 @@ function readBytes(file: number, offset: number, size: number) {
 function anchor(file: number, offset: number) {
   const size = Math.min(offset, 256);
   return readBytes(file, offset - size, size).toString("base64");
-}
-
-async function archiveBytes(file: number, offset: number, limit: number, zstd: boolean) {
-  const input = createReadStream("", { fd: file, start: 0 });
-  const closed = new Promise<void>(resolve => input.once("close", resolve));
-  const decoder = zstd ? createZstdDecompress() : createGunzip();
-  const forward = (error: Error) => decoder.destroy(error);
-  input.on("error", forward);
-  input.pipe(decoder);
-  const chunks: Buffer[] = [];
-  let position = 0;
-  try {
-    for await (const block of decoder) {
-      const end = position + block.length;
-      if (offset < end) chunks.push(block.subarray(Math.max(0, offset - position), Math.min(block.length, offset + limit - position)));
-      position = end;
-      if (position >= offset + limit) return { data: Buffer.concat(chunks), eof: false };
-    }
-    return { data: Buffer.concat(chunks), eof: true };
-  } finally {
-    input.destroy();
-    decoder.destroy();
-    await closed;
-  }
-}
-
-async function extendArchive(path: string, prior: ReturnType<typeof fstatSync>, offset: number, zstd: boolean) {
-  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const st = fstatSync(file);
-    if (!st.isFile() || st.dev !== prior.dev || st.ino !== prior.ino ||
-        st.size !== prior.size || st.mtimeMs !== prior.mtimeMs) throw Error("source_unavailable");
-  } catch (error) {
-    closeSync(file);
-    throw error;
-  }
-  return archiveBytes(file, offset, (64 << 20) + 1, zstd);
 }
 
 async function codexFile(path: string, previous: Mark | undefined, reproject: boolean, project: Projection, policy: CodexPolicy,
@@ -157,6 +123,7 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
     let session = prior?.session ?? "";
     let ownerMode = prior?.ownerMode ?? "";
     let usage = prior?.usage ?? { provider: "", model: "", turn: "", forkedFrom: "" };
+    let legacy = prior?.legacy ?? { session: "", usage };
     for (let cursor = 0; cursor <= end;) {
       const recordOffset = offset + cursor;
       const newline = data.indexOf(10, cursor);
@@ -173,6 +140,12 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
       ownerMode = owner.mode;
       if (owner.metadata || (owner.local && envelope.type === "turn_context")) {
         usage = usageContext(usage, envelope.type, payload);
+      }
+      if (ownerMode === "fork_prefix" || ownerMode === "fork_local") {
+        legacy = {
+          session: envelope.type === "session_meta" ? string(payload.id) : legacy.session,
+          usage: usageContext(legacy.usage, envelope.type, payload),
+        };
       }
       if (Number(t) > 0) {
         oldest = oldest ? Math.min(oldest, Number(t)) : Number(t);
@@ -194,17 +167,25 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
           if (event) lines.push(event);
         }
       }
-      if (!previouslyRead && envelope.type === "event_msg" && payload.type === "token_count") {
+      if ((!previouslyRead || ownerMode === "fork_local") && envelope.type === "event_msg" && payload.type === "token_count") {
         const { last, cumulative, includesReasoning } = usageFacts(payload);
         const event = policy.codex_usage(session, t, usage.provider, usage.model, usage.turn, usage.forkedFrom,
           last, cumulative, includesReasoning);
         if (event) lines.push(event);
+        if (ownerMode === "fork_local" && usage.turn && legacy.session === usage.forkedFrom) {
+          const former = legacy.usage;
+          const receipt = policy.codex_usage(legacy.session, t, former.provider, former.model, former.turn, former.forkedFrom,
+            last, cumulative, includesReasoning);
+          const retraction = policy.codex_usage_retraction(receipt, legacy.session, session, t);
+          if (retraction) lines.push(retraction);
+        }
       }
     }
     const next = offset + end + 1;
     const done = compressed ? eof && end === data.length - 1 : next === st.size;
     return { lines, oldest, newest, done,
       mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage, ownerMode,
+        ...(ownerMode === "fork_prefix" || ownerMode === "fork_local" ? { legacy } : {}),
         replayedThrough: next < replayedThrough ? replayedThrough : undefined } };
   } finally {
     if (closeFile) closeSync(file);
@@ -235,14 +216,18 @@ export async function captureCodex(lane: string, once: boolean) {
       const { items, compressed } = codexInventory(roots.split(":").filter(Boolean));
       const now = Date.now();
       const replayAfter = now - projectionReplayAgeMs;
+      const forkReplayAfter = now - forkUsageReplayAgeMs;
       const turnReplayAfter = now - actionTurnReplayAgeMs;
       const current = items.filter(item => lane === "backfill" || item.updated >= state.started || state.paths[item.id]);
       const replay = new Set(current.filter(({ id, updated }) => {
         const mark = state.paths[id];
         const version = mark?.projectionRevision ?? 0;
-        return calls && lane === "backfill" && mark !== undefined &&
+        if (lane !== "backfill" || mark === undefined) return false;
+        const forkReplay = !mark.legacy && updated >= forkReplayAfter &&
+          (mark.ownerMode === "fork_local" || mark.ownerMode === "fork_prefix" || mark.ownerMode === undefined);
+        return forkReplay || (calls !== undefined &&
           ((version < patchProjectionRevision && updated >= replayAfter) ||
-            (version < projectionRevision && updated >= turnReplayAfter));
+            (version < projectionRevision && updated >= turnReplayAfter)));
       }).map(({ id }) => id));
       eligible = compressed ? null : current.length;
       const pending = current.filter(item => {
