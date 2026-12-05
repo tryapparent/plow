@@ -17,17 +17,12 @@ cp extract/enablement/fixtures/codex.jsonl "$PLOW_CODEX_SESSIONS/rollout-fixture
 cp extract/enablement/fixtures/codex-usage.jsonl "$PLOW_CODEX_SESSIONS/rollout-usage.jsonl"
 node --input-type=module - "$PLOW_CODEX_SESSIONS/rollout-usage.jsonl" <<'JS'
 import { readFileSync, writeFileSync } from "node:fs";
+import { longCommandFixtures } from "./extract/enablement/fixtures/command-labels.mjs";
 const file = process.argv[2];
 const rollout = readFileSync(file, "utf8").trimEnd().split("\n");
-const command = "npm test " + "PRIVATE_FIXTURE ".repeat(700);
-const call = {
-  timestamp: "2025-06-03T12:00:12.900Z", type: "response_item",
-  payload: { type: "custom_tool_call", name: "exec", call_id: "fixture-long-command",
-    input: `text(await tools.exec_command(${JSON.stringify({cmd: command})}));` },
-};
 const beforeUsage = rollout.findIndex(line => JSON.parse(line).payload.type === "token_count");
 if (beforeUsage < 0) throw Error("Missing fixture usage");
-rollout.splice(beforeUsage, 0, JSON.stringify(call));
+rollout.splice(beforeUsage, 0, ...longCommandFixtures());
 const recentAt = new Date(Date.now() - 3_600_000).toISOString();
 const recent = (type, payload) => JSON.stringify({ timestamp: recentAt, type, payload });
 const recentCall = (call_id) => recent("response_item", {
@@ -166,7 +161,9 @@ for (const [kind, field] of [["function_call","waitRequest"],["function_call_out
   assert.ok(values.every(row=>row[field]==="cell|g1:7"));
 }
 assert.doesNotMatch(JSON.stringify(waits), /PRIVATE_FIXTURE/);
-const actions = await readCodexActions({startNs:String(timestamp-1_000_000_000n),endNs:String(timestamp)}, endpoint);
+import { verifyCommandLabels } from "./extract/enablement/fixtures/command-labels.mjs";
+const callsWindow = {startNs:String(timestamp-1_000_000_000n),endNs:String(timestamp)};
+const actions = await readCodexActions(callsWindow, endpoint);
 assert.equal(actions.partial, false);
 const action = actions.evidence.find(row => row.record.callId === "fixture-usage-call");
 assert.ok(action);
@@ -175,10 +172,9 @@ assert.equal(action.record.turnId, record.turnId);
 assert.equal(action.record.sessionId, record.sessionId);
 assert.equal(action.record.toolName, "exec");
 assert.equal(action.record.toolInput, "apply_patch (arguments omitted)");
-const longCommand = actions.evidence.find(row => row.record.callId === "fixture-long-command");
-assert.ok(longCommand);
-assert.equal(longCommand.record.toolInput, "exec_command: npm test [arguments omitted]");
-assert.equal(longCommand.record.turnId, record.turnId);
+const trace = await readTraceSource(callsWindow, endpoint, '{plow_source="codex_history"}', true);
+assert.equal(trace.partial, false);
+verifyCommandLabels(trace.evidence, record.turnId);
 for (const callId of ["fixture-dead-branch", "fixture-dynamic-patch"]) {
   const excluded = actions.evidence.find(row => row.record.callId === callId);
   assert.ok(excluded);

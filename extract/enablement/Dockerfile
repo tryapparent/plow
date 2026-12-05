@@ -8,7 +8,8 @@ WORKDIR /opt/plow
 COPY --from=syntax-dependencies /syntax/node_modules/web-tree-sitter ./node_modules/web-tree-sitter
 COPY --from=syntax-dependencies /syntax/node_modules/@repomix/tree-sitter-wasms/out/tree-sitter-javascript.wasm ./node_modules/@repomix/tree-sitter-wasms/out/tree-sitter-javascript.wasm
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
-COPY extract/shell.ts extract/shell.ts
+COPY --from=syntax-dependencies /syntax/node_modules/tree-sitter-bash/tree-sitter-bash.wasm ./node_modules/tree-sitter-bash/tree-sitter-bash.wasm
+COPY extract/shell.ts extract/syntax.ts extract/
 COPY extract/harness/codex/*.ts extract/harness/codex/*.bend extract/harness/codex/
 COPY extract/harness/codex/source/ extract/harness/codex/source/
 COPY extract/harness/codex/results/input.ts extract/harness/codex/results/project.bend extract/harness/codex/results/

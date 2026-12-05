@@ -5,7 +5,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, type WireList } from "../../readers/spool.ts";
 
-import { decode, noToolDetails, toolDetails, usageContext, usageFacts, type ToolDetails, type UsageContext } from "./input.ts";
+import { decode, longCommandLabels, toolDetails, usageContext, usageFacts, type ToolDetails, type UsageContext } from "./input.ts";
 import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
 import { projectResults, type ResultPolicy } from "./results/input.ts";
@@ -13,7 +13,7 @@ import { archiveBytes, extendArchive } from "./source/archive.ts";
 import { needsForkUsageReplay } from "./source/ownership.ts";
 
 type CodexPolicy = ResultPolicy & {
-  codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails): string;
+  codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails, labels: string): string;
   codex_usage(session: string, clock: string, provider: string, model: string, turn: string, forkedFrom: string,
     last: ReturnType<typeof usageFacts>["last"], cumulative: ReturnType<typeof usageFacts>["cumulative"],
     includesReasoning: string): string;
@@ -45,7 +45,7 @@ export async function fixturePolicy(scratch: string) {
 }
 
 const patchProjectionRevision = 1;
-const projectionRevision = 9;
+const projectionRevision = 10;
 const forkUsageReplayAgeMs = 28 * 24 * 60 * 60 * 1000;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
@@ -159,12 +159,14 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
             [session, string(payload.call_id), t, String(recordOffset)], previouslyRead));
         }
         const tool = details(payload);
-        const observedActionTurn = usage.turn !== "" && Number(t) >= turnReplayAfter &&
+        const recent = Number(t) >= turnReplayAfter;
+        const labels = !previouslyRead || recent ? await longCommandLabels(tool) : "";
+        const observedActionTurn = usage.turn !== "" && recent &&
           (payload.type === "function_call" || payload.type === "custom_tool_call" || tool.name === "web_search");
-        const observedWait = Number(t) >= turnReplayAfter && Boolean(tool.operations || tool.waitRequest || tool.waitResult || tool.waitPhase);
-        if (!previouslyRead || (ownerMode === "regular" && (tool.nested === "apply_patch" || observedActionTurn || observedWait))) {
+        const observedWait = recent && Boolean(tool.operations || tool.waitRequest || tool.waitResult || tool.waitPhase);
+        if (!previouslyRead || (ownerMode === "regular" && (tool.nested === "apply_patch" || observedActionTurn || observedWait || labels))) {
           const call = payload.type === "web_search_call" ? payload.id ?? payload.call_id : payload.call_id;
-          const event = policy.codex(string(payload.type), session, string(call), t, usage.turn, tool);
+          const event = policy.codex(string(payload.type), session, string(call), t, usage.turn, tool, labels);
           if (event) lines.push(event);
         }
       }
