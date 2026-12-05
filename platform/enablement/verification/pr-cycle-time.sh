@@ -76,14 +76,17 @@ jq -nc --argjson cutoff "$cycle_cutoff" --argjson midnight "$cycle_fixture_midni
       provider:"openai",lastIncludesReasoning:true,cumulative:{total_tokens:($total*4000)},
       last:{input_tokens:500000,cached_input_tokens:400000,cache_write_input_tokens:0,
         output_tokens:100000,reasoning_output_tokens:72000,total_tokens:600000}});
-  [range(1;12) | . as $i |
+  ["fixture/cycles","fixture/phase-pairs","fixture/unpaired-spend"] as $repos |
+  [$repos[] as $repo | range(1;12) | . as $i |
     (if $i <= 5 then 9 else 2 end) as $days |
     ($midnight-$days*86400000+43200000+$i*3600000) as $merged |
-    {pr:($i|tostring), thread:("fixture:cycle-"+($i|tostring)), session:("fixture-cycle-session-"+($i|tostring)),
+    (if $repo == "fixture/cycles" then "cycle" else ($repo | split("/")[1]) end) as $key |
+    {repo:$repo,pr:($i|tostring), thread:("fixture:"+$key+"-"+($i|tostring)),
+      session:("fixture-"+$key+"-session-"+($i|tostring)),
       merged:$merged, start:($merged-(if $days==9 then 720000 else 480000 end))}] as $pr |
   {streams:[
     {stream:{plow_source:"github_history",fixture:"delivery-cycles"},values:
-      ([$pr[] | merge("fixture/cycles";.pr;.merged)] +
+      ([$pr[] | merge(.repo;.pr;.merged)] +
        [merge("fixture/coverage";"1";$midnight-3600000)] +
        # The cutoff midnight can be in the future during the final UTC hour.
        [range(1;513) as $number | merge("fixture/merge-count";($number|tostring);$midnight-3600000-$number)]
@@ -95,12 +98,18 @@ jq -nc --argjson cutoff "$cycle_cutoff" --argjson midnight "$cycle_fixture_midni
         run($sample;"-first";$sample.start;$sample.start;$sample.start+60000),
         run($sample;"-resumed";$sample.start+240000;$sample.start+245000;$sample.merged-1000),
         {kind:"t3_pr_link",eventId:($sample.thread+"-link"),
-          threadId:$sample.thread,repository:"fixture/cycles",prNumber:$sample.pr,threadCreatedMs:$sample.start} as $link |
+          threadId:$sample.thread,repository:$sample.repo,prNumber:$sample.pr,threadCreatedMs:$sample.start} as $link |
         timed($sample.merged-80000;$link),
         (timed($sample.merged-79000;$link) | .[1] |= (fromjson | .observedMs = $cutoff+5000 | tojson))] | sort_by(.[0]))},
     {stream:{plow_source:"codex_history",fixture:"delivery-cycles"},values:
-      ([$pr[] as $sample | usage($sample;30000;150), usage($sample;$sample.merged-$sample.start-90000;300),
-        usage($sample;$sample.merged-$sample.start+1000;450)] | sort_by(.[0]))}
+      ([$pr[] as $sample |
+        def before: usage($sample;30000;150);
+        def after: usage($sample;$sample.merged-$sample.start-90000;300);
+        if $sample.repo == "fixture/phase-pairs" and $sample.pr == "7" then
+          before | .[1] |= (fromjson | .model = "gpt-6.2-astra" | tojson)
+        elif $sample.repo == "fixture/unpaired-spend" and $sample.pr != "1" then
+          if $sample.pr == "6" then before elif $sample.pr == "7" then after else empty end
+        else before, after, usage($sample;$sample.merged-$sample.start+1000;450) end] | sort_by(.[0]))}
   ]}' > "$job/pr-delivery-cycle-evidence.json"
 loki_http loki/api/v1/push --json @"$job/pr-delivery-cycle-evidence.json"
 delivery_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 1))" '{cutoffMs:$cutoff}')
@@ -126,7 +135,15 @@ delivery_spend=$(postgres "SELECT period,priced_count,average_usd_nano,spend_com
 
 plant=$(postgres "SELECT plant_bps,quality_bps,time_before_bps,time_after_bps,spend_before_bps,spend_after_bps
   FROM plow_read.repository_plant WHERE repository='fixture/cycles'")
-[[ $plant == '5964|1833|5952|5000|6452|6452' ]]
+[[ $plant == '6441|1833|5952|5000|6452|6452' ]]
+phase_pairs=$(postgres "SELECT plant_bps,quality_bps,spend_before_bps,spend_after_bps,
+  recent #>> '{spendBefore,count}',recent #>> '{spendAfter,count}'
+  FROM plow_read.repository_plant WHERE repository='fixture/phase-pairs'")
+[[ $phase_pairs == '6441|1792|6270|6452|10|9' ]]
+unpaired_spend=$(postgres "SELECT plant_bps IS NULL,quality_bps,spend_before_bps,spend_after_bps,
+  recent #>> '{spendBefore,count}',recent #>> '{spendAfter,count}'
+  FROM plow_read.repository_plant WHERE repository='fixture/unpaired-spend'")
+[[ $unpaired_spend == 't|1083|6452|6452|1|1' ]]
 plant_missing=$(postgres "SELECT plant_bps IS NULL,quality_bps
   FROM plow_read.repository_plant WHERE repository='fixture/coverage'")
 [[ $plant_missing == 't|0' ]]
@@ -144,7 +161,7 @@ for preceding in 50 100 500 all; do
   grafana_api ds/query --json @"$job/plant-query.json" | jq -e --arg preceding "$preceding" '
     .results.A.frames[0].data.values as $values |
     ({"50":18.33,"100":10,"500":2.16,"all":100}[$preceding]) as $quality |
-    $values[1] == [59.64,$quality]
+    $values[1] == [64.41,$quality]
       and ($values[3][0] | fromjson | .prs) == 10
       and ($values[4][0] | fromjson | .prs) == 1
       and $values[6] == [$preceding,$preceding]'
