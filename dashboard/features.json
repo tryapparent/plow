@@ -5,7 +5,7 @@
       "id": "session-plow-or-plant",
       "name": "Plow or Plant from observed agent sessions",
       "entryPoint": "Use the Plow Viewer MCP to GET /api/plow/session-decision with scoped thread keys and an evidence window.",
-      "expectedResult": "See a next-working-day choice, next action, cases for both options and source links. An optional repository narrows linked sessions. Unobserved, incomplete or conflicting history produces an actionable abstention. A timing gap only disqualifies a session when it could overlap the requested window or the publication lacks gap bounds.",
+      "expectedResult": "See a next-working-day choice, next action, cases for both options and source links. An optional repository narrows linked sessions. Unobserved, incomplete or conflicting history produces an actionable abstention. A timing gap only disqualifies a session when it could overlap the requested window or the publication lacks gap bounds. When the session result would abstain, a published Plant score below 50% and repository data quality below 75% yield provisional Plow for evidence recovery. The optional preceding PR comparison matches the dashboard.",
       "verification": "dashboard/enablement/verification.json#session-plow-or-plant"
     },
     {

@@ -1,4 +1,5 @@
 for migration in 005-thread-traces 006-thread-tool-metadata 007-thread-span-classification 008-thread-critical-path \
+  pr-cycle-time/037-repository-plant-cohorts \
   thread/010-thread-trace-diagnostics thread-trace/024-thread-run-spend \
   thread-trace/029-thread-timing-gaps thread-trace/031-span-operations thread/041-thread-timing-gap-windows; do
   sql < "load/postgres/migrations/$migration.sql" >> "$job/seed.log"
@@ -77,4 +78,33 @@ decision 'thread=fixture%3Agap&thread=fixture%3Await-a' scope | jq -e '
   (.sessions[0] | .scope_status == "repository_scope_conflict" and .runs == null and .merges == [])
 ' > /dev/null
 
-printf 'Grafana MCP session decision verified Plow, Plant, missing history, partial history and scope conflict.\n'
+set_repository_score() {
+  sql -c "UPDATE plow_load.pr_cycle_time SET delivery_cycle = delivery_cycle || jsonb_build_object(
+    'plant', jsonb_build_array(
+      jsonb_build_object('repository','example/app','preceding','50','plantBps',$1,'qualityBps',$2),
+      jsonb_build_object('repository','example/app','preceding','all','plantBps',4415,'qualityBps',7096)))" > /dev/null
+}
+
+set_repository_score 4999 7499
+SESSION_START=1796331650000 decision 'thread=fixture%3Await-a&thread=fixture%3Await-b' coverage-recovery | jq -e '
+  .choice == "plow" and .decision_basis == "repository_coverage" and .usable == 0
+  and .repository_score == {plant_bps:4999, quality_bps:7499, cutoff_ms:1796335200000, preceding:"50"}
+' > /dev/null
+SESSION_END=1796334000000 decision 'thread=fixture%3Await-a&thread=fixture%3Await-b' measured | jq -e '
+  .choice == "plow" and .decision_basis == "session_evidence" and .usable == 2
+' > /dev/null
+
+for scores in '5000 7499' '4999 7500'; do
+  read -r plant quality <<< "$scores"
+  set_repository_score "$plant" "$quality"
+  decision 'thread=fixture%3Ano-history' "boundary-$plant-$quality" | jq -e '
+    .choice == "abstain" and .decision_basis == "session_evidence"
+  ' > /dev/null
+done
+
+decision 'thread=fixture%3Ano-history&preceding=all' wider-cohort | jq -e '
+  .choice == "plow" and .decision_basis == "repository_coverage"
+  and .repository_score == {plant_bps:4415, quality_bps:7096, cutoff_ms:1796335200000, preceding:"all"}
+' > /dev/null
+
+printf 'Grafana MCP session decision verified measured choices, abstention and provisional repository coverage recovery.\n'

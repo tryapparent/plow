@@ -15,6 +15,7 @@ Call `GET /api/plow/session-decision?thread=KEY1&thread=KEY2&from=START_MS&to=EN
 
 - **Plant** means report the decision and the next product-work action from the readout. End the Plow workflow there.
 - **Abstain** means follow the named evidence gap. Recover the original scope with a covered window or matching thread keys where available. If the result remains inconclusive, report the gap and end the workflow. Missing or stale evidence leaves the current choice unknown.
+- **Plow with `decision_basis: repository_coverage`** means use the next working day to recover repository evidence toward at least 75% data quality. Report the repository scores and cutoff. Repeat the session decision after coverage improves before ranking delivery bottlenecks. Pass `preceding=50`, `100`, `500`, or `all` when the user selected a dashboard comparison. The default is `50`.
 - **Plow** means inspect the linked PR waits and thread waterfalls to see what recurs. Keep the next-working-day horizon. If the apparent recurrence resolves into unrelated one-offs, report why the intervention has insufficient support.
 
 ## Choose the three best opportunities

@@ -1,5 +1,6 @@
 WITH request AS (
-  SELECT __FROM__::bigint AS start_ms, __TO__::bigint AS end_ms, __REPOSITORY__::text AS repository
+  SELECT __FROM__::bigint AS start_ms, __TO__::bigint AS end_ms,
+         __REPOSITORY__::text AS repository, __PRECEDING__::text AS preceding
 ), keys(thread_key) AS (VALUES __THREADS__),
 runs AS MATERIALIZED (
   SELECT span.thread_key, span.id, span.start_ms, span.end_ms, span.status
@@ -62,6 +63,10 @@ runs AS MATERIALIZED (
   FROM selected
 )
 SELECT jsonb_build_object(
+  'repository_score', (SELECT jsonb_build_object(
+     'plant_bps', p.plant_bps, 'quality_bps', p.quality_bps, 'cutoff_ms', p.cutoff_ms, 'preceding', p.preceding)
+    FROM plow_read.repository_plant_cohorts p JOIN request
+      ON p.repository = request.repository AND p.preceding = request.preceding),
   'trace', (SELECT to_jsonb(p) - 'diagnostics' || jsonb_build_object(
      'diagnostics_available', diagnostics->'inputAvailable',
      'revision_conflicts', diagnostics->'revisionConflicts')

@@ -18,6 +18,17 @@ bash platform/enablement/legacy.sh
 The projector uses Node 22 and [the pinned compiler bootstrap](../../platform/enablement/bend/compiler.ts), including its Bend Base, JSON and Bytes package pins. The fixture path requires no SQLite, legacy collector, React dashboard, or custom MCP server. The fixture exercises the shape consumed by Alloy and Loki.
 
 
+## Historical GitHub repository names
+
+The PR-cycle reader searches retained T3 links for PRs 1 through 95 under
+`tryapparent/barnacles` when GitHub supplies those merge records under
+`tryapparent/plow`. Both names resolve to GitHub repository 1473191494. The
+reader decodes the alias before matching PRs and retains the original Loki
+locator. The thread creation clock or retained link clock must be on or before
+the corresponding merge. This is a bounded compatibility mapping for a verified external
+rename. The reader needs both names to construct the Loki query, while PR
+ownership remains a Transform decision.
+
 ## One T3 run
 
 Use an existing read-scoped bearer file. The adapter reads the latest bounded projection and resolves the requested run's provider-thread pointer to exactly one strong local Codex session binding. It requires start and completion clocks and prints one allowlisted JSON record. To stage it for Alloy, redirect stdout into a new spool using the T3 filename `t3.jsonl`. The reader supports a single run per request. Older runs that fall outside the snapshot require a paginated source adapter.

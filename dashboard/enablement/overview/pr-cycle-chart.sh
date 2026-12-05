@@ -1,6 +1,5 @@
 sql < load/postgres/migrations/pr-cycle-time/034-pr-phase-evidence.sql > /dev/null
 sql < load/postgres/migrations/pr-cycle-time/036-pr-observed-spend-total.sql > /dev/null
-sql < load/postgres/migrations/pr-cycle-time/037-repository-plant-cohorts.sql > /dev/null
 sql < load/postgres/migrations/pr-cycle-time/038-pr-sequential-spend-estimate.sql > /dev/null
 sql <<'SQL' > /dev/null
 WITH samples AS (
