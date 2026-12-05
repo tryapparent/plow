@@ -67,7 +67,7 @@ jq -e --argjson cutoff "$cutoff" '
     [$r[$query].frames[0].schema.fields[].name] as $names |
     rows($query) | map(. as $row | [range($names|length) | {key:$names[.],value:$row[.]}] | from_entries);
   if all($r[]; .status == 200 and .error == null) then {
-    prChartTargets: ($r | has("A56") and has("B56")),
+    prPhaseTargets: (all(["A56","A57","A58","A59"][]; rows(.) == [])),
     prRegressions: (all(["A16","A44"][]; rows(.) == [["Insufficient PR evidence",null,null,null,null,null,null,0,0]])),
     cardRun: (rows("A17") | length == 1 and .[0][0:4] == [null,null,"Thread unavailable","#15"]),
     prDurationSamples: (rows("A15") | length == 1 and .[0][0:2] == ["#15",120000]),

@@ -1,0 +1,49 @@
+sql <<'SQL' > /dev/null
+WITH points AS (
+  SELECT jsonb_agg(jsonb_build_object(
+    'mergedMs', 1796335200000 + n * 1000,
+    'cohort', jsonb_build_object(
+      'timeBefore', jsonb_build_object('count', 10, 'sum', n * 600000),
+      'timeAfter', jsonb_build_object('count', 8, 'sum', n * 480000),
+      'spendBefore', jsonb_build_object('count', 10, 'sum', n * 1000000000::bigint),
+      'spendAfter', jsonb_build_object('count', CASE WHEN n = 11 THEN 0 ELSE 10 END, 'sum', 0)))
+    ORDER BY n DESC) AS trend
+  FROM generate_series(1,11) AS n
+)
+UPDATE plow_load.pr_cycle_time
+SET delivery_cycle = delivery_cycle || jsonb_build_object('plant', jsonb_build_array(
+  jsonb_build_object('repository','fixture/chart','preceding','50',
+   'recent',jsonb_build_object('phaseTrend', points.trend)),
+  jsonb_build_object('repository','fixture/legacy','preceding','50','recent','{}'::jsonb)))
+FROM points;
+SQL
+
+api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/pr-phase-dashboard.json"
+jq -e '.dashboard.panels as $panels
+  | ($panels[] | select(.id == 50) | .gridPos) as $gauge
+  | [$panels[] | select(.id | IN(56,57,58,59))] as $stats
+  | ($stats | length) == 4
+    and all($stats[]; .type == "stat" and .options.showPercentChange and .options.percentChangeColorMode == "inverted")
+    and [$stats[].gridPos | [.x,.y,.w,.h]] == [[9,3,7,4],[16,3,8,4],[9,7,7,4],[16,7,8,4]]
+    and $stats[0].gridPos.x == ($gauge.x + $gauge.w)
+    and all($panels[]; .type != "xychart" and .id != 13)' "$job/pr-phase-dashboard.json" > /dev/null
+
+query_phase() {
+  jq -e --arg repo "'fixture/$1'" '
+    {from:"now-1h",to:"now",queries:[.dashboard.panels[] | .id as $panel |
+      select(.type == "stat" and (.id | IN(56,57,58,59))) | .targets[0] |
+      .refId += ($panel | tostring) |
+      .rawSql |= (split("${repository:sqlstring}") | join($repo))]}
+  ' "$job/pr-phase-dashboard.json" > "$job/pr-phase-query.json"
+  api --json @"$job/pr-phase-query.json" "$origin/api/ds/query"
+}
+
+query_phase chart > "$job/pr-phase-frames.json"
+jq -e '.results |
+  all(.[]; .status == 200 and (.frames[0].data.values[0] | length) == 11)
+  and .A56.frames[0].data.values[1] == [range(1;12)]
+  and .A57.frames[0].data.values[1] == [range(1;12)]
+  and .A58.frames[0].data.values[1] == [range(1;12) | . / 10]
+  and .A59.frames[0].data.values[1] == ([range(0;10) | 0] + [null])' "$job/pr-phase-frames.json" > /dev/null
+query_phase legacy | jq -e 'all(.results[]; .status == 200 and .frames[0].data.values == [])' > /dev/null
+printf 'Grafana Viewer verified four aligned phase stats, chronological series, zero and unknown coverage.\n'

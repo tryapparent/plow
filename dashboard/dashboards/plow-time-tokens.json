@@ -1,5 +1,5 @@
 {
-  "description": "Select a repository and preceding PR count to compare the latest 10 merged PRs with the preceding cohort. The PR delivery time and spend chart, operation totals, regressions and supporting evidence use this selection. In saved Viewer targets, pass the SQL-quoted repository and preceding variables. Open Plow Thread Details to find a thread by title or inspect a scoped run.",
+  "description": "Select a repository and preceding PR count to compare the latest 10 merged PRs with the preceding cohort. The gauge, operation totals, regressions and supporting evidence use this selection. The four phase stats show the latest 10 merged PRs and compare them with the previous 10. In saved Viewer targets, pass the SQL-quoted repository and preceding variables. Open Plow Thread Details to find a thread by title or inspect a scoped run.",
   "editable": true,
   "links": [
     {
@@ -227,166 +227,47 @@
     },
     {
       "id": 56,
-      "type": "xychart",
-      "title": "PR delivery time and estimated spend",
-      "description": "One position per merge, oldest to newest, for the latest 10 and the selected preceding PRs. Delivery time combines both adjusted phases and excludes observed human waits. Estimated spend sums priced requests and can include partial or sequential estimates. Each line carries its last known value through later gaps. It starts at the first available value. Inspect → Data shows carried values and their source PR. Select a PR on a line to open it. Read isolated values in Inspect → Data.",
-      "gridPos": {
-        "h": 8,
-        "w": 15,
-        "x": 9,
-        "y": 3
-      },
+      "title": "Time before PR open",
+      "type": "stat",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "show": "lines",
-            "lineWidth": 2
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Merge order"
-            },
-            "properties": [
-              {
-                "id": "decimals",
-                "value": 0
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Merge order (oldest to newest)"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Delivery time"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#FFF4DF"
-                }
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open PR ${__data.fields[\"PR\"]}",
-                    "url": "${__data.fields[\"PR URL\"]}",
-                    "targetBlank": true
-                  }
-                ]
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "left"
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Delivery time"
-              },
-              {
-                "id": "custom.axisSoftMin",
-                "value": 0
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Estimated spend"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyUSD"
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#6A934F"
-                }
-              },
-              {
-                "id": "links",
-                "value": [
-                  {
-                    "title": "Open PR ${__data.fields[\"PR\"]}",
-                    "url": "${__data.fields[\"PR URL\"]}",
-                    "targetBlank": true
-                  }
-                ]
-              },
-              {
-                "id": "custom.axisPlacement",
-                "value": "right"
-              },
-              {
-                "id": "custom.axisLabel",
-                "value": "Estimated spend"
-              },
-              {
-                "id": "custom.axisGridShow",
-                "value": false
-              },
-              {
-                "id": "custom.axisSoftMin",
-                "value": 0
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "PR URL"
-            },
-            "properties": [
-              {
-                "id": "custom.hideFrom",
-                "value": {
-                  "tooltip": true
-                }
-              }
-            ]
-          }
-        ]
+      "description": "Average for the latest 10 merged PRs with both phases observed for this metric. The sparkline updates at each merge. With enough history, change compares with the previous 10 PRs. Time is adjusted for observed human-input waits.",
+      "gridPos": {
+        "x": 9,
+        "y": 3,
+        "w": 7,
+        "h": 4
       },
       "options": {
-        "mapping": "auto",
-        "series": [
-          {
-            "x": {
-              "matcher": {
-                "id": "byName",
-                "options": "Merge order"
-              }
-            }
-          }
-        ],
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
         },
-        "tooltip": {
-          "mode": "single"
-        }
+        "showPercentChange": true,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1,
+          "noValue": "—",
+          "unit": "suffix: min"
+        },
+        "overrides": []
       },
       "targets": [
         {
@@ -394,35 +275,187 @@
             "type": "postgres",
             "uid": "plow-runtime-postgres"
           },
-          "refId": "A",
-          "format": "table",
+          "editorMode": "code",
+          "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         CASE WHEN before_open_adjusted_ms IS NOT NULL AND after_open_adjusted_ms IS NOT NULL THEN adjusted_elapsed_ms END AS total,\n         status AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT CASE ${preceding:sqlstring}\n    WHEN '100' THEN 110 WHEN '500' THEN 510 WHEN 'all' THEN NULL ELSE 60 END\n), ordered AS (\n  SELECT *, row_number() OVER (ORDER BY merged_ms, pr_number::numeric) AS merge_order\n  FROM latest\n), chart AS (\n  SELECT *, max(merge_order) FILTER (WHERE total IS NOT NULL)\n    OVER (ORDER BY merge_order ROWS UNBOUNDED PRECEDING) AS value_order\n  FROM ordered\n)\nSELECT chart.merge_order AS \"Merge order\",\n       source.total AS \"Delivery time\",\n       '#' || chart.pr_number AS \"PR\",\n       'https://github.com/' || chart.repository || '/pull/' || chart.pr_number AS \"PR URL\",\n       to_timestamp(chart.merged_ms / 1000.0) AS \"Merged\",\n       chart.coverage AS \"Coverage\",\n       to_timestamp(chart.cutoff_ms / 1000.0) AS \"Source cutoff\",\n       CASE WHEN chart.total IS NULL THEN '#' || source.pr_number END AS \"Carried forward from\"\nFROM chart\nJOIN ordered AS source ON source.merge_order = chart.value_order\nORDER BY chart.merge_order",
-          "editorMode": "code"
+          "rawSql": "SELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'timeBefore'->>'sum')::numeric\n         / nullif((point->'cohort'->'timeBefore'->>'count')::int, 0) / 60000 AS value\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "title": "Time after PR open",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Average for the latest 10 merged PRs with both phases observed for this metric. The sparkline updates at each merge. With enough history, change compares with the previous 10 PRs. Time is adjusted for observed human-input waits.",
+      "gridPos": {
+        "x": 16,
+        "y": 3,
+        "w": 8,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
         },
+        "showPercentChange": true,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1,
+          "noValue": "—",
+          "unit": "suffix: min"
+        },
+        "overrides": []
+      },
+      "targets": [
         {
           "datasource": {
             "type": "postgres",
             "uid": "plow-runtime-postgres"
           },
-          "refId": "B",
-          "format": "table",
+          "editorMode": "code",
+          "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH latest AS (\n  SELECT repository, pr_number, merged_ms, cutoff_ms,\n         COALESCE(\n           CASE WHEN observed_before_open_usd_nano IS NOT NULL AND observed_after_open_usd_nano IS NOT NULL\n                THEN COALESCE(observed_total_usd_nano, estimated_usd_nano) END,\n           sequential_spend_usd_nano) / 1e9 AS total,\n         COALESCE(sequential_spend_coverage, spend_status) AS coverage\n  FROM plow_read.repository_pr_cycle_samples\n  WHERE repository = ${repository:sqlstring}\n  ORDER BY merged_ms DESC, pr_number::numeric DESC\n  LIMIT CASE ${preceding:sqlstring}\n    WHEN '100' THEN 110 WHEN '500' THEN 510 WHEN 'all' THEN NULL ELSE 60 END\n), ordered AS (\n  SELECT *, row_number() OVER (ORDER BY merged_ms, pr_number::numeric) AS merge_order\n  FROM latest\n), chart AS (\n  SELECT *, max(merge_order) FILTER (WHERE total IS NOT NULL)\n    OVER (ORDER BY merge_order ROWS UNBOUNDED PRECEDING) AS value_order\n  FROM ordered\n)\nSELECT chart.merge_order AS \"Merge order\",\n       source.total AS \"Estimated spend\",\n       '#' || chart.pr_number AS \"PR\",\n       'https://github.com/' || chart.repository || '/pull/' || chart.pr_number AS \"PR URL\",\n       to_timestamp(chart.merged_ms / 1000.0) AS \"Merged\",\n       chart.coverage AS \"Coverage\",\n       to_timestamp(chart.cutoff_ms / 1000.0) AS \"Source cutoff\",\n       CASE WHEN chart.total IS NULL THEN '#' || source.pr_number END AS \"Carried forward from\"\nFROM chart\nJOIN ordered AS source ON source.merge_order = chart.value_order\nORDER BY chart.merge_order",
-          "editorMode": "code"
+          "rawSql": "SELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'timeAfter'->>'sum')::numeric\n         / nullif((point->'cohort'->'timeAfter'->>'count')::int, 0) / 60000 AS value\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A"
         }
-      ],
-      "transformations": [
+      ]
+    },
+    {
+      "id": 58,
+      "title": "Spend before PR open",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Average for the latest 10 merged PRs with both phases observed for this metric. The sparkline updates at each merge. With enough history, change compares with the previous 10 PRs. Spend uses the score’s estimated API usage.",
+      "gridPos": {
+        "x": 9,
+        "y": 7,
+        "w": 7,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": true,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2,
+          "noValue": "—",
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "targets": [
         {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "pattern": ".+"
-            }
-          }
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'spendBefore'->>'sum')::numeric\n         / nullif((point->'cohort'->'spendBefore'->>'count')::int, 0) / 1000000000 AS value\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A"
         }
-      ],
-      "pluginVersion": "12.3.0"
+      ]
+    },
+    {
+      "id": 59,
+      "title": "Spend after PR open",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "description": "Average for the latest 10 merged PRs with both phases observed for this metric. The sparkline updates at each merge. With enough history, change compares with the previous 10 PRs. Spend uses the score’s estimated API usage.",
+      "gridPos": {
+        "x": 16,
+        "y": 7,
+        "w": 8,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "percentChangeColorMode": "inverted",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": true,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 2,
+          "noValue": "—",
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT to_timestamp((point->>'mergedMs')::numeric / 1000.0) AS time,\n       (point->'cohort'->'spendAfter'->>'sum')::numeric\n         / nullif((point->'cohort'->'spendAfter'->>'count')::int, 0) / 1000000000 AS value\nFROM plow_read.repository_plant_cohorts score\nCROSS JOIN LATERAL jsonb_array_elements(score.recent->'phaseTrend') WITH ORDINALITY AS trend(point, ordinal)\nWHERE score.repository = ${repository:sqlstring} AND score.preceding = '50'\nORDER BY time, ordinal DESC",
+          "refId": "A"
+        }
+      ]
     },
     {
       "id": 12,

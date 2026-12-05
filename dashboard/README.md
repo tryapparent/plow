@@ -18,20 +18,14 @@ PR totals in either cohort.
 Spend attributed between consecutive merges can include the previous PR's
 post-merge work. Use **Open PR cycle evidence** to inspect individual PRs.
 
-**PR delivery time and estimated spend** sits to the right of **Plow or Plant**.
-It shows the latest 10 merges and the selected preceding merges, oldest to
-newest, independently of the dashboard time picker. Delivery time uses the
-left axis and excludes observed waits for human input. Estimated API spend
-uses the right axis and sums observed, priced requests. Shared-thread PRs can
-use a sequential spend estimate that includes work after the previous merge.
-
-Each line starts at its first available value and carries that value through
-later gaps until a new value is available. The chart preserves measured zeros.
-An empty cohort shows **No data**.
-Use **Inspect → Data** to read isolated measurements, coverage, the publication
-cutoff, and the source PR for each carried value. Select a PR on a line to
-open it. Through Grafana MCP, send both saved targets from panel 56 with the
-same repository and baseline substitutions as panel 50.
+Four native Stats sit to the right of **Plow or Plant**. Time is on the
+top row and estimated API spend is on the bottom. Before-open values are on
+the left. The current value averages the latest ten merges using the PRs
+with both phases observed for the metric. The sparkline updates at each merge.
+With twenty PRs, its endpoints compare the latest ten with the preceding ten.
+Time excludes observed waits for human input. Estimated spend uses the same
+sequential attribution as the Plant score. Through Grafana MCP, query the
+saved targets from panels 56–59 for the same repository.
 
 **Time by identified operation** ranks specific commands, named CI steps,
 and waits with an identified target across the selected merged PRs. During a

@@ -61,15 +61,15 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens dashboard",
       "entryPoint": "Open the plow dashboard by UID plow-time-tokens.",
-      "expectedResult": "Select a repository and a preceding PR count. Plant, the PR delivery time and spend chart, operation time and spend, regressions, and supporting PR bars and thread cards all use the latest 10 merged PRs and the selected preceding cohort. Plant weights total delivery time and total estimated spend equally, using PRs with both phases observed for each metric. See complete evidence counts and open an example contributing thread or exact retained run. The time treemap ranks identified commands, named CI steps and jobs, and verified waits. During linked GitHub Actions waits it credits the blocking work once, leaving runner queue and unmatched intervals without an identified operation out of the ranking. It groups Codex calls and successful GitHub Bash steps by individual command, dividing sequential credit by stage and sharing pipeline credit. Each tile opens an exact example span. Bottleneck and regression panels follow the operation charts. Operation spans shows numbered Bash stages for parsed compound Codex calls, with piped commands in the same stage. Spend and spend regressions group matched Codex requests by the same command stages, divide each estimate without changing the total, and link to contributing spans. The full request estimate stays available with the compound invocation. Open CI/CD, Thread Details and Plow health from the dashboard links.",
+      "expectedResult": "Select a repository and a preceding PR count. Plant, operation time and spend, regressions, and supporting PR bars and thread cards all use the latest 10 merged PRs and the selected preceding cohort. Plant weights total delivery time and total estimated spend equally, using PRs with both phases observed for each metric. See complete evidence counts and open an example contributing thread or exact retained run. The time treemap ranks identified commands, named CI steps and jobs, and verified waits. During linked GitHub Actions waits it credits the blocking work once, leaving runner queue and unmatched intervals without an identified operation out of the ranking. It groups Codex calls and successful GitHub Bash steps by individual command, dividing sequential credit by stage and sharing pipeline credit. Each tile opens an exact example span. Bottleneck and regression panels follow the operation charts. Operation spans shows numbered Bash stages for parsed compound Codex calls, with piped commands in the same stage. Spend and spend regressions group matched Codex requests by the same command stages, divide each estimate without changing the total, and link to contributing spans. The full request estimate stays available with the compound invocation. Open CI/CD, Thread Details and Plow health from the dashboard links.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
-      "id": "pr-cycle-chart",
-      "name": "PR delivery time and estimated spend trend",
-      "entryPoint": "Select a repository on Time and Tokens and open PR delivery time and estimated spend to the right of Plow or Plant.",
-      "expectedResult": "Compare total adjusted delivery time and estimated API spend across the latest 10 and selected preceding merges, oldest to newest. Solid Original Cream and Meadow lines distinguish delivery time and spend. Each line fills later gaps with its previous available value and preserves measured zeros. Inspect Data for coverage and the source of carried values, or select a PR on a line to open it. Read isolated values in Inspect Data.",
-      "verification": "dashboard/enablement/verification.json#pr-cycle-chart"
+      "id": "pr-phase-stats",
+      "name": "Time and estimated API spend by PR phase",
+      "entryPoint": "Open Time and Tokens and read the four Stat tiles to the right of Plow or Plant.",
+      "expectedResult": "Read latest-ten time and estimated spend averages by phase, a rolling merge sparkline and percent change versus the previous ten. Each metric uses paired phase observations. A missing measurement stays unavailable.",
+      "verification": "dashboard/enablement/verification.json#pr-phase-stats"
     },
     {
       "id": "exact-run-waterfall",
