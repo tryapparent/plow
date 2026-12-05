@@ -71,10 +71,12 @@ def spend_attach(found: Map<&2,String> & String, span: Link.Span, out: List<&2,P
   match found:
     case (plans,plan): (plans,spend_call(span,plan,out))
 
+def spend_id(span: Link.Span) -> String:
+  match span:
+    case Link.Span{id,_,_,_,_,_,_,_,_,_,_,_,_,_}: id
+
 def spend_rows(spans: List<&2,Link.Span>, +state: Map<&2,String> & List<&2,Path.Interval>) -> List<&2,Path.Interval>:
   match spans state:
     case [] Tuple{_,out}: List.reverse(&2,Path.Interval,out)
     case +span <> rest Tuple{plans,out}:
-      match span:
-        case Link.Span{id,_,_,_,_,_,_,_,_,_,_,_,_,_}:
-          spend_rows(rest,spend_attach(Map.get(String,"",plans,id),span,out))
+      spend_rows(rest,spend_attach(Map.get(String,"",plans,spend_id(span)),span,out))
