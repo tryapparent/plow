@@ -97,7 +97,7 @@ const spans = rows.map(({head,name,start,end},i) => ({
   id:`ci:12:${repository}1:${i+1}1:1${head}/job/12/step/4/command/verify`,
   parent:"",name,source:"github_history",evidenceId:"fixture-"+i,status:"success",start,end,url:"",
 }));
-receipt({version:1,windowStartMs:cutoff,cutoffMs:tracesAt,partial:false,ciPartial:false,unlinkedCodex:0,
+receipt({version:1,windowStartMs:tracesAt-172800000,cutoffMs:tracesAt,partial:false,ciPartial:false,unlinkedCodex:0,
   threads:[{threadKey,unknown:0,spans,criticalPath:spans.map(s => ({
     classification:"ci_execution",spanId:s.id,start:s.start,end:s.end,investigation:s.name,
   }))}]}, "publish-thread-traces");
