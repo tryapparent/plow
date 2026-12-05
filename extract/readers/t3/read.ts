@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { array, capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, wireList, type WireList as List } from "../spool.ts";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
-import { archived, bindings, list, missing, ms, object, read, repair, source, sourceURL, SourceError, text, timestamp,
-  type Binding, type HistoryPolicy } from "./history.ts";
+import { archived, bindings, missing, ms, object, projectT3Run, read, reconcileRuns, repair, source, sourceURL, SourceError, text, timestamp,
+  type RevisionPolicy } from "./history.ts";
 import { stageThreadObservations, type ThreadObservationPolicy } from "./observations.ts";
 import { historyReceipts } from "./receipts.ts";
 import { watchResults } from "./pr-watch.ts";
@@ -13,26 +13,7 @@ import { bashCommand } from "../../shell.ts";
 import { codexPolicy } from "../../harness/codex/read.ts";
 import { commandMatcher, type CommandMatch } from "../../harness/codex/command-match.ts";
 
-type Run = { $: "T3Run"; owner: string; id: string; started: string; completed: string; provider: string };
-type Policy = { t3_run(thread: string, requested: string, refs: List<Binding>, runs: List<Run>): string };
-
-export async function projectT3Run(scratch: string, thread: string, requested: string, input: unknown) {
-  const projection = object(object(input).projection);
-  if (object(projection.thread).id !== thread) throw Error("T3 response belongs to another thread");
-  const ref = bindings(projection);
-  const runs = list<Run>(projection.runs, 4096, value => {
-    const item = object(value);
-    return { $: "T3Run", owner: text(item.threadId), id: text(item.id),
-      started: ms(item.startedAt), completed: ms(item.completedAt), provider: text(item.providerThreadId) };
-  });
-  const module = process.env.PLOW_T3_RUN_MODULE ?? await buildPolicy(scratch, new URL("../project.bend", import.meta.url), "t3-run.mjs");
-  const policy = await loadPolicy<Policy>(module);
-  const result = policy.t3_run(thread, requested, ref, runs);
-  if (!result) throw Error("T3 run or Codex session binding is missing or ambiguous");
-  return result;
-}
-
-type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & ThreadObservationPolicy & {
+type Capture = Awaited<ReturnType<typeof capturePolicy>> & RevisionPolicy & ThreadObservationPolicy & {
   run_trigger(...fields: string[]): string;
   operation(...fields: string[]): string;
   pr_link(...fields: string[]): string;
@@ -40,7 +21,7 @@ type Capture = Awaited<ReturnType<typeof capturePolicy>> & HistoryPolicy & Threa
   page(previous: string, next: string, more: boolean): boolean;
 };
 
-type Page = { lines: string[]; next: string; oldest: number; runHistoryGap: boolean; runRefs: string[] };
+type Page = { lines: string[]; next: string; oldest: number; runHistoryGap: boolean; runRefs: string[]; openRuns: string[] };
 type Inspection = { shell_inspection(commands: List<List<string>>, exact: string): string };
 
 function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPolicy>>, inspection: Inspection, match: CommandMatch,
@@ -53,6 +34,7 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
   }
   const lines: string[] = [];
   const runRefs: string[] = [];
+  const openRuns: string[] = [];
   let oldest = 0;
   let runHistoryGap = false;
   const receipt = String(observed);
@@ -77,6 +59,7 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
       if (!line) continue;
       lines.push(line);
       runRefs.push(text(run.id));
+      if (policy.run_open(text(run.status))) openRuns.push(text(run.id));
       observe(timestamp(run.requestedAt) || timestamp(run.startedAt) || timestamp(run.completedAt));
     }
     for (const pr of array(head.pullRequests ?? [], 100)) {
@@ -108,11 +91,12 @@ function page(policy: Capture, commandPolicy: Awaited<ReturnType<typeof codexPol
       text(item.senderThreadId), ms(item.startedAt), ms(item.updatedAt), receipt);
     if (trigger) lines.push(trigger);
   }
-  return { lines, next: text(next), oldest, runHistoryGap, runRefs };
+  return { lines, next: text(next), oldest, runHistoryGap, runRefs, openRuns };
 }
 
 type T3Mark = { revision: number; cursor: string; oldest: number; uncertain: boolean; previous: string[]; retry?: number;
-  headRuns?: string[]; missingRuns?: string[]; triggerProjection?: true | 2; watchProjection?: true; prLinkProjection?: true };
+  headRuns?: string[]; missingRuns?: string[]; openRuns?: string[]; runRevisionProjection?: true;
+  triggerProjection?: true | 2; watchProjection?: true; prLinkProjection?: true };
 
 type State = { last: number; lastRead?: number; oldest: number; count: number; marks: Record<string, T3Mark> };
 
@@ -168,19 +152,31 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
       const needsProjection = (mark: T3Mark | undefined, updated: number) =>
         backfill && (mark?.triggerProjection !== 2 || mark?.watchProjection !== true || mark?.prLinkProjection !== true)
           && updated >= observed - 8 * 86_400_000;
+      const needsRunReconciliation = (mark: T3Mark | undefined, updated: number) =>
+        backfill && !mark?.runRevisionProjection && updated >= observed - 2 * 86_400_000;
       const pending = [];
       for (const [id, updated] of targets) {
         const mark = state.marks[id];
-        if (!mark || mark.revision < updated || (backfill && mark.cursor) || needsProjection(mark, updated)) pending.push({ id, updated: mark?.cursor ? mark.oldest : updated, retry: mark?.retry });
+        if (!mark || mark.revision < updated || (backfill && mark.cursor) || needsProjection(mark, updated)
+          || needsRunReconciliation(mark, updated)) pending.push({ id, updated: mark?.cursor ? mark.oldest : updated, retry: mark?.retry });
         else scanned++;
       }
       for (const thread of ordered(policy, pending).slice(0, 8)) {
         const old = state.marks[thread];
         const revision = targets.get(thread)!;
         const cursor = backfill && !needsProjection(old, revision) ? old?.cursor ?? "" : "";
+        const recoverRuns = !cursor && needsRunReconciliation(old, revision);
         try {
           const input = await read(origin, token, thread, cursor);
           const result = page(policy, commandPolicy, inspection, match, scope, thread, input, cursor, observed);
+          const absent = backfill ? [] : missing(policy, result.runRefs, [], old?.openRuns ?? []);
+          const revisions = await reconcileRuns(policy, scope, thread, observed, result.runRefs, absent,
+            recoverRuns && result.runHistoryGap, () => read(origin, token, thread, null)).catch(error => {
+              state.count += receipts.stage(lane, result.lines);
+              state.lastRead = observed;
+              throw error;
+            });
+          result.lines.push(...revisions.lines);
           if (backfill && !cursor && old?.watchProjection !== true && input.hasMoreHistory === true && revision >= observed - 2 * 86_400_000) {
             const head = object(object(input.projection).thread);
             if (array(head.pullRequests ?? [], 100).length) {
@@ -200,6 +196,8 @@ async function capture(lane: string, once: boolean, origin: string, tokenFile: s
           const oldest = old?.oldest && result.oldest ? Math.min(old.oldest, result.oldest) : old?.oldest || result.oldest;
           state.marks[thread] = {
             revision: cursor && old ? old.revision : revision, triggerProjection: 2, watchProjection: true, prLinkProjection: true,
+            ...(recoverRuns || old?.runRevisionProjection ? { runRevisionProjection: true } : {}),
+            ...(!backfill ? { openRuns: [...result.openRuns, ...revisions.pending] } : {}),
             cursor: backfill ? result.next : "",
             oldest, uncertain: policy.run_history_gap(!!cursor, result.runHistoryGap),
             previous: result.next && backfill ? [...(cursor ? old!.previous : []), result.next] : [],
