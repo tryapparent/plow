@@ -1,5 +1,5 @@
 {
-  "description": "Select a repository and preceding PR count to compare the latest 10 merged PRs with the preceding cohort. The PR delivery time and spend chart, operation totals, coverage, regressions and supporting evidence use this selection. The live two-hour thread timeline keeps its own publication. In saved Viewer targets, pass the SQL-quoted repository and preceding variables. Coverage distinguishes selected PRs from retained evidence. For Grafana MCP, send the saved Thread activity · Last 2 hours target (panel 13) unchanged to POST /api/ds/query. In Thread Details use view=threadTrace and threadId from Thread key, and runKey from Run key.",
+  "description": "Select a repository and preceding PR count to compare the latest 10 merged PRs with the preceding cohort. The PR delivery time and spend chart, operation totals, regressions and supporting evidence use this selection. The live two-hour thread timeline keeps its own publication. In saved Viewer targets, pass the SQL-quoted repository and preceding variables. For Grafana MCP, send the saved Thread activity · Last 2 hours target (panel 13) unchanged to POST /api/ds/query. In Thread Details use view=threadTrace and threadId from Thread key, and runKey from Run key.",
   "editable": true,
   "links": [
     {
@@ -428,7 +428,7 @@
       "id": 12,
       "type": "marcusolsson-treemap-panel",
       "title": "Time by identified operation",
-      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Attribution coverage shows the time that could not be tied to a specific operation.",
+      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Tile tooltips show how many selected PRs have complete timing evidence.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
@@ -616,168 +616,6 @@
       ]
     },
     {
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "description": "Trace and receipt retention can leave some selected merges without complete evidence. Coverage counts use the same PR selection as the operation charts. Unattributed time includes generic activity and waits without a specific target.",
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Attributed share"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percentunit"
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Unattributed time"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "ms"
-              }
-            ]
-          }
-        ]
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 12,
-        "x": 0,
-        "y": 19
-      },
-      "hideTimeOverride": true,
-      "id": 11,
-      "options": {
-        "orientation": "horizontal",
-        "justifyMode": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "none",
-        "graphMode": "none",
-        "wideLayout": true,
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "/^(Recent|Preceding|Attributed share|Unattributed time)$/"
-        },
-        "text": {
-          "titleSize": 12,
-          "valueSize": 16
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH credit AS (\n  SELECT coalesce(sum(amount), 0)::double precision AS named_ms\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation')\n), missing AS (\n  SELECT coalesce(sum(amount), 0)::double precision AS unattributed_ms\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation_missing')\n), prs AS (\nSELECT count(*) AS \"Selected PRs\",\n       count(*) FILTER (WHERE complete_time) AS \"Complete PRs\",\n       count(*) FILTER (WHERE merge_rank <= 10 AND complete_time) AS \"Complete recent PRs\",\n       count(*) FILTER (WHERE merge_rank > 10 AND complete_time) AS \"Complete preceding PRs\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank <= 10 AND complete_time),\n         count(*) FILTER (WHERE merge_rank <= 10)) AS \"Recent\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank > 10 AND complete_time),\n         count(*) FILTER (WHERE merge_rank > 10)) AS \"Preceding\"\nFROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n)\nSELECT prs.*, named_ms / nullif(named_ms + unattributed_ms, 0) AS \"Attributed share\",\n       unattributed_ms AS \"Unattributed time\"\nFROM prs CROSS JOIN credit CROSS JOIN missing",
-          "editorMode": "code"
-        }
-      ],
-      "title": "Timing and attribution coverage",
-      "type": "stat",
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Recent",
-                "Preceding",
-                "Attributed share",
-                "Unattributed time"
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "description": "Trace and receipt retention can leave some selected merges without complete evidence. Coverage counts use the same PR selection as the operation charts.",
-      "fieldConfig": {
-        "defaults": {
-          "decimals": 0
-        }
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 12,
-        "x": 12,
-        "y": 19
-      },
-      "hideTimeOverride": true,
-      "id": 32,
-      "options": {
-        "orientation": "horizontal",
-        "justifyMode": "auto",
-        "textMode": "value_and_name",
-        "colorMode": "none",
-        "graphMode": "none",
-        "wideLayout": true,
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "/^(Recent|Preceding)$/"
-        },
-        "text": {
-          "titleSize": 12,
-          "valueSize": 16
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT count(*) AS \"Selected PRs\",\n       count(*) FILTER (WHERE complete_spend) AS \"Complete PRs\",\n       count(*) FILTER (WHERE merge_rank <= 10 AND complete_spend) AS \"Complete recent PRs\",\n       count(*) FILTER (WHERE merge_rank > 10 AND complete_spend) AS \"Complete preceding PRs\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank <= 10 AND complete_spend),\n         count(*) FILTER (WHERE merge_rank <= 10)) AS \"Recent\",\n       format('%s of %s PRs', count(*) FILTER (WHERE merge_rank > 10 AND complete_spend),\n         count(*) FILTER (WHERE merge_rank > 10)) AS \"Preceding\"\nFROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})",
-          "editorMode": "code"
-        }
-      ],
-      "title": "Token spend coverage",
-      "type": "stat",
-      "transformations": [
-        {
-          "id": "filterFieldsByName",
-          "options": {
-            "include": {
-              "names": [
-                "Recent",
-                "Preceding"
-              ]
-            }
-          }
-        }
-      ]
-    },
-    {
       "id": 53,
       "type": "marcusolsson-dynamictext-panel",
       "title": "Persistent bottlenecks · repeated operations",
@@ -807,7 +645,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 23
+        "y": 19
       }
     },
     {
@@ -816,7 +654,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 23
+        "y": 19
       },
       "title": "Recent regressions · wait & runtime",
       "type": "marcusolsson-dynamictext-panel",
@@ -853,7 +691,7 @@
       "id": 44,
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 28,
         "w": 24,
         "h": 9
       },
@@ -898,7 +736,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 41
+        "y": 37
       }
     },
     {
@@ -940,7 +778,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 42
+        "y": 38
       },
       "hideTimeOverride": true,
       "id": 15,
@@ -1025,7 +863,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 42
+        "y": 38
       },
       "hideTimeOverride": true,
       "id": 19,
@@ -1081,7 +919,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 50
+        "y": 46
       },
       "id": 17,
       "options": {
@@ -1278,7 +1116,7 @@
         "h": 15,
         "w": 24,
         "x": 0,
-        "y": 57
+        "y": 53
       },
       "id": 13,
       "interval": "1ms",

@@ -33,7 +33,8 @@ same repository and baseline substitutions as panel 50.
 **Time by identified operation** ranks specific commands, named CI steps,
 and waits with an identified target across the selected merged PRs. During a
 GitHub Actions wait, the ranking credits commands, steps, and jobs from linked
-CI evidence. Queue and unmatched wait intervals contribute to timing coverage.
+CI evidence. Queue and unmatched wait intervals without an identified operation
+are excluded from the ranking.
 For compound Codex calls and successfully completed GitHub Bash steps,
 sequential stages divide the credited time evenly and
 commands in a pipeline share their stage. Command names preserve reviewed
@@ -43,12 +44,9 @@ and the contributing span and PR counts. Open a tile’s example span to check
 the original command, timing and evidence. **Estimated API spend by operation**
 continues to show exact price matches at the call level.
 
-**Timing and attribution coverage** shows PR completeness, the share of
-retained time tied to identified operations and the amount that remains
-unattributed. This includes generic agent time, sleeps without a known
-target and waits with unresolved or ambiguous targets. The ranking and
-coverage reconcile across the same selected PRs. **Token spend coverage**
-continues to count PRs with complete reconciled price evidence.
+Operation tooltips and saved query results show how many selected PRs have
+complete timing or spend evidence. The bottleneck and regression panels
+follow the operation charts.
 
 **Persistent bottlenecks** ranks operations with time attributed to at least
 two selected PRs. Both recent regression panels compare means per merged PR
@@ -67,9 +65,10 @@ offers the PR link.
 
 For Grafana MCP, send the saved PostgreSQL targets with SQL string
 literals substituted for `${repository:sqlstring}` and
-`${preceding:sqlstring}` (`50`, `100`, `500`, or `all`). Panels 11 and 32
-return cohort coverage. Panel 50 includes the Plant component scores,
-sample counts, and cutoff. Read per-PR timing in **PR cycle evidence**
+`${preceding:sqlstring}` (`50`, `100`, `500`, or `all`). The operation
+targets (panels 12 and 31) include evidence completeness counts when there
+are ranked operations. The **Plow or Plant** target (panel 50) includes
+component scores, sample counts, and cutoff. Read per-PR timing in **PR cycle evidence**
 (`plow-pr-cycle-evidence`, panel 1), and use the repository readout for
 the separate seven-day comparison.
 
@@ -224,7 +223,7 @@ leads in one Viewer call.
 ### Start with an existing Viewer connection
 
 1. Call `GET /api/search?type=dash-db` and find **plow** (UID `plow-time-tokens`).
-2. Read `GET /api/dashboards/uid/plow-time-tokens` and copy the saved delivery time coverage target (panel 11), including its datasource UID, and substitute the selected repository and preceding PR count. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
+2. Read `GET /api/dashboards/uid/plow-time-tokens` and copy the saved Plow or Plant target (panel 50), including its datasource UID, and substitute the selected repository and preceding PR count. The Viewer bridge allows dashboard discovery and saved queries and returns HTTP 403 for datasource listing.
 3. Call `POST /api/ds/query` with that target in `queries` and `from` and `to` in epoch milliseconds, encoded as strings. Compare the prepared window and source cutoff with the question’s time range.
 4. Use [Thread Details](#thread-details) for elapsed time on one thread and [Plow health](#plow-health) for publication and collector freshness.
 
@@ -340,7 +339,7 @@ Grafana's native Loki query backend serves both Extract panels. The image limits
 
 **Unlinked Codex calls** counts the calls seen across that published trace window whose Codex session has no unique T3 thread owner. Ownership can be absent or ambiguous. Transform groups receipts by source, session and invocation, so each visible call group counts once, even when it has multiple receipts, incomplete clocks, or no emitted span. Partial source coverage can leave calls, receipts or ownership evidence unobserved. Thread Details separately counts timing gaps across the selected published thread.
 
-Use the saved target from the Published outputs table (panel 16) through Grafana MCP to read the trace window start, trace and CI coverage flags, and cutoff. Read the unlinked call count from the saved field `Unlinked Codex records`. The saved response keeps its historical `Snapshot` field empty for current outputs. A missing trace publication yields null for that field and a dash in the table. The dashboard time picker changes the Extract panels. Published outputs shows the latest publication for each output. Read delivery time coverage for the selected PRs from Time and Tokens (listed as **plow** in search), using the saved panel 11 target with the repository and preceding variables substituted. The saved **Thread activity** target (panel 13) reports a separate two-hour window and its coverage. For a lookup in **Plow Thread Details**, clip a band’s clocks to the 48-hour **Thread traces** window and use its thread and run keys. If there is no overlap, choose a band within the trace window.
+Use the saved target from the Published outputs table (panel 16) through Grafana MCP to read the trace window start, trace and CI coverage flags, and cutoff. Read the unlinked call count from the saved field `Unlinked Codex records`. The saved response keeps its historical `Snapshot` field empty for current outputs. A missing trace publication yields null for that field and a dash in the table. The dashboard time picker changes the Extract panels. Published outputs shows the latest publication for each output. Read measurement completeness for the selected PRs from the **Plow or Plant** target (panel 50) in Time and Tokens (listed as **plow** in search). Substitute the repository and preceding variables. The saved **Thread activity** target (panel 13) reports a separate two-hour window and its coverage. For a lookup in **Plow Thread Details**, clip a band’s clocks to the 48-hour **Thread traces** window and use its thread and run keys. If there is no overlap, choose a band within the trace window.
 
 **Thread trace coverage diagnostics** (panel 18) shows the affected scan interval, input source and failure reason recorded during publication. Transform reports how many conflicting source revisions it excluded. CI coverage and unlinked Codex calls appear separately. Match **Cutoff (UTC)** with the Thread traces cutoff from Published outputs or the coverage line above the waterfall. The saved target is a Viewer diagnostic reference keyed by that cutoff, source and interval. A scan-budget or timestamp-limit row identifies the bounded input read for an operator to investigate. The interval bounds the affected scan. **Input diagnostics unavailable** means the publication predates these receipts or the producer supplied no input diagnostics. The panel follows the latest publication. Earlier causes require a diagnostic retained when that cutoff was prepared. Collector reports give lane status at their own clocks.
 
