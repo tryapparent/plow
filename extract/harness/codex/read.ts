@@ -45,7 +45,7 @@ export async function fixturePolicy(scratch: string) {
 }
 
 const patchProjectionRevision = 1;
-const projectionRevision = 10;
+const projectionRevision = 11;
 const forkUsageReplayAgeMs = 28 * 24 * 60 * 60 * 1000;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
@@ -160,13 +160,14 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
         }
         const tool = details(payload);
         const recent = Number(t) >= turnReplayAfter;
+        const assistant = payload.type === "message" && payload.role === "assistant";
         const labels = !previouslyRead || recent ? await longCommandLabels(tool) : "";
-        const observedActionTurn = usage.turn !== "" && recent &&
+        const observedActionTurn = usage.turn && recent &&
           (payload.type === "function_call" || payload.type === "custom_tool_call" || tool.name === "web_search");
         const observedWait = recent && Boolean(tool.operations || tool.waitRequest || tool.waitResult || tool.waitPhase);
-        if (!previouslyRead || (ownerMode === "regular" && (tool.nested === "apply_patch" || observedActionTurn || observedWait || labels))) {
+        if (!previouslyRead || (recent && assistant) || (ownerMode === "regular" && (tool.nested === "apply_patch" || observedActionTurn || observedWait || labels))) {
           const call = payload.type === "web_search_call" ? payload.id ?? payload.call_id : payload.call_id;
-          const event = policy.codex(string(payload.type), session, string(call), t, usage.turn, tool, labels);
+          const event = policy.codex(assistant ? "assistant_response" : string(payload.type), session, string(call), t, usage.turn, tool, labels);
           if (event) lines.push(event);
         }
       }
