@@ -43,8 +43,8 @@ export function verifyHostedCommands({cutoff,ciEpisode,row,run}) {
   assert.deepEqual(Object.fromEntries(credits),{
     [wrappers[0].record.scriptOperation]:3000,
     [parent.scriptOperation]:800,
-    "fixture/repo · platform/enablement/self-host/verify.sh --etl":1800,
-    "fixture/repo · platform/enablement/verification/etl.sh --etl":400,
+    "fixture/repo · platform/enablement/self-host/verify.sh --etl":1100,
+    "fixture/repo · platform/enablement/verification/etl.sh --etl":1100,
   });
   assert.equal(trace.spans.find(x=>x.id.endsWith("/command/second")).status,"failure");
 }
