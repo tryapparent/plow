@@ -129,7 +129,26 @@ jq -e '.status == "success" and .data.result == []' "$PLOW_LGTM_WORKDIR/mimir-ho
 before=$(compose ps -q)
 compose up -d --wait --wait-timeout 90 loki tempo mimir alloy
 [[ $(compose ps -q) == "$before" ]]
-compose up -d --no-deps --force-recreate --wait --wait-timeout 90 alloy
+source platform/enablement/deploy/alloy.sh
+before_alloy=$(compose ps -q alloy)
+refresh_alloy compose
+[[ $(compose ps -q alloy) == "$before_alloy" ]]
+cp extract/alloy/config.txt "$PLOW_LGTM_WORKDIR/older-alloy.txt"
+printf '\n// Prior release fixture\n' >> "$PLOW_LGTM_WORKDIR/older-alloy.txt"
+cat > "$PLOW_LGTM_WORKDIR/older-alloy.yaml" <<YAML
+services:
+  alloy:
+    volumes:
+      - "$PLOW_LGTM_WORKDIR/older-alloy.txt:/etc/alloy/config.alloy:ro"
+YAML
+PLOW_TEMPO_ALLOY_PORT=${alloy##*:} compose -f "$PLOW_LGTM_WORKDIR/older-alloy.yaml" \
+  up -d --no-deps --wait --wait-timeout 90 alloy
+older_alloy=$(compose ps -q alloy)
+refresh_alloy compose
+updated_alloy=$(compose ps -q alloy)
+[[ $updated_alloy != "$older_alloy" && $(compose port alloy 4318) == "$alloy" ]]
+refresh_alloy compose
+[[ $(compose ps -q alloy) == "$updated_alloy" ]]
 head -n 1 "$PLOW_LGTM_WORKDIR/spool/codex.jsonl" >> "$PLOW_LGTM_WORKDIR/spool/codex.jsonl"
 await_lines 5
 query > "$PLOW_LGTM_WORKDIR/loki-replay.json"

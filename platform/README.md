@@ -125,7 +125,9 @@ a successful repository-policy run for the exact revision on `main`.
 It uses the configured inputs already attached to the `plow-load`,
 `plow-etl-production`, and `plow-grafana` Compose projects. PostgreSQL
 migrations apply without rotating role credentials. Capture retains the
-shared spool and state volume. A worker refresh retains the Restate journal
+shared spool and state volume. When an Alloy input changes, delivery reapplies
+the Alloy service with its existing loopback receiver port, shared spool and
+positions volume. A worker refresh retains the Restate journal
 and re-registers the rolling schedules. Unrelated Grafana edits reuse
 the installed worker and capture images.
 

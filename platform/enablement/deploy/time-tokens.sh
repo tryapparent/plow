@@ -191,6 +191,7 @@ runs=$(gh run list --repo tryapparent/plow --workflow repository-policy.yml --li
 run=$(jq -er --arg sha "$landed" '[.[] | select(.headSha == $sha and .headBranch == "main"
   and .event == "push" and .status == "completed" and .conclusion == "success")][0].url' <<< "$runs")
 [[ $run =~ ^https://github\.com/tryapparent/plow/actions/runs/[0-9]+$ ]]
+source platform/enablement/deploy/alloy.sh
 "${legacy[@]}" -f dashboard/access/enablement/compose.yaml build grafana-mcp
 capture=("${codex[@]}" "${t3[@]}")
 if (( ${#capture[@]} )); then "${legacy[@]}" build "${capture[0]}"; fi
@@ -209,5 +210,6 @@ fi
 if (( ${#github_compose[@]} )); then
   "${github_compose[@]}" up -d --no-build --no-deps --wait --wait-timeout 120 github-collector
 fi
+refresh_alloy "${legacy[@]}"
 "${etl[@]}" run --rm --no-deps plow-etl-register
 printf 'Prepared Time and Tokens producers and schema for %s (%s).\n' "$landed" "$run"
