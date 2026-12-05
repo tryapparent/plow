@@ -80,30 +80,54 @@ function compactT3(rows: CycleEvidence[]) {
   return [...claims.values()].map(({ row }) => row);
 }
 
+// GitHub repository 1473191494 changed names between PRs 95 and 96.
+// The pull number bound keeps this translation confined to retained claims
+// from before the rename. Loki still indexes their original repository name.
+const renamedRepository = { current: "tryapparent/plow", prior: "tryapparent/barnacles", lastPriorPull: 95 };
+
 export async function readPullRequestLinks(read: CycleReader, input: Window, endpoint: LokiEndpoint,
     merges: Evidence["record"][]) {
   const repositories = new Map<string, Set<string>>();
-  for (const { repository, prNumber } of merges) {
+  const priorMerges = new Map<string, number>();
+  for (const { repository, prNumber, mergedMs } of merges) {
     if (typeof repository !== "string" || typeof prNumber !== "string" || !/^\d+$/.test(prNumber)) continue;
     const numbers = repositories.get(repository) ?? new Set<string>();
     numbers.add(prNumber);
     repositories.set(repository, numbers);
+    if (repository === renamedRepository.current && Number(prNumber) > 0 &&
+      Number(prNumber) <= renamedRepository.lastPriorPull && typeof mergedMs === "number" &&
+      Number.isSafeInteger(mergedMs) && mergedMs > 0) {
+      priorMerges.set(prNumber, Math.min(mergedMs, priorMerges.get(prNumber) ?? mergedMs));
+    }
   }
   const evidence: CycleEvidence[] = [];
   let partial = false;
   const deadline = AbortSignal.timeout(t3NarrowScanTimeoutMs);
-  const groups = [...repositories].sort((a, b) => b[1].size - a[1].size);
-  for (const [repository, numbers] of groups) {
-    const keys = [...numbers];
-    const repo = JSON.stringify(repository);
+  const groups = [...repositories].map(([repository, numbers]) => ({ repository, source: repository, keys: [...numbers] }));
+  const priorKeys = [...priorMerges.keys()];
+  if (priorKeys.length) groups.push({ repository: renamedRepository.current, source: renamedRepository.prior, keys: priorKeys });
+  groups.sort((a, b) => b.keys.length - a.keys.length);
+  for (const { repository, source, keys } of groups) {
+    const repo = JSON.stringify(source);
     for (let offset = 0; offset < keys.length; offset += 512) {
       if (deadline.aborted) return { evidence: compactT3(evidence), partial: true };
-      const pr = JSON.stringify(keys.slice(offset, offset + 512).join("|"));
+      const selected = new Set(keys.slice(offset, offset + 512));
+      const pr = JSON.stringify([...selected].join("|"));
       const selector = `{plow_source="t3_history"} |= "t3_pr_link" |= ${repo}`
         + ' | json cycle_kind="kind", cycle_repository="repository", cycle_pr="prNumber"'
         + ` | (cycle_kind="t3_pr_link" and cycle_repository=${repo} and cycle_pr=~${pr}) or __error__!=""`;
       const page = await readBatch(read, input, endpoint, [selector], deadline, compactT3);
-      evidence.push(...page.evidence);
+      for (const row of page.evidence) {
+        if (source === repository) evidence.push(row);
+        else if (row.record.kind === "t3_pr_link" && row.record.repository === source &&
+          typeof row.record.prNumber === "string" && selected.has(row.record.prNumber)) {
+          const anchored = row.record.threadCreatedMs ?? row.record.timestampMs;
+          if (typeof anchored === "number" && Number.isSafeInteger(anchored) && anchored > 0 &&
+            anchored <= (priorMerges.get(row.record.prNumber) ?? 0)) {
+            evidence.push({ ...row, record: { ...row.record, repository } });
+          }
+        }
+      }
       partial ||= page.partial;
     }
   }
