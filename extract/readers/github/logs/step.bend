@@ -203,10 +203,10 @@ def working_directory(source: String, job: String, script: String, label: String
 def wrapper_candidate(script: String) -> Bool:
   Path.candidate(script)
 
-def rooted_detail(repo: String, command: String & String & String,
+def rooted_detail(repo: String, command: Path.Invocation,
     detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
   match command:
-    case (+program,+path,+args):
+    case Path.Invocation{+program,+path,+args}:
       +input = Path.input(program,path,args)
       Bool.pick((String & String) & List<&1,Bytes.Bytes & Json.Val>,String.is_empty(path),detail,
         ((program,path),[E.string("stepName",String.append("Run ",input)),E.string("toolInput",input),
@@ -231,7 +231,7 @@ def route_detail(resolved: Bool, confirmed: Bool, repo: String, script: String, 
 
 def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
     status: String, +conclusion: String, +start: Nat, +end: Nat, log: String, +script: String, +name: String,
-    syntax: String, +workflow: String, +path: String, +job_name: String, +bash: Bool, working: String, composite: Maybe<&2,ActionLog>) -> E.Projection:
+    syntax: String, +workflow: String, +path: String, +job_name: String, +bash: Bool, +working: String, composite: Maybe<&2,ActionLog>) -> E.Projection:
   +eligible = Bool.not(String.eq(conclusion,"skipped"))
   +direct = verifier_action(repo,workflow,path,Bool.and(bash,eligible),job_name,name,script)
   +wrapped = wrapped_script(composite,start,end)

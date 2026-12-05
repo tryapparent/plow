@@ -38,17 +38,20 @@ def join_path(+working: String, +script: String) -> String:
     ["ghp_","gho_","ghu_","ghs_","ghr_","github_pat_","sk-proj-","sk-ant-","xoxb-","xoxp-","akia","password","credential"])
   resolved(Bool.pick(Maybe<&2,String>,Bool.and(safe,Bool.not(blocked)),clean(String.split(full,'/')),None{}))
 
-def command(working: String, words: List<&2,String>) -> String & String & String:
-  match words:
-    case "bash" <> script <> []: ("bash",join_path(working,script),"")
-    case "sh" <> script <> []: ("sh",join_path(working,script),"")
-    case "bash" <> script <> "--etl" <> []: ("bash",join_path(working,script)," --etl")
-    case +script <> []: ("",join_path(working,script),"")
-    case _: ("","","")
+type Invocation is Data:
+  Invocation{program: String, path: String, args: String}
 
-def has_path(value: String & String & String) -> Bool:
+def command(working: String, words: List<&2,String>) -> Invocation:
+  match words:
+    case "bash" <> script <> []: Invocation{"bash",join_path(working,script),""}
+    case "sh" <> script <> []: Invocation{"sh",join_path(working,script),""}
+    case "bash" <> script <> "--etl" <> []: Invocation{"bash",join_path(working,script)," --etl"}
+    case +script <> []: Invocation{"",join_path(working,script),""}
+    case _: Invocation{"","",""}
+
+def has_path(value: Invocation) -> Bool:
   match value:
-    case (_,path,_): Bool.not(String.is_empty(path))
+    case Invocation{_,path,_}: Bool.not(String.is_empty(path))
 
 def candidate(script: String) -> Bool:
   has_path(command(".",String.split(script,' ')))
