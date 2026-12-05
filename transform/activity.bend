@@ -190,7 +190,7 @@ def selected(items: List<&2, Receipt>, +rows: List<&2, S.Evidence>,
     case []: Indexed{rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed}
     case Step{Current{record,input,match_claim},details} <> rest:
       +row = with_input(record,input,match_claim)
-      selected(rest,CI.recover_step(CI.has_step_detail(row),details,row) <> rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
+      selected(rest,CI.recover_step(details,row) <> rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)
     case Step{Conflict{_,_,_},_} <> rest:
       selected(rest,rows,Nat.add(conflicts,1n),lifecycle_disputed,True{},ownership_disputed)
     case Step{_,_} <> rest: selected(rest,rows,conflicts,lifecycle_disputed,ci_disputed,ownership_disputed)

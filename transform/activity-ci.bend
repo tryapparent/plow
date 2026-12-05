@@ -99,10 +99,8 @@ def with_step_detail(lookup: Map<&2,StepDetail> & StepDetail, fallback: S.Eviden
     case Tuple{_,StepDetail{row,_,_}}: row
     case _: fallback
 
-def recover_step(present: Bool, table: Map<&2,StepDetail>, +row: S.Evidence) -> S.Evidence:
-  match present:
-    case True{}: row
-    case False{}: with_step_detail(Map.get(StepDetail,NoDetail{},table,step_clock_key(row)),row)
+def recover_step(table: Map<&2,StepDetail>, +row: S.Evidence) -> S.Evidence:
+  with_step_detail(Map.get(StepDetail,NoDetail{},table,step_clock_key(row)),row)
 
 def ownership_key(row: S.Evidence) -> String:
   match row:
