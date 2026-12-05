@@ -223,7 +223,7 @@ def lanes(rows: List<&2,Trace.PublishedThread>, +from: Nat, +cutoff: Nat, +credi
     out: List<&2,Lane>) -> List<&2,Lane>:
   match rows:
     case []: List.reverse(&2,Lane,out)
-    case Trace.PublishedThread{thread,+spans,_,_,_,_} <> rest:
+    case Trace.PublishedThread{thread,+spans,_,_,_,_,_} <> rest:
       lanes(rest,from,cutoff,credits,thread_lanes(recent_run(spans,from,cutoff,False{}),spans,thread,from,cutoff,credits,out))
 
 type Binding is Data:

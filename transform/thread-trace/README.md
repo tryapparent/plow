@@ -4,6 +4,14 @@ GitHub workflow attempts can have a terminal outcome without an exact completion
 
 Missing clocks on other job records, reversed measured clocks, and incomplete agent runs still contribute timing gaps. A PR watch uses its own observed clocks to measure agent blocking. The attempt and job spans give context for that wait when their clocks are available.
 
+The trace publishes a possible time window for each gap alongside the diagnostic
+reason counts. A known start or end bounds the side it measures. Zero denotes an
+open endpoint. Conflicting or reversed clocks leave both sides open. The
+decision policy can exclude a gap whose bounds place it outside the decision
+window. After 64 gaps on one thread the producer publishes one open window in
+their place so large histories retain a bounded payload and abstain
+conservatively.
+
 ## CI work during waits
 
 A PR-watch result binds work by repository, PR and head, with an observed

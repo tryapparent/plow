@@ -9,8 +9,11 @@ type Run is Data:
 type Trace is Data:
   Trace{start: Nat, cutoff: Nat, partial: Bool, ci_partial: Bool, diagnostics: Bool, conflicts: Nat, capped: Bool}
 
+type GapWindow is Data:
+  GapWindow{start: Nat, end: Nat}
 type Session is Data:
-  Session{scope: String, unknown: Nat, runs: List<&2,Run>, delivered: Bool, slices: List<&2,Slice>}
+  Session{scope: String, unknown: Nat, bounded_gaps: Bool, gaps: List<&2,GapWindow>,
+    runs: List<&2,Run>, delivered: Bool, slices: List<&2,Slice>}
 
 type Totals is Data:
   Totals{active: Nat, ci: Nat, linked_ci: Nat, process: Nat, pulls: List<&2,String>}
@@ -80,13 +83,22 @@ def bounded_runs(rows: List<&2,Run>, +from: Nat, +to: Nat) -> Bool:
       Bool.and(Bool.and(Bool.not(String.eq(status,"running")),Bool.and(Nat.is_ge(start,from),Nat.is_le(end,to))),
         bounded_runs(rest,from,to))
 
+def overlaps_gap(rows: List<&2,GapWindow>, +from: Nat, +to: Nat) -> Bool:
+  match rows:
+    case []: False{}
+    case GapWindow{+start,+end} <> rest:
+      +overlap = Bool.and(Bool.or(Nat.is_eq(start,0n),Nat.is_lt(start,to)),
+        Bool.or(Nat.is_eq(end,0n),Nat.is_lt(from,end)))
+      Bool.or(overlap,overlaps_gap(rest,from,to))
+
 def summarize(rows: List<&2,Session>, +from: Nat, +to: Nat, result: Cohort) -> Cohort:
   match rows:
     case []: result
-    case Session{scope,unknown,runs,delivered,slices} <> rest:
+    case Session{scope,unknown,bounded_gaps,gaps,runs,delivered,slices} <> rest:
       +observed = String.eq(scope,"matched")
+      +timing_complete = Bool.pick(Bool,bounded_gaps,Bool.not(overlaps_gap(gaps,from,to)),Nat.is_eq(unknown,0n))
       summarize(rest,from,to,add_session(result,sum_slices(slices,from,to,Totals{0n,0n,0n,0n,[]}),
-        observed,Bool.and(observed,Bool.and(bounded_runs(runs,from,to),Nat.is_eq(unknown,0n))),delivered))
+        observed,Bool.and(observed,Bool.and(bounded_runs(runs,from,to),timing_complete)),delivered))
 
 def trace_complete(trace: Trace, from: Nat, to: Nat) -> Bool:
   match trace:

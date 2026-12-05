@@ -20,7 +20,7 @@ type ThreadTrace is Data:
 
 type PublishedThread is Data:
   PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>, timingGaps: List<&2,Gaps.TimingGap>,
-    commandStages: List<&2,Stages.Entry>}
+    timingGapWindows: List<&2,Gaps.GapWindow>, commandStages: List<&2,Stages.Entry>}
 
 type PreparedRows is Data:
   PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool, context: Map<&2,List<&2,S.Evidence>>}
@@ -117,7 +117,8 @@ def project(row: S.Evidence, lo: Nat, +hi: Nat, tail: List<&2,Link.Span>) -> Lis
 def record_row(entry: Map<&2,ThreadTrace> & ThreadTrace, +row: S.Evidence, +lo: Nat, +hi: Nat) -> Map<&2,ThreadTrace>:
   match entry:
     case (table, ThreadTrace{+key,spans,gaps,stages}):
-      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,project(row,lo,hi,spans),Gaps.count(gaps,Gaps.row(row,lo)),Stages.ci_stages(row,lo,hi,stages)})
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,project(row,lo,hi,spans),
+        Gaps.add_row(gaps,row,lo),Stages.ci_stages(row,lo,hi,stages)})
 
 def collect(rows: List<&2,S.Evidence>, +lo: Nat, +hi: Nat, +table: Map<&2,ThreadTrace>) -> Map<&2,ThreadTrace>:
   match rows:
@@ -155,9 +156,11 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +placed = add(Link.codex_command(id,invocation,a,b,tool,input,outline,P.fingerprint_value(match_claim),
         P.text_value(actions),P.text_value(request),rows),from,to,spans)
       +attached = Stages.attach(within(a,b,from,to),id,outline,input_claim,stages)
-      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,Gaps.count(gaps,Gaps.codex(False{},P.Known{a},P.Known{b})),attached})
-    case _ _ _ Tuple{table, ThreadTrace{_,spans,gaps,stages}}:
-      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,Gaps.count(gaps,Gaps.codex(conflict,start,end)),stages})
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,
+        Gaps.add_codex(gaps,False{},P.Known{a},P.Known{b}),attached})
+    case start end conflict Tuple{table, ThreadTrace{_,spans,gaps,stages}}:
+      Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,spans,
+        Gaps.add_codex(gaps,conflict,start,end),stages})
 
 def codex_bound(found: Map<&2,Session> & Session, call: P.Call, from: Nat, to: Nat, out: Timelines) -> Timelines:
   match found call out:
@@ -187,23 +190,23 @@ def empty_codex() -> V.Input:
 def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   project(row,from,to,out)
 
-def finish_thread(key: String, unknown: Nat, reasons: Map<&2,Gaps.TimingGap>, stages: List<&2,Stages.Entry>,
+def finish_thread(key: String, gaps: Gaps.TimingGaps, stages: List<&2,Stages.Entry>,
     value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat) -> PublishedThread:
-  match value:
-    case Targets.WaitProjection{+trace,path}:
+  match gaps value:
+    case Gaps.TimingGaps{unknown,reasons,windows} Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
       +spans = WaitCI.context_spans(~project_context,extra,from,to,trace)
       +entries = Stages.context_stages(extra,from,to,stages)
       PublishedThread{key,spans,unknown,Stages.intervals(entries,path,eligible,spans),
-        Map.values(&2,Gaps.TimingGap,reasons),Stages.compound(entries,[])}
+        Map.values(&2,Gaps.TimingGap,reasons),windows,Stages.compound(entries,[])}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:
     case []: List.reverse(&2,PublishedThread,out)
-    case ThreadTrace{_,[],Gaps.TimingGaps{0n,_},_} <> rest: finalize(rest,facts,context,from,to,out)
-    case ThreadTrace{key,spans,Gaps.TimingGaps{unknown,reasons},stages} <> rest:
-      finalize(rest,facts,context,from,to,finish_thread(key,unknown,reasons,stages,Targets.project(Link.link(spans),facts),context,from,to) <> out)
+    case ThreadTrace{_,[],Gaps.TimingGaps{0n,_,_},_} <> rest: finalize(rest,facts,context,from,to,out)
+    case ThreadTrace{key,spans,gaps,stages} <> rest:
+      finalize(rest,facts,context,from,to,finish_thread(key,gaps,stages,Targets.project(Link.link(spans),facts),context,from,to) <> out)
 
 def report(result: Timelines, facts: Targets.WaitIndex, +from: Nat, +to: Nat, partial: Bool, ci_partial: Bool, context: Map<&2,List<&2,S.Evidence>>) -> Publication:
   match result:
