@@ -1,3 +1,7 @@
+for migration in 034-pr-phase-evidence 036-pr-observed-spend-total 038-pr-sequential-spend-estimate; do
+  sql < "load/postgres/migrations/pr-cycle-time/$migration.sql" > /dev/null
+done
+
 sql <<'SQL' > /dev/null
 WITH samples AS (
   SELECT jsonb_build_object(
