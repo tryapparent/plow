@@ -253,7 +253,7 @@ export async function longCommandLabels(tool: ToolDetails): Promise<string> {
   const wrapped = tool.name === "exec" || tool.name === "functions.exec";
   if (wrapped && tool.nested !== "exec_command") return "";
   const shell = tool.shell;
-  if (shell.$ === "Cons" && shell.tail.$ === "Nil" &&
+  if ("head" in shell && !("head" in shell.tail) &&
       shell.head.input.length > 1024 && [...shell.head.input].length > 1024) {
     return boundedCommandLabels(shell.head.input);
   }
