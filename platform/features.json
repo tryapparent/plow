@@ -2,6 +2,13 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "verification-command-clocks",
+      "name": "Measured commands inside hosted verification wrappers",
+      "entryPoint": "Run the Platform or Grafana integration job through the prepared-image GitHub action.",
+      "expectedResult": "Each completed reviewed command writes one clock and outcome receipt. Parallel proofs keep separate process groups and individual start and finish clocks. The wrapper still propagates failures and cancels both proofs on interrupt.",
+      "verification": "platform/enablement/verification.json"
+    },
+    {
       "id": "plow-merge-trigger",
       "name": "Run Plow after five newly merged pull requests",
       "entryPoint": "Configure a T3 webhook target for each monitored repository on the existing PR cycle worker.",
