@@ -50,6 +50,11 @@ export function job(runId: number, attempt: number, at: number, status: string, 
     started_at: iso(at + 9000), completed_at: status === "completed" ? iso(at + 48_000) : null,
     runner_name: unrelated, steps: [{ name: secret }], log_url: "/private/path" };
 }
+
+export function carriedJob(entry: ReturnType<typeof job>) {
+  return { ...entry, id: 503, name: "carried result", conclusion: "success",
+    started_at: iso(recent + 9000), completed_at: iso(recent + 48000) };
+}
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";

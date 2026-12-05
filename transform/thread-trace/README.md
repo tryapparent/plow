@@ -1,8 +1,16 @@
 # Thread trace timing gaps
 
-GitHub workflow attempts can have a terminal outcome without an exact completion clock. The last job's completion is a lower bound and GitHub's update clock is mutable. Neither supplies the attempt's execution end. Skipped jobs have no worker execution interval. Thread Details leaves these spans unmeasured, and their expected absence does not count as a timing gap for Plow or Plant.
+GitHub workflow attempts can have a terminal outcome without an exact completion clock. The last job's completion is a lower bound and GitHub's update clock is mutable. Neither supplies the attempt's execution end. Skipped jobs have no worker execution interval. GitHub can also carry a completed job forward into a retry. The exact-attempt reader marks jobs whose execution ended before that retry began, so their original outcome remains available without creating a retry timing gap. The collector revisits retry job receipts in the recent trace window through its existing bounded scan. Thread Details leaves these spans unmeasured, and their expected absence does not count as a timing gap for Plow or Plant.
 
 Missing clocks on other job records, reversed measured clocks, and incomplete agent runs still contribute timing gaps. A PR watch uses its own observed clocks to measure agent blocking. The attempt and job spans give context for that wait when their clocks are available.
+
+The trace publishes a possible time window for each gap alongside the diagnostic
+reason counts. A known start or end bounds the side it measures. Zero denotes an
+open endpoint. Conflicting or reversed clocks leave both sides open. The
+decision policy can exclude a gap whose bounds place it outside the decision
+window. After 64 gaps on one thread the producer publishes one open window in
+their place so large histories retain a bounded payload and abstain
+conservatively.
 
 ## CI work during waits
 

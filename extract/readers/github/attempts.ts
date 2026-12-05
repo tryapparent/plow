@@ -23,7 +23,8 @@ export type StepPolicy = {
     conclusion: string, start: number, end: number, log: string, script: string, name: string, syntax: string, workflow: string, path: string,
     jobName: string, bash: boolean, composite: { $: "Some"; value: ActionLog } | { $: "None" }): Projection;
 };
-export type Job = { steps: Row[]; stepsComplete: boolean; id: string; name: string; status: string; conclusion: string; created: number; start: number; end: number };
+export type Job = { steps: Row[]; stepsComplete: boolean; id: string; name: string; status: string; conclusion: string;
+  created: number; start: number; end: number; priorExecution: boolean };
 
 export type Evidence = {
   identifier(id: string): boolean;
@@ -45,8 +46,9 @@ export type Evidence = {
     pr: string, created: number, started: number, updated: number, earliest: number, latest: number, size: number, jobsComplete: boolean): Projected;
   job_start(created: number, started: number, assigned: boolean, status: string, conclusion: string, attempt: number): number;
   job_end(started: number, completed: number, status: string): number;
+  prior_attempt_execution(attempt: number, attemptStarted: number, created: number, started: number, completed: number, status: string): boolean;
   job_record(repo: string, run: string, attempt: number, id: string, head: string, name: string, allowed: List<string>, status: string,
-    conclusion: string, created: number, started: number, completed: number): Projected;
+    conclusion: string, created: number, started: number, completed: number, priorExecution: boolean): Projected;
 };
 
 export type Progress = {
@@ -97,26 +99,32 @@ export function checked<T extends Projection>(row: T): Extract<T, Projected> {
   return row as Extract<T, Projected>;
 }
 
-function exactJobs(row: Row, expected: Run, evidence: Evidence, includeSteps: boolean): Job {
+function exactJobs(row: Row, expected: Run, evidence: Evidence, attemptStarted: number, includeSteps: boolean): Job {
   const jobId = id(row.id);
   if (!evidence.exact_job(jobId, expected.run, id(row.run_id), expected.attempt, u32(row.run_attempt), expected.head,
     text(row.head_sha), row.run_attempt === undefined)) mismatch();
   const status = text(row.status);
   const conclusion = text(row.conclusion);
   const created = clock(row.created_at);
-  const start = evidence.job_start(created, clock(row.started_at), evidence.identifier(id(row.runner_id)), status, conclusion, expected.attempt);
-  const end = evidence.job_end(start, clock(row.completed_at), status);
-  return { steps: includeSteps && Array.isArray(row.steps) ? row.steps.slice(0, 256).map(object) : [],
-    stepsComplete: includeSteps && Array.isArray(row.steps) && row.steps.length <= 256, id: jobId, name: text(row.name), status, conclusion, created, start, end };
+  const started = clock(row.started_at);
+  const completed = clock(row.completed_at);
+  const start = evidence.job_start(created, started, evidence.identifier(id(row.runner_id)), status, conclusion, expected.attempt);
+  const end = evidence.job_end(start, completed, status);
+  const priorExecution = evidence.prior_attempt_execution(expected.attempt, attemptStarted, created, started, completed, status);
+  const steps = includeSteps && !priorExecution && Array.isArray(row.steps) ? row.steps : null;
+  return { steps: steps?.slice(0, 256).map(object) ?? [],
+    stepsComplete: steps !== null && steps.length <= 256, id: jobId, name: text(row.name),
+    status, conclusion, created, start, end, priorExecution };
 }
 
-async function jobInventory(read: Read, repo: string, path: string, run: Run, evidence: Evidence, progress: Progress, includeSteps: boolean) {
+async function jobInventory(read: Read, repo: string, path: string, run: Run, evidence: Evidence, progress: Progress,
+    attemptStarted: number, includeSteps: boolean) {
   let total = 0;
   const jobs: Job[] = [];
   for (let page = 1; ; page++) {
     const reply = await read(repo, path + "/jobs?per_page=100&page=" + page);
     const body = object(reply.data);
-    const batch = rows(body.jobs).map(row => exactJobs(row, run, evidence, includeSteps));
+    const batch = rows(body.jobs).map(row => exactJobs(row, run, evidence, attemptStarted, includeSteps));
     const reported = count(body.total_count);
     const decision = progress.job_page(reported, total, page, batch.length, Boolean(reply.next)).$;
     if (decision === "Invalid" || (reply.next && reply.next !== page + 1)) mismatch();
@@ -141,14 +149,15 @@ export async function collectAttempt(read: Read, repo: string, run: Run, evidenc
   const path = "actions/runs/" + run.run + "/attempts/" + run.attempt;
   const load = async () => attemptMetadata(object((await read(repo, path)).data), run, evidence, repo, verifier);
   const metadata = await load();
-  const { jobs, total, complete } = await jobInventory(read, repo, path, run, evidence, progress, !jobsOnly && (Boolean(steps) || metadata.platformVerifier));
+  const { jobs, total, complete } = await jobInventory(read, repo, path, run, evidence, progress,
+    metadata.started, !jobsOnly && (Boolean(steps) || metadata.platformVerifier));
   const confirmed = await load();
   if (metadata.platformVerifier !== confirmed.platformVerifier ||
       (run.platformVerifier === true && !metadata.platformVerifier) || metadata.status !== confirmed.status || metadata.updated !== confirmed.updated ||
       metadata.conclusion !== confirmed.conclusion || metadata.created !== confirmed.created ||
       metadata.started !== confirmed.started || metadata.workflow !== confirmed.workflow || metadata.path !== confirmed.path || metadata.pr !== confirmed.pr) mismatch();
   const projected = jobs.map(job => evidence.job_record(repo, run.run, run.attempt, job.id, run.head, job.name, jobNames,
-    job.status, job.conclusion, job.created, job.start, job.end));
+    job.status, job.conclusion, job.created, job.start, job.end, job.priorExecution));
   const terminal = evidence.terminal(metadata.status);
   const jobsTerminal = jobs.every(job => evidence.terminal(job.status));
   const lifecycle = { complete, terminal: terminal && jobsTerminal, inconsistent: terminal && !jobsTerminal };

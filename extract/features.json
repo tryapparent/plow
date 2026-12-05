@@ -12,7 +12,7 @@
       "id": "github-job-names",
       "name": "GitHub display names for Plow and Apparent jobs",
       "entryPoint": "Run the GitHub collector with Plow or Apparent configured, including from an existing history checkpoint.",
-      "expectedResult": "Job evidence uses GitHub's display names and original job clocks. Retained attempts are revisited to publish name revisions for existing job IDs. Recognized credential patterns are withheld.",
+      "expectedResult": "Job evidence uses GitHub's display names and original job clocks. Jobs carried into a retry retain their outcome and a prior-attempt marker without inventing retry execution. Retained attempts are revisited to publish name revisions for existing job IDs. Recognized credential patterns are withheld.",
       "verification": "extract/enablement/verification.json#githubJobNames"
     },
     {

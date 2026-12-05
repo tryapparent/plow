@@ -189,11 +189,18 @@ def job_start(+created: Nat, +started: Nat, assigned: Bool, +status: String, con
 def job_end(+started: Nat, +completed: Nat, status: String) -> Nat:
   known_clock(Bool.and(terminal(status), ordered(started, completed)), completed)
 
+def prior_attempt_execution(attempt: U32, +attempt_started: Nat, created: Nat,
+    started: Nat, +completed: Nat, status: String) -> Bool:
+  Bool.and(U32.is_gt(attempt, 1),
+    Bool.and(terminal(status), Bool.and(ordered(started, completed),
+      Bool.and(Nat.is_lt(completed, attempt_started), Nat.is_le(attempt_started, created)))))
+
 def job_record(+repo: String, +run: String, +attempt: U32, +id: String, head: String, name: String, allowed: List<&2, String>,
-    +status: String, conclusion: String, +created: Nat, +started: Nat, +completed: Nat) -> Projection:
+    +status: String, conclusion: String, +created: Nat, +started: Nat, +completed: Nat, prior_execution: Bool) -> Projection:
   +anchor = Nat.max(completed, Nat.max(started, created))
-  projection("github_actions_job", repo, String.append(attempt_key(run, attempt), String.append(":", id)), anchor, [
+  marker = Bool.pick(List<&1,Bytes.Bytes & Json.Val>, prior_execution, [(Json.utf8("priorAttemptExecution"), Json.Flag{True{}})], [])
+  projection("github_actions_job", repo, String.append(attempt_key(run, attempt), String.append(":", id)), anchor, List.append(&1,Bytes.Bytes & Json.Val,[
     string("runId", run), string("attempt", Nat.show(U32.to_nat(attempt))), string("jobId", id), string("headSha", head),
     string("jobName", job_name(repo, name, allowed)), optional("status", source_status(status)),
     optional("conclusion", source_conclusion(conclusion, terminal(status))), clock("createdMs", created),
-    clock("startedMs", started), clock("completedMs", completed)])
+    clock("startedMs", started), clock("completedMs", completed)], marker))

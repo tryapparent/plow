@@ -19,7 +19,8 @@
 [[ $(db "SELECT unknown, timing_gaps @> '[{\"reason\":\"github_actions_job_missing_clock\",\"count\":1}]'
         FROM plow_read.thread_trace_threads WHERE thread_key = 'fixture:watched-ci'") == '1|t' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
-        WHERE evidence_id IN ('watched-attempt', 'watched-clockless-attempt', 'watched-skipped-job', 'watched-incomplete-job')
+        WHERE evidence_id IN ('watched-attempt', 'watched-clockless-attempt', 'watched-skipped-job',
+                              'watched-carried-job', 'watched-incomplete-job')
         AND activity_classification = 'ci_execution'") == 0 ]]
 
 jq --arg from "$start" --arg to "$cutoff" '

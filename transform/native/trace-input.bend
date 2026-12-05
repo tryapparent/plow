@@ -71,6 +71,11 @@ def step_syntax(label: String, +row: W.Value, syntax: W.Value) -> W.Value:
       W.ObjectValue{[W.Field{"stepName",W.at(row,"stepName")}]}
     case _ other: other
 
+def row_status(label: String, marker: W.Value, fallback: String) -> String:
+  match label marker:
+    case "github_actions_job" W.BoolValue{True{}}: "prior_attempt_execution"
+    case _ _: fallback
+
 def record(+source: String, +row: W.Value, syntax: W.Value) -> S.Evidence:
   +label = field(W.at(row,"kind"))
   +run = W.at(row,"run")
@@ -79,7 +84,8 @@ def record(+source: String, +row: W.Value, syntax: W.Value) -> S.Evidence:
     field(coalesce([W.at(row,"threadKey"),W.at(run,"threadId"),W.at(row,"threadId")])),
     field(coalesce([W.at(run,"id"),W.at(row,"t3RunId"),text_id(W.at(row,"runId"))])),
     field(coalesce([W.at(run,"sessionId"),W.at(row,"sessionId"),W.at(row,"program")])),
-    group(label,row),field(coalesce([W.at(run,"status"),W.at(row,"conclusion"),W.at(row,"status")])),
+    group(label,row),row_status(label,W.at(row,"priorAttemptExecution"),
+      field(coalesce([W.at(run,"status"),W.at(row,"conclusion"),W.at(row,"status")]))),
     I.value(W.nat(coalesce([W.at(row,"timestampMs"),W.at(run,"completedMs")]))),
     I.clock(row,"observedMs"),
     I.value(W.nat(coalesce([W.at(row,"revisionMs"),W.at(row,"sourceUpdatedMs"),W.at(row,"updatedMs"),W.at(row,"observedMs")]))),

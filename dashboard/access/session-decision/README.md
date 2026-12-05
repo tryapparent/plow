@@ -35,11 +35,14 @@ covers the linked subset and does not determine the recommendation.
 
 The decision requires at least two measured sessions and usable history for
 every requested session. A usable session has a run fully within the requested
-interval, all overlapping runs are terminal and contained, the retained thread
-has zero reported timing gaps, and there is a measured work slice. The requested
-window must be covered by the trace publication. Incomplete source reads,
-unavailable diagnostics, excluded revision conflicts and truncation all cause
-the readout to abstain.
+interval, all overlapping runs are terminal and contained, and there is a measured
+work slice. A timing gap that could overlap the requested interval makes the session
+unusable. A later run missing its end clock can leave an earlier window usable
+when its known start is at or after the window end. The thread-wide diagnostic
+count remains available in the readout. A legacy publication without gap windows
+uses that count conservatively. The requested window must be covered by the trace
+publication. Incomplete source reads, unavailable diagnostics, excluded revision
+conflicts and truncation all cause the readout to abstain.
 
 - **Plow** when at least two selected sessions each spent two minutes or more
   in confirmed PR-linked check waits across at least two different PRs, and
@@ -74,7 +77,9 @@ is bounded, so it can run inside the bridge without a separate service.
 
 Run the fixture with the regular build guard on Clanker. It opens fresh
 Viewer MCP sessions against synthetic observed sessions, a known repository
-with unmatched sessions, a partial window and a repository scope conflict.
+with unmatched sessions, a partial window and a repository scope conflict. It also
+checks a gap at the exclusive window end, the same gap in a wider window and
+legacy gap evidence without clocks.
 
 ```sh
 /home/simon/.local/bin/t3-build -- bash dashboard/enablement/verify.sh --session-decision

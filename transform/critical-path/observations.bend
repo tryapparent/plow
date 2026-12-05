@@ -98,7 +98,7 @@ def spans(rows: List<&2,L.Span>, state: Map<&2,Origin> & List<&2,A.Observation>)
 def threads(rows: List<&2,T.PublishedThread>, state: Map<&2,Origin> & List<&2,A.Observation>) -> List<&2,A.Observation>:
   match rows state:
     case [] Tuple{_,out}: out
-    case T.PublishedThread{_,items,_,_,_,_} <> rest state: threads(rest,spans(items,state))
+    case T.PublishedThread{_,items,_,_,_,_,_} <> rest state: threads(rest,spans(items,state))
 
 def codex_commands(rows: List<&2,P.Call>, state: Map<&2,Origin> & List<&2,A.Observation>) -> Map<&2,Origin> & List<&2,A.Observation>:
   match rows state:

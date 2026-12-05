@@ -5,22 +5,29 @@ import ../runtime/pair.bend as P
 type TimingGap is Data:
   TimingGap{reason: String, count: Nat}
 
+type GapWindow is Data:
+  GapWindow{fromMs: Nat, toMs: Nat}
+
 type TimingGaps is Data:
-  TimingGaps{total: Nat, reasons: Map<&2,TimingGap>}
+  TimingGaps{total: Nat, reasons: Map<&2,TimingGap>, windows: List<&2,GapWindow>}
 
 def empty() -> TimingGaps:
-  TimingGaps{0n,Map.new(&2,TimingGap)}
+  TimingGaps{0n,Map.new(&2,TimingGap),[]}
 
 def increment_gap(entry: Map<&2,TimingGap> & TimingGap, +reason: String) -> Map<&2,TimingGap>:
   match entry:
     case (table, TimingGap{_,count}):
       Map.set(&2,TimingGap,table,reason,TimingGap{reason,Nat.add(count,1n)})
 
-def count(gaps: TimingGaps, +reason: String) -> TimingGaps:
+def retain_window(total: Nat, window: GapWindow, windows: List<&2,GapWindow>) -> List<&2,GapWindow>:
+  Bool.pick(List<&2,GapWindow>,Nat.is_lt(total,64n),window <> windows,[GapWindow{0n,0n}])
+
+def count(gaps: TimingGaps, +reason: String, window: GapWindow) -> TimingGaps:
   match gaps reason:
     case _ "": gaps
-    case TimingGaps{total,reasons} _:
-      TimingGaps{Nat.add(total,1n),increment_gap(Map.get(TimingGap,TimingGap{"",0n},reasons,reason),reason)}
+    case TimingGaps{+total,reasons,windows} _:
+      TimingGaps{Nat.add(total,1n),increment_gap(Map.get(TimingGap,TimingGap{"",0n},reasons,reason),reason),
+        retain_window(total,window,windows)}
 
 def expected_missing(kind: String, status: String, start: Nat, end: Nat) -> Bool:
   match kind:
@@ -29,7 +36,8 @@ def expected_missing(kind: String, status: String, start: Nat, end: Nat) -> Bool
         "cancelled","skipped","neutral","timed_out","action_required","startup_failure","stale"],status)
       Bool.and(terminal,Nat.is_eq(end,0n))
     case "github_actions_job":
-      Bool.and(String.eq(status,"skipped"),Bool.and(Nat.is_eq(start,0n),Nat.is_eq(end,0n)))
+      Bool.and(List.contains(~String,~String.eq,["skipped","prior_attempt_execution"],status),
+        Bool.and(Nat.is_eq(start,0n),Nat.is_eq(end,0n)))
     case _: False{}
 
 def row(row: S.Evidence, lo: Nat) -> String:
@@ -52,3 +60,23 @@ def codex(conflict: Bool, start: P.Claim, end: P.Claim) -> String:
     case _ P.Missing{} _: "codex_missing_request"
     case _ _ P.Missing{}: "codex_missing_result"
     case _ P.Known{a} P.Known{b}: Bool.pick(String,Nat.is_gt(a,b),"codex_reversed_clocks","")
+
+# A missing or disputed bound remains open. A record's observation time is
+# neither an execution clock nor evidence that an open interval has ended.
+def row_window(row: S.Evidence) -> GapWindow:
+  match row:
+    case S.Evidence{_,_,_,_,_,_,_,_,_,_,_,_,0n,end,_,_,_,_,_,_}: GapWindow{0n,end}
+    case S.Evidence{_,_,_,_,_,_,_,_,_,_,_,_,start,0n,_,_,_,_,_,_}: GapWindow{start,0n}
+    case _: GapWindow{0n,0n}
+
+def codex_window(conflict: Bool, start: P.Claim, end: P.Claim) -> GapWindow:
+  match conflict start end:
+    case False{} P.Known{a} P.Missing{}: GapWindow{a,0n}
+    case False{} P.Missing{} P.Known{b}: GapWindow{0n,b}
+    case _ _ _: GapWindow{0n,0n}
+
+def add_row(gaps: TimingGaps, +evidence: S.Evidence, lo: Nat) -> TimingGaps:
+  count(gaps,row(evidence,lo),row_window(evidence))
+
+def add_codex(gaps: TimingGaps, +conflict: Bool, +start: P.Claim, +end: P.Claim) -> TimingGaps:
+  count(gaps,codex(conflict,start,end),codex_window(conflict,start,end))

@@ -31,7 +31,8 @@ runs AS MATERIALIZED (
   UNION
   SELECT thread_key, substring(pull FROM '^https://github[.]com/([^/]+/[^/]+)/pull/') FROM path WHERE pull IS NOT NULL
 ), selected AS (
-  SELECT keys.thread_key, threads.unknown, request.start_ms, request.end_ms,
+  SELECT keys.thread_key, threads.unknown, to_jsonb(threads)->'timing_gap_windows' AS timing_gap_windows,
+    request.start_ms, request.end_ms,
     CASE
       WHEN NOT EXISTS (SELECT FROM runs WHERE runs.thread_key = keys.thread_key) THEN 'no_matching_run'
       WHEN request.repository IS NULL THEN 'matched'
@@ -46,6 +47,7 @@ runs AS MATERIALIZED (
   LEFT JOIN plow_read.thread_trace_threads threads USING (thread_key)
 ), sessions AS (
   SELECT selected.thread_key, selected.scope_status, selected.unknown AS unknown_timing_in_trace,
+    selected.timing_gap_windows,
     (SELECT jsonb_agg(to_jsonb(runs) - 'thread_key' ORDER BY start_ms, id)
       FROM runs WHERE thread_key = selected.thread_key AND selected.scope_status = 'matched') AS runs,
     (SELECT jsonb_agg(to_jsonb(path) - 'thread_key' ORDER BY start_ms)

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { apparent, base, day, iso, job, jobCredential, merge, nativeName, pullInventory, recent, repo, run, secret, sha,
+import { apparent, base, carriedJob, day, iso, job, jobCredential, merge, nativeName, pullInventory, recent, repo, run, secret, sha,
   unrelated, verifyJobNameUpgrade, verifyPullMerges, veryOld } from "./fixtures/history.ts";
 
 const execute = promisify(execFile);
@@ -97,9 +97,11 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
       const entry = job(runId, attempt, Date.parse(result.created_at) + (attempt - 1) * 51_000, result.status, result.conclusion);
       if (repository === apparent) entry.name = runId === 2 ? nativeName : runId === 4 ? jobCredential : entry.name;
       const size = runId === 5 && attempt === 1 ? 101 : 1;
-      replyPage(Array.from({ length: size }, (_, index) => ({ ...entry, id: entry.id + 10_000 * index })), "jobs");
+      const inventory = Array.from({ length: size }, (_, index) => ({ ...entry, id: entry.id + 10_000 * index }));
+      if (runId === 5 && attempt === 2) inventory.push(carriedJob(entry));
+      replyPage(inventory, "jobs");
     } else {
-      send(result);
+      send(runId === 5 && attempt === 2 ? { ...result, run_started_at: iso(recent + 50000) } : result);
     }
   });
   server.listen(0, "127.0.0.1");
@@ -165,6 +167,8 @@ test("normal CLI resumes GitHub history and follows exact attempts independently
   assert(attempts.some(row => row.runId === "2" && row.status === "completed"));
   assert(evidence("github_actions_job").some(row => row.runId === "5" && row.attempt === "2" &&
     row.jobId === "502" && row.startedMs === recent + 60_000 && row.jobName === "Other jobs"));
+  assert(evidence("github_actions_job").some(row => row.jobId === "503" && row.attempt === "2" && row.conclusion === "success" &&
+    row.priorAttemptExecution === true && row.startedMs === null && row.completedMs === null));
   assert(evidence("github_pr").some(row => row.prNumber === "101" && row.headSha === sha &&
     row.mergeSha === merge && row.mergedMs === veryOld + 999_900));
   assert(healthAt(base + 360_000).some(row => row.lane === "backfill" && row.status === "complete"));
