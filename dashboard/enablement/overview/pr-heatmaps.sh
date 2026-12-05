@@ -35,13 +35,17 @@ jq -e '.dashboard.templating.list[] | select(.name == "preceding")
   | .current.value == "50" and [.options[].value] == ["50","100","500","all"]' \
   "$job/pr-heatmaps-dashboard.json" > /dev/null
 jq -e '.dashboard.panels as $panels
-  | ($panels[] | select(.id == 12 and .type == "marcusolsson-treemap-panel") | .gridPos) as $operations
-  | ($panels[] | select(.id == 64 and .targets[0].panelId == 12) | .gridPos) as $inspector
+  | ($panels[] | select(.id == 16) | .gridPos) as $timeRanking
+  | ($panels[] | select(.id == 44) | .gridPos) as $spendRanking
   | ($panels[] | select(.id == 58 and .type == "heatmap") | .gridPos) as $time
   | ($panels[] | select(.id == 57 and .type == "heatmap") | .gridPos) as $spend
-  | $inspector.y == ($operations.y + $operations.h)
-    and $time.y == ($inspector.y + $inspector.h) and $time.y == $spend.y
+  | ($panels[] | select(.id == 55) | .gridPos.y) as $evidenceStart
+  | $time.y == ($timeRanking.y + $timeRanking.h)
+    and $spend.y == ($spendRanking.y + $spendRanking.h) and $time.y == $spend.y
+    and ($time.y + $time.h) == $evidenceStart
     and $time.h == $spend.h and $time.w == $spend.w
+    and [$time.x, $time.w] == [$timeRanking.x, $timeRanking.w]
+    and [$spend.x, $spend.w] == [$spendRanking.x, $spendRanking.w]
     and ($time.x + $time.w) == $spend.x
 ' "$job/pr-heatmaps-dashboard.json" > /dev/null
 query_heatmaps() {

@@ -74,14 +74,14 @@
     {
       "id": "operation-increases",
       "name": "Largest operation time and spend increases",
-      "entryPoint": "On Time and Tokens, select a repository and Preceding PRs, then look below the heatmaps.",
+      "entryPoint": "On Time and Tokens, select a repository and Preceding PRs, then look immediately below Inspect operations in each metric column.",
       "expectedResult": "Separate ranked bars show up to three increases in mean credited time or estimated spend per complete PR. Each cohort needs five complete PRs. Coverage accompanies the result, and unavailable and no increases have distinct messages. Operation links open the same span evidence as the treemaps. Saved targets A in panels 16 and 44 include every increase.",
       "verification": "dashboard/enablement/verification.json#operation-increases"
     },
     {
       "id": "pr-heatmaps",
       "name": "Time and spend heatmaps for merged PRs",
-      "entryPoint": "Select a repository on Time and Tokens and open Total PR delivery time and Total estimated PR spend below the operation treemaps.",
+      "entryPoint": "Select a repository on Time and Tokens and open Total PR delivery time and Total estimated PR spend below the operation increase rankings.",
       "expectedResult": "Compare the latest 10 and selected preceding merges in two side-by-side heatmaps. Read PR numbers on the axis from oldest to newest by merge time. A dashed line marks the start of the latest 10 when preceding merges are available. Each PR has one total adjusted time and one total estimated API spend, combining the measurements before and after PR open. The spend heatmap can fill a shared-thread PR with a labeled estimate from a non-overlapping sequential window. A total stays blank when either phase is unavailable. Exponential opacity helps smaller totals remain visible alongside outliers. Inspect exact totals and coverage or open the PR.",
       "verification": "dashboard/enablement/verification.json#pr-heatmaps"
     },

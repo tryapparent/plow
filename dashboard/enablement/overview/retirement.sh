@@ -12,11 +12,16 @@ jq -e '.meta.provisioned
       and (.options.afterRender | contains("renderOperationInspector")))
     | [.id, .targets[0].panelId]] == [[64,12],[65,31]])
   and (.dashboard.panels |
-    ([.[] | select(.id == 57 or .id == 58) | .gridPos | .y + .h] | max) as $heatmapsEnd |
-    ([.[] | select(.id == 55) | .gridPos.y] | first) as $evidenceStart |
-    [.[] | select(.id == 16 or .id == 44)] |
-    length == 2 and all(.[]; [.targets[].refId] == ["A"]
-      and .gridPos.y == $heatmapsEnd and (.gridPos.y + .gridPos.h) == $evidenceStart))
+    map({key: (.id | tostring), value: .}) | from_entries |
+    . as $panels |
+    all([["12","64","16"], ["31","65","44"]][]; . as $ids |
+      ($panels[$ids[0]].gridPos) as $treemap |
+      ($panels[$ids[1]].gridPos) as $inspector |
+      ($panels[$ids[2]]) as $ranking |
+      [$ranking.targets[].refId] == ["A"]
+      and $inspector.y == ($treemap.y + $treemap.h)
+      and $ranking.gridPos.y == ($inspector.y + $inspector.h)
+      and ([$treemap, $inspector, $ranking.gridPos] | map([.x, .w]) | unique | length) == 1))
   and any(.dashboard.panels[]; .id == 19 and .title == "Time between merged PRs")' "$job/time-tokens.json" > /dev/null
 for uid in plow-overview plow-pr-cycle-time plow-runtime-ranking; do
   [[ $(api --no-fail "$origin/api/dashboards/uid/$uid" -o /dev/null -w '%{http_code}') == 404 ]]

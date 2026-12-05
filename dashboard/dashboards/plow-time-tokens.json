@@ -1,5 +1,5 @@
 {
-  "description": "Compare the latest 10 merged PRs with the selected preceding cohort. The gauge and Stat comparisons use the Plant publication. Operation treemaps show the top five and group the remaining observed operations as Other. Use target A of panels 12 and 31 for full operation results. Open Thread Details to find a thread or inspect an exact run. Heatmaps below the operation treemaps show total time and estimated spend per merged PR.",
+  "description": "Compare the latest 10 merged PRs with the selected preceding cohort. The gauge and Stat comparisons use the Plant publication. Operation treemaps show the top five and group the remaining observed operations as Other. Use target A of panels 12 and 31 for full operation results. Open Thread Details to find a thread or inspect an exact run. Each operation treemap is followed by its inspector and largest increases. Below the rankings, heatmaps show total time and estimated spend per merged PR.",
   "editable": true,
   "links": [
     {
@@ -912,6 +912,84 @@
       "type": "marcusolsson-dynamictext-panel"
     },
     {
+      "id": 16,
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
+      "title": "Largest increases in credited time",
+      "type": "marcusolsson-dynamictext-panel",
+      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Only PRs with complete time evidence contribute to the comparison. Each cohort needs at least five complete PRs. The saved query includes every positive increase.",
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>Comparison unavailable</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=8', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-time');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH coverage AS MATERIALIZED (\n  SELECT merge_rank, complete_time AS complete\n  FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n), counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete) AS recent_complete,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete) AS prior_complete,\n         count(*) FILTER (WHERE merge_rank <= 10) AS recent_selected,\n         count(*) FILTER (WHERE merge_rank > 10) AS prior_selected\n  FROM coverage\n), totals AS (\n  SELECT operation,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank > 10), 0) AS prior_total,\n         (array_agg(op.\"from\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS from_ms,\n         (array_agg(op.\"to\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS to_ms,\n         (array_agg(op.thread_key ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation') op\n  JOIN coverage USING (merge_rank)\n  WHERE coverage.complete\n  GROUP BY operation\n), increases AS (\n  SELECT totals.*,\n         recent_total * prior_complete - prior_total * recent_complete AS delta\n  FROM totals CROSS JOIN counts\n  WHERE recent_complete >= 5 AND prior_complete >= 5\n    AND recent_total * prior_complete > prior_total * recent_complete\n)\nSELECT operation AS \"Operation\",\n       (recent_total / nullif(recent_complete, 0))::double precision AS \"Latest mean\",\n       (prior_total / nullif(prior_complete, 0))::double precision AS \"Preceding mean\",\n       (delta / nullif(recent_complete * prior_complete, 0))::double precision AS \"Increase\",\n       recent_complete AS \"Latest complete PRs\", recent_selected AS \"Latest selected PRs\",\n       prior_complete AS \"Preceding complete PRs\", prior_selected AS \"Preceding selected PRs\",\n       CASE WHEN recent_complete < 5 OR prior_complete < 5 THEN 'Comparison unavailable'\n            WHEN operation IS NULL THEN 'No increases'\n            ELSE 'Increases' END AS \"Status\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       encode(substring(sha256(convert_to(example.span_id, 'UTF8')) FOR 8), 'hex') AS \"_span\",\n       example.span_start_ms / 1000 * 1000 AS \"_span_from\",\n       (example.span_end_ms / 1000 + 1) * 1000 AS \"_span_to\"\nFROM counts LEFT JOIN increases ON true\nLEFT JOIN LATERAL (\n  SELECT t.span_id, t.span_start_ms, t.span_end_ms\n  FROM plow_read.span_operation_time t\n  WHERE t.thread_key = increases.thread_key AND t.investigation = increases.operation\n    AND t.span_id IS NOT NULL AND t.start_ms < increases.to_ms AND t.end_ms > increases.from_ms\n  ORDER BY least(t.end_ms, increases.to_ms) - greatest(t.start_ms, increases.from_ms) DESC,\n           t.start_ms, t.span_id\n  LIMIT 1\n) example ON true\nORDER BY delta DESC NULLS LAST, operation",
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
+      "title": "Largest increases in estimated spend",
+      "type": "marcusolsson-dynamictext-panel",
+      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Only PRs with complete spend evidence contribute to the comparison. Each cohort needs at least five complete PRs. The saved query includes every positive increase.",
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>Comparison unavailable</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=8', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH coverage AS MATERIALIZED (\n  SELECT merge_rank, complete_spend AS complete\n  FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})\n), counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete) AS recent_complete,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete) AS prior_complete,\n         count(*) FILTER (WHERE merge_rank <= 10) AS recent_selected,\n         count(*) FILTER (WHERE merge_rank > 10) AS prior_selected\n  FROM coverage\n), totals AS (\n  SELECT operation,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank > 10), 0) AS prior_total,\n         (array_agg(op.\"from\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS from_ms,\n         (array_agg(op.\"to\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS to_ms,\n         (array_agg(op.thread_key ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'spend') op\n  JOIN coverage USING (merge_rank)\n  WHERE coverage.complete\n  GROUP BY operation\n), increases AS (\n  SELECT totals.*,\n         recent_total * prior_complete - prior_total * recent_complete AS delta\n  FROM totals CROSS JOIN counts\n  WHERE recent_complete >= 5 AND prior_complete >= 5\n    AND recent_total * prior_complete > prior_total * recent_complete\n)\nSELECT operation AS \"Operation\",\n       (recent_total / nullif(recent_complete, 0) / 1000000000)::double precision AS \"Latest mean\",\n       (prior_total / nullif(prior_complete, 0) / 1000000000)::double precision AS \"Preceding mean\",\n       (delta / nullif(recent_complete * prior_complete, 0) / 1000000000)::double precision AS \"Increase\",\n       recent_complete AS \"Latest complete PRs\", recent_selected AS \"Latest selected PRs\",\n       prior_complete AS \"Preceding complete PRs\", prior_selected AS \"Preceding selected PRs\",\n       CASE WHEN recent_complete < 5 OR prior_complete < 5 THEN 'Comparison unavailable'\n            WHEN operation IS NULL THEN 'No increases'\n            ELSE 'Increases' END AS \"Status\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\"\nFROM counts LEFT JOIN increases ON true\nORDER BY delta DESC NULLS LAST, operation",
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
       "id": 58,
       "type": "heatmap",
       "title": "Total PR delivery time",
@@ -920,7 +998,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 20
+        "y": 27
       },
       "datasource": {
         "type": "postgres",
@@ -1031,7 +1109,7 @@
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 20
+        "y": 27
       },
       "datasource": {
         "type": "postgres",
@@ -1130,84 +1208,6 @@
               "pattern": ".+"
             }
           }
-        }
-      ]
-    },
-    {
-      "id": 16,
-      "gridPos": {
-        "h": 7,
-        "w": 12,
-        "x": 0,
-        "y": 26
-      },
-      "title": "Largest increases in credited time",
-      "type": "marcusolsson-dynamictext-panel",
-      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Only PRs with complete time evidence contribute to the comparison. Each cohort needs at least five complete PRs. The saved query includes every positive increase.",
-      "options": {
-        "editor": {
-          "format": "html"
-        },
-        "renderMode": "data",
-        "content": "<div class=\"plow-overview-plot\"></div>",
-        "defaultContent": "<p>Comparison unavailable</p>",
-        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=8', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-time');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
-      },
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH coverage AS MATERIALIZED (\n  SELECT merge_rank, complete_time AS complete\n  FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n), counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete) AS recent_complete,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete) AS prior_complete,\n         count(*) FILTER (WHERE merge_rank <= 10) AS recent_selected,\n         count(*) FILTER (WHERE merge_rank > 10) AS prior_selected\n  FROM coverage\n), totals AS (\n  SELECT operation,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank > 10), 0) AS prior_total,\n         (array_agg(op.\"from\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS from_ms,\n         (array_agg(op.\"to\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS to_ms,\n         (array_agg(op.thread_key ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation') op\n  JOIN coverage USING (merge_rank)\n  WHERE coverage.complete\n  GROUP BY operation\n), increases AS (\n  SELECT totals.*,\n         recent_total * prior_complete - prior_total * recent_complete AS delta\n  FROM totals CROSS JOIN counts\n  WHERE recent_complete >= 5 AND prior_complete >= 5\n    AND recent_total * prior_complete > prior_total * recent_complete\n)\nSELECT operation AS \"Operation\",\n       (recent_total / nullif(recent_complete, 0))::double precision AS \"Latest mean\",\n       (prior_total / nullif(prior_complete, 0))::double precision AS \"Preceding mean\",\n       (delta / nullif(recent_complete * prior_complete, 0))::double precision AS \"Increase\",\n       recent_complete AS \"Latest complete PRs\", recent_selected AS \"Latest selected PRs\",\n       prior_complete AS \"Preceding complete PRs\", prior_selected AS \"Preceding selected PRs\",\n       CASE WHEN recent_complete < 5 OR prior_complete < 5 THEN 'Comparison unavailable'\n            WHEN operation IS NULL THEN 'No increases'\n            ELSE 'Increases' END AS \"Status\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       encode(substring(sha256(convert_to(example.span_id, 'UTF8')) FOR 8), 'hex') AS \"_span\",\n       example.span_start_ms / 1000 * 1000 AS \"_span_from\",\n       (example.span_end_ms / 1000 + 1) * 1000 AS \"_span_to\"\nFROM counts LEFT JOIN increases ON true\nLEFT JOIN LATERAL (\n  SELECT t.span_id, t.span_start_ms, t.span_end_ms\n  FROM plow_read.span_operation_time t\n  WHERE t.thread_key = increases.thread_key AND t.investigation = increases.operation\n    AND t.span_id IS NOT NULL AND t.start_ms < increases.to_ms AND t.end_ms > increases.from_ms\n  ORDER BY least(t.end_ms, increases.to_ms) - greatest(t.start_ms, increases.from_ms) DESC,\n           t.start_ms, t.span_id\n  LIMIT 1\n) example ON true\nORDER BY delta DESC NULLS LAST, operation",
-          "editorMode": "code"
-        }
-      ]
-    },
-    {
-      "id": 44,
-      "gridPos": {
-        "h": 7,
-        "w": 12,
-        "x": 12,
-        "y": 26
-      },
-      "title": "Largest increases in estimated spend",
-      "type": "marcusolsson-dynamictext-panel",
-      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Only PRs with complete spend evidence contribute to the comparison. Each cohort needs at least five complete PRs. The saved query includes every positive increase.",
-      "options": {
-        "editor": {
-          "format": "html"
-        },
-        "renderMode": "data",
-        "content": "<div class=\"plow-overview-plot\"></div>",
-        "defaultContent": "<p>Comparison unavailable</p>",
-        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=8', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
-      },
-      "datasource": {
-        "type": "postgres",
-        "uid": "plow-runtime-postgres"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "postgres",
-            "uid": "plow-runtime-postgres"
-          },
-          "refId": "A",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "WITH coverage AS MATERIALIZED (\n  SELECT merge_rank, complete_spend AS complete\n  FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})\n), counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete) AS recent_complete,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete) AS prior_complete,\n         count(*) FILTER (WHERE merge_rank <= 10) AS recent_selected,\n         count(*) FILTER (WHERE merge_rank > 10) AS prior_selected\n  FROM coverage\n), totals AS (\n  SELECT operation,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank > 10), 0) AS prior_total,\n         (array_agg(op.\"from\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS from_ms,\n         (array_agg(op.\"to\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS to_ms,\n         (array_agg(op.thread_key ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'spend') op\n  JOIN coverage USING (merge_rank)\n  WHERE coverage.complete\n  GROUP BY operation\n), increases AS (\n  SELECT totals.*,\n         recent_total * prior_complete - prior_total * recent_complete AS delta\n  FROM totals CROSS JOIN counts\n  WHERE recent_complete >= 5 AND prior_complete >= 5\n    AND recent_total * prior_complete > prior_total * recent_complete\n)\nSELECT operation AS \"Operation\",\n       (recent_total / nullif(recent_complete, 0) / 1000000000)::double precision AS \"Latest mean\",\n       (prior_total / nullif(prior_complete, 0) / 1000000000)::double precision AS \"Preceding mean\",\n       (delta / nullif(recent_complete * prior_complete, 0) / 1000000000)::double precision AS \"Increase\",\n       recent_complete AS \"Latest complete PRs\", recent_selected AS \"Latest selected PRs\",\n       prior_complete AS \"Preceding complete PRs\", prior_selected AS \"Preceding selected PRs\",\n       CASE WHEN recent_complete < 5 OR prior_complete < 5 THEN 'Comparison unavailable'\n            WHEN operation IS NULL THEN 'No increases'\n            ELSE 'Increases' END AS \"Status\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\"\nFROM counts LEFT JOIN increases ON true\nORDER BY delta DESC NULLS LAST, operation",
-          "editorMode": "code"
         }
       ]
     },
