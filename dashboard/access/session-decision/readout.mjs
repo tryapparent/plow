@@ -53,6 +53,10 @@ export function sessionReadout(policy, request, evidence) {
     $: 'Session',
     scope: session.scope_status,
     unknown: session.unknown_timing_in_trace ?? 0,
+    bounded_gaps: session.timing_gap_windows != null,
+    gaps: list((session.timing_gap_windows ?? []).map(gap => ({
+      $: 'GapWindow', start: gap.fromMs, end: gap.toMs,
+    }))),
     runs: list((session.runs ?? []).map(run => ({
       $: 'Run', status: run.status, start: run.start_ms, end: run.end_ms,
     }))),
@@ -67,7 +71,7 @@ export function sessionReadout(policy, request, evidence) {
     ...decision, ...summary, from_ms: from, to_ms: to, repository, requested_sessions: threads.length,
     coverage: { trace, complete, slice_limit_reached, run_limit_reached },
     pr_wait_receipts: array(pull_urls),
-    sessions: sessions.map(({ slices: _slices, merges, thread_key, ...session }) => ({
+    sessions: sessions.map(({ slices: _slices, timing_gap_windows: _windows, merges, thread_key, ...session }) => ({
       thread_key, ...session,
       waterfall_url: session.runs ? waterfall(thread_key, from, to) : null,
       merges: (merges ?? []).map(merge => ({

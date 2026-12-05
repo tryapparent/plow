@@ -1,6 +1,6 @@
 for migration in 005-thread-traces 006-thread-tool-metadata 007-thread-span-classification 008-thread-critical-path \
   thread/010-thread-trace-diagnostics thread-trace/024-thread-run-spend \
-  thread-trace/029-thread-timing-gaps thread-trace/031-span-operations; do
+  thread-trace/029-thread-timing-gaps thread-trace/031-span-operations thread/041-thread-timing-gap-windows; do
   sql < "load/postgres/migrations/$migration.sql" >> "$job/seed.log"
 done
 
@@ -16,6 +16,9 @@ INSERT INTO plow_load.thread_trace_spans
   (thread_key,id,parent,name,source,evidence_id,status,start_ms,end_ms,url)
 SELECT thread_key,'run:test','','Agent run','t3_history','','completed',1796331600000,1796333200000,''
 FROM plow_load.thread_trace_threads;
+UPDATE plow_load.thread_trace_threads
+SET unknown = 1, timing_gap_windows = '[{"fromMs":1796334000000,"toMs":0}]'
+WHERE thread_key = 'fixture:quiet-a';
 INSERT INTO plow_load.thread_trace_spans
   (thread_key,id,parent,name,source,evidence_id,status,start_ms,end_ms,url)
 VALUES
@@ -35,7 +38,7 @@ SQL
 
 decision() {
   PLOW_MCP_COMPOSE_SERVICE=grafana-etl-mcp bash dashboard/enablement/verify.sh --mcp-session-decision \
-    "/api/plow/session-decision?from=${SESSION_START:-1796331500000}&to=1796335200000&repository=example%2Fapp&$1" \
+    "/api/plow/session-decision?from=${SESSION_START:-1796331500000}&to=${SESSION_END:-1796335200000}&repository=example%2Fapp&$1" \
     -p "$project" -f "$job/compose.yaml" | tee "$job/session-decision-$2.json"
 }
 
@@ -45,9 +48,19 @@ decision 'thread=fixture%3Await-a&thread=fixture%3Await-b' plow | jq -e '
   and (.sessions | all(.waterfall_url and .spend[0].estimated_usd_nano == null))
 ' > /dev/null
 
-decision 'thread=fixture%3Aquiet-a&thread=fixture%3Aquiet-b' plant | jq -e '
+SESSION_END=1796334000000 decision 'thread=fixture%3Aquiet-a&thread=fixture%3Aquiet-b' plant | jq -e '
   .choice == "plant" and .usable == 2 and .delivered == 2 and .ci_wait_ms == 0
+  and .sessions[0].unknown_timing_in_trace == 1
   and .sessions[0].merges[0].url == "https://github.com/example/app/pull/3"
+' > /dev/null
+
+decision 'thread=fixture%3Aquiet-a&thread=fixture%3Aquiet-b' overlapping-gap | jq -e '
+  .choice == "abstain" and .observed == 2 and .usable == 1 and .coverage.complete
+' > /dev/null
+
+sql -c "UPDATE plow_load.thread_trace_threads SET timing_gap_windows = NULL WHERE thread_key = 'fixture:quiet-a'" > /dev/null
+SESSION_END=1796334000000 decision 'thread=fixture%3Aquiet-a&thread=fixture%3Aquiet-b' legacy-gap | jq -e '
+  .choice == "abstain" and .observed == 2 and .usable == 1
 ' > /dev/null
 
 decision 'thread=fixture%3Ano-history' empty | jq -e '
