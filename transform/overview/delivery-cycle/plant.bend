@@ -75,18 +75,15 @@ def phase_cohort(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) ->
     case row <> tail: phase_cohort(tail,costs,append(paired_sample(measures(row,costs)),out))
 
 # The oldest overlapping window is the ten PRs immediately before the newest ten.
-def phase_trend(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, left: Nat) -> List<&2,PhasePoint>:
-  match left:
-    case 0n: []
-    case 1n+n:
-      match rows:
-        case []: []
-        case +head <> +tail:
-          match head:
-            case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_,_}:
-              +window = List.take(&2,C.Cycle,head <> tail,10n)
-              Bool.pick(List<&2,PhasePoint>,Nat.is_eq(List.length(&2,C.Cycle,window),10n),
-                PhasePoint{merged,phase_cohort(window,costs,empty())} <> phase_trend(tail,costs,n),[])
+def phase_trend(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>) -> List<&2,PhasePoint>:
+  match rows:
+    case []: []
+    case +head <> +tail:
+      match head:
+        case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_,_}:
+          +window = List.take(&2,C.Cycle,head <> tail,10n)
+          Bool.pick(List<&2,PhasePoint>,Nat.is_eq(List.length(&2,C.Cycle,window),10n),
+            PhasePoint{merged,phase_cohort(window,costs,empty())} <> phase_trend(tail,costs),[])
 
 # Compare against the half-up boundary for each candidate basis point.
 # Divide the total before scaling so the native Nat stays in range.
@@ -145,7 +142,8 @@ def repository(+repository: String, +costs: Map<&2,S.Cost>, rows: List<&2,C.Cycl
   +recent = gather(List.take(&2,C.Cycle,latest,10n),costs,empty())
   +prior = List.drop(&2,C.Cycle,sorted,10n)
   +windows = Bool.pick(Nat,Nat.is_eq(List.length(&2,C.Cycle,latest),20n),11n,1n)
-  [compare(repository,"50",50n,recent,gather(List.take(&2,C.Cycle,prior,50n),costs,empty()),phase_trend(latest,costs,windows)),
+  +trend = List.take(&2,PhasePoint,phase_trend(latest,costs),windows)
+  [compare(repository,"50",50n,recent,gather(List.take(&2,C.Cycle,prior,50n),costs,empty()),trend),
    limited(repository,100n,recent,prior,costs),
    limited(repository,500n,recent,prior,costs),
    compare(repository,"all",List.length(&2,C.Cycle,prior),recent,gather(prior,costs,empty()),[])]
