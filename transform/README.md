@@ -201,3 +201,9 @@ and outcomes. The waterfall retains both children when proofs run concurrently.
 The critical path uses their measured bounds and credits elapsed overlap once,
 leaving setup or other uncovered time on the wrapper step. Compatible sparse
 replays preserve measured child detail.
+
+The default Plant comparison carries a bounded phase trend for the four Stat
+tiles. Each point uses the paired inputs from a rolling window of ten
+consecutive merges. Once twenty merges are available, the trend starts at
+the preceding ten and ends at the newest ten. The phase amounts use the same
+estimated spend and adjusted-time evidence that feeds the score.
