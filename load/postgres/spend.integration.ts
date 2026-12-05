@@ -187,6 +187,29 @@ assert.equal(read(`
   SELECT concat_ws('|', event_id, thread_key, run_key, operation, estimated_usd_nano)
   FROM plow_read.span_operation_spend_allocated WHERE event_id='historical-usage'
 `), "historical-usage|fixture:historical-operation|run:historical|Historical search|310000");
+const repository = "fixture/operation-spend";
+const sequentialSample = {
+  repository, prNumber:"1", openedMs:actionStart+500, startedMs:actionStart-10000, mergedMs:usageAt+20,
+  threadKey:historicalThread, spendStatus:"ambiguous", sequentialSpendUsdNano:310000,
+};
+const scenarios = [
+  {coverage:"sequential-estimate", priced:1, expected:"true"},
+  {coverage:"sequential-estimate", priced:2, expected:"false"},
+  {coverage:"partial-sequential-estimate", priced:1, expected:"false"},
+  {coverage:"sequential-estimate", expected:"false"},
+];
+for (const [i, {coverage, priced,expected}] of scenarios.entries()) {
+  receipt({cutoffMs:extendedCutoff+i,partial:false,
+    days:Array.from({length:28},(_,day)=>({dayMs:1795996800000-day*86400000,mergedCount:0,sampleCount:0})),
+    deliveryCycle:{
+      samples:[{...sequentialSample,sequentialSpendCoverage:coverage,sequentialPricedRequests:priced}],
+      overviewSamples:[{repository,prNumber:"1",rank:1,startMs:actionStart-1}],
+    }}, "publish-pr-cycle-time");
+  assert.equal(read(`
+    SELECT complete_spend::text
+    FROM plow_read.pr_overview_spend_coverage('fixture/operation-spend','50')
+  `), expected);
+}
 receipt({...extended, cutoffMs:extendedCutoff+1, windowStartMs:extendedStart+1,
   summary:{...extended.summary,operationHistory:{...history,cutoffMs:extendedStart+1,partial:true}}});
 assert.equal(read("SELECT count(*) FROM plow_read.operation_spend_receipts"), "1");
