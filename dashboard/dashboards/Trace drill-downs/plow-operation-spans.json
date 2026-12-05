@@ -502,6 +502,10 @@
             },
             "properties": [
               {
+                "id": "displayName",
+                "value": "Est. API cost"
+              },
+              {
                 "id": "custom.width",
                 "value": 130
               },
