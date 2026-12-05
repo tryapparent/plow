@@ -4,6 +4,7 @@ import { clock, SourceError, text, u32 } from "../http.ts";
 import { decodeNativeCompile, type NativeCompile } from "../verifier/buildkit.ts";
 import type { Verifier } from "../verifier/input.ts";
 import { archiveSteps, jobShellBlocks, numberedAction, numberedEntry, shellBlock } from "./archive.ts";
+import { workflowFiles } from "./workflow.ts";
 
 function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
   const matched = new Map<number, ReturnType<typeof shellBlock> | null>();
@@ -22,7 +23,7 @@ function combinedJobMatches(job: Job, raw: Buffer, policy: StepPolicy) {
 
 export async function stepEvidence(read: Read, repo: string, path: string, run: Run, jobs: Job[],
     loadSteps: () => Promise<StepPolicy>, detailed: boolean,
-    metadata: { workflow: string; path: string; platformVerifier: boolean }, verifier?: Verifier) {
+    metadata: { event: string; workflow: string; path: string; platformVerifier: boolean }, verifier?: Verifier) {
   const builds = new Map<string, NativeCompile>();
   if (!jobs.some(job => job.steps.some(row => u32(row.number) > 0))) return { records: [], pending: false, builds };
   let entries: ReturnType<typeof archiveSteps> | undefined;
@@ -51,6 +52,7 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
     combinedNames.set(name, (combinedNames.get(name) ?? 0) + 1);
   }
   const result: Projected[] = [];
+  const workingDirectory = workflowFiles(read, repo, run.head, metadata.path, metadata.event, policy);
   for (const job of jobs) {
     const name = job.name.replaceAll("/", "_");
     const combined = combinedNames.get(name) === 1 ? entries?.get(name) : null;
@@ -104,8 +106,10 @@ export async function stepEvidence(read: Read, repo: string, path: string, run: 
       const args = [repo, run.run, run.attempt, job.id, run.head, number, text(row.status), text(row.conclusion),
         clock(row.started_at), clock(row.completed_at), coverage, block?.script ?? ""] as const;
       const syntax = detailed && block?.bash ? await bashSyntax(block.script, true) : undefined;
+      const working = detailed && unique && block?.bash && policy.wrapper_candidate(block.script)
+        ? await workingDirectory(job, number, label, block.script) : "";
       const step = detailed ? policy.detailed_step(...args, label, JSON.stringify(syntax ?? {}),
-        metadata.workflow, metadata.path, job.stepsComplete ? job.name : "", block?.bash ?? false,
+        metadata.workflow, metadata.path, job.stepsComplete ? job.name : "", block?.bash ?? false, working,
         action ? { $: "Some", value: action } : { $: "None" }) : policy.step(...args);
       if (step.$ === "Projected") result.push(step);
     }

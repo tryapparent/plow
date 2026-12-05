@@ -126,3 +126,9 @@ On upgrade, the Plow live scan revisits attempts created in the preceding 48 hou
 Thread Details shows named steps and links to the original runner log, subject to GitHub access and retention. The shared command classifier supplies labels and the shared estimator divides supported compound scripts by stage. Estimates describe the script structure. The step clocks come from GitHub. Transform v1 also carries each source step as a `ci_step` execution. CI step time stays outside the agent invocation ranking.
 
 Run `node --test extract/readers/github/logs/workflow.test.ts transform/cli/transform.test.ts` for the synthetic collector, replay, coverage and measured step timing checks.
+
+### Repository-relative script paths
+
+For Bash step logs with a literal script invocation, the collector can read the workflow at the observed push SHA through the GitHub Contents API. A same-repository reusable workflow is read at the same SHA. Each file is read at most once per attempt. The GitHub token needs Contents read access as well as Actions read access. The YAML decoder runs in the host because Bend2 has no YAML reader. Bend2 matches unique workflow jobs and steps, checks the preceding default checkout, and applies step, job, then workflow working-directory precedence.
+
+The receipt carries the repository and normalized root-relative command, including the reviewed `--etl` mode. It omits arbitrary arguments. Ambiguous steps, dynamic or absolute directories, parent traversal, and events without a verified workflow revision keep their earlier timing and preview evidence. The existing reviewed Plow verifier action dispatch also retains its explicit script path. Recent attempts are revisited once through the existing two-day collection window. A denied or missing workflow file leaves the new path attribution unavailable.

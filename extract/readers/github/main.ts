@@ -129,6 +129,10 @@ async function main() {
         repoState.investigationRefresh = true;
         repoState.nativeCompileReceipts = true;
       }
+      if (collectSteps && !repoState.scriptPathSince) {
+        repoState.scriptPathSince = Math.max(configuredFloor, nowSeconds() - 2 * 86_400);
+        repoState.scriptPathRefresh = true;
+      }
       repoState.throttle ??= layout === "legacy" ? state.throttle : 0;
     }
     const contextFor = (target: Target, read: Context["read"]): Context => ({
