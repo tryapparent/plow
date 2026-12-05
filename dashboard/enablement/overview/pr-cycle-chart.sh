@@ -39,7 +39,7 @@ jq -e '.dashboard.panels as $panels
   | ($panels[] | select(.id == 50) | .gridPos) as $gauge
   | ($panels[] | select(.id == 56 and .type == "xychart") | .gridPos) as $chart
   | $chart.x == ($gauge.x + $gauge.w) and $chart.y == $gauge.y and $chart.h == $gauge.h
-    and all($panels[]; .id != 57)' "$job/pr-chart-dashboard.json" > /dev/null
+' "$job/pr-chart-dashboard.json" > /dev/null
 query_chart() {
   local scope=$1 preceding=$2
   jq -e --arg repo "'fixture/$scope'" --arg preceding "'$preceding'" '

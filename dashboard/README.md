@@ -33,6 +33,17 @@ cutoff, and the source PR for each carried value. Select a PR on a line to
 open it. Through Grafana MCP, send both saved targets from panel 56 with the
 same repository and baseline substitutions as panel 50.
 
+**Total PR delivery time** and **Total estimated PR spend** sit below the
+trend chart. Both show the same selected merges newest first, with one column
+per PR. Blank cells mark missing totals. Use **Inspect → Data** for exact
+values, measured zeros, spend coverage, and the publication cutoff. Select a
+cell to open its PR. The saved Viewer targets are panels 58 and 57.
+
+The native Grafana 12.3 heatmap needs two X positions to size a column, so
+the query adds a blank position for a single merge. The Grafana image resets
+the heatmap's rank axis when the cohort size changes and removes cell gaps
+when the columns become too narrow to show with gaps.
+
 **Time by identified operation** ranks specific commands, named CI steps,
 and waits with an identified target across the selected merged PRs. During a
 GitHub Actions wait, the ranking credits commands, steps, and jobs from linked
