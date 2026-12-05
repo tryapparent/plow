@@ -94,17 +94,19 @@ projects the first three operations from those query results.
 
 **Total PR delivery time** and **Total estimated PR spend** sit below the
 operation increase rankings. Both show one column per PR, with the oldest
-selected merge on the left and the newest on the right. Ticks show PR numbers.
-The dashed line marks the start of the latest ten when preceding merges are available. Blank
-cells can indicate measured zeros or missing totals. Inspect Data for exact
-values and coverage, or select a cell to open its PR. The saved Viewer targets
-are panels 58 and 57.
+selected merge on the left and the newest on the right. The axis always labels
+both ends and shows intermediate PR numbers as space permits. A dashed
+**Latest 10 PRs** key identifies the boundary when the selection includes
+preceding merges. Blank cells can indicate measured zeros or missing totals.
+Inspect Data for exact values and coverage, or select a cell to open its PR.
+The saved Viewer targets are panels 58 and 57.
 
 The pinned Grafana heatmap uses numeric scanlines for equal-width cells and
 row-indexed evidence links. Its native tick formatter handles time fields only.
-The asset patch reverses the numeric display scale and reads labels from the PR
-field in the same frame. Viewer ranks retain their newest-first order, and the
-extra blank position for a singleton has no label.
+The asset patch uses uPlot's canvas and layout APIs to reverse the display
+scale, measure PR labels in the native font and reserve room at each edge. It
+selects real ranks for the ticks and leaves Viewer ranks in newest-first order
+for row-indexed links. The extra blank position for a singleton has no label.
 
 **PR open to merge** shows each selected PR’s open-to-merge duration.
 **Time between merged PRs** shows the gap between adjacent merges in the

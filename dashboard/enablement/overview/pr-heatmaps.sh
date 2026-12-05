@@ -70,13 +70,17 @@ for size in 100 500 all; do
   query_heatmaps heatmaps "$size" | jq -e --argjson length "$length" '
     all(.results[]; .status == 200 and .frames[0].data.values[0] == [range(1; $length+1)])
     and (.results["58"].frames[0].data.values[2] == .results["57"].frames[0].data.values[2])
+    and all(.results[]; .frames[0].data.values as $values
+      | $values[2][0] == "#1"
+        and $values[2][-1] == ("#" + ([512, $length + 1] | min | tostring))
+        and $values[3] == [$values[2][] | sub("^#";"https://github.com/fixture/heatmaps/pull/")])
   ' > /dev/null
 done
 jq -e '
   def values($id): .results[$id] | select(.status == 200) | .frames[0].data.values;
   (values("58") as $time | values("57") as $spend |
     $time[0] == [range(1;61)] and $time[0] == $spend[0]
-    and $time[2] == $spend[2] and $time[2][:5] == ["#1","#3","#2","#5","#4"]
+    and $time[2] == $spend[2] and $time[2][:5] == ["#1","#3","#2","#5","#4"] and $time[2][-1] == "#61"
     and $time[1][:4] == [null,240000,0,360000]
     and $spend[1][:5] == [null,0.75,0,1.25,0.625]
     and $spend[3][1] == "https://github.com/fixture/heatmaps/pull/3"
