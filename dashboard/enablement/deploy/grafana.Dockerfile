@@ -51,9 +51,11 @@ ENV GF_PATHS_PLUGINS=/opt/plow/plugins \
     GF_SECURITY_DATA_SOURCE_PROXY_WHITELIST=tempo:3200
 
 USER root
-RUN node --input-type=module <<'JS'
+RUN --mount=type=bind,source=dashboard/enablement/deploy/grafana-assets/heatmap.mjs,target=/tmp/heatmap.mjs \
+    node --input-type=module <<'JS'
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { patchHeatmap } from '/tmp/heatmap.mjs';
 
 const build = '/usr/share/grafana/public/build';
 const manifestPath = build + '/assets-manifest.json';
@@ -140,14 +142,6 @@ if (hash('sha256', heatmap) !== '4aefd09ab71e88e9d9a71c75994b28bbaca5d50e801dfab
     hash('sha256', runtime) !== 'dcd8fdd4048724b85ad9c57d385fa21904e6f485294727221de13b73376eff39') {
   throw new Error('Grafana heatmap or runtime bundle changed. Recheck the Plow palettes.');
 }
-const ramps = {
-  'Plow Slate': ['#6D7FAA', '#798CB8', '#8598C7', '#92A5D5', '#B6BDDA', '#DBD9DD', cream],
-  'Plow Meadow': [meadow, '#7C9E66', '#8FA87E', '#A3B395', '#C2C9AD', '#E0DFC6', cream],
-};
-const patchedHeatmap = heatmap
-  .replace('const we=[', 'const plowRamps=' + JSON.stringify(ramps) + ';const we=[...Object.keys(plowRamps).map(name=>({name})),')
-  .replace('const m=ft[v];', 'const ramp=plowRamps[l.name];const m=ramp?i=>ramp[Math.round(i*(ramp.length-1))]:ft[v];')
-  .split('\n//# sourceMappingURL=')[0] + '\n';
 function replaceLazyChunk(name, original, patched) {
   const replacement = assetName(name, patched);
   const oldChunk = name.split('.')[1];
@@ -160,7 +154,7 @@ function replaceLazyChunk(name, original, patched) {
   writeFileSync(build + '/' + replacement, patched);
   unlinkSync(build + '/' + name);
 }
-replaceLazyChunk(heatmapName, heatmap, patchedHeatmap);
+replaceLazyChunk(heatmapName, heatmap, patchHeatmap(heatmap, { cream, meadow }));
 
 // Grafana 12.3's XY chart labels an empty cohort "Err".
 const xyName = 'xychart.cb20af67a6c495ba6ccd.js';
