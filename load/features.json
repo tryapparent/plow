@@ -58,6 +58,13 @@
       "verification": "load/enablement/verification.json"
     },
     {
+      "id": "command-spend-attribution",
+      "name": "API spend shares by operation",
+      "entryPoint": "Query plow_read.pr_overview_operations for spend as a Dashboard reader.",
+      "expectedResult": "Read estimates allocated to the prepared command stages of each matched request in the selected merged PRs. Shares reconcile to the original integer nanodollar amount, and repeated command labels count the contributing request once. Older snapshots fall back to the original span label. Replay preserves the published attribution.",
+      "verification": "dashboard/enablement/verification.json"
+    },
+    {
       "id": "spend-publication",
       "name": "Prepared estimated spend views",
       "entryPoint": "Publish a native spend report with the Load CLI and read the spend views as a Dashboard reader.",
