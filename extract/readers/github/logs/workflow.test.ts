@@ -173,7 +173,7 @@ test("collector joins one archive download to step clocks without spooling raw o
     const step = steps.find(row => row.jobId === "733" && row.stepNumber === number);
     assert.equal(step.action, action);
     assert.equal(step.toolInput, "bash " + action + " --etl");
-    assert.equal(step.scriptOperation, "tryapparent/plow · " + step.toolInput);
+    assert.equal(step.scriptOperation, "tryapparent/plow · " + action + " --etl");
   }
   assert.equal(steps.find(row => row.jobId === "733" && row.stepNumber === 7).scriptOperation, undefined);
   assert.equal(steps.find(row => row.stepNumber === 2).stepName, "Run cargo build");

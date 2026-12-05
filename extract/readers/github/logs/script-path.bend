@@ -30,8 +30,9 @@ def resolved(value: Maybe<&2,String>) -> String:
 
 def join_path(+working: String, +script: String) -> String:
   +full = String.concat([working,"/",script])
-  +safe = Bool.and(Nat.is_le(String.length(full),240n),Bool.and(String.contains(script,"/"),
-    Bool.and(String.ends_with(script,".sh"),Bool.not(String.starts_with(script,"-")))))
+  +relative = Bool.not(Bool.or(String.starts_with(working,"/"),String.starts_with(script,"/")))
+  +safe = Bool.and(relative,Bool.and(Nat.is_le(String.length(full),240n),Bool.and(String.contains(script,"/"),
+    Bool.and(String.ends_with(script,".sh"),Bool.not(String.starts_with(script,"-"))))))
   +hidden = String.to_lower(full)
   +blocked = sensitive(hidden,
     ["ghp_","gho_","ghu_","ghs_","ghr_","github_pat_","sk-proj-","sk-ant-","xoxb-","xoxp-","akia","password","credential"])

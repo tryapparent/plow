@@ -206,21 +206,32 @@ def wrapper_candidate(script: String) -> Bool:
 def rooted_detail(repo: String, command: String & String & String,
     detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
   match command:
-    case (program,+path,args):
+    case (+program,+path,+args):
       +input = Path.input(program,path,args)
       Bool.pick((String & String) & List<&1,Bytes.Bytes & Json.Val>,String.is_empty(path),detail,
         ((program,path),[E.string("stepName",String.append("Run ",input)),E.string("toolInput",input),
-          E.string("scriptOperation",String.concat([repo," · ",input]))]))
+          E.string("scriptOperation",String.concat([repo," · ",path,args]))]))
 
 def rooted(repo: String, script: String, working: String,
     detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
   rooted_detail(repo,Path.command(working,String.split(script,' ')),detail)
 
+def existing_path(repo: String, command: String & String & String,
+    detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  match command detail:
+    case (_,path,args) (identity,fields):
+      (identity,E.string("scriptOperation",String.concat([repo," · ",path,args])) <> fields)
+
 def existing_wrapper(repo: String, script: String,
     detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
-  match detail:
-    case (identity,fields):
-      (identity,E.string("scriptOperation",String.concat([repo," · ",script])) <> fields)
+  existing_path(repo,Path.command(".",String.split(script,' ')),detail)
+
+def route_detail(resolved: Bool, confirmed: Bool, repo: String, script: String, working: String, preview: String,
+    detail: (String & String) & List<&1,Bytes.Bytes & Json.Val>) -> (String & String) & List<&1,Bytes.Bytes & Json.Val>:
+  match resolved confirmed:
+    case True{} _: rooted(repo,script,working,detail)
+    case False{} True{}: existing_wrapper(repo,preview,detail)
+    case False{} False{}: detail
 
 def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: String, number: U32,
     status: String, +conclusion: String, +start: Nat, +end: Nat, log: String, +script: String, +name: String,
@@ -230,13 +241,12 @@ def detailed_step(+repo: String, run: String, attempt: U32, job: String, head: S
   +wrapped = wrapped_script(composite,start,end)
   +action = verifier_action(repo,workflow,path,eligible,job_name,name,wrapped)
   +coverage = Bool.pick(String,String.is_empty(action),log,"available")
-  +detail = action_detail(repo,name,script,syntax,direct,action,wrapped,Bool.and(bash,eligible))
+  detail = action_detail(repo,name,script,syntax,direct,action,wrapped,Bool.and(bash,eligible))
   +confirmed = Bool.or(Bool.not(String.is_empty(direct)),Bool.not(String.is_empty(action)))
   +preview = Bool.pick(String,String.is_empty(action),script,wrapped)
   +resolved = Bool.and(eligible,Bool.not(String.is_empty(working)))
   step_fields(repo,run,attempt,job,head,number,status,conclusion,start,end,coverage,
-    Bool.pick((String & String) & List<&1,Bytes.Bytes & Json.Val>,resolved,rooted(repo,script,working,detail),
-      Bool.pick((String & String) & List<&1,Bytes.Bytes & Json.Val>,confirmed,existing_wrapper(repo,preview,detail),detail)))
+    route_detail(resolved,confirmed,repo,script,working,preview,detail))
 
 def matches_header(+start: Nat, +end: Nat, +at: Nat, exact: Bool) -> Bool:
   +ordered = E.ordered(start,end)

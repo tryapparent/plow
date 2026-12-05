@@ -88,7 +88,7 @@ def prior_checkout(steps: List<&2,W.Value>, +found: List<&2,W.Value>, +script: S
       +working = field_or(W.at(step,"working-directory"),cwd)
       +verified = checked(single(found),observations)
       +out = Bool.pick(List<&2,String>,matches,Bool.pick(String,verified,working,"") <> result,result)
-      +checkouts = Bool.pick(List<&2,W.Value>,checkout_ref(uses),step <> found,found)
+      +checkouts = Bool.pick(List<&2,W.Value>,String.starts_with(uses,"actions/checkout@"),step <> found,found)
       prior_checkout(rest,checkouts,script,label,cwd,out,observations)
 
 def strings(values: List<&2,W.Value>) -> List<&2,String>:
