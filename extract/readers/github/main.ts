@@ -108,6 +108,10 @@ async function main() {
       }
       const repoState = state.repositories[repository] ??= emptyRepo();
       repoState.floor = configuredFloor;
+      if (repoState.retryJobClockSince === undefined) {
+        repoState.retryJobClockSince = Math.max(configuredFloor, nowSeconds() - 2 * 86400);
+        repoState.retryJobClockRefresh = Boolean(prior);
+      }
       const needsJobNames = evidence.github_job_names(repository) && !repoState.githubJobNames;
       const needsCommandLogs = Boolean(collectSteps && !repoState.commandLogsBackfill);
       if (needsJobNames || needsCommandLogs) {

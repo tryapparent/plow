@@ -25,7 +25,7 @@
     "The synthetic T3 history reader projects local scheduled-task and cross-thread agent requests into separate trigger receipts. Check that self-sends, agent requests without a sender, and inherited items never produce a handoff. The spool retains source clocks without prompt text or task and sender IDs.",
     "T3 history preserves reviewed input and scoped matching fingerprints on local command spans, handles both literal Bash wrapper quotes, deduplicates across worker restarts and lanes, and retains conflicting timing evidence",
     "An original T3 PR-check notification with a reciprocal run reference emits one structured receipt with the check outcome. A notification without this reference emits no receipt.",
-    "GitHub live and backfill staging totals sum to the PR and Actions records written per repository and remain accurate after rate limits, restart and outbox replay",
+    "A retry job carrying execution from before the retry retains its success outcome and prior-attempt marker with both execution clocks unset. A newly executed job in the same attempt keeps its measured start. GitHub live and backfill staging totals sum to the PR and Actions records written per repository and remain accurate after rate limits, restart and outbox replay",
     "Alloy/Loki startup and reapply",
     "Opt-in T3 observation readback, including independent scan windows and partial coverage from either scan",
     "Packaged Codex backfill entry point in the Extract capture image",

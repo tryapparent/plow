@@ -15,7 +15,7 @@ type Action = "actions_live" | "actions_backfill";
 type Pending = { run: Run; lanes: Action[]; due: number; failures: number; gap: string };
 type Repository = { cursors: Record<Inventory, Cursor>; pending: Record<string, Pending>; throttle?: number; floor?: number;
   commandLogsBackfill?: true; investigationSince?: number; investigationRefresh?: boolean; nativeCompileReceipts?: boolean;
-  githubJobNames?: true };
+  githubJobNames?: true; retryJobClockSince?: number; retryJobClockRefresh?: boolean };
 export type State = { version: number; floor: number; turn: number; throttle: number; repositories: Record<string, Repository> };
 export type Target = { repository: string; scope: string };
 const history = (lane: Inventory) => lane.endsWith("_backfill");
@@ -129,7 +129,9 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
   const legacyReceipt = join(context.receipts, digest(repo + ":" + key + ":" + run.head + logRevision));
   const refresh = run.platformVerifier && state.investigationSince && run.created >= state.investigationSince;
   const workflowReceipt = refresh ? legacyReceipt + (context.steps ? "-platform-verifier-v3" : "-platform-verifier-v2") : legacyReceipt;
-  const receipt = state.githubJobNames ? workflowReceipt + "-github-job-names-v1" : workflowReceipt;
+  const namedReceipt = state.githubJobNames ? workflowReceipt + "-github-job-names-v1" : workflowReceipt;
+  const retryRefresh = run.attempt > 1 && state.retryJobClockSince !== undefined && run.created >= state.retryJobClockSince;
+  const receipt = retryRefresh ? namedReceipt + "-retry-job-clock-v1" : namedReceipt;
   if (existsSync(receipt)) {
     if (state.pending[key]) {
       const associated = state.pending[key].lanes;
@@ -145,7 +147,7 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
     return;
   }
   try {
-    const jobsOnly = state.githubJobNames === true && existsSync(workflowReceipt);
+    const jobsOnly = (retryRefresh && existsSync(namedReceipt)) || (state.githubJobNames === true && existsSync(workflowReceipt));
     const result = await collectAttempt(context.read, repo, run, evidence, progress, context.jobNames, context.verifier,
       context.steps, detailed, jobsOnly);
     const stagingLane = history(sources[0]) ? "backfill" : "live";
@@ -153,7 +155,7 @@ async function attemptStep(context: Context, run: Run, requested?: Action) {
     for (const origin of sources) state.cursors[origin].success = now;
     if (!result.logsPending && !progress.retain(result.terminal, result.complete, true)) {
       delete state.pending[key];
-      context.confirmed.push(...new Set([receipt, workflowReceipt, legacyReceipt]));
+      context.confirmed.push(...new Set([receipt, namedReceipt, workflowReceipt, legacyReceipt]));
     } else {
       const gap = result.logsPending ? "logs_pending" : result.inconsistent ? "inventory_changed" : result.complete ? "" : "capped";
       const failures = result.logsPending ? (previous?.failures ?? 0) + 1 : 0;
@@ -195,9 +197,11 @@ export async function step(context: Context, lane: Lane) {
   if (!progress.ready(now, current.due) || (lane === "pulls_backfill" && current.done)) return false;
   if (!current.hi) {
     const investigationRefresh = lane === "actions_live" && state.investigationRefresh;
-    const lookback = investigationRefresh ? 7 * 86_400 : actions(lane) ? 86_400 : 120;
+    const retryClockRefresh = lane === "actions_live" && state.retryJobClockRefresh;
+    const lookback = investigationRefresh ? 7 * 86_400 : retryClockRefresh ? 2 * 86_400 : actions(lane) ? 86_400 : 120;
     state.cursors[lane] = begin(current, progress, actions(lane) ? context.floor : 1, now, history(lane), lookback);
     if (investigationRefresh) state.investigationRefresh = false;
+    if (retryClockRefresh) state.retryJobClockRefresh = false;
   }
   const next = state.cursors[lane];
   if (!actions(lane)) {
