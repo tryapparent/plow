@@ -60,17 +60,14 @@ def gather(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) -> Cohor
     case []: out
     case row <> tail: gather(tail,costs,append(measures(row,costs),out))
 
-def paired(before: Maybe<&2,Nat>, after: Maybe<&2,Nat>) -> Maybe<&2,Nat> & Maybe<&2,Nat>:
-  match before after:
-    case Some{a} Some{b}: (Some{a},Some{b})
-    case _ _: (None{},None{})
+def paired(value: Maybe<&2,Nat>, companion: Maybe<&2,Nat>) -> Maybe<&2,Nat>:
+  match value companion:
+    case Some{amount} Some{_}: Some{amount}
+    case _ _: None{}
 
 def paired_sample(row: Sample) -> Sample:
   match row:
-    case Sample{a,b,c,d}:
-      (before,after) = paired(a,b)
-      (before_spend,after_spend) = paired(c,d)
-      Sample{before,after,before_spend,after_spend}
+    case Sample{+a,+b,+c,+d}: Sample{paired(a,b),paired(b,a),paired(c,d),paired(d,c)}
 
 def phase_cohort(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) -> Cohort:
   match rows:
@@ -79,14 +76,17 @@ def phase_cohort(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) ->
 
 # The oldest overlapping window is the ten PRs immediately before the newest ten.
 def phase_trend(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, left: Nat) -> List<&2,PhasePoint>:
-  match left rows:
-    case 1n+n (head <> +tail):
-      match head:
-        case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_,_}:
-          +window = List.take(&2,C.Cycle,head <> tail,10n)
-          Bool.pick(List<&2,PhasePoint>,Nat.is_eq(List.length(&2,C.Cycle,window),10n),
-            PhasePoint{merged,phase_cohort(window,costs,empty())} <> phase_trend(tail,costs,n),[])
-    case _ _: []
+  match left:
+    case 0n: []
+    case 1n+n:
+      match rows:
+        case []: []
+        case +head <> +tail:
+          match head:
+            case C.Cycle{_,_,_,merged,_,_,_,_,_,_,_,_,_}:
+              +window = List.take(&2,C.Cycle,head <> tail,10n)
+              Bool.pick(List<&2,PhasePoint>,Nat.is_eq(List.length(&2,C.Cycle,window),10n),
+                PhasePoint{merged,phase_cohort(window,costs,empty())} <> phase_trend(tail,costs,n),[])
 
 # Compare against the half-up boundary for each candidate basis point.
 # Divide the total before scaling so the native Nat stays in range.
