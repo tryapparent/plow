@@ -144,4 +144,50 @@ assert.equal(read("SELECT count(*) FROM plow_read.spend_anomalies"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_opportunity_receipts"), "0");
 assert.equal(read("SELECT count(*) FROM plow_read.spend_by_provider"), "0");
 assert.equal(read("SELECT status FROM plow_read.activity_anomaly_coverage WHERE kind='spend'"), "incomplete_collection");
+const extendedCutoff = cutoff + 3;
+const extendedStart = extendedCutoff - 86400000;
+const historicalSession = "historical-session";
+const actionStart = extendedStart - 1000;
+const usageAt = extendedStart - 1;
+const historicalAction = {
+  invocationId:"historical-call",
+  reference:{plowSource:"codex_history",timestampNs:String(BigInt(actionStart)*1000000n)},
+};
+const history = {
+  windowStartMs: extendedCutoff - 172800000, cutoffMs: extendedStart, partial: false, unresolvedReceipts: 0,
+  samples: [
+    {...batch.samples[0], eventId:"on-boundary", timestampMs:extendedStart},
+    {...batch.samples[0], sessionId:historicalSession, eventId:"historical-usage", timestampMs:usageAt,
+      sourceAction:historicalAction},
+  ],
+};
+const extended = {...batch, cutoffMs:extendedCutoff, windowStartMs:extendedStart,
+  summary: {...batch.summary, operationHistory: history}};
+const extendedReceipt = receipt(extended);
+assert.deepEqual(receipt(extended), extendedReceipt);
+assert.equal(read(`
+  SELECT history.window_start_ms = daily.window_start_ms - 86400000 AND history.cutoff_ms = daily.cutoff_ms
+  FROM plow_read.operation_spend_publication history JOIN plow_read.spend_latest daily USING (cutoff_ms)
+`), "t");
+assert.equal(read("SELECT event_id FROM plow_read.spend_receipts"), "usage-fixture");
+assert.equal(read("SELECT event_id FROM plow_read.operation_spend_receipts ORDER BY timestamp_ms"),
+  "historical-usage\nusage-fixture");
+assert.equal(read("SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest"), "310000");
+const historicalThread = "fixture:historical-operation";
+const runKey = "run:historical";
+receipt({version:1,windowStartMs:history.windowStartMs,cutoffMs:extendedCutoff,partial:false,ciPartial:false,
+  unlinkedCodex:0,threads:[{threadKey:historicalThread,unknown:0,spans:[
+    {id:runKey,parent:"",name:"Agent run",source:"t3_history",evidenceId:"historical-run",
+      status:"completed",start:actionStart-1,end:usageAt+20,url:""},
+    {id:`codex:${historicalSession.length}:${historicalSession}historical-call`,parent:runKey,
+      name:"Historical search",source:"codex_history",evidenceId:"historical-call",
+      status:"",start:actionStart,end:actionStart+500,url:""},
+  ]}]}, "publish-thread-traces");
+assert.equal(read(`
+  SELECT concat_ws('|', event_id, thread_key, run_key, operation, estimated_usd_nano)
+  FROM plow_read.span_operation_spend_allocated WHERE event_id='historical-usage'
+`), "historical-usage|fixture:historical-operation|run:historical|Historical search|310000");
+receipt({...extended, cutoffMs:extendedCutoff+1, windowStartMs:extendedStart+1,
+  summary:{...extended.summary,operationHistory:{...history,cutoffMs:extendedStart+1,partial:true}}});
+assert.equal(read("SELECT count(*) FROM plow_read.operation_spend_receipts"), "1");
 console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");
