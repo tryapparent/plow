@@ -17,7 +17,7 @@ export function processWaitFixture(start, codexCall, criticalThread) {
     github('github_actions_attempt', 'observer-workflow', { createdMs: start + 10_000 }),
     github('github_actions_job', 'observer-workflow-job', job),
     github('github_actions_step', 'observer-workflow-step', {
-      ...job, stepName: 'Verify source', stepNumber: 1, startedMs: start + 13_000, completedMs: start + 22_000,
+      ...job, createdMs: undefined, stepName: 'Verify source', stepNumber: 1, startedMs: start + 13_000, completedMs: start + 22_000,
     }),
     github('github_actions_attempt', 'observer-wrong-attempt', { attempt: '2', createdMs: start + 10_000 }),
     github('github_actions_job', 'observer-wrong-attempt-job', { ...job, attempt: '2' }),

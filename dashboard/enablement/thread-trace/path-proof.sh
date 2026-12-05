@@ -124,9 +124,9 @@ jq -e '
 [[ $(db "SELECT operation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
         WHERE thread_key = 'fixture:render-process' AND operation IN ('Guarded push','Parallel process poll','File editing')
         GROUP BY operation ORDER BY operation") == $'File editing|1000\nGuarded push|3000\nParallel process poll|1000' ]]
-[[ $(db "SELECT operation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
-        WHERE thread_key = 'fixture:process-observer' AND operation IN ('GitHub Actions wait','Rollout and Viewer verification')
-        GROUP BY operation ORDER BY operation") == $'GitHub Actions wait|10000\nRollout and Viewer verification|4000' ]]
+[[ $(db "SELECT classification, sum(end_ms-start_ms) FROM plow_read.span_operation_time
+        WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_execution','ci_queue','ci_wait')
+        GROUP BY classification ORDER BY classification") == $'ci_execution|8000\nci_queue|1000\nci_wait|1000' ]]
 [[ $(db "SELECT span.evidence_id, time.operation, time.end_ms-time.start_ms
         FROM plow_read.span_operation_time time
         JOIN plow_read.thread_trace_spans span ON (span.thread_key,span.id) = (time.thread_key,time.span_id)
@@ -137,4 +137,4 @@ jq -e '
         ORDER BY start_ms") == $'command_execution|1000\nprocess_wait|3000' ]]
 [[ $(db "SELECT investigation, sum(end_ms-start_ms) FROM plow_read.span_operation_time
         WHERE thread_key = 'fixture:process-observer' AND investigation IS NOT NULL
-        GROUP BY investigation ORDER BY investigation") == $'GitHub Actions wait|10000\nRollout and Viewer verification|4000' ]]
+        GROUP BY investigation ORDER BY investigation") == $'CI job · Verify main|1000\nRollout and Viewer verification|4000\nVerify source|7000' ]]

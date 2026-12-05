@@ -31,7 +31,9 @@ open it. Through Grafana MCP, send both saved targets from panel 56 with the
 same repository and baseline substitutions as panel 50.
 
 **Time by identified operation** ranks specific commands, named CI steps,
-and waits with an identified target across the selected merged PRs.
+and waits with an identified target across the selected merged PRs. During a
+GitHub Actions wait, the ranking credits commands, steps, and jobs from linked
+CI evidence. Queue and unmatched wait intervals contribute to timing coverage.
 For compound Codex calls and successfully completed GitHub Bash steps,
 sequential stages divide the credited time evenly and
 commands in a pipeline share their stage. Command names preserve reviewed
