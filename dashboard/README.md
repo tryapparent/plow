@@ -123,53 +123,9 @@ The window table reports CI source, usage and lookup-target coverage
 separately. The saved investigation target also returns the exact attempt
 bounds, receipt identities and locator data for Viewer and MCP replay.
 
-**Thread activity · Last 2 hours** uses one row per scoped thread. Separate
-activity bands retain their original bounds and gaps. A **Last seen running**
-band shows a run from its start to the latest observation included in the
-publication, clipped to the two-hour window. The band records run status
-and does not contribute model time. A later publication draws the completed
-run using its recorded activity and end time. **Grouped wait** marks
-related waits shown together. Open any band to see the thread waterfall
-in the timeline’s time range. The panel link opens **Thread Details**. The saved target returns the complete title and
-the raw classification `wait_group`.
-
-Opening a focused Thread activity bookmark starts at the rolling last two
-hours, even if the bookmark contains fixed dates. The Grafana startup script
-uses the browser History API to set the range before Grafana reads the URL.
-
-### Find timeline evidence through Grafana MCP
-
-1. Use `GET /api/search?type=dash-db` and open the dashboard description
-   for **plow** (`plow-time-tokens`) with `GET /api/dashboards/uid/<uid>`.
-2. Send the saved **Thread activity · Last 2 hours** target (panel 13)
-   unchanged in `queries` to `POST /api/ds/query`. Keep its datasource
-   and `refId` and send `from` and `to` as epoch-millisecond strings.
-   The query always reads the latest two-hour publication. Use the
-   returned **Window start (UTC)** and **Source cutoff (UTC)** for the
-   timeline window, and **Published (UTC)** for the publication clock.
-   Every band carries the same publication clocks, **Coverage**, and
-   **Timeline partial**. The query reads the metadata and its bands at
-   the same cutoff in a single statement. The 24-hour critical-path target
-   and 48-hour trace publication each report their own coverage.
-   A response with one row and null band clocks and keys has zero bands.
-   **Partial** or **Complete** describe that published window.
-   **Unavailable** means there is no timeline publication, and its
-   clocks and partial flag are null. A query error is reported by Grafana.
-3. Use a band's `time` and `timeend` as epoch-millisecond lookup bounds.
-   Intersect the interval with the separate 48-hour **Thread traces**
-   window and cutoff from [Plow health](#plow-health). If the intervals
-   do not overlap, choose another band. In **Plow Thread Details**
-   (`plow-thread-details`), use the saved `traceId` variable's datasource
-   in a query with `refId`, `view: "threadTrace"`, and `threadId` set to
-   **Thread key**. Add `runKey` from **Run key** to scope the lookup to
-   that exact run, including retained running observations.
-4. Read **Coverage** alongside the resulting **Trace ID**. Send
-   `queryType: "traceId"` and `query` set to that ID, with a `refId`
-   and the datasource from the native Tempo panel in **Plow Thread
-   Details**. Keep the bounded `from` and `to` in the request. If the
-   lookup reports no measured spans, check the thread or run key and
-   the trace window and source coverage in **Plow health**. Even within
-   the published window, some source records or clocks may be missing.
+Open **Plow Thread Details** from the dashboard links to inspect a thread or
+run. The two-hour timeline publication remains available to evidence readers
+and integration fixtures. The dashboard focuses on repository delivery.
 
 ### Inspect an anomaly receipt
 
@@ -188,8 +144,7 @@ publication cannot change the selected receipt. Grafana's Business Text
 panel uses the browser's Viewer session, Web Crypto and clipboard APIs.
 
 Run the [Time and Tokens verification recipe](enablement/verification.json)
-to compare the prepared shares, delivery and provider data, and the keyed
-timeline drill-down as a Viewer.
+to compare the prepared shares, delivery and provider data as a Viewer.
 
 ## Opt-in candidate
 
@@ -303,7 +258,7 @@ In Codex, start with `exec_command` at `yield_time_ms: 30000`. If it returns a s
 
 On failure or interruption, use the path printed at launch to inspect `verify.log`. If teardown ran, the log points to the fixture evidence directory with `compose.log` and `cleanup.log` when available. Keep both directories private and disposable under `/tmp`. Regenerate evidence through the same recipe if host cleanup removes it.
 
-For the Time and Tokens timeline, use [the verification recipe](enablement/verification.json) with two published runs for one thread. In Plow and Grafana Dark at 1440 and 1024 pixels wide, check that the row contains both groups of activity bands with a gap. Open the thread waterfall from a band. Then use the keyboard to open the latest exact run from the corresponding card.
+For dashboard placement and removal checks, use the [Time and Tokens verification recipe](enablement/verification.json).
 
 Runtime breakdown is available in **Drill-downs**. **Command runtime by classification** reads measured commands and estimated command parts from published thread traces. Measured and estimated time are shown separately. Estimated parallel parts can overlap.
 
@@ -346,7 +301,7 @@ Grafana's native Loki query backend serves both Extract panels. The image limits
 
 **Unlinked Codex calls** counts the calls seen across that published trace window whose Codex session has no unique T3 thread owner. Ownership can be absent or ambiguous. Transform groups receipts by source, session and invocation, so each visible call group counts once, even when it has multiple receipts, incomplete clocks, or no emitted span. Partial source coverage can leave calls, receipts or ownership evidence unobserved. Thread Details separately counts timing gaps across the selected published thread.
 
-Use the saved target from the Published outputs table (panel 16) through Grafana MCP to read the trace window start, trace and CI coverage flags, and cutoff. Read the unlinked call count from the saved field `Unlinked Codex records`. The saved response keeps its historical `Snapshot` field empty for current outputs. A missing trace publication yields null for that field and a dash in the table. The dashboard time picker changes the Extract panels. Published outputs shows the latest publication for each output. Read measurement completeness for the selected PRs from the **Plow or Plant** target (panel 50) in Time and Tokens (listed as **plow** in search). Substitute the repository and preceding variables. The saved **Thread activity** target (panel 13) reports a separate two-hour window and its coverage. For a lookup in **Plow Thread Details**, clip a band’s clocks to the 48-hour **Thread traces** window and use its thread and run keys. If there is no overlap, choose a band within the trace window.
+Use the saved target from the Published outputs table (panel 16) through Grafana MCP to read the trace window start, trace and CI coverage flags, and cutoff. Read the unlinked call count from the saved field `Unlinked Codex records`. The saved response keeps its historical `Snapshot` field empty for current outputs. A missing trace publication yields null for that field and a dash in the table. The dashboard time picker changes the Extract panels. Published outputs shows the latest publication for each output. Read measurement completeness for the selected PRs from the **Plow or Plant** target (panel 50) in Time and Tokens (listed as **plow** in search). Substitute the repository and preceding variables.
 
 **Thread trace coverage diagnostics** (panel 18) shows the affected scan interval, input source and failure reason recorded during publication. Transform reports how many conflicting source revisions it excluded. CI coverage and unlinked Codex calls appear separately. Match **Cutoff (UTC)** with the Thread traces cutoff from Published outputs or the coverage line above the waterfall. The saved target is a Viewer diagnostic reference keyed by that cutoff, source and interval. A scan-budget or timestamp-limit row identifies the bounded input read for an operator to investigate. The interval bounds the affected scan. **Input diagnostics unavailable** means the publication predates these receipts or the producer supplied no input diagnostics. The panel follows the latest publication. Earlier causes require a diagnostic retained when that cutoff was prepared. Collector reports give lane status at their own clocks.
 
@@ -358,7 +313,7 @@ Run `bash dashboard/enablement/thread-trace-proof.sh` to publish the synthetic l
 
 ## Thread Details
 
-Select a thread in **Thread activity** on Time and Tokens and choose **Open thread waterfall**, or search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs, Codex tool calls, and linked GitHub Actions attempts, jobs and named steps. Select a Codex call or GitHub step and open **Span attributes** for its available safe input and command classification. GitHub step spans use the measured whole-step clock. The `(action)` verifier label indicates prepared-image verification, whose step includes image preparation. The Bash preview identifies the dispatched entry point. The time inside it is unknown. Supported compound steps have child spans labeled **estimated**. Successful
+Search the **Thread** dropdown by title on Thread Details. Existing links carry the scoped thread key. The native Tempo panel shows T3 agent runs, Codex tool calls, and linked GitHub Actions attempts, jobs and named steps. Select a Codex call or GitHub step and open **Span attributes** for its available safe input and command classification. GitHub step spans use the measured whole-step clock. The `(action)` verifier label indicates prepared-image verification, whose step includes image preparation. The Bash preview identifies the dispatched entry point. The time inside it is unknown. Supported compound steps have child spans labeled **estimated**. Successful
 steps also contribute per-command estimates to **Time by identified operation**.
 Failed steps retain step-level credit because the observed script does not identify
 which commands ran before failure. Their attributes show the timing method and link to the original step log. Codex tool spans use the rollout request and result clocks. T3 supplies lifecycle and ownership. Use the time picker to narrow the published 48-hour window. The waterfall includes the parents of visible spans for context. The line above the waterfall shows the source cutoff and flags incomplete coverage and unknown timing. Use the **Trace coverage** link to read the matching publication’s diagnostics in Plow health. The unknown-timing count covers the whole selected thread in that publication, including when you narrow the time range or open one run. The same saved lookup returns this wording in the `Coverage` field and the count in the resolved Tempo root's `plow.evidence.unknown_timing` attribute. Publication coverage flags describe source availability. Plow health counts unlinked Codex calls across the publication. A confirmed PR-watch block appears as **Waiting for CI** with a link to the PR. Expand the span to inspect matching GitHub evidence that falls within the wait.

@@ -1,19 +1,12 @@
 api "$origin/api/search?type=dash-db" > "$job/timeline-search.json"
-time_dashboard=$(jq -er '.[] | select(.uid == "plow-time-tokens" and .title == "plow").uid' "$job/timeline-search.json")
 details_dashboard=$(jq -er '.[] | select(.title == "Plow Thread Details").uid' "$job/timeline-search.json")
 health_dashboard=$(jq -er '.[] | select(.title == "Plow health").uid' "$job/timeline-search.json")
-api "$origin/api/dashboards/uid/$time_dashboard" > "$job/timeline-discovery.json"
 api "$origin/api/dashboards/uid/$details_dashboard" > "$job/timeline-details.json"
 api "$origin/api/dashboards/uid/$health_dashboard" > "$job/timeline-health.json"
 
 jq -e --arg from "$((cutoff-86400000))" --arg to "$cutoff" '
-  .dashboard | .description as $description |
-  ($description | capture("saved (?<title>Thread activity · Last 2 hours) target \\(panel (?<id>[0-9]+)\\)")) as $saved |
-  select($description | contains("view=threadTrace and threadId from Thread key") and contains("runKey from Run key")) |
-  {from:$from,to:$to,queries:[
-    .panels[] | select(.id == ($saved.id|tonumber) and .title == $saved.title) | .targets[0]
-  ]} | select(.queries | length == 1)
-' "$job/timeline-discovery.json" > "$job/timeline-query.json"
+  {from:$from,to:$to,queries:[.]}
+' dashboard/fixtures/thread-timeline-target.json > "$job/timeline-query.json"
 api --json @"$job/timeline-query.json" "$origin/api/ds/query" > "$job/timeline-frame.json"
 timeline_metadata() {
   db "SELECT json_build_array(window_start_ms, cutoff_ms, floor(extract(epoch FROM published_at)*1000)::bigint,
@@ -78,7 +71,7 @@ status=$(curl -sS --max-time 20 -H "Authorization: Bearer $token" --json @"$job/
   -o "$job/timeline-unavailable-result.json" -w '%{http_code}' "$origin/api/ds/query")
 [[ $status == 400 || $status == 404 ]]
 jq -e '.results.A.error | contains("No measured spans")' "$job/timeline-unavailable-result.json" >/dev/null
-printf 'Verified Viewer search, saved timeline target, bounded exact run, native Tempo source evidence, and unavailable run.\n'
+printf 'Verified Viewer search, retained timeline fixture target, bounded exact run, native Tempo source evidence, and unavailable run.\n'
 
 jq --arg from "$start" --arg to "$((start+110000))" '.from=$from | .to=$to' \
   "$job/timeline-exact.json" > "$job/exact-run.json"

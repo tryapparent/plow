@@ -7,7 +7,7 @@ description: Decide whether to improve coding-agent delivery or ship product wor
 
 ## Check the current decision
 
-Use the authenticated Plow Grafana Viewer MCP tool `grafana_api_request`. Start with the repository or workflow and time window the user supplied. Otherwise use the current project when it can be identified and select recent representative completed sessions for work the user expects to repeat. Use the exact scoped thread keys from Thread Details or the live `plow-time-tokens` dashboard's **Thread activity** and **Threads** saved targets. Include quiet sessions when representative.
+Use the authenticated Plow Grafana Viewer MCP tool `grafana_api_request`. Start with the repository or workflow and time window the user supplied. Otherwise use the current project when it can be identified and select recent representative completed sessions for work the user expects to repeat. Use the exact scoped thread keys from Thread Details or the live `plow-time-tokens` dashboard's **Threads** saved target. Include quiet sessions when representative.
 
 Read **Plow health** (`plow-health`) for the current thread trace window and source cutoff. Select two to four distinct threads and a UTC interval of at most 48 hours inside that publication. The interval must contain the selected runs in full. An in-progress or clipped run can invalidate the cohort.
 
@@ -25,7 +25,7 @@ Call `GET /api/plow/session-decision?thread=KEY1&thread=KEY2&from=START_MS&to=EN
 
 ## Choose the three best opportunities
 
-Read the live **plow** dashboard at `GET /api/dashboards/uid/plow-time-tokens`. This is Time and Tokens, the successor to Plow Overview. Use its saved datasource targets with `POST /api/ds/query`, keeping each target's datasource and `refId` and passing `from` and `to` as epoch-millisecond strings. For the PR panels, substitute the SQL-quoted repository and preceding PR count (`50`, `100`, `500`, or `all`). Use the requested scope or the saved default. Query underlying targets for panels that reuse another panel's results. Read selected and complete PR counts before interpreting the operation results. The live thread timeline uses its separate publication.
+Read the live **plow** dashboard at `GET /api/dashboards/uid/plow-time-tokens`. This is Time and Tokens, the successor to Plow Overview. Use its saved datasource targets with `POST /api/ds/query`, keeping each target's datasource and `refId` and passing `from` and `to` as epoch-millisecond strings. For the PR panels, substitute the SQL-quoted repository and preceding PR count (`50`, `100`, `500`, or `all`). Use the requested scope or the saved default. Query underlying targets for panels that reuse another panel's results. Read selected and complete PR counts before interpreting the operation results.
 
 - For **time**, start with Time by identified operation (12) and Recent regressions · wait & runtime (16). Panel 12 also feeds Persistent bottlenecks · repeated operations (53).
 - For **spend**, start with Estimated API spend by operation (31) and Recent regressions · operation spend (44). CI/CD panel 45 reports recurring CI recoveries in a separate publication.

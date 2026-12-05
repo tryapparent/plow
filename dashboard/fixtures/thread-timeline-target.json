@@ -1,0 +1,11 @@
+{
+  "datasource": {
+    "type": "postgres",
+    "uid": "plow-runtime-postgres"
+  },
+  "refId": "A",
+  "format": "table",
+  "rawQuery": true,
+  "rawSql": "SELECT to_timestamp(b.start_ms / 1000.0) AS time, to_timestamp(b.end_ms / 1000.0) AS timeend,\n       b.thread_key AS \"Thread key\", b.run_key AS \"Run key\",\n       coalesce(t.title, b.thread_key) AS \"Thread\", b.classification AS \"Classification\",\n       to_timestamp(p.window_start_ms / 1000.0) AS \"Window start (UTC)\",\n       to_timestamp(p.cutoff_ms / 1000.0) AS \"Source cutoff (UTC)\",\n       p.published_at AS \"Published (UTC)\",\n       CASE WHEN p.cutoff_ms IS NULL THEN 'Unavailable'\n            WHEN p.partial THEN 'Partial' ELSE 'Complete' END AS \"Coverage\",\n       p.partial AS \"Timeline partial\"\nFROM (VALUES (1)) AS requested(slot)\nLEFT JOIN plow_read.timeline_publication p ON true\nLEFT JOIN plow_read.timeline_blocks b ON b.cutoff_ms = p.cutoff_ms\nLEFT JOIN LATERAL (\n  SELECT title FROM plow_read.thread_metadata\n  WHERE thread_key = b.thread_key AND title IS NOT NULL\n  ORDER BY observed_at DESC\n  LIMIT 1\n) t ON true\nORDER BY b.start_ms, b.thread_key, b.run_key",
+  "editorMode": "code"
+}
