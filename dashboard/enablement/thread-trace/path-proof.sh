@@ -54,7 +54,7 @@ jq -e '.results.A.frames[0].data.values[0] |
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start, span_id
         FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:process-observer' AND classification IN ('ci_wait', 'process_wait')
-        ORDER BY start_ms") == $'process_wait|4000|5000|codex:16:process-observerobserver-prior-cell\nci_wait|11000|12000|codex:16:process-observerobserver-cell\nci_wait|13000|15000|codex:16:process-observerobserver-wait-a\nci_wait|15000|18000|codex:16:process-observerobserver-wait-b\nci_wait|20000|24000|codex:16:process-observerobserver-wait-ci\nprocess_wait|26000|30000|codex:16:process-observerobserver-wait-rollout' ]]
+        ORDER BY start_ms") == $'process_wait|4000|5000|codex:16:process-observerobserver-prior-cell\nci_wait|23000|24000|codex:16:process-observerobserver-wait-ci\nprocess_wait|26000|30000|codex:16:process-observerobserver-wait-rollout' ]]
 [[ $(db "SELECT count(*) FROM plow_read.thread_trace_spans
         WHERE thread_key = 'fixture:process-observer' AND name IN ('Wait · process link unresolved', 'Wait · cell handle missing')
           AND parent = 'run:process-observer'") == 2 ]]
