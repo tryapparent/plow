@@ -6,8 +6,7 @@
   FROM plow_read.thread_critical_path
 ), bounds AS (
   SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms FROM plow_read.thread_trace_spans
-  WHERE activity_classification <> 'running'
-    AND (source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%')
+  WHERE source NOT IN ('t3_history', 'transform') OR id NOT LIKE 'operation:%'
   GROUP BY thread_key HAVING min(start_ms) < max(end_ms)
 ), path AS (
   SELECT thread_key, min(start_ms) AS start_ms, max(end_ms) AS end_ms
@@ -19,6 +18,9 @@ SELECT EXISTS (SELECT FROM ordered WHERE classification = 'unlabeled')
   AND NOT EXISTS (SELECT FROM ordered WHERE prior_end IS NOT NULL
                   AND (prior_end <> start_ms OR (NOT estimated AND prior_class = classification AND prior_span IS NOT DISTINCT FROM span_id)))
   AND NOT EXISTS (SELECT FROM bounds FULL JOIN path USING (thread_key, start_ms, end_ms) WHERE bounds.thread_key IS NULL OR path.thread_key IS NULL)") == t ]]
+[[ $(db "SELECT classification, start_ms - $start, end_ms - $start, estimated
+         FROM plow_read.thread_critical_path WHERE thread_key = 'fixture:observed-running'") == 'running|95000|103000|f' ]]
+
 [[ $(db "SELECT classification, min(start_ms) - $start, max(end_ms) - $start FROM plow_read.thread_critical_path
         WHERE thread_key = 'fixture:critical-a' GROUP BY classification ORDER BY min(start_ms)") == $'command_execution|8000|30000\nmodel_call|30000|38000' ]]
 [[ $(db "SELECT classification, start_ms - $start, end_ms - $start FROM plow_read.thread_critical_path
