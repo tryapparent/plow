@@ -13,15 +13,16 @@ type Sample is Data:
     activity: A.Activity, actionRef: Maybe<&2,E.Reference>, usage: Usage, singleAction: Maybe<&2,String>, purpose: String}
 
 type Usage is Data:
-  Usage{provider: String, tokens: Nat}
+  Usage{provider: String, tokens: Nat, cumulative: Maybe<&2,Nat>}
 
-def reported(provider: String, tokens: Maybe<&2,Nat>) -> Usage:
+def reported(tokens: Maybe<&2,Nat>) -> Nat:
   match tokens:
-    case Some{tokens}: Usage{provider,tokens}
-    case None{}: Usage{provider,0n}
+    case Some{tokens}: tokens
+    case None{}: 0n
 
 def usage(+record: W.Value) -> Usage:
-  reported(W.prefer(W.field(record,"provider"),"Unknown"),W.clock(W.at(record,"last"),"total_tokens"))
+  Usage{W.prefer(W.field(record,"provider"),"Unknown"),
+    reported(W.clock(W.at(record,"last"),"total_tokens")),W.clock(W.at(record,"cumulative"),"total_tokens")}
 
 type Actions is Data:
   Actions{turn: String, multipleTurns: Bool, activity: A.Activity, reference: Maybe<&2,E.Reference>,

@@ -66,7 +66,7 @@ def add_sample(buckets: Buckets, +at: Nat, +name: String, provider: Maybe<&2,Str
 
 def accumulate(buckets: Buckets, at: Nat, +label: String, outcome: R.Decision, usage: S.Usage) -> Buckets:
   match outcome usage:
-    case R.Count{estimated,_} S.Usage{provider,tokens}:
+    case R.Count{estimated,_} S.Usage{provider,tokens,_}:
       +name = W.prefer(label,"Unattributed")
       add_sample(buckets,at,name,Some{provider},amount(estimated,name,tokens))
     case R.Repeated{} _: buckets

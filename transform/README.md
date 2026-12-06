@@ -140,6 +140,8 @@ T3 can attach a Codex session to a run while it is queued. A queued receipt with
 
 For a run with a known start and session that T3 still observes as running, priced receipts before that observation can contribute to the observed execution prefix. The observation bounds the known interval without supplying an end clock. A PR spend window entirely inside that prefix can reconcile exactly. A window that extends past the observation stays partial, and a competing run still prevents a unique match. When partial lifecycle evidence leaves a PR phase without any observed execution interval, Bend2 identifies its thread for a bounded reread before the worker requests Codex usage.
 
+A known execution interval with no priced request can contribute zero spend when a native charge and its prior receipt bound the whole interval. The legacy and native ledgers must reconcile the positive successor charge exactly. A missing, conflicting, or narrower witness leaves spend coverage partial.
+
 The Plant gauges use merge count per repository. The 10 newest merges form the recent cohort. Bend2 prepares comparisons against the preceding 50, 100, 500, and all available merges in the publication. Bend2 assigns separate pricing targets whose half-open windows end at merge and start at the later of the observed thread start and preceding merge. If adjacent PRs overlap or a required clock is missing, the shared spend window is unavailable. The sequential estimate can include post-merge work for the preceding PR, and no branch handoff is inferred from free-form commands. The independent targets preserve the existing stricter per-PR spend estimate.
 
 The spend heatmap can use those same pricing targets when a thread has at

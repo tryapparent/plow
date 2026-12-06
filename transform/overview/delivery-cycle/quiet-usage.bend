@@ -16,8 +16,8 @@ def add(+table: Map<&2,List<&2,Provider.QuietWindow>>, +session: String, found: 
 def index(rows: List<&2,Usage.Sample>, +providers: Map<&2,Claims.Slot>, table: Map<&2,List<&2,Provider.QuietWindow>>) -> Map<&2,List<&2,Provider.QuietWindow>>:
   match rows:
     case []: table
-    case Usage.Sample{+session,at,_,ref,decision,_,_,_,_,_} <> rest:
-      index(rest,providers,add(table,session,Provider.quiet_window(providers,session,at,ref,decision)))
+    case Usage.Sample{+session,at,_,ref,decision,_,_,Usage.Usage{_,tokens,total},_,_} <> rest:
+      index(rest,providers,add(table,session,Provider.quiet_window(providers,session,at,ref,decision,total,tokens)))
 
 def covers(rows: List<&2,Provider.QuietWindow>, +lo: Nat, +hi: Nat) -> Bool:
   match rows:

@@ -35,6 +35,7 @@ export function verifyQuietPrSpend(transform) {
   const missing=observe([anchor,late]);
   const covered=observe([anchor,late,witness,witness]);
   const conflicted=observe([anchor,late,witness,{...witness,reference:{...witness.reference,lineSha256:"f".repeat(64)}}]);
+  const wrongCounter=observe([anchor,late,{...witness,record:{...witness.record,priorCumulative:149}}]);
   const uncovered=observe([anchor,late,{...witness,record:{...witness.record,priorUsageMs:mergeAt-50}}]);
   const active=ref("t3_history",{...quiet.record,timestampMs:mergeAt-70,revisionMs:mergeAt-50,observedMs:mergeAt-50,
     run:{...quiet.record.run,status:"running",completedMs:null}},8);
@@ -42,6 +43,7 @@ export function verifyQuietPrSpend(transform) {
   assert.deepEqual(missing,["partial-usage",1,null]);
   assert.deepEqual(covered,["measured",1,310000]);
   assert.deepEqual(conflicted,missing);
+  assert.deepEqual(wrongCounter,missing);
   assert.deepEqual(uncovered,missing);
   assert.deepEqual(runUnknown,missing);
 }
