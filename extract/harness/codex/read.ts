@@ -5,19 +5,16 @@ import { setTimeout as wait } from "node:timers/promises";
 import { buildPolicy, loadPolicy } from "../../../platform/enablement/bend/compiler.ts";
 import { capturePolicy, checkpoint, health, ordered, publish, resume, scopeArg, type WireList } from "../../readers/spool.ts";
 
-import { decode, longCommandLabels, toolDetails, usageContext, usageFacts, type ToolDetails, type UsageContext } from "./input.ts";
+import { decode, longCommandLabels, toolDetails, usageContext, type ToolDetails, type UsageContext } from "./input.ts";
 import { commandMatcher } from "./command-match.ts";
 import { loadNestedCalls } from "./script.ts";
 import { projectResults, type ResultPolicy } from "./results/input.ts";
 import { archiveBytes, extendArchive } from "./source/archive.ts";
 import { needsForkUsageReplay } from "./source/ownership.ts";
+import { captureUsage, type CompactionWindow, type UsagePolicy } from "./source/usage.ts";
 
-type CodexPolicy = ResultPolicy & {
+type CodexPolicy = ResultPolicy & UsagePolicy & {
   codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails, labels: string): string;
-  codex_usage(session: string, clock: string, provider: string, model: string, turn: string, forkedFrom: string,
-    last: ReturnType<typeof usageFacts>["last"], cumulative: ReturnType<typeof usageFacts>["cumulative"],
-    includesReasoning: string): string;
-  codex_usage_retraction(legacy: string, parent: string, child: string, clock: string): string;
   wrapped_shell_input(command: WireList<string>, exact: string, wrapper: string): string;
 };
 
@@ -45,14 +42,14 @@ export async function fixturePolicy(scratch: string) {
 }
 
 const patchProjectionRevision = 1;
-const projectionRevision = 11;
+const projectionRevision = 12;
 const forkUsageReplayAgeMs = 28 * 24 * 60 * 60 * 1000;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
 
 type Mark = { inode: string; offset: number; session: string; anchor: string; updated: number; size: number; done: boolean;
   usage?: UsageContext; ownerMode?: OwnerMode; projectionRevision?: number; replayedThrough?: number;
-  legacy?: { session: string; usage: UsageContext }; repairingFork?: boolean };
+  legacy?: { session: string; usage: UsageContext }; repairingFork?: boolean; compaction?: CompactionWindow };
 type CodexState = { started: number; last: number; oldest: number; newest?: number; count: number; paths: Record<string, Mark>; retries?: Record<string, number> };
 
 function codexInventory(roots: string[]) {
@@ -125,6 +122,7 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
     let ownerMode = prior?.ownerMode ?? "";
     let usage = prior?.usage ?? { provider: "", model: "", turn: "", forkedFrom: "" };
     let legacy = prior?.legacy ?? { session: "", usage };
+    const compaction = prior?.compaction ?? [];
     for (let cursor = 0; cursor <= end;) {
       const recordOffset = offset + cursor;
       const newline = data.indexOf(10, cursor);
@@ -171,24 +169,14 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
           if (event) lines.push(event);
         }
       }
-      if ((!previouslyRead || ownerMode === "fork_local") && envelope.type === "event_msg" && payload.type === "token_count") {
-        const { last, cumulative, includesReasoning } = usageFacts(payload);
-        const event = policy.codex_usage(session, t, usage.provider, usage.model, usage.turn, usage.forkedFrom,
-          last, cumulative, includesReasoning);
-        if (event) lines.push(event);
-        if (ownerMode === "fork_local" && usage.turn && legacy.session === usage.forkedFrom) {
-          const former = legacy.usage;
-          const receipt = policy.codex_usage(legacy.session, t, former.provider, former.model, former.turn, former.forkedFrom,
-            last, cumulative, includesReasoning);
-          const retraction = policy.codex_usage_retraction(receipt, legacy.session, session, t);
-          if (retraction) lines.push(retraction);
-        }
-      }
+      lines.push(...captureUsage(policy,compaction,envelope.type,payload,session,t,usage,
+        !previouslyRead || ownerMode === "fork_local",!previouslyRead || Number(t) >= turnReplayAfter,
+        ownerMode === "fork_local" ? legacy : undefined));
     }
     const next = offset + end + 1;
     const done = compressed ? eof && end === data.length - 1 : next === st.size;
     return { lines, oldest, newest, done,
-      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage, ownerMode,
+      mark: { inode, offset: next, session, anchor: compressed ? "" : anchor(file, next), updated, size: st.size, done, usage, ownerMode, compaction,
         ...(ownerMode === "fork_prefix" || ownerMode === "fork_local" ? { legacy } : {}),
         replayedThrough: next < replayedThrough ? replayedThrough : undefined } };
   } finally {

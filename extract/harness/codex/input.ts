@@ -48,7 +48,7 @@ export type UsageContext = {
   forkedFrom: string;
 };
 
-function usageIdentifier(value: unknown) {
+export function usageIdentifier(value: unknown) {
   return typeof value === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(value) ? value : "";
 }
 
@@ -69,7 +69,7 @@ const usageKeys = [
   "reasoning_output_tokens", "total_tokens",
 ];
 
-function usageCounters(value: unknown): WireList<UsageCounter> {
+export function usageCounters(value: unknown): WireList<UsageCounter> {
   const raw = object(value);
   return wireList(usageKeys.flatMap(key => {
     const value = count(raw?.[key]);

@@ -282,6 +282,13 @@ context stays with the file checkpoint and is cleared across session
 boundaries. `readCodexUsage` reads these receipts from a bounded Loki range
 without consuming the thread trace's scan budget.
 
+For Codex compaction, the collector matches the native usage record to the
+checkpoint's response ID and checks the neighboring native and legacy
+counters before projecting the paid request. The bounded checkpoint state
+keeps that evidence across file chunks and restarts. The published record
+carries the charge clock, priced token inputs and the exact legacy reset
+reference. Replacement history, response content and prompt text stay out.
+
 For an explicitly forked rollout, the header supplies the child session,
 provider and parent ID. Extraction starts child receipts after the first
 `thread_settings_applied` event naming that child. Codex writes this
