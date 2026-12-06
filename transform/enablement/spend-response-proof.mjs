@@ -1,6 +1,33 @@
 import assert from "node:assert/strict";
 
+function verifyActionRevisions({prior, nextTurnInspect, currentTurnUsage, run}) {
+  const replay = (source, revision, toolInput, changes = {}) => ({
+    reference: {...nextTurnInspect.reference, lineSha256:source.repeat(64)},
+    record: {...nextTurnInspect.record, toolInput, toolInputRevision:revision, ...changes},
+  });
+  const legacy = nextTurnInspect;
+  const otherLegacy = replay("d",undefined,"exec_command: git log");
+  const revised = replay("e",1,"exec_command: git show");
+  const expected = run([prior,revised,currentTurnUsage]);
+  assert.equal(expected.partial,false);
+  assert.equal(expected.samples[0].sourceAction.reference.lineSha256,revised.reference.lineSha256);
+  for (const observations of [[legacy,revised],[revised,legacy],[legacy,otherLegacy,revised],[revised,otherLegacy,legacy]]) {
+    assert.deepEqual(run([prior,...observations,currentTurnUsage]),expected);
+  }
+  for (const contender of [
+    replay("f",1,"exec_command: git fetch"),
+    replay("f",0,"exec_command: git fetch",{turnId:"another-turn"}),
+    replay("f",0,"exec_command: git fetch",{callId:"another-invocation"}),
+    replay("f",0,"exec_command: git fetch",{timestampMs:legacy.record.timestampMs-1}),
+  ]) {
+    const report = run([prior,revised,contender,currentTurnUsage]);
+    assert.equal(report.unresolvedReceipts,1);
+    assert.equal(report.samples[0].sourceAction,undefined);
+  }
+}
+
 export function verifyModelResponses({base, observation, prior, live, currentTurnUsage, nextTurnInspect, absentClock, run, transform}) {
+  verifyActionRevisions({prior,nextTurnInspect,currentTurnUsage,run});
   const response = (name, offset, turnId) => {
     const {reference, record} = observation(name, offset, 0);
     return {reference, record:{kind:"assistant_response", eventId:name, sessionId:record.sessionId,

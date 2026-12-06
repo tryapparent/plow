@@ -50,10 +50,12 @@ original UTC clock.
 
 Exact receipt evidence uses the original request interval and explicit
 turn checks. A window label cannot supply an invocation ID, action locator
-or CI match. Compatible action revisions preserve the observed turn and
-richest safe evidence. Contradictory action clocks, tool names, previews,
-call IDs or explicit turns count toward unresolved coverage and withhold
-action evidence from the affected request. The receipt and anomaly views
+or CI match. When Codex republishes a command preview with a higher revision
+for the same session, invocation, turn, tool and clocks, the spend worker
+uses the newer preview and its original source locator. Identical-revision
+preview disagreements and contradictory action clocks, tool names, call IDs
+or explicit turns count toward unresolved coverage and withhold action
+evidence from the affected request. The receipt and anomaly views
 retain request-level evidence, while activity tiles and the Implement
 share use the new window policy.
 
