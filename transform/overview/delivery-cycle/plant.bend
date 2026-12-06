@@ -74,7 +74,7 @@ def phase_cohort(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, out: Cohort) ->
     case []: out
     case row <> tail: phase_cohort(tail,costs,append(paired_sample(measures(row,costs)),out))
 
-# The oldest overlapping window is the ten PRs immediately before the newest ten.
+# Each point ends at its merge and uses that PR plus the nine older merges.
 def phase_trend(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>) -> List<&2,PhasePoint>:
   match rows:
     case []: []
@@ -133,20 +133,19 @@ def compare(repository: String, preceding: String, +target: Nat, +recent: Cohort
   Report{repository,preceding,recent,prior,components(recent,prior),total_score(recent,prior),
     Nat.div(Nat.add(Nat.mul(count,10000n),Nat.div(slots,2n)),slots),trend}
 
-def limited(repository: String, +size: Nat, recent: Cohort, prior: List<&2,C.Cycle>, costs: Map<&2,S.Cost>) -> Report:
-  compare(repository,Nat.show(size),size,recent,gather(List.take(&2,C.Cycle,prior,size),costs,empty()),[])
+def limited(repository: String, +size: Nat, recent: Cohort, prior: List<&2,C.Cycle>, costs: Map<&2,S.Cost>, trend: List<&2,PhasePoint>) -> Report:
+  compare(repository,Nat.show(size),size,recent,gather(List.take(&2,C.Cycle,prior,size),costs,empty()),
+    List.take(&2,PhasePoint,trend,Nat.add(size,1n)))
 
 def repository(+repository: String, +costs: Map<&2,S.Cost>, rows: List<&2,C.Cycle>) -> List<&2,Report>:
   +sorted = List.sort(~C.Cycle,~C.newer,rows)
-  +latest = List.take(&2,C.Cycle,sorted,20n)
-  +recent = gather(List.take(&2,C.Cycle,latest,10n),costs,empty())
+  +recent = gather(List.take(&2,C.Cycle,sorted,10n),costs,empty())
   +prior = List.drop(&2,C.Cycle,sorted,10n)
-  +windows = Bool.pick(Nat,Nat.is_eq(List.length(&2,C.Cycle,latest),20n),11n,1n)
-  +trend = List.take(&2,PhasePoint,phase_trend(latest,costs),windows)
-  [compare(repository,"50",50n,recent,gather(List.take(&2,C.Cycle,prior,50n),costs,empty()),trend),
-   limited(repository,100n,recent,prior,costs),
-   limited(repository,500n,recent,prior,costs),
-   compare(repository,"all",List.length(&2,C.Cycle,prior),recent,gather(prior,costs,empty()),[])]
+  +trend = phase_trend(sorted,costs)
+  [limited(repository,50n,recent,prior,costs,trend),
+   limited(repository,100n,recent,prior,costs,trend),
+   limited(repository,500n,recent,prior,costs,trend),
+   compare(repository,"all",List.length(&2,C.Cycle,prior),recent,gather(prior,costs,empty()),trend)]
 
 type Group is Data:
   Group{key: String, rows: List<&2,C.Cycle>}
