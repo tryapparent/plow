@@ -81,8 +81,10 @@ def before(native_at: Nat, clock: Maybe<&2,Nat>, total: Maybe<&2,Nat>, digest: S
 
 def matches_charge(+prior: R.Prior, total: Maybe<&2,Nat>, delta: Maybe<&2,Nat>) -> R.Prior:
   match prior total delta:
-    case R.Prior{before,_} Some{after} Some{1n+count}:
-      Bool.pick(R.Prior,Nat.is_eq(Nat.add(before,Nat.add(count,1n)),after),prior,R.NoPrior{})
+    case R.Prior{before,_} Some{+after} Some{1n+count}:
+      +delta = Nat.add(count,1n)
+      +reconciles = Bool.and(Nat.is_le(delta,after),Nat.is_eq(before,Nat.sub(after,delta)))
+      Bool.pick(R.Prior,reconciles,prior,R.NoPrior{})
     case _ _ _: R.NoPrior{}
 
 def prior_for_charge(claim: Maybe<&2,C.Claim>, +charge: W.Value) -> R.Prior:
@@ -100,3 +102,24 @@ def priced_clock(decision: R.Decision, table: Map<&2,C.Slot>, session: String, a
     case R.Count{P.Estimated{amount},False{}}:
       Bool.pick(Maybe<&2,E.Reference>,Nat.is_gt(amount,0n),find(table,session,at,ref),None{})
     case _: None{}
+
+
+type QuietWindow is Data:
+  QuietWindow{after: Nat, before: Nat}
+
+def window(prior: R.Prior, floor: Maybe<&2,Nat>, native_at: Nat) -> Maybe<&2,QuietWindow>:
+  match prior floor:
+    case R.Prior{_,_} Some{at}: Some{QuietWindow{at,native_at}}
+    case _ _: None{}
+
+def without_charges(claim: Maybe<&2,C.Claim>, decision: R.Decision, total: Maybe<&2,Nat>, delta: Nat) -> Maybe<&2,QuietWindow>:
+  match claim decision:
+    case Some{C.Claim{_,+native_at,_,_,_,_,+record}} R.Count{P.Estimated{1n+_},False{}}:
+      +clock = W.clock(record,"priorUsageMs")
+      +prior = before(native_at,clock,W.clock(record,"priorCumulative"),W.field(record,"priorUsageSha256"))
+      window(matches_charge(prior,total,Some{delta}),clock,native_at)
+    case _ _: None{}
+
+def quiet_window(table: Map<&2,C.Slot>, session: String, at: Nat, ref: E.Reference, decision: R.Decision,
+    total: Maybe<&2,Nat>, delta: Nat) -> Maybe<&2,QuietWindow>:
+  without_charges(verified(table,session,at,ref),decision,total,delta)

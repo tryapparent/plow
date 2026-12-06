@@ -18,21 +18,20 @@ def trigger(+row: W.Value, kind: String) -> S.Evidence:
     Input.clock(row,"timestampMs"),Input.clock(row,"observedMs"),Input.clock(row,"revisionMs"),
     0n,0n,0n,"","","","","",S.no_tool_evidence()}
 
-def append(kind: String, row: W.Value, observations: List<&2,W.Value>, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+def append(kind: String, row: W.Value, observations: List<&2,W.Value>, cutoff: Nat, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match kind:
     case "t3_activity_run":
-      +run = Input.activity_run(row)
-      RunWire.append(observations,run,run <> out)
+      RunWire.append(observations,Input.activity_run(row),cutoff,out)
     case +kind: Bool.pick(List<&2,S.Evidence>,Life.trigger_kind(kind),trigger(row,kind) <> out,out)
 
-def source_rows(rows: List<&2,W.InputRow>, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+def source_rows(rows: List<&2,W.InputRow>, +cutoff: Nat, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
     case []: out
     case W.InputRow{_,+envelope} <> rest:
       +row = W.at(envelope,"record")
       +source = W.field(W.at(W.at(envelope,"reference"),"labels"),"plow_source")
-      source_rows(rest,Bool.pick(List<&2,S.Evidence>,String.eq(source,"t3_history"),
-        append(W.field(row,"kind"),row,W.rows(W.at(envelope,"runObservations")),out),out))
+      source_rows(rest,cutoff,Bool.pick(List<&2,S.Evidence>,String.eq(source,"t3_history"),
+        append(W.field(row,"kind"),row,W.rows(W.at(envelope,"runObservations")),cutoff,out),out))
 
 def put(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, key: String, interval: Interval) -> Map<&2,List<&2,Interval>>:
   match found:
@@ -54,7 +53,7 @@ def selected(result: A.Indexed, observations: List<&2,S.Evidence>, +cutoff: Nat,
         index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),Map.new(&2,List<&2,Interval>)),has_gap}
 
 def read(rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
-  +observations = source_rows(rows,[])
+  +observations = source_rows(rows,cutoff,[])
   +receipts = A.index(observations,cutoff,cutoff,Map.new(&2,A.Receipt))
   selected(A.selected(Map.values(&2,A.Receipt,receipts),[],0n,False{},False{},False{}),observations,cutoff,partial)
 

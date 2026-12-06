@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { verifyLargeDeviations } from "./spend-deviation-proof.mjs";
 import { verifyRetryReceipts } from "./retry-receipts-proof.mjs";
 import { verifyModelResponses } from "./spend-response-proof.mjs";
+import { verifyQuietPrSpend } from "./fixtures/quiet-pr-spend-proof.mjs";
 const base = 1796000000000;
 const observation = (name, offset, total, model = "gpt-6.2-sol") => {
   const timestampMs = base + offset;
@@ -27,6 +28,7 @@ const transform = request => JSON.parse(execFileSync(process.argv[2], ["+RTS", "
   input:JSON.stringify(request),
   encoding:"utf8"
 }));
+verifyQuietPrSpend(transform);
 const run = (evidence, windowStartMs = base+1, cutoffMs = base+100, partial = false) => {
   const legacy = transform({mode:"transform-spend-v1",windowStartMs,cutoffMs,partial,evidence});
   const packed = evidence.map(({reference,record}) => [
