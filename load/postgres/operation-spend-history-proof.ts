@@ -50,18 +50,37 @@ export function verifyHistoricalOperationSpend(batch: SpendFixture) {
   assert.equal(read("SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest"), "310000");
   const historicalThread = "fixture:historical-operation";
   const runKey = "run:historical";
+  const sharedCall = `codex:${historicalSession.length}:${historicalSession}historical-call`;
+  const directCall = `codex:${historicalSession.length}:${historicalSession}direct-call`;
   receipt({version:1,windowStartMs:history.windowStartMs,cutoffMs:extendedCutoff,partial:false,ciPartial:false,
     unlinkedCodex:0,threads:[{threadKey:historicalThread,unknown:0,spans:[
       {id:runKey,parent:"",name:"Agent run",source:"t3_history",evidenceId:"historical-run",
         status:"completed",start:actionStart-1,end:usageAt+20,url:""},
-      {id:`codex:${historicalSession.length}:${historicalSession}historical-call`,parent:runKey,
+      {id:sharedCall,parent:runKey,
         name:"Historical search",source:"codex_history",evidenceId:"historical-call",
-        status:"",start:actionStart,end:actionStart+500,url:""},
+        status:"",start:actionStart,end:actionStart+500,url:"",
+        toolName:"exec",toolInput:"Shared PR targets: fixture/operation-spend#1,fixture/operation-spend#2"},
+      {id:directCall,parent:runKey,name:"PR inspection",source:"codex_history",evidenceId:"direct-call",
+        status:"",start:actionStart+600,end:actionStart+750,url:"",
+        toolName:"exec",toolInput:"PR target: fixture/operation-spend#2"},
+    ],criticalPath:[
+      {classification:"command_execution",start:actionStart,end:actionStart+500,spanId:sharedCall,operation:"Historical search"},
+      {classification:"command_execution",start:actionStart+600,end:actionStart+750,spanId:directCall,operation:"PR inspection"},
     ]}]}, "publish-thread-traces");
   assert.equal(read(`
     SELECT concat_ws('|', event_id, thread_key, run_key, operation, estimated_usd_nano)
     FROM plow_read.span_operation_spend_allocated WHERE event_id='historical-usage'
   `), "historical-usage|fixture:historical-operation|run:historical|Historical search|310000");
+  assert.equal(read(`
+    SELECT concat_ws('|',ownership,array_to_string(pr_targets,','),credited_ms,
+      coalesce(estimated_usd_nano::text,'unknown'),jsonb_array_length(charge_receipts))
+    FROM plow_read.pr_operation_ownership('fixture/operation-spend',${actionStart+50},${usageAt+1})
+    ORDER BY started_ms
+  `), ["shared|fixture/operation-spend#1,fixture/operation-spend#2|450|310000|1",
+    "direct|fixture/operation-spend#2|150|unknown|0"].join("\n"));
+  assert.equal(read(`
+    SELECT count(*) FROM plow_read.pr_operation_ownership('fixture/unrelated',${actionStart},${usageAt+1})
+  `), "0");
   const repository = "fixture/operation-spend";
   const sequentialSample = {
     repository, prNumber:"1", openedMs:actionStart+500, startedMs:actionStart-10000, mergedMs:usageAt+20,

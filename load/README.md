@@ -39,6 +39,8 @@ ORDER BY r.rank;
 
 `published_at` is a database `timestamptz`. `cutoff_ms` is the source watermark, independently of publication time. Preserve both clocks when displaying freshness and use the published coverage for gaps. Unknown execution clocks remain SQL NULL. Historical drill-down reads use the published invocation rows, so later canonical updates do not change their evidence.
 
+Query `plow_read.pr_operation_ownership(repository, from_ms, to_ms)` for up to 48 hours of explicit PR tool evidence. The read uses the collector's screened PR input preserved by Transform on each paired span. PostgreSQL joins the evidence to that span's credited time and original charge receipts. Each row has the full call clocks and the time and charge evidence within the requested bounds. A shared call has one row with its full target set, one measured duration and each original estimated charge once. A missing charge amount stays null. Attribution attaches to the recorded call, and the PR coverage functions continue to require complete delivery windows. Query all target PRs from the shared row together when comparing their operation evidence.
+
 ## Overview publication
 
 Run `node load/postgres/publish.ts publish-overview` with Transform's prepared version 1, 2 or 3 overview on stdin. It supplies `version`, `windowStartMs`, `cutoffMs`, `coverage`, `workShare`, `operations`, and `activeThreads`. Load assigns its own overview snapshot ID and publication clock, then writes all rows in one PostgreSQL transaction. PostgreSQL owns transaction isolation, durable identity and grants. Transform owns work-share calculation, category totals, coverage and phase attribution.
