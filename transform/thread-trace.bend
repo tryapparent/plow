@@ -178,8 +178,8 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
   match input:
     case V.Input{rows,index,_,_,_,_}: P.calls(rows,index,from,to)
 
-def empty_codex() -> V.Input:
-  V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
+def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+  project(row,from,to,out)
 
 def finish_thread(key: String, gaps: Gaps.TimingGaps, +stages: List<&2,Stages.Entry>,
     value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat) -> PublishedThread:
@@ -187,7 +187,7 @@ def finish_thread(key: String, gaps: Gaps.TimingGaps, +stages: List<&2,Stages.En
     case Gaps.TimingGaps{unknown,reasons,+windows} Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
-      +spans = WaitCI.context_spans(~project,extra,from,to,trace)
+      +spans = WaitCI.context_spans(~project_context,extra,from,to,trace)
       +entries = Stages.context_stages(extra,from,to,stages)
       PublishedThread{key,spans,unknown,Stages.intervals(entries,path,eligible,spans),
         Map.values(&2,Gaps.TimingGap,reasons),Gaps.windows(windows),Stages.compound(entries,[]),

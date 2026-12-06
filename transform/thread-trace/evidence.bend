@@ -45,8 +45,11 @@ type TraceState is Data:
   TraceState{from: Nat, to: Nat, observed: Nat, receipts: Map<&2,A.Receipt>, codex: V.Input,
     partial: Bool, t3Partial: Bool, ciPartial: Bool, execution: Execution.History}
 
+def empty_codex() -> V.Input:
+  V.Input{[],Map.new(&2,Pair.TextClaim),Map.new(&2,Pair.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
+
 def trace_start(from: Nat, to: Nat, observed: Nat) -> TraceState:
-  TraceState{from,to,observed,Map.new(&2,A.Receipt),Trace.empty_codex(),False{},False{},False{},Execution.start()}
+  TraceState{from,to,observed,Map.new(&2,A.Receipt),empty_codex(),False{},False{},False{},Execution.start()}
 
 def trace_accept(state: TraceState, +records: List<&2,S.Evidence>, native: List<&2,W.InputRow>,
     partial: Bool, t3_partial: Bool, ci_partial: Bool) -> TraceState:
