@@ -2,6 +2,13 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "native-merge-turn-recovery",
+      "name": "Recover Codex merge batch completion",
+      "entryPoint": "Resolve an existing automation batch from retained native Codex evidence.",
+      "expectedResult": "A unique scoped submission resolves to its exact turn. A compatible terminal receipt supplies its final outcome and clock. Repeated receipts converge. Competing submissions stay ambiguous and incomplete reads stay unavailable.",
+      "verification": "platform/enablement/verification.json#nativeMergeDispatch"
+    },
+    {
       "id": "codex-thread-lifecycle",
       "name": "Native thread names and running turn timing",
       "entryPoint": "Publish thread metadata, Overview and Thread Details from the private Codex rollout and App Server observations.",

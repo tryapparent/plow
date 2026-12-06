@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
-type List<T> = { $: "Nil" } | { $: "Con"; head: T; tail: List<T> };
+import { bendList, type List, wire } from "./wire.ts";
 function object(value: unknown, field: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw Error(`Expected an object for ${field}`);
@@ -159,20 +159,6 @@ async function compile(directory: string, mode: CompileMode) {
   }
 }
 
-function bendList<T>(values: T[]): List<T> {
-  return values.reduceRight<List<T>>((tail, head) => ({ $: "Con", head, tail }), { $: "Nil" });
-}
-
-function wire(value: unknown, depth = 0): object {
-  if (value === null || depth > 32) return { $: "NullValue" };
-  if (typeof value === "string") return { $: "StringValue", text: value };
-  if (typeof value === "number") return { $: "NumericValue", number: String(value) };
-  if (typeof value === "boolean") return { $: "BoolValue", value };
-  if (Array.isArray(value)) return { $: "ArrayValue", items: bendList(value.map(item => wire(item, depth + 1))) };
-  return { $: "ObjectValue", fields: bendList(Object.entries(value as object).map(([key, item]) =>
-    ({ $: "Field", key, value: wire(item, depth + 1) }))) };
-}
-
 async function etl(request: Record<string, unknown>, module: string, entry: "metadata" | "transform_v1" | "overview_v1" | "cycle_time_v1" | "ci_verifier_v1") {
   if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
   const { default: policy } = await import(pathToFileURL(module).href);
@@ -193,6 +179,14 @@ async function etl(request: Record<string, unknown>, module: string, entry: "met
 }
 
 async function mergeTrigger(request: Record<string, unknown>, module: string) {
+  if (request.mode === "recover-native-merge-dispatch") {
+    if (!Array.isArray(request.evidence)) throw Error("Expected a dispatch evidence array");
+    const { default: policy } = await import(pathToFileURL(module).href);
+    const receipt = policy.recover_dispatch(field(request.scope), field(request.sessionId), field(request.batchId),
+      nat(request.windowStartMs), nat(request.cutoffMs), request.partial === true, bendList(request.evidence.map(compactRow)));
+    process.stdout.write(JSON.stringify(receipt, serialize) + "\n");
+    return;
+  }
   const { default: policy } = await import(pathToFileURL(module).href);
   const merges = (values: unknown) => bendList((values as unknown[]).map(value => {
     const row = object(value, "merge");
@@ -262,7 +256,7 @@ async function main() {
   if (request.mode === "transform-ci-verifier-v1") {
     return withPolicy("--compile-ci-verifier", process.env.PLOW_CI_VERIFIER_MODULE, module => etl(request, module, "ci_verifier_v1"));
   }
-  if (request.mode === "transform-merge-trigger") {
+  if (request.mode === "transform-merge-trigger" || request.mode === "recover-native-merge-dispatch") {
     return withPolicy("--compile-merge-trigger", process.env.PLOW_MERGE_TRIGGER_MODULE, module => mergeTrigger(request, module));
   }
   if (!trace && !cycle && request.mode !== "transform-v1" && request.mode !== "transform-overview-v1") {
