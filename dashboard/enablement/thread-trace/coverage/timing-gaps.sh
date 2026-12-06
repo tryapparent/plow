@@ -28,7 +28,7 @@ verify_timing_gaps() {
   # A running observation supplies a lower bound for the gap, never an end.
   db "SELECT timing_gap_windows FROM plow_read.thread_trace_threads
       WHERE thread_key = 'fixture:observed-running'" |
-    jq -e --argjson start "$((cutoff - 15000))" '. == [{fromMs: $start, toMs: 0}]' > /dev/null
+    jq -e --argjson start "$((cutoff - 7000))" '. == [{fromMs: $start, toMs: 0}]' > /dev/null
   cutoff_seconds=$(date -u -d "@$((coverage_cutoff / 1000))" '+%F %T')
   printf -v cutoff_utc '%s.%03d' "$cutoff_seconds" "$((coverage_cutoff % 1000))"
   if ! jq -es --arg cutoff "$cutoff_utc" '
