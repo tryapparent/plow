@@ -18,12 +18,14 @@ owners=$(postgres "SELECT pr_number,status,coalesce(thread_key,'') FROM plow_rea
 jq -nc --argjson cutoff "$cycle_cutoff" '
   def timed($at; $row):
     [($at|tostring)+"000000",($row+{timestampMs:$at,observedMs:$at,revisionMs:$at}|tojson)];
-  def turn($at; $start; $end; $phase):
-    timed($at;{kind:"codex_turn",scope:"fixture",sessionId:"measured-session",turnId:"fixture-turn",
-      rootTurnId:"fixture-turn",threadKey:"codex:fixture:measured-session",phase:$phase,
-      eventId:("native-turn-"+$phase),startedSeconds:($start/1000|floor),completedSeconds:$end});
-  def usage($at; $id; $total):
-    timed($at;{kind:"token_count",sessionId:"measured-session",eventId:$id,provider:"openai",
+  def turn($session; $id; $at; $start; $end; $phase):
+    timed($at;{kind:"codex_turn",scope:"fixture",sessionId:$session,turnId:$id,
+      rootTurnId:$id,threadKey:("codex:fixture:"+$session),phase:$phase,
+      eventId:("native-"+$id+"-"+$phase),startedSeconds:($start/1000|floor),completedSeconds:$end});
+  def turns($session; $id; $start; $end):
+    turn($session;$id;$start;$start;null;"started"),turn($session;$id;$end;$start;($end/1000|floor);"completed");
+  def usage($session; $at; $id; $total):
+    timed($at;{kind:"token_count",sessionId:$session,eventId:($session+"-"+$id),provider:"openai",
       model:"gpt-6.2-sol",lastIncludesReasoning:true,cumulative:{total_tokens:$total},
       last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
         output_tokens:25,reasoning_output_tokens:18,total_tokens:150}});
@@ -31,7 +33,7 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
   ($merge-40000+123) as $start | ($merge+1000+456) as $end |
   {streams:[
     {stream:{plow_source:"github_history",fixture:"codex-pr-ownership"},
-     values:[range(1;5) | tostring as $number | timed($merge;{
+     values:[range(1;6) | tostring as $number | timed($merge;{
        kind:"github_pr",repository:"fixture/codex-links",prNumber:$number,eventId:("native-merge-"+$number),
        status:"merged",openedMs:($merge-30000),mergedMs:$merge})]},
     {stream:{plow_source:"codex_history",fixture:"codex-pr-ownership"},
@@ -40,22 +42,29 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
        (timed($merge-30000;{kind:"codex_pr_link",repository:"fixture/codex-links",prNumber:"3",
        eventId:"native-link-3",threadId:"codex:fixture:future-session",linkSource:"created"})
          | .[1] |= (fromjson | .observedMs = $cutoff+5000 | tojson)),
-       timed($merge-30000;{kind:"codex_pr_link",repository:"fixture/codex-links",prNumber:"4",
-         eventId:"native-link-4",threadId:"codex:fixture:measured-session",linkSource:"created"}),
-       turn($start;$start;null;"started"),turn($end;$start;($end/1000|floor);"completed"),
-       usage($start-100;"native-usage-baseline";150),usage($start+5000;"native-usage-before";300),
-       usage($merge-10000;"native-usage-after";450)] | sort_by(.[0])}
+       (["measured-session","gap-session"] | to_entries[] | .value as $session | (.key+4|tostring) as $pr |
+         timed($merge-30000;{kind:"codex_pr_link",repository:"fixture/codex-links",prNumber:$pr,
+           eventId:("native-link-"+$pr),threadId:("codex:fixture:"+$session),sessionId:$session,linkSource:"created"}),
+         usage($session;$start-100;"usage-baseline";150),usage($session;$start+5000;"usage-before";300),
+         usage($session;$merge-10000;"usage-after";450)),
+       turns("measured-session";"measured-turn";$start;$end),
+       turns("gap-session";"gap-first-turn";$start;$merge-32000),
+       turns("gap-session";"gap-second-turn";$merge-27000;$end)] | sort_by(.[0])}
   ]}' > "$job/pr-codex-ownership.json"
 loki_http loki/api/v1/push --json @"$job/pr-codex-ownership.json"
 native_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 9))" '{cutoffMs:$cutoff}')
 invoke PlowCycleTime/cycleTime "$native_request" delivery-cycle-codex-ownership > "$job/pr-codex-ownership-receipt.json"
 native_owners=$(postgres "SELECT pr_number,status,coalesce(thread_key,'') FROM plow_read.repository_pr_cycle_samples
   WHERE repository='fixture/codex-links' ORDER BY pr_number")
-[[ $native_owners == $'1|missing-start|codex:fixture:native-session\n2|unlinked|\n3|unlinked|\n4|measured|codex:fixture:measured-session' ]]
+[[ $native_owners == $'1|missing-start|codex:fixture:native-session\n2|unlinked|\n3|unlinked|\n4|measured|codex:fixture:measured-session\n5|partial-human-wait|codex:fixture:gap-session' ]]
 native_timing=$(postgres "SELECT elapsed_ms,before_open_adjusted_ms,after_open_adjusted_ms,spend_status,
   estimated_usd_nano,priced_requests,observed_before_open_usd_nano,observed_after_open_usd_nano
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/codex-links' AND pr_number='4'")
 [[ $native_timing == '39877|9877|30000|measured|620000|2|310000|310000' ]]
+gap_timing=$(postgres "SELECT elapsed_ms,human_wait_ms,adjusted_elapsed_ms,before_open_adjusted_ms,after_open_adjusted_ms,
+  spend_status,estimated_usd_nano,priced_requests
+  FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/codex-links' AND pr_number='5'")
+[[ $gap_timing == '39877|||||measured|620000|2' ]]
 
 verify_repository_rename() {
   jq '
