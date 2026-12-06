@@ -8,6 +8,7 @@ import ./delivery-cycle/cohorts.bend as C
 import ./delivery-cycle/plant.bend as Plant
 import ./delivery-cycle/ownership.bend as Ownership
 import ./delivery-cycle/run-wire.bend as RunWire
+import ./delivery-cycle/spend-runs.bend as SpendRuns
 import ../activity-spans.bend as S
 
 type PullRequest is Data:
@@ -194,14 +195,14 @@ def eligible(found: Map<&2,List<&2,Bounds>> & List<&2,Bounds>, start: Nat, end: 
   match found:
     case (_,bounds): overlap(bounds,start,end)
 
-def session_map(rows: List<&2,Spend.Run>, +cycles: Map<&2,List<&2,Bounds>>, +selected: Map<&2,String>) -> Map<&2,String>:
+def session_map(rows: List<&2,SpendRuns.Run>, +cycles: Map<&2,List<&2,Bounds>>, +selected: Map<&2,String>) -> Map<&2,String>:
   match rows:
     case []: selected
-    case Spend.Run{_,thread,+session,start,_,through,_} <> rest:
+    case SpendRuns.Run{_,thread,+session,start,_,through,_} <> rest:
       +valid = Bool.and(W.named(session),eligible(Map.get(List<&2,Bounds>,[],cycles,thread),start,through))
       session_map(rest,cycles,Bool.pick(Map<&2,String>,valid,Map.set(&2,String,selected,session,session),selected))
 
-def usage_sessions(rows: List<&2,Spend.Target>, runs: List<&2,Spend.Run>) -> List<&2,String>:
+def usage_sessions(rows: List<&2,Spend.Target>, runs: List<&2,SpendRuns.Run>) -> List<&2,String>:
   +cycles = cycle_bounds(rows,Map.new(&2,List<&2,Bounds>))
   List.sort(~String,~String.is_lt,Map.values(&2,String,session_map(runs,cycles,Map.new(&2,String))))
 
@@ -221,7 +222,7 @@ def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, +floor: Nat, +t
   +split = Nat.sub(end,604800000n)
   +start = Nat.sub(split,604800000n)
   +selected = List.append(&2,Spend.Target,targets(rows,threads,floor,cutoff),Plant.targets(rows))
-  +execution = Spend.named_runs(runs,cutoff)
+  +execution = SpendRuns.named_runs(runs,cutoff)
   report_compared(rows,end,floor,t3_partial,partial,start,split,usage_sessions(selected,execution),
     Spend.missing_run_threads(selected,execution,t3_partial),Spend.analyze(usage,cutoff,selected,execution))
 

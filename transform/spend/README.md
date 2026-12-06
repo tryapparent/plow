@@ -76,13 +76,35 @@ locator is published as `sourceResponse`. The response supplies no purpose vote.
 The locator identifies the source event for later verification against an
 independently observed run.
 
+When no tool or assistant response can be linked, a matching native provider
+receipt can establish a model request. The session, legacy clock and exact
+legacy receipt digest must match. A native response identity can witness
+only one legacy charge, and conflicting witnesses leave the request
+unassigned. The witnessed request keeps its original price and contributes
+no purpose vote. It has a provider receipt locator even when Codex has no
+visible assistant response for the request.
+
+A witnessed preceding legacy receipt can establish the first request's
+baseline when the spend scan starts after that receipt. Transform verifies
+that the baseline and the current reported request add to the current
+cumulative total. The witness retains the preceding clock and digest.
+An earlier receipt read by the spend worker takes precedence.
+
 Operation spend uses the trace publication's scoped T3 run bindings to
-place a model response or context compaction. Both the response clock and the usage receipt must
-fit one complete run. An overlapping binding for the same session, a
+place a model response, a model request, or context compaction. Both the
+response or provider clock and the usage receipt must fit one complete run
+or a uniquely bound run's observed prefix. An overlapping binding for the same session, a
 usage gap, a competing receipt, or partial source coverage leaves the
 amount unmatched. An accepted allocation uses the usage clock for PR
 reconciliation and preserves the response clock and locator for drill-down.
 For a context compaction both clocks come from the same native charge receipt.
+
+For a matched provider receipt, the native charge can occur before a tool
+returns and the legacy counter is logged. When both clocks fit a uniquely
+observed run, PR spend uses the native clock and retains the original
+price and legacy receipt identity. The same proof selects the attributed
+operation receipts. Overlapping runs, ambiguous proof, and clocks outside
+the observed run leave the original legacy attribution in place.
 
 Daily reported tokens sum the last-request totals of reconciled usage
 receipts, including requests that could not be priced. Provider share uses

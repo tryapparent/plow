@@ -75,6 +75,63 @@ export function verifyModelResponses({base, observation, prior, live, currentTur
   assert.equal(compare([{...openRun,observedThroughMs:base+10}]).modelAllocations,undefined);
   assert.equal(compare([{...openRun,threadKey:"fixture:rival"},binding]).modelAllocations,undefined);
   assert.equal(prepared.groups,1);
+  const providerAt = base+8;
+  const provider = {...response("67",8,"current-turn"),
+    record:{kind:"token_count_provider",eventId:"codex-provider:fixture",sessionId:modelSample.sessionId,
+      timestampMs:providerAt,chargeMs:currentTurnUsage.record.timestampMs,chargeSha256:currentTurnUsage.reference.lineSha256}};
+  const carried = {...provider,reference:{...provider.reference,lineSha256:"b".repeat(64)},
+    record:{...provider.record,priorUsageMs:prior.record.timestampMs,priorUsageSha256:prior.reference.lineSha256,
+      priorCumulative:prior.record.cumulative.total_tokens}};
+  const [unanchored] = run([provider,nextTurnInspect,currentTurnUsage]).samples;
+  const [restored] = run([carried,nextTurnInspect,currentTurnUsage]).samples;
+  assert.equal(unanchored.usageGap,true);
+  assert.equal(restored.usageGap,false);
+  assert.equal(restored.estimatedUsdNano,unanchored.estimatedUsdNano);
+  assert.equal(restored.sourceAction.invocationId,"inspect-call");
+  const contradictory = {...prior,record:{...prior.record,cumulative:{total_tokens:100}}};
+  assert.equal(run([contradictory,carried,nextTurnInspect,currentTurnUsage]).samples[0].usageGap,true);
+  const malformed = {...carried,record:{...carried.record,priorUsageMs:providerAt}};
+  assert.equal(run([malformed,nextTurnInspect,currentTurnUsage]).samples[0].usageGap,true);
+  const providerReport = run([prior,provider,currentTurnUsage]);
+  assert.deepEqual(run([provider,currentTurnUsage,provider,prior]),providerReport);
+  const [providerSample] = providerReport.samples;
+  assert.equal(providerSample.activityStatus,"provider_request");
+  assert.equal(providerSample.sourceResponse.kind,"provider_usage");
+  assert.equal(providerSample.sourceResponse.lineSha256,provider.reference.lineSha256);
+  assert.equal(providerSample.sourceCharge.lineSha256,provider.reference.lineSha256);
+  assert.equal(providerSample.estimatedUsdNano,modelSample.estimatedUsdNano);
+  assert.deepEqual(providerReport.summary,withResponse.summary);
+  const visible = run([prior,provider,currentResponse,currentTurnUsage]);
+  assert.equal(visible.samples[0].sourceResponse.lineSha256,currentResponse.reference.lineSha256);
+  assert.deepEqual(visible.summary,withResponse.summary);
+  const [toolCharge] = run([prior,provider,nextTurnInspect,currentTurnUsage]).samples;
+  assert.equal(toolCharge.sourceAction.invocationId,"inspect-call");
+  assert.equal(toolCharge.sourceCharge.lineSha256,provider.reference.lineSha256);
+  const toolOptions = {modelReceipts:[{...toolCharge,chargeMs:providerAt,hasAction:true}]};
+  const charged = compare([binding],toolOptions);
+  assert.equal(charged.modelAllocations,undefined);
+  assert.deepEqual(charged.chargeClocks.map(row=>[row.eventId,row.timestampMs,row.chargeMs,row.runKey]),[
+    [toolCharge.eventId,toolCharge.timestampMs,providerAt,binding.runKey],
+  ]);
+  assert.equal(compare([{...binding,startMs:providerAt+1}],toolOptions).chargeClocks,undefined);
+  const rival = {...binding,startMs:providerAt+1,endMs:providerAt+2,threadKey:"fixture:rival",runKey:"run:short"};
+  assert.equal(compare([binding,rival],toolOptions).chargeClocks,undefined);
+  for (const contender of [
+    {...provider,reference:{...provider.reference,lineSha256:"f".repeat(64)},record:{...provider.record,eventId:"codex-provider:rival"}},
+    {...provider,reference:{...provider.reference,lineSha256:"e".repeat(64)},record:{...provider.record,chargeMs:base+11}},
+  ]) {
+    const report = run([prior,provider,contender,currentTurnUsage]);
+    assert.equal(report.partial,false);
+    assert.equal(report.samples[0].activityStatus,"no_attributable_action");
+  }
+  const providerReceipt = {...providerSample,responseMs:providerAt,hasAction:false};
+  const providerOptions = {modelReceipts:[providerReceipt]};
+  const [providerAllocation] = compare([binding],providerOptions).modelAllocations;
+  assert.deepEqual({...providerAllocation,sourceResponse:undefined},{...expected,responseMs:providerAt,
+    operation:"Model request",sourceResponse:undefined});
+  assert.equal(providerAllocation.sourceResponse.lineSha256,provider.reference.lineSha256);
+  assert.equal(compare([{...binding,startMs:providerAt+1}],providerOptions).modelAllocations,undefined);
+  assert.equal(compare([binding],{modelReceipts:[{...providerReceipt,usageGap:true}]}).modelAllocations,undefined);
   const reset = observation("51",7,150);
   reset.record.last = {input_tokens:0,cached_input_tokens:0,cache_write_input_tokens:0,output_tokens:0,
     reasoning_output_tokens:0,total_tokens:90};

@@ -8,6 +8,7 @@ import ./tool.bend as T
 import ./results/project.bend as R
 import ./source/usage.bend as U
 import ./source/compaction.bend as C
+import ./source/provider-usage.bend as N
 
 def wrapped_shell_input(command: List<&2,String>, +exact: String, wrapper: String) -> String:
   +projected = T.shell_input(command,exact)
@@ -93,6 +94,9 @@ def codex_usage(session: String, clock: String, provider: String, model: String,
 
 def codex_compaction(session: String, receipts: List<&2,C.Observation>) -> String:
   C.compaction(session,receipts)
+
+def codex_provider_usage(session: String, receipts: List<&2,C.Observation>) -> String:
+  N.provider_usage(session,receipts)
 
 def response_observation(+session: String, parsed: Maybe<&2,Nat>, +turn: String, value: J.Val) -> String:
   match parsed value:

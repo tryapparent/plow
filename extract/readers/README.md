@@ -289,6 +289,16 @@ keeps that evidence across file chunks and restarts. The published record
 carries the charge clock, priced token inputs and the exact legacy reset
 reference. Replacement history, response content and prompt text stay out.
 
+When a native provider receipt immediately precedes a legacy usage record,
+the collector can retain a separate witness for that charge. Both ledgers
+must have identical request counters. Their previous paired receipts
+establish that each ledger advanced by the reported request, even when
+their historical totals differ. The first request can account for the entire
+recorded total. The witness stores the native clock and scoped
+response identity alongside the legacy clock and source digest. It contains
+no price or duplicate token counters. The scheduled spend read requests
+these witnesses alongside the regular usage evidence.
+
 For an explicitly forked rollout, the header supplies the child session,
 provider and parent ID. Extraction starts child receipts after the first
 `thread_settings_applied` event naming that child. Codex writes this
