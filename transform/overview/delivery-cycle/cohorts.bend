@@ -39,6 +39,8 @@ def add(totals: Totals, duration: Maybe<&2,Nat>, status: String, spend: Maybe<&2
       Totals{Nat.add(merged,1n),timed,elapsed,Nat.add(u,1n),a,m,priced,cost}
     case Totals{merged,timed,elapsed,u,a,m,priced,cost} _ "ambiguous":
       Totals{Nat.add(merged,1n),timed,elapsed,u,Nat.add(a,1n),m,priced,cost}
+    case Totals{merged,timed,elapsed,u,a,m,priced,cost} _ "partial-human-wait":
+      count_spend(Totals{Nat.add(merged,1n),timed,elapsed,u,a,m,priced,cost},spend)
     case Totals{merged,timed,elapsed,u,a,m,priced,cost} _ _:
       Totals{Nat.add(merged,1n),timed,elapsed,u,a,Nat.add(m,1n),priced,cost}
 

@@ -1,5 +1,18 @@
 # Thread trace timing gaps
 
+Codex-only threads use the same scoped session key in PR ownership and
+trace publication. The hourly reader keeps source-native turn and PR
+receipts alongside Codex tool calls. The streaming Transform accumulates
+turn boundaries across batches and reconciles them before attaching calls.
+Completed run spans retain the start receipt's evidence ID, use the original
+start and terminal clocks, and can supply the same exact session-and-run
+binding used for attributed spend. A native creator receipt can also attach
+GitHub attempts through the recorded repository and PR number.
+During coexistence, a session already bound to a retained T3 run keeps its
+historical thread and run identity. Suppressing that session's duplicate
+Codex run spans and PR claims preserves tool ownership and avoids counting
+the same execution or GitHub attempt under two thread keys.
+
 GitHub workflow attempts can have a terminal outcome without an exact completion clock. The last job's completion is a lower bound and GitHub's update clock is mutable. Neither supplies the attempt's execution end. Skipped jobs have no worker execution interval. GitHub can also carry a completed job forward into a retry. The exact-attempt reader marks jobs whose execution ended before that retry began, so their original outcome remains available without creating a retry timing gap. The collector revisits retry job receipts in the recent trace window through its existing bounded scan. Thread Details leaves these spans unmeasured, and their expected absence does not count as a timing gap for Plow or Plant.
 
 Gap origins use the same order as the published clock windows. A GitHub gap carries the source repository and head separately from local run and operation gaps. The reader can check a later GitHub gap against the PR’s landed commit. The overflow sentinel carries unknown origin and unbounded clocks.

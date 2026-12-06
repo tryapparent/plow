@@ -72,8 +72,8 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
 
 def project(row: S.Evidence, lo: Nat, +hi: Nat, tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match row:
-    case S.Evidence{"t3_history","run",id,_,run,_,_,"running",_,seen,_,_,+s,0n,_,_,_,_,_,_}:
-      add(Link.Span{Bindings.run_key(run),"","Agent run · last seen running","t3_history",id,"running",s,Life.observed_prefix(s,seen,hi),
+    case S.Evidence{source,"run",id,_,run,_,_,"running",_,seen,_,_,+s,0n,_,_,_,_,_,_}:
+      add(Link.Span{Bindings.run_key(run),"","Agent run · last seen running",source,id,"running",s,Life.observed_prefix(s,seen,hi),
         "","","","","","running"},lo,hi,tail)
     case S.Evidence{source,kind,id,_,run,session,group,status,_,_,_,first,s,e,repo,attempt,sha,job,input,command}:
       project_kind(kind,source,id,run,session,group,status,first,s,e,repo,attempt,sha,job,input,command,lo,hi,tail)

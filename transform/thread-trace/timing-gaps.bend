@@ -91,7 +91,7 @@ def bounds(start: Nat, end: Nat, source: Scope) -> GapWindow:
 
 def row_window(row: S.Evidence, cutoff: Nat) -> GapWindow:
   match row:
-    case S.Evidence{"t3_history","run",_,_,_,_,_,"running",_,seen,_,_,+start,0n,_,_,_,_,_,_}:
+    case S.Evidence{_,"run",_,_,_,_,_,"running",_,seen,_,_,+start,0n,_,_,_,_,_,_}:
       +through = Life.observed_prefix(start,seen,cutoff)
       GapWindow{Nat.max(start,through),0n,Scope{"local","",""}}
     case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,start,end,repository,_,head,_,_,_}:

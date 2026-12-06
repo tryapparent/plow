@@ -197,7 +197,7 @@ def runs(rows: List<&2,Link.Span>, +thread: String, +from: Nat, +cutoff: Nat, +m
     +credits: List<&2,Credit>, out: List<&2,Lane>) -> List<&2,Lane>:
   match rows:
     case []: out
-    case Link.Span{+id,"",_,"t3_history",_,status,start,end,_,_,_,_,_,activity} <> rest:
+    case Link.Span{+id,"",_,_,_,status,start,end,_,_,_,_,_,activity} <> rest:
       +lo = Nat.max(start,from)
       +hi = Nat.min(end,cutoff)
       +allowed = run_in_window(id,lo,hi)
@@ -208,7 +208,7 @@ def recent_run(rows: List<&2,Link.Span>, +from: Nat, +cutoff: Nat, found: Bool) 
   match rows found:
     case _ True{}: True{}
     case [] False{}: False{}
-    case Link.Span{id,"",_,"t3_history",_,_,start,end,_,_,_,_,_,_} <> rest False{}:
+    case Link.Span{id,"",_,_,_,_,start,end,_,_,_,_,_,_} <> rest False{}:
       recent_run(rest,from,cutoff,run_in_window(id,Nat.max(start,from),Nat.min(end,cutoff)))
     case _ <> rest False{}: recent_run(rest,from,cutoff,False{})
 

@@ -98,7 +98,7 @@ def record(+source: String, +row: W.Value, syntax: W.Value) -> S.Evidence:
 type Rows is Data:
   Rows{records: List<&2,S.Evidence>, codex: List<&2,W.InputRow>}
 
-def codex_record(+record: Json.Json) -> W.Value:
+def codex_call(+record: Json.Json) -> W.Value:
   W.ObjectValue{[
     Input.selected_field(record,"kind"),Input.selected_field(record,"sessionId"),
     Input.selected_field(record,"callId"),Input.selected_field(record,"eventId"),
@@ -106,10 +106,17 @@ def codex_record(+record: Json.Json) -> W.Value:
     Input.selected_field(record,"toolInput"),Input.selected_field(record,"toolInputRevision"),Input.selected_field(record,"commandMatch"),
     Input.selected_field(record,"waitRequest"),Input.selected_field(record,"waitResult"),Input.selected_field(record,"waitPhase"),Input.selected_field(record,"nestedOperations")]}
 
-def add_row(source: String, ref: W.Value, raw: Json.Json, syntax: W.Value, rows: Rows) -> Rows:
+def codex_record(kind: String, record: Json.Json) -> W.Value:
+  match kind:
+    case "codex_turn": Input.wire(4n,record)
+    case "codex_pr_link": Input.wire(4n,record)
+    case _: codex_call(record)
+
+def add_row(source: String, ref: W.Value, +raw: Json.Json, syntax: W.Value, rows: Rows) -> Rows:
   match source rows:
     case "codex_history" Rows{records,codex}:
-      Rows{records,W.InputRow{"",W.ObjectValue{[W.Field{"reference",ref},W.Field{"record",codex_record(raw)}]}} <> codex}
+      +kind = field(Input.wire(2n,J.get(raw,"kind")))
+      Rows{records,W.InputRow{"",W.ObjectValue{[W.Field{"reference",ref},W.Field{"record",codex_record(kind,raw)}]}} <> codex}
     case source Rows{records,codex}:
       Rows{record(source,Input.wire(33n,raw),syntax) <> records,codex}
 

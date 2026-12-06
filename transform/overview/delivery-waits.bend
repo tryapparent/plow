@@ -2,6 +2,7 @@ import Base
 import ./activity-input.bend as Input
 import ../thread-trace/execution.bend as Execution
 import ./delivery-cycle/run-wire.bend as RunWire
+import ./delivery-cycle/native-runs.bend as Native
 import ../activity.bend as A
 import ../activity-spans.bend as S
 import ../thread-lifecycle.bend as Life
@@ -10,8 +11,11 @@ import ../runtime/json.bend as W
 type Interval is Data:
   Interval{start: Nat, end: Nat}
 
+type Waits is Data:
+  Waits{human: Map<&2,List<&2,Interval>>, unknown: Map<&2,List<&2,Interval>>}
+
 type Lifecycle is Data:
-  Lifecycle{runs: List<&2,S.Evidence>, waits: Map<&2,List<&2,Interval>>, partial: Bool}
+  Lifecycle{runs: List<&2,S.Evidence>, waits: Waits, partial: Bool}
 
 def trigger(+row: W.Value, kind: String) -> S.Evidence:
   S.Evidence{"t3_history",kind,W.field(row,"eventId"),W.field(row,"threadKey"),W.field(row,"t3RunId"),"","","",
@@ -37,25 +41,43 @@ def put(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, key: String, inter
   match found:
     case (table,prior): Map.set(&2,List<&2,Interval>,table,key,interval <> prior)
 
-def index(rows: List<&2,S.Evidence>, table: Map<&2,List<&2,Interval>>) -> Map<&2,List<&2,Interval>>:
+def index(rows: List<&2,S.Evidence>, +waits: Waits) -> Waits:
+  match rows waits:
+    case [] waits: waits
+    case S.Evidence{"codex_history",_,_,+thread,_,"",_,_,_,_,_,_,a,b,_,_,_,_,_,_} <> rest Waits{human,unknown}:
+      index(rest,Waits{human,put(Map.get(List<&2,Interval>,[],unknown,thread),thread,Interval{a,b})})
+    case S.Evidence{_,_,_,+thread,_,"human_wait",_,_,_,_,_,_,a,b,_,_,_,_,_,_} <> rest Waits{human,unknown}:
+      index(rest,Waits{put(Map.get(List<&2,Interval>,[],human,thread),thread,Interval{a,b}),unknown})
+    case _ <> rest waits: index(rest,waits)
+
+def native_runs(rows: List<&2,S.Evidence>, out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
-    case []: table
-    case S.Evidence{_,_,_,+thread,_,"human_wait",_,_,_,_,_,_,a,b,_,_,_,_,_,_} <> rest:
-      index(rest,put(Map.get(List<&2,Interval>,[],table,thread),thread,Interval{a,b}))
-    case _ <> rest: index(rest,table)
+    case []: out
+    case +row <> rest:
+      match row:
+        case S.Evidence{"codex_history",_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}: native_runs(rest,row <> out)
+        case _: native_runs(rest,out)
 
 def selected(result: A.Indexed, observations: List<&2,S.Evidence>, +cutoff: Nat, +partial: Bool) -> Lifecycle:
   match result:
     case A.Indexed{+rows,_,disputed,_,_}:
       +runs = A.classifiers(rows,"run")
       +has_gap = Bool.or(partial,disputed)
+      +empty = Waits{Map.new(&2,List<&2,Interval>),Map.new(&2,List<&2,Interval>)}
+      +observed = index(Life.intervals(runs,Life.trigger_rows(rows,[]),True{}),empty)
+      +waits = index(Life.intervals(native_runs(runs,[]),[],False{}),observed)
       Lifecycle{Execution.runs_with_possible_execution(runs,Execution.history(observations,cutoff,Execution.start()),cutoff),
-        index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),Map.new(&2,List<&2,Interval>)),has_gap}
+        waits,has_gap}
 
-def read(rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
-  +observations = source_rows(rows,cutoff,[])
-  +receipts = A.index(observations,cutoff,cutoff,Map.new(&2,A.Receipt))
-  selected(A.selected(Map.values(&2,A.Receipt,receipts),[],0n,False{},False{},False{}),observations,cutoff,partial)
+def assemble(native: Native.Projection, rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
+  match native:
+    case Native.Projection{runs,gap}:
+      +observations = source_rows(rows,cutoff,runs)
+      +receipts = A.index(observations,cutoff,cutoff,Map.new(&2,A.Receipt))
+      selected(A.selected(Map.values(&2,A.Receipt,receipts),[],0n,False{},False{},False{}),observations,cutoff,Bool.or(partial,gap))
+
+def read(+rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
+  assemble(Native.read(rows,cutoff),rows,cutoff,partial)
 
 def earlier(a: Interval, b: Interval) -> Bool:
   match a b:

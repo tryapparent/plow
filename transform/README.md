@@ -126,15 +126,35 @@ The `transform-pr-cycle-time-v1` mode takes `windowStartMs`, `cutoffMs`, `eviden
 
 Repository health adds explicit T3 PR associations and run and trigger receipts to `evidence`, with `t3WindowStartMs` and `t3Partial`. For each uniquely linked merge, the cycle starts at the earliest observed run start and ends at the confirmed GitHub merge. It subtracts the union of observed intervals from terminal runs to matching human-triggered requests, clipped to those bounds. Other waits stay in elapsed time. A known thread creation before the scan or a first observed start after PR open leaves the start unmeasured.
 
+An explicit Codex PR association can use retained Codex root-turn receipts
+for execution evidence. Pair start and terminal events by installation,
+session, and turn. Use each event envelope's millisecond clock and check it
+against the coarser native clock when available. This preserves the source's
+resolution without treating the start of a reported second as an execution
+boundary. Compatible replay is idempotent. Conflicting boundaries and
+terminal events without a start leave lifecycle coverage partial. A unique
+start remains usable for delivery timing when the terminal event is missing
+or disputed. Its execution interval stays open for spend coverage. Turn gaps
+carry no inferred human-wait duration.
+
 An evidence envelope for a T3 run may also carry `runObservations` with observation and revision clock pairs from repeated copies of that run body. Each pair and the original observation can supply the latest eligible revision or the first dated witness. The latest running clock at the selected revision bounds execution, while the first dated witness can establish that a run was queued before cancellation. Fold these clocks before indexing to avoid rebuilding an identical run row for every observation. Different run bodies retain independent revision and conflict handling.
 
 When the scheduled history read is partial, Bend2 identifies recent uniquely linked PRs still missing a start. Restate rereads up to 64 distinct threads with a narrower selector and reconciles the additional receipts before selecting Codex sessions. The initial coverage flag remains partial because other keys may still have missing evidence.
 
 Per-PR timing splits at the GitHub open clock. Observed human waits are clipped there and removed from both phases. If the open clock is missing or disputed, the combined duration can still be available.
 
-The prepared cycle selects Codex sessions from overlapping T3 runs on eligible PR threads. The caller supplies the bounded token receipts and any fork corrections as `usageEvidence`, with `usageWindowStartMs` and `usagePartial`. Spend reconciliation applies an observed fork correction only to the matching parent session, clock and source digest before checking for collisions. Other variants still participate in reconciliation. Both regular receipt envelopes and the compact spend wire format are accepted. Reconciliation counts priced requests only when their session and clock place them in one exact run and in the PR's pre-merge cycle. Shared PR ownership, missing run usage, gaps and unpriced requests leave the PR's cost unmeasured. The reader publishes before-open and after-open subtotals for safely attributed priced receipts, including current-day merges. Open-time receipts belong to the after-open phase. The spend status identifies whether the subtotals are complete. Shared or ambiguous attribution leaves both fields unknown. The published observed total adds the two amounts when both are available. The two averages compare adjacent seven-day merge cohorts ending at UTC midnight. The report shows a direction only with complete evidence and at least five measured PRs in both cohorts.
+The prepared cycle selects Codex sessions from overlapping observed runs on eligible PR threads. The caller supplies the bounded token receipts and any fork corrections as `usageEvidence`, with `usageWindowStartMs` and `usagePartial`. Spend reconciliation applies an observed fork correction only to the matching parent session, clock and source digest before checking for collisions. Other variants still participate in reconciliation. Both regular receipt envelopes and the compact spend wire format are accepted. Reconciliation counts priced requests only when their session and clock place them in one exact run and in the PR's pre-merge cycle. Shared PR ownership, missing run usage, gaps and unpriced requests leave the PR's cost unmeasured. The reader publishes before-open and after-open subtotals for safely attributed priced receipts, including current-day merges. Open-time receipts belong to the after-open phase. The spend status identifies whether the subtotals are complete. Shared or ambiguous attribution leaves both fields unknown. The published observed total adds the two amounts when both are available. The two averages compare adjacent seven-day merge cohorts ending at UTC midnight. The report shows a direction only with complete evidence and at least five measured PRs in both cohorts.
 
-PR cycle timing uses a unique T3 creator when available. Agent and older links without a source remain fallback claims. Conflicting creator claims remain ambiguous. Other PR links on the selected thread still constrain spend attribution.
+PR cycle timing uses a unique creator from the available Codex and T3 claims.
+Agent and older links without a source remain fallback claims. Conflicting
+creator claims remain ambiguous. Other PR links on the selected thread
+still constrain spend attribution.
+
+Known Codex turn boundaries can establish a gap without identifying who
+started the next turn. If such a gap overlaps a PR cycle, the sample retains
+its scoped owner, source clocks, raw elapsed time, and independent spend
+evidence. The sample reports `partial-human-wait` and leaves human wait and
+adjusted time unavailable. Adjusted-time cohorts count only measured phases.
 
 T3 can attach a Codex session to a run while it is queued. A queued receipt without a start clock contributes no execution interval unless another observation for that run indicates possible execution. A cancellation without a start clock requires a queued receipt for the same run and session observed by the cancellation clock, with no observation indicating possible execution. This prevents a queued request from claiming usage during another run's observed execution. Uncorroborated cancellations, contested activity, and overlapping execution retain their uncertainty. This rule applies to spend attribution. Timing and human waits use the reconciled lifecycle directly.
 
