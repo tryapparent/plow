@@ -83,6 +83,50 @@ test("The hourly trace read recovers a dense T3 operations range from Loki", {
   }
 });
 
+test("The hourly trace read preserves dense T3 observations at one indexed nanosecond", {
+  skip: !origin,
+  timeout: 45_000,
+}, async () => {
+  const endpoint = { origin: origin!, tenant: "plow-extract-activity-density" };
+  const timeMs = Date.parse("2025-06-03T13:00:00Z");
+  const clock = BigInt(timeMs) * 1_000_000n;
+  const row = (at: bigint, index: number, status: string) => [String(at), JSON.stringify({
+    kind: "t3_activity_run", eventId: status === "running" ? "same-run" : "following-run",
+    threadKey: "fixture:hot-clock", timestampMs: timeMs, observedMs: timeMs + index,
+    run: { id: "fixture:hot-run", status, startedMs: timeMs, sessionId: "fixture:session" },
+  })];
+  const nextClock = clock + 1_000_000n;
+  const dense = Array.from({ length: 1_100 }, (_, i) => row(clock, i + 1, "running"));
+  const saturated = Array.from({ length: 4_098 }, (_, i) => row(nextClock, i + 1, "running"));
+  const values = [...dense, row(clock + 1n, dense.length + 1, "completed"),
+    ...saturated, row(nextClock + 1n, saturated.length + 1, "completed")];
+  const response = await fetch(endpoint.origin + "/loki/api/v1/push", {
+    method: "POST",
+    headers: {"X-Scope-OrgID": endpoint.tenant, "Content-Type": "application/json"},
+    body: JSON.stringify({streams: [{stream: {plow_source: "t3_history"}, values}]}),
+  });
+  assert.equal(response.status, 204, await response.text());
+
+  const read = async (start: bigint) => (await Array.fromAsync(readThreadTraceHours(
+    { startNs: String(start), endNs: String(start + 2n) }, endpoint,
+  )))[0];
+  const complete = await read(clock);
+  assert.equal(complete.partial, false);
+  assert.equal(complete.t3Partial, false);
+  const receipts = complete.evidence.filter(({record}) => record.eventId === "same-run");
+  assert.deepEqual(receipts.map(({record}) => Number(record.observedMs)).sort((a,b) => a-b),
+    dense.map((_, i) => timeMs + i + 1));
+  assert(receipts.every(({reference}) => reference.timestampNs === String(clock)));
+  assert.equal(new Set(receipts.map(({reference}) => reference.lineSha256)).size, dense.length);
+  assert(complete.evidence.some(({record}) => record.eventId === "following-run"));
+
+  const partial = await read(nextClock);
+  assert.equal(partial.partial, true);
+  assert.equal(partial.t3Partial, true);
+  assert(partial.diagnostics.some(({source,reason}) => source === "t3_activity" && reason === "timestamp_limit"));
+  assert(partial.evidence.some(({record}) => record.eventId === "following-run"));
+});
+
 test("Overlapping trace readers share complete hours and refresh late Loki receipts", {
   skip: !origin,
   timeout: 45_000,

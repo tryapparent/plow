@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readTraceSlice, threadTraceHourReader, type ReadIssue } from "./loki-trace.ts";
+import { readTraceSlice, threadTraceHourReader, sameTimestampLimit, type ReadIssue } from "./loki-trace.ts";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
 import { type CycleReader, readPullRequestLinks as readCycleLinks, readPullRequestThreadEvidence as readCycleThreads, readPullRequestUsage as readCycleUsage, readT3Slice } from "./readers/cycle.ts";
 import { addCommandSyntax, reviewedCommandPreview, type BashSyntax } from "./syntax.ts";
@@ -22,7 +22,6 @@ const ciJobSelection = '{plow_source="github_history"} | json overview_kind="kin
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
 const pageLimit = 128;
 const overviewPageLimit = 512;
-const exactPageLimit = 1024;
 const scanBudget = 64;
 const maxResponseBytes = 16 * 1024 * 1024;
 const maxScanBytes = 32 * 1024 * 1024;
@@ -130,7 +129,7 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
   let from = start;
   let bytes = 0;
   const issues = new Set<ReadIssue>();
-  const exact = Math.max(exactPageLimit, batchSize);
+  const exact = Math.max(batchSize, sameTimestampLimit(selector));
   const pageAt = (to: bigint, limit: number) => fetchPage(endpoint, selector, from, to, limit, deadline).catch(error => {
     if (entries.size && error instanceof DOMException && error.name === "TimeoutError") return undefined;
     throw error;
