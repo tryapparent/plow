@@ -63,7 +63,7 @@ def selected(result: A.Indexed, observations: List<&2,S.Evidence>, +cutoff: Nat,
     case A.Indexed{+rows,_,disputed,_,_}:
       +runs = A.classifiers(rows,"run")
       +has_gap = Bool.or(partial,disputed)
-      +empty = Waits{Map.new(&2,List<&2,Interval>),Map.new(&2,List<&2,Interval>)}
+      empty : Waits = Waits{Map.new(&2,List<&2,Interval>),Map.new(&2,List<&2,Interval>)}
       +observed = index(Life.intervals(runs,Life.trigger_rows(rows,[]),True{}),empty)
       +waits = index(Life.intervals(native_runs(runs,[]),[],False{}),observed)
       Lifecycle{Execution.runs_with_possible_execution(runs,Execution.history(observations,cutoff,Execution.start()),cutoff),
