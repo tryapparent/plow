@@ -65,6 +65,9 @@ def sort(~A: Data, ~less: A -> A -> Bool, +rows: List<&2,A>) -> List<&2,A>:
 def valid(+a: Nat, b: Nat) -> Bool:
   Bool.and(Nat.is_lt(0n,a), Nat.is_lt(a,b))
 
+def touches_window(+a: Nat, +b: Nat, +lo: Nat, hi: Nat) -> Bool:
+  Bool.and(Nat.is_gt(a,0n),Bool.and(Nat.is_le(a,b),Bool.and(Nat.is_le(lo,b),Nat.is_le(a,hi))))
+
 def between(+span: Span, +from: Nat, +to: Nat, +tail: List<&2, Span>) -> List<&2, Span>:
   match span:
     case Span{a,b,category,operation,run}:

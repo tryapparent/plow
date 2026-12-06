@@ -26,7 +26,8 @@ const exactPageLimit = 1024;
 const scanBudget = 64;
 const maxResponseBytes = 16 * 1024 * 1024;
 const maxScanBytes = 32 * 1024 * 1024;
-const maxWindowNs = 8n * 24n * 60n * 60n * 1_000_000_000n;
+const dayNs = 24n * 60n * 60n * 1_000_000_000n;
+const maxWindowNs = 8n * dayNs;
 const maxTimestampNs = 9_223_372_036_854_775_807n;
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -135,12 +136,16 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
     throw error;
   });
   for (let queries = 0; from < end && queries < scanBudget && bytes < byteBudget; queries++) {
-    const limit = end - from === 1n ? exact : batchSize;
-    let page = await pageAt(end, limit);
+    // Loki can divide one page's limit across UTC days. Paginate inside one
+    // day so its last returned clock is a valid cursor for that page.
+    const midnight = (from / dayNs + 1n) * dayNs;
+    const to = midnight < end ? midnight : end;
+    const limit = to - from === 1n ? exact : batchSize;
+    let page = await pageAt(to, limit);
     if (!page) break;
     bytes += page.bytes;
     for (const issue of page.issues) issues.add(issue);
-    let next = end;
+    let next = to;
     if (page.count >= limit) {
       const latest = page.entries.reduce((max, entry) => {
         const at = BigInt(entry.reference.timestampNs);
@@ -228,8 +233,7 @@ const readCycleT3Source: CycleReader = (input, endpoint, selector, deadline) =>
   readT3Slice(window => readEvidence(window, endpoint, selector, 2048, undefined, false, deadline, 128 * 1024 * 1024),
     input, deadline);
 
-async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
-  const kinds = kind === "token_count" ? "token_count|token_count_retraction" : kind;
+async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kinds: string, includeRunTargets = false) {
   const { evidence, partial } = await readTraceSource(input, endpoint,
     `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind=~"${kinds}" or __error__!=""`);
   const records = includeRunTargets
@@ -239,11 +243,13 @@ async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "toke
 }
 
 export function readCodexUsage(input: Window, endpoint: LokiEndpoint) {
-  return readCodexSpend(input, endpoint, "token_count");
+  return readCodexSpend(input, endpoint, "token_count|token_count_retraction");
 }
 
-export function readCodexActions(input: Window, endpoint: LokiEndpoint, options: { githubRunLookups?: boolean } = {}) {
-  return readCodexSpend(input, endpoint, "function_call", options.githubRunLookups);
+export function readCodexActions(input: Window, endpoint: LokiEndpoint,
+    options: { githubRunLookups?: boolean; assistantResponses?: boolean } = {}) {
+  const kinds = options.assistantResponses ? "function_call|assistant_response" : "function_call";
+  return readCodexSpend(input, endpoint, kinds, options.githubRunLookups);
 }
 
 export function createThreadTraceHourReader(now = () => performance.now()) {

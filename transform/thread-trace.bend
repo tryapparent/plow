@@ -13,6 +13,7 @@ import ./runtime/json.bend as W
 import ./runtime/pair.bend as P
 import ./runtime/transform-v1.bend as V
 import ./thread-trace/command-stages.bend as Stages
+import ./thread-trace/spend/run-bindings.bend as Bindings
 import ./thread-trace/timing-gaps.bend as Gaps
 
 type ThreadTrace is Data:
@@ -23,11 +24,12 @@ type PublishedThread is Data:
     timingGapWindows: List<&2,Gaps.GapWindow>, commandStages: List<&2,Stages.Entry>, spendParts: List<&2,Critical.Interval>}
 
 type PreparedRows is Data:
-  PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool, context: Map<&2,List<&2,S.Evidence>>}
+  PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool,
+    context: Map<&2,List<&2,S.Evidence>>, bindingRuns: List<&2,S.Evidence>}
 
 type Publication is Data:
   Publication{version: Nat, windowStartMs: Nat, cutoffMs: Nat, partial: Bool, ciPartial: Bool,
-    unlinkedCodex: Nat, threads: List<&2,PublishedThread>}
+    unlinkedCodex: Nat, threads: List<&2,PublishedThread>, runBindings: List<&2,Bindings.Binding>}
 
 type Timelines is Data:
   Timelines{threads: Map<&2,ThreadTrace>, unlinked: Nat}
@@ -35,16 +37,10 @@ type Timelines is Data:
 type Session is Data:
   Session{owner: P.TextClaim, runs: List<&2,S.Evidence>}
 
-def within(+a: Nat, +b: Nat, +lo: Nat, hi: Nat) -> Bool:
-  Bool.and(Nat.is_gt(a,0n),Bool.and(Nat.is_le(a,b),Bool.and(Nat.is_le(lo,b),Nat.is_le(a,hi))))
-
 def add(+span: Link.Span, from: Nat, to: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match span:
     case Link.Span{_,_,_,_,_,_,a,b,_,_,_,_,_,_}:
-      Bool.pick(List<&2,Link.Span>,within(a,b,from,to),span <> tail,tail)
-
-def t3_key(run: String) -> String:
-  String.append("run:",run)
+      Bool.pick(List<&2,Link.Span>,S.touches_window(a,b,from,to),span <> tail,tail)
 
 def ci_url(repo: String,run: String) -> String:
   String.concat(["https://github.com/",repo,"/actions/runs/",run])
@@ -53,15 +49,15 @@ def command_operation(command: S.ToolEvidence, source: String, +id: String, run:
     status: String, +s: Nat, +e: Nat, input: String, lo: Nat, hi: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match command:
     case S.ToolEvidence{fingerprint,syntax}:
-      +measured : Link.Span = Link.Span{String.append("operation:",id),t3_key(run),name,source,id,status,s,e,"","",input,fingerprint,"","command_execution"}
-      Bool.pick(List<&2,Link.Span>,Bool.and(W.named(name),within(s,e,lo,hi)),Command.command(syntax,measured,tail),tail)
+      +measured : Link.Span = Link.Span{String.append("operation:",id),Bindings.run_key(run),name,source,id,status,s,e,"","",input,fingerprint,"","command_execution"}
+      Bool.pick(List<&2,Link.Span>,Bool.and(W.named(name),S.touches_window(s,e,lo,hi)),Command.command(syntax,measured,tail),tail)
 
 def project_kind(kind: String, +source: String, +id: String, +run: String, session: String, +group: String,
     +status: String, first: Nat, +s: Nat, +e: Nat, +repo: String, +attempt: String, sha: String, +job: String,
     +input: String, command: S.ToolEvidence, +lo: Nat, +hi: Nat, +tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match kind:
     case "run":
-      +active = add(Link.Span{t3_key(run),"","Agent run",source,id,status,s,e,"","","","","","model_call"},lo,hi,tail)
+      +active = add(Link.Span{Bindings.run_key(run),"","Agent run",source,id,status,s,e,"","","","","","model_call"},lo,hi,tail)
       Bool.pick(List<&2,Link.Span>,Life.terminal(status),
         add(Link.Span{String.append("end:",id),"","Agent run ended",source,id,status,e,e,"","","","","",""},lo,hi,active),active)
     case "t3_human_input":
@@ -99,14 +95,14 @@ def project_kind(kind: String, +source: String, +id: String, +run: String, sessi
       +step = Nat.show(first)
       +key = String.concat([parent,"/step/",step])
       +url = String.concat([ci_url(repo,run),"/job/",job,"#step:",step,":1"])
-      Bool.pick(List<&2,Link.Span>,within(s,e,lo,hi),
+      Bool.pick(List<&2,Link.Span>,S.touches_window(s,e,lo,hi),
         Command.ci_step(command,repo,Link.Span{key,parent,String.append("CI step ",step),source,id,status,s,e,url,"",input,"",C.ci_category(repo,session,group),"ci_execution"},tail),tail)
     case _: tail
 
 def project(row: S.Evidence, lo: Nat, +hi: Nat, tail: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match row:
     case S.Evidence{"t3_history","run",id,_,run,_,_,"running",_,seen,_,_,s,0n,_,_,_,_,_,_}:
-      add(Link.Span{t3_key(run),"","Agent run · last seen running","t3_history",id,"running",s,Nat.min(seen,hi),
+      add(Link.Span{Bindings.run_key(run),"","Agent run · last seen running","t3_history",id,"running",s,Nat.min(seen,hi),
         "","","","","","running"},lo,hi,tail)
     case S.Evidence{source,kind,id,_,run,session,group,status,_,_,_,first,s,e,repo,attempt,sha,job,input,command}:
       project_kind(kind,source,id,run,session,group,status,first,s,e,repo,attempt,sha,job,input,command,lo,hi,tail)
@@ -152,7 +148,7 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +outline = Bool.pick(String,has_tool,P.preview_stages(input_claim),"")
       +placed = add(Link.codex_command(id,invocation,a,b,tool,input,outline,P.fingerprint_value(match_claim),
         P.text_value(actions),P.text_value(request),rows),from,to,spans)
-      +attached = Stages.attach(within(a,b,from,to),id,outline,input_claim,stages)
+      +attached = Stages.attach(S.touches_window(a,b,from,to),id,outline,input_claim,stages)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,
         Gaps.add_codex(gaps,False{},P.Known{a},P.Known{b}),attached})
     case start end conflict Tuple{table, ThreadTrace{_,spans,gaps,stages}}:
@@ -206,13 +202,15 @@ def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Ma
     case ThreadTrace{key,spans,gaps,stages} <> rest:
       finalize(rest,facts,context,from,to,finish_thread(key,gaps,stages,Targets.project(Link.link(spans),facts),context,from,to) <> out)
 
-def report(result: Timelines, facts: Targets.WaitIndex, +from: Nat, +to: Nat, partial: Bool, ci_partial: Bool, context: Map<&2,List<&2,S.Evidence>>) -> Publication:
+def report(result: Timelines, facts: Targets.WaitIndex, +from: Nat, +to: Nat, partial: Bool, ci_partial: Bool,
+    context: Map<&2,List<&2,S.Evidence>>, bindings: List<&2,Bindings.Binding>) -> Publication:
   match result:
     case Timelines{table,unlinked}:
-      Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),facts,context,from,to,[])}
+      Publication{1n,from,to,partial,ci_partial,unlinked,finalize(Map.values(&2,ThreadTrace,table),facts,context,from,to,[]),bindings}
 
 def publication(prepared: PreparedRows, +calls: List<&2,P.Call>, +from: Nat, +to: Nat) -> Publication:
   match prepared:
-    case PreparedRows{runs,rows,partial,ci_partial,context}:
+    case PreparedRows{runs,rows,+partial,ci_partial,context,binding_runs}:
       +result = codex_calls(calls,sessions(runs,Map.new(&2,Session)),from,to,Timelines{collect(rows,from,to,Map.new(&2,ThreadTrace)),0n})
-      report(result,Targets.index(calls),from,to,partial,ci_partial,context)
+      report(result,Targets.index(calls),from,to,partial,ci_partial,context,
+        Bindings.covered(partial,binding_runs,from,to))

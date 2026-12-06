@@ -129,6 +129,20 @@ assert.equal(ciComparison.reference.lineSha256,ciRecent[3].reference.lineSha256)
 
 verifyHostedCommands({cutoff,ciEpisode,row,run});
 
+const attemptRows = ciRecent.filter(item => item !== ciRecent[2]);
+const attempt = {...ciRecent[2].record,updatedMs:cutoff-1000};
+const earlierInventory = row("github_history",{...attempt,eventId:"attempt-eight",jobCount:8,observedMs:cutoff-200});
+const laterInventory = row("github_history",{...attempt,eventId:"attempt-ten",jobCount:10,observedMs:cutoff-100});
+for (const pair of [[earlierInventory,laterInventory],[laterInventory,earlierInventory]]) {
+  const report = run([...ciPrior,...attemptRows,...pair]);
+  assert.equal(report.ciPartial,false);
+  assert.equal(report.partial,false);
+}
+const disputedAttempt = row("github_history",{...laterInventory.record,eventId:"attempt-disputed",
+  executionStartedMs:attempt.executionStartedMs+1});
+assert.equal(run([...ciPrior,...attemptRows,earlierInventory,disputedAttempt]).ciPartial,true);
+
+
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
 const startOnlyOperation = row("t3_history", {...completedOperation.record,
   timestampMs:completedOperation.record.startedMs, completedMs:null});

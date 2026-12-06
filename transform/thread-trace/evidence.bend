@@ -32,7 +32,8 @@ def prepare_trace_rows(indexed: A.Indexed, disputed_attempts: List<&2,S.Evidence
         Waits.index(A.classifiers(rows,"t3_pr_watch_result"),Map.new(&2,Waits.Receipt)),[])
       +timing_runs = Bool.pick(List<&2,S.Evidence>,t3_gap,runs,Execution.runs_with_possible_execution(runs,execution,cutoff))
       +local = S.concat(~S.Evidence,[timing_runs,A.classifiers(rows,"operation"),triggers,gaps])
-      (Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,Waits.attach(ci,gaps)]),incomplete,ci_gap,context},conflicts)
+      +binding_runs = Bool.pick(List<&2,S.Evidence>,t3_gap,[],timing_runs)
+      (Trace.PreparedRows{runs,S.concat(~S.Evidence,[local,Waits.attach(ci,gaps)]),incomplete,ci_gap,context,binding_runs},conflicts)
 
 def prepare_local(table: Map<&2,A.Receipt>, partial: Bool,
     t3_partial: Bool, ci_partial: Bool, execution: Execution.History, cutoff: Nat) -> Trace.PreparedRows & Nat:

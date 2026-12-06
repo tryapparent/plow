@@ -12,6 +12,21 @@ def terminal(status: String) -> Bool:
     case "rolled_back": True{}
     case _: False{}
 
+type ExecutionBounds is Data:
+  ExecutionBounds{start: Nat, end: Nat, observedThrough: Nat, complete: Bool}
+
+def execution_bounds(+status: String, has_session: Bool, +stamp: Nat, +seen: Nat, +requested: Nat,
+    +started: Nat, +ended: Nat, +cutoff: Nat) -> ExecutionBounds:
+  +start = Bool.pick(Nat,Nat.is_gt(started,0n),started,Bool.pick(Nat,Nat.is_gt(requested,0n),requested,stamp))
+  +reported_end = Nat.min(ended,cutoff)
+  +end_known = Bool.and(terminal(status),Nat.is_lt(start,reported_end))
+  +until = Bool.pick(Nat,end_known,reported_end,cutoff)
+  +clocked = Bool.and(has_session,Nat.is_gt(started,0n))
+  +complete = Bool.and(clocked,Bool.and(end_known,Nat.is_ge(cutoff,ended)))
+  +running = Bool.and(String.eq(status,"running"),Nat.is_eq(ended,0n))
+  +observed = Bool.and(clocked,Bool.and(running,Bool.and(Nat.is_lt(started,seen),Nat.is_le(seen,cutoff))))
+  ExecutionBounds{start,until,Bool.pick(Nat,complete,until,Bool.pick(Nat,observed,seen,0n)),complete}
+
 def trigger_kind(kind: String) -> Bool:
   match kind:
     case "t3_human_input": True{}

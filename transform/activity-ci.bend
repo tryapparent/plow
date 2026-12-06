@@ -18,6 +18,17 @@ def bind(previous: Link, +thread: String) -> Link:
     case Linked{other}: Bool.pick(Link,String.eq(thread,other),Linked{thread},Ambiguous{})
     case Ambiguous{}: Ambiguous{}
 
+# Job inventory can change independently of the attempt's updated clock.
+# Preserve a known PR link, then keep a deterministic source witness.
+def prefer_attempt_receipt(previous: S.Evidence, record: S.Evidence) -> Bool:
+  match previous record:
+    case S.Evidence{_,_,id,_,_,_,pr,_,_,+seen,_,_,_,_,_,_,_,_,_,_}
+         S.Evidence{_,_,next,_,_,_,next_pr,_,_,+observed,_,_,_,_,_,_,_,_,_,_}:
+      +prior_linked = W.named(pr)
+      +next_linked = W.named(next_pr)
+      +later = Bool.or(Nat.is_gt(observed,seen),Bool.and(Nat.is_eq(observed,seen),String.is_lt(next,id)))
+      Bool.pick(Bool,Bool.and(prior_linked,next_linked),later,Bool.or(next_linked,Bool.and(Bool.not(prior_linked),later)))
+
 def nonempty(value: String) -> Bool:
   Bool.not(String.is_empty(value))
 

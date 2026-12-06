@@ -1,8 +1,41 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createThreadTraceHourReader, readThreadTraceHours } from "../loki.ts";
+import { createThreadTraceHourReader, readThreadTraceHours, readTraceSource } from "../loki.ts";
 
 const origin = process.env.PLOW_LOKI_ORIGIN;
+
+test("Loki pagination preserves the ordered receipt prefix across midnight", {
+  skip: !origin,
+  timeout: 45_000,
+}, async t => {
+  const endpoint = { origin: origin!, tenant: "plow-extract-midnight" };
+  const midnight = BigInt(Date.parse("2025-06-07T00:00:00Z")) * 1_000_000n;
+  const receipts = (start: bigint, count: number, offset: number) => Array.from({length: count}, (_, i) => [
+    String(start + BigInt(i) * 1_000_000n),
+    JSON.stringify({kind: "function_call", eventId: String(offset + i)}),
+  ]);
+  const before = receipts(midnight - 485_000_000n, 485, 0);
+  const after = receipts(midnight, 672, before.length);
+  const response = await fetch(endpoint.origin + "/loki/api/v1/push", {
+    method: "POST",
+    headers: {"X-Scope-OrgID": endpoint.tenant, "Content-Type": "application/json"},
+    body: JSON.stringify({streams: [{stream: {plow_source: "codex_history"}, values: [...before, ...after]}]}),
+  });
+  assert.equal(response.status, 204, await response.text());
+
+  const fetchLoki = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", (url: URL, init: RequestInit) => {
+    const start = BigInt(url.searchParams.get("start")!);
+    const end = BigInt(url.searchParams.get("end")!);
+    assert.ok(start >= midnight || end <= midnight);
+    return fetchLoki(url, init);
+  });
+  const result = await readTraceSource(
+    {startNs: before[0][0], endNs: String(BigInt(after.at(-1)![0]) + 1n)}, endpoint, '{plow_source="codex_history"}');
+  assert.equal(result.partial, false);
+  assert.deepEqual(result.evidence.map(({reference, record}) => [reference.timestampNs, record.eventId]),
+    [...before, ...after].map(([clock], i) => [clock, String(i)]));
+});
 
 test("The hourly trace read recovers a dense T3 operations range from Loki", {
   skip: !origin,

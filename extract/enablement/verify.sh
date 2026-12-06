@@ -163,9 +163,9 @@ for (const [kind, field] of [["function_call","waitRequest"],["function_call_out
   assert.ok(values.every(row=>row[field]==="cell|g1:7"));
 }
 assert.doesNotMatch(JSON.stringify(waits), /PRIVATE_FIXTURE/);
-await verifyResponses(await readTraceSource(recent, endpoint, responseSelector));
+await verifySpendResponses(recent, endpoint);
 import { verifyCommandLabels } from "./extract/enablement/fixtures/command-labels.mjs";
-import { verifyResponses, responseSelector } from "./extract/enablement/fixtures/assistant-responses.mjs";
+import { verifySpendResponses } from "./extract/enablement/fixtures/assistant-responses.mjs";
 const callsWindow = {startNs:String(timestamp-1_000_000_000n),endNs:String(timestamp)};
 const actions = await readCodexActions(callsWindow, endpoint);
 assert.equal(actions.partial, false);

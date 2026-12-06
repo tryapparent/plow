@@ -4,6 +4,7 @@ import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
 import ../thread-trace.bend as T
 import ../thread-trace/command-stages.bend as Stages
+import ../thread-trace/spend/run-bindings.bend as Bindings
 import ../thread-trace/timing-gaps.bend as Gaps
 import ../thread-command-links.bend as Link
 import ../critical-path/main.bend as Critical
@@ -87,9 +88,15 @@ def thread_trace(value: T.PublishedThread) -> V.Json:
         ("timingGapWindows",O.array(~Gaps.GapWindow,~gap_window,windows)) <>
         ("spendParts",O.array(~Critical.Interval,~interval,spend)) <> command_stage_field(stages))
 
+def run_binding(value: Bindings.Binding) -> V.Json:
+  match value:
+    case Bindings.Binding{thread,run,session,start,end,complete}:
+      J.obj([("threadKey",J.str(thread)),("runKey",J.str(run)),("sessionId",J.str(session)),
+        ("startMs",O.number(start)),("endMs",O.number(end)),("complete",J.bool(complete))])
+
 def publication(value: T.Publication) -> V.Json:
   match value:
-    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,+threads}:
+    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,+threads,bindings}:
       J.obj([
         ("version",O.number(version)),
         ("windowStartMs",O.number(windowStartMs)),
@@ -98,4 +105,5 @@ def publication(value: T.Publication) -> V.Json:
         ("fileReads",O.array(~Reads.ThreadReads,~thread_reads,Reads.threads(threads))),
         ("ciPartial",J.bool(ciPartial)),
         ("unlinkedCodex",O.number(unlinkedCodex)),
-        ("threads",O.array(~T.PublishedThread,~thread_trace,threads))])
+        ("threads",O.array(~T.PublishedThread,~thread_trace,threads)),
+        ("runBindings",O.array(~Bindings.Binding,~run_binding,bindings))])
