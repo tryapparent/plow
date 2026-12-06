@@ -64,8 +64,8 @@ async function readBatch(read: CycleReader, input: Window, endpoint: LokiEndpoin
 }
 
 // Repeated T3 observations can describe the same wire claim thousands of
-// times. Keep its earliest observation and exact locator. T3 link revisions
-// carry an observation clock but no mutable state used by the cycle policy.
+// times. T3 link revisions share the same ownership claim. Keep the clock
+// of each distinct run observation because Bend2 clips it to the cutoff.
 function compactT3(rows: CycleEvidence[]) {
   const claims = new Map<string, { row: CycleEvidence; seen: number }>();
   for (const row of rows) {
@@ -73,7 +73,7 @@ function compactT3(rows: CycleEvidence[]) {
     const seen = typeof observedMs === "number" && Number.isSafeInteger(observedMs) && observedMs > 0 ? observedMs : 0;
     const key = body.kind === "t3_pr_link"
       ? JSON.stringify([body.kind, body.repository, body.prNumber, body.threadId, body.threadCreatedMs, body.linkSource])
-      : JSON.stringify(body);
+      : JSON.stringify(body.kind === "t3_activity_run" ? row.record : body);
     const prior = claims.get(key);
     if (!prior || seen < prior.seen) claims.set(key, { row: { reference: row.reference, record: row.record }, seen });
   }
