@@ -2,6 +2,13 @@
   "stream": "Load",
   "features": [
     {
+      "id": "pr-operation-ownership",
+      "name": "Direct and shared PR operation evidence",
+      "entryPoint": "Read plow_read.pr_operation_ownership for a repository and bounded UTC window as a Viewer.",
+      "expectedResult": "Each paired call with explicit PR targets carries its original clocks, clipped credited time, and exact linked charge receipts. A shared call appears once with every target, and missing charge amounts stay unknown. A wrapper with additional unscoped work keeps its full charge together and flags that fact. Complete PR coverage uses the existing total reconciliation.",
+      "verification": "load/enablement/verification.json#load-spend-publication"
+    },
+    {
       "id": "repository-file-revisits",
       "name": "File revisits in CI investigations",
       "entryPoint": "Query plow_read.repository_file_revisits and plow_read.repository_file_revisit_publication as a Viewer.",

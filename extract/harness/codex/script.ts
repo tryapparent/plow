@@ -70,7 +70,7 @@ function argumentsOf(node: Node): Fields | undefined {
     const name = key?.type === "property_identifier" ? key.text : literal(key);
     if (!name || Object.hasOwn(values, name)) return undefined;
     const value = item.childForFieldName("value");
-    values[name] = name === "session_id" && value?.type === "number" && /^\d{1,15}$/.test(value.text)
+    values[name] = (name === "session_id" || name === "number") && value?.type === "number" && /^\d{1,15}$/.test(value.text)
       ? Number(value.text) : literal(value);
   }
   return values;
@@ -104,8 +104,7 @@ function awaitedStatement(root: Node): Node | undefined {
   return wrapped?.type === "await_expression" ? onlyChild(wrapped) : undefined;
 }
 
-function parallelCalls(root: Node): Node[] {
-  const call = awaitedStatement(root);
+function groupCalls(call: Node | undefined): Node[] {
   const callee = call?.childForFieldName("function")?.text;
   if (call?.type !== "call_expression" || (callee !== "Promise.allSettled" && callee !== "Promise.all")) return [];
   const array = onlyChild(call.childForFieldName("arguments"));
@@ -114,6 +113,52 @@ function parallelCalls(root: Node): Node[] {
   const commas = array.children.filter(child => child.type === ",").length;
   return calls.length >= 2 && calls.length <= 8 && (commas === calls.length - 1 ||
     (commas === calls.length && array.children.filter(child => child.type !== "comment").at(-2)?.type === ",")) ? calls : [];
+}
+
+function prAction(name: string, values: Fields | undefined): string {
+  const repository = "[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}";
+  if (name === "mcp__t3_code__watch_pull_request" && typeof values?.url === "string") {
+    if (Object.hasOwn(values, "repository") || Object.hasOwn(values, "number")) return "";
+    const target = new RegExp(`^https://github\\.com/(${repository})/pull/([1-9][0-9]{0,9})$`).exec(values.url);
+    return target ? target[1].toLowerCase() + "#" + target[2] : "";
+  }
+  if (!prTool(name) ||
+      typeof values?.repository !== "string" || !new RegExp(`^${repository}$`).test(values.repository) ||
+      typeof values.number !== "number" || values.number < 1 || values.number > 9_999_999_999 ||
+      Object.hasOwn(values, "stack")) return "";
+  return values.repository.toLowerCase() + "#" + values.number;
+}
+
+function prTool(name: string): boolean {
+  return /^mcp__t3_code__(watch_pull_request|pull_request_read|pull_request_merge)$/.test(name);
+}
+
+function awaitedValue(expression: Node | undefined): Node | undefined {
+  if (expression?.type === "member_expression") return awaitedValue(expression.childForFieldName("object") ?? undefined);
+  if (expression?.type === "parenthesized_expression") return awaitedValue(onlyChild(expression));
+  if (expression?.type === "await_expression") return onlyChild(expression);
+}
+
+function prCalls(root: Node, calls: Node[]): string {
+  // Only top-level awaited calls and literal awaited groups establish targets.
+  // Reject the whole wrapper if any other call uses the tools object.
+  const statements = root.namedChildren.filter(child => child.type !== "comment");
+  const expressions = statements.flatMap(statement => statement.type === "lexical_declaration"
+    ? statement.namedChildren.map(node => node.childForFieldName("value") ?? undefined)
+    : [statement.type === "expression_statement" ? onlyChild(statement) : undefined]);
+  const toolStatements = expressions.flatMap(expression => {
+    const wrapped = expression?.type === "call_expression" &&
+      expression.childForFieldName("function")?.text === "text"
+      ? onlyChild(expression.childForFieldName("arguments")) : expression;
+    const call = awaitedValue(wrapped);
+    return call ? (toolCall(call) ? [call] : groupCalls(call)) : [];
+  });
+  if (!calls.length || calls.length !== toolStatements.length ||
+      calls.some(call => !toolStatements.some(statement => statement.id === call.id))) return "";
+  const targets = calls.map(call => prAction(toolCall(call), argumentsOf(call)));
+  if (calls.some((call, index) => !targets[index] && prTool(toolCall(call)))) return "";
+  const prs = [...new Set(targets.filter(Boolean))].sort().join(",");
+  return prs && targets.some(target => target === "") ? prs + "|" : prs;
 }
 
 function parallelCommands(calls: Node[]): string[] {
@@ -150,7 +195,7 @@ export async function loadNestedCalls() {
     try {
       if (tree.rootNode.hasError) return undefined;
       if (wrappedPatch(tree.rootNode)) return { name: "apply_patch", values: {} };
-      const batch = parallelCalls(tree.rootNode);
+      const batch = groupCalls(awaitedStatement(tree.rootNode));
       const parallel = parallelCommands(batch);
       if (parallel.length > 0) return { name: "", values: {}, commands: parallel, parallel: parallel.length };
       const directPolls = parallelPolls(batch);
@@ -161,16 +206,20 @@ export async function loadNestedCalls() {
       let found: { name: string; values: Fields } | undefined;
       const commands: string[] = [];
       const operations: string[] = [];
+      const calls: Node[] = [];
       let count = 0;
+      let toolReferences = 0;
       let shellCount = 0;
       let scanned = 0;
       const pending = [tree.rootNode];
       while (pending.length > 0) {
         const node = pending.pop()!;
         if (++scanned > 4_096) return undefined;
+        if (node.type === "identifier" && node.text === "tools") toolReferences++;
         const name = toolCall(node);
         if (name) {
           if (++count > 8) return undefined;
+          calls.push(node);
           const values = argumentsOf(node);
           if ((name === "exec_command" || name === "write_stdin") && ++shellCount === 1 && values) found = { name, values };
           if (name === "exec_command" && typeof values?.cmd === "string") commands.push(values.cmd);
@@ -180,7 +229,8 @@ export async function loadNestedCalls() {
         }
         pending.push(...node.namedChildren.reverse());
       }
-      return { ...(shellCount === 1 && found ? found : { name: "", values: {}, commands }), operations, singleLaunch };
+      return { ...(shellCount === 1 && found ? found : { name: "", values: {}, commands }), operations, singleLaunch,
+        prTargets: toolReferences === count ? prCalls(tree.rootNode, calls) : "" };
     } finally {
       tree.delete();
     }

@@ -72,6 +72,12 @@ test("Codex reader replays only the allowlisted push-result observations at exac
           cmd: "set -e\n/fixture/t3-build --jobs 1 -- bash platform/enablement/git/transport/push.sh",
         }) + '),tools.exec_command({cmd:"cargo check"})]))'),
       request("dynamic-polls", map.replace("502", "other")),
+      request("explicit-pr", `const response = await tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410,environmentId:"${privateText}"}); text(response)`),
+      request("shared-prs", 'const responses = await Promise.allSettled([tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410}), tools.mcp__t3_code__watch_pull_request({url:"https://github.com/fixture/repo/pull/411"})]); text(responses)'),
+      request("shared-and-other", 'const responses = await Promise.allSettled([tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410}), tools.mcp__t3_code__watch_pull_request({url:"https://github.com/fixture/repo/pull/411"}), tools.exec_command({cmd:"git status"})]); text(responses)'),
+      request("unwrapped-field", 'text((await tools.mcp__t3_code__watch_pull_request({repository:"fixture/repo",number:411})).content)'),
+      request("unresolved-prs", 'await Promise.all([tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410}), tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:dynamic})])'),
+      request("conditional-pr", 'if (false) await tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410})'),
       row("custom_tool_call_output", "unsupported", [wrapped[1]], timestamp),
       row("function_call_output", "unknown-scope", direct(`pre-push: verifying ignored at ${head}`), timestamp),
       row("function_call_output", "quoted-marker", direct(`quoted: ${marker}`), timestamp),
@@ -98,6 +104,13 @@ test("Codex reader replays only the allowlisted push-result observations at exac
       readFileSync(join(spool, "codex", file), "utf8").trim().split("\n"))
       .map(line => JSON.parse(line));
     const detail = (callId: string, kind = "function_call") => wait.find(row => row.callId === callId && row.kind === kind);
+    assert.equal(detail("explicit-pr")?.toolInput, "PR target: fixture/repo#410");
+    assert.equal(detail("shared-prs")?.toolInput, "Shared PR targets: fixture/repo#410,fixture/repo#411");
+    assert.equal(detail("shared-and-other")?.toolInput, "Shared PR targets and other work: fixture/repo#410,fixture/repo#411\nexec_command: git status");
+    assert.equal(detail("shared-and-other")?.toolInputRevision, 3);
+    assert.equal(detail("unwrapped-field")?.toolInput, "PR target: fixture/repo#411");
+    assert.equal(detail("unresolved-prs")?.toolInput, undefined);
+    assert.equal(detail("conditional-pr")?.toolInput, undefined);
     assert.equal(detail("parallel")?.waitRequest, "parallel|2");
     assert.equal(detail("parallel", "function_call_output")?.waitResult, "parallel|501,-");
     assert.equal(detail("exact-observer")?.waitRequest, "ci-observer|fixture/repo|410|1|" + head);

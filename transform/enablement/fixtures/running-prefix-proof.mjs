@@ -47,6 +47,13 @@ export function verifyPrefixOperations({run, row, receipts, start}) {
     ["running",start,start+200],["command_execution",start+200,start+900],["running",start+900,start+2000],
   ]);
   assert.deepEqual(trace([...receipts,...tool].reverse()).criticalPath,observed.criticalPath);
+  const [prCall, prResult] = call("shared-prs", 1000, 1300, "exec");
+  const prPreview = "Shared PR targets and other work: fixture/repo#410,fixture/repo#411\nexec_command: cargo clippy";
+  const richer = row("codex_history", {...prCall.record,toolInput:prPreview,toolInputRevision:3,
+    nestedOperations:"mcp__t3_code__pull_request_read,mcp__t3_code__pull_request_read"});
+  const shared = trace([...receipts,prCall,richer,prResult]).spans.find(span=>span.evidenceId==="shared-prs");
+  assert.deepEqual([shared.name,shared.toolInput,shared.start,shared.end],
+    ["Mixed tool batch",prPreview,start+1000,start+1300]);
   const crossing = trace([...receipts,...call("crossing",1900,2100,"exec")]);
   assert.equal(crossing.spans.find(span=>span.evidenceId==="crossing").parent,"");
 

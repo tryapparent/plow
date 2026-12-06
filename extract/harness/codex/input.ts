@@ -5,7 +5,7 @@ import { count } from "../wire.ts";
 import { waitOutput } from "./results/input.ts";
 
 type Fields = Record<string, unknown>;
-type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[]; parallel?: number; polls?: string[]; singleLaunch?: boolean };
+type NestedCall = { name: string; values: Fields; commands?: string[]; operations?: string[]; parallel?: number; polls?: string[]; singleLaunch?: boolean; prTargets?: string };
 type NestedCalls = (input: unknown) => NestedCall | undefined;
 
 type ShellDetails = {
@@ -26,6 +26,7 @@ export type ToolDetails = {
   waitRequest: string;
   waitResult: string;
   waitPhase: string;
+  prTargets: string;
 };
 const maxInputLength = 16_384;
 const object = (value: unknown): Fields | undefined =>
@@ -39,7 +40,7 @@ export function decode(line: string) {
   }
 }
 
-export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", operations: "", shell: wireList([]), stdin: "", commandMatch: "", waitRequest: "", waitResult: "", waitPhase: "" };
+export const noToolDetails: ToolDetails = { $: "ToolDetails", name: "", nested: "", operations: "", shell: wireList([]), stdin: "", commandMatch: "", waitRequest: "", waitResult: "", waitPhase: "", prTargets: "" };
 
 export type UsageContext = {
   provider: string;
@@ -246,6 +247,7 @@ function codexToolInput(payload: Fields, match: (command?: string) => string,
     waitRequest: nested?.parallel ? parallelInput(commands) : waitInput(name, values, nested, shell ? command : undefined),
     waitResult: "",
     waitPhase: "",
+    prTargets: nested?.prTargets ?? "",
   };
 }
 

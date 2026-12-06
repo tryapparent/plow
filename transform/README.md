@@ -168,6 +168,10 @@ slots per PR. Numeric baselines include slots for absent PRs in short cohorts.
 All uses the number of preceding published merges. Bend2 prepares each
 supported baseline for Grafana to select.
 
+### Explicit PR targets
+
+The Codex collector preserves explicit PR targets on supported literal tool calls. Pairing keeps the newest compatible preview and the original request and result clocks. A wrapper with a PR call and other work still classifies as a mixed tool batch. The wrapper has one observed interval and one linked provider receipt when available. Its targets do not establish ownership for activity between calls or satisfy complete PR coverage.
+
 ### Process wait targets
 
 Codex receipts can carry scoped process and cell handles. The CLI syntax decoder extracts literal handles, validated process-return headers and the success receipt from the bounded GitHub Actions observer. The supported post-merge command shape also supplies its declared repository and head without retaining the raw shell script. Older receipts and harnesses without a comparable handle chain continue to use their observed tool and timing evidence.
