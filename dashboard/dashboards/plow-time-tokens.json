@@ -867,7 +867,7 @@
         "content": "<div class=\"plow-operation-inspector\"></div>",
         "defaultContent": "<div class=\"plow-operation-inspector\"></div>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; }",
-        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=10', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Credited time\", context.grafana.replaceVariables('${time_coverage:raw}'));\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Credited time\", context.grafana.replaceVariables('${time_coverage:raw}'));\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
       },
       "targets": [
         {
@@ -899,7 +899,7 @@
         "content": "<div class=\"plow-operation-inspector\"></div>",
         "defaultContent": "<div class=\"plow-operation-inspector\"></div>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; }",
-        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=10', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Estimated API cost\", context.grafana.replaceVariables('${spend_coverage:raw}'));\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Estimated API cost\", context.grafana.replaceVariables('${spend_coverage:raw}'));\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
       },
       "targets": [
         {
@@ -930,7 +930,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>Comparison unavailable</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=9', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-time');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-time');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
       },
       "datasource": {
         "type": "postgres",
@@ -969,7 +969,7 @@
         "content": "<div class=\"plow-overview-plot\"></div>",
         "defaultContent": "<p>Comparison unavailable</p>",
         "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
-        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=9', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
       },
       "datasource": {
         "type": "postgres",

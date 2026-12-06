@@ -197,6 +197,12 @@
       "evidence": "Open plow at 1440 and 1024 pixels wide in Plow and Grafana Dark. Change Preceding PRs by keyboard. Confirm one Plant gauge, four phase Stats, two operation treemaps with coverage, and the supporting PR evidence. Verify signed colors, an available change and unknown change, named tile evidence, and the muted Other tile."
     },
     {
+      "id": "operation-treemap-empty",
+      "name": "Read empty operation results and recover",
+      "command": "Open plow (plow-time-tokens) in an isolated Grafana with empty, fully covered and partially covered PR cohorts. Use PostgreSQL fixtures that can return zero operation rows or raise an error for the same selected repository.",
+      "evidence": "At 1440 and 1024 pixels wide in Plow and Grafana Dark, use a Viewer to select a repository with zero PRs. After both queries succeed, verify that panels 12 and 31 read No operations recorded and their setup links are absent from keyboard navigation. The inspector strip shows no zero-PR coverage note and the rankings read No PRs in this selection without threshold advice. Refresh a nonempty PR cohort with zero operation rows and verify the same treemap message, with real coverage counts and the five-PR threshold wherever comparison is unavailable. Raise a real PostgreSQL error on the next refresh and check the native Grafana error, then restore both a fully covered cohort and a partially covered cohort with more than five operations. Verify the native tiles, Other, keyboard inspector and evidence links. Open each empty treemap in the Grafana panel editor as an editor and verify Configure your query and Read more."
+    },
+    {
       "id": "operation-treemap-keyboard",
       "name": "Inspect operations with the keyboard",
       "command": "Open plow (plow-time-tokens) in Grafana with a cohort that has at least six operation categories in the time and spend rankings.",

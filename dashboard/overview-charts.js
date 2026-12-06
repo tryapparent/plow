@@ -1,3 +1,5 @@
+import { enhanceOperationTreemap } from './operation-treemaps.js';
+
 // The Grafana panels use DOM chart marks so exact evidence stays keyboard reachable.
 const styles = `
   .plow-chart { width:100%; min-width:0; max-height:100%; overflow:auto; padding:2px 6px 6px; }
@@ -140,6 +142,10 @@ const usd = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', ma
 function operationIncreases(root, rows, spend) {
   root.classList.add('plow-operation-increases');
   const first = rows[0];
+  if (first['Latest selected PRs'] === 0 && first['Preceding selected PRs'] === 0) {
+    empty(root, 'No PRs in this selection');
+    return;
+  }
   const coverage = `Latest ${first['Latest complete PRs']}/${first['Latest selected PRs']} · Preceding ${first['Preceding complete PRs']}/${first['Preceding selected PRs']}`;
   if (first.Status !== 'Increases') {
     empty(root, first.Status, `Complete PRs · ${coverage}`);
@@ -176,6 +182,8 @@ export function renderOverviewChart(root, frames, name) {
 
 const operationInspectorStyles = `
   .plow-operation-inspector { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; padding:2px 6px; }
+  .plow-operation-empty { margin:0; padding:8px 12px; text-align:center; }
+  .plow-operation-empty + [hidden] { display:none; }
   .plow-inspector-coverage { font-size:12px; opacity:.88; }
   .plow-operation-inspector button {
     font:inherit; color:inherit; background:none; border:0; cursor:pointer;
@@ -208,24 +216,6 @@ const creditedTime = new Intl.NumberFormat('en', { maximumFractionDigits: 9 });
 const estimatedCost = new Intl.NumberFormat('en', {
   style: 'currency', currency: 'USD', maximumFractionDigits: 9,
 });
-const operationTreemaps = new WeakSet();
-
-function inspectAggregateTile(root, time) {
-  const grid = root.closest('.react-grid-layout');
-  const chart = grid?.querySelector(`[data-viz-panel-key="panel-${time ? 12 : 31}"]`);
-  if (!chart || operationTreemaps.has(chart)) return;
-  operationTreemaps.add(chart);
-  chart.addEventListener('click', event => {
-    // The pinned treemap plugin attaches field links to every row. The muted
-    // fill identifies the aggregate even when its SVG label cannot fit.
-    const tile = event.target.closest('svg > g');
-    if (tile?.querySelector(':scope > rect')?.getAttribute('fill') !== '#A39887') return;
-    const inspector = grid.querySelector(`[data-viz-panel-key="panel-${time ? 64 : 65}"] .plow-operation-inspector > button`);
-    event.stopPropagation();
-    inspector?.focus();
-    inspector?.click();
-  }, true);
-}
 
 function operationEvidence(row, time) {
   const { _thread, Operation } = row;
@@ -269,11 +259,13 @@ function updateInspectorContent(content, next) {
   content.replaceChildren(next);
 }
 
-export function renderOperationInspector(root, { state, series }, amountField, coverage) {
+export function renderOperationInspector(root, { state, series, error, errors }, amountField, coverage) {
   const time = amountField === 'Credited time';
   const metric = time ? 'Credited time' : 'Attributed spend';
-  inspectAggregateTile(root, time);
-  const rows = fromGrafana(series.filter(frame => frame.refId === 'B'));
+  const tiles = series.filter(frame => frame.refId === 'B');
+  const rows = fromGrafana(tiles);
+  const emptyResult = state === 'Done' && !error && !errors?.length && tiles.length > 0 && !rows.length;
+  enhanceOperationTreemap(root, time, emptyResult);
   let content = root.querySelector('.plow-inspector-content');
   if (!content) {
     const button = element('button', 'Inspect operations');
@@ -307,7 +299,8 @@ export function renderOperationInspector(root, { state, series }, amountField, c
     root.replaceChildren(element('style', operationInspectorStyles), button,
       element('span', null, 'plow-inspector-coverage'), dialog);
   }
-  root.querySelector('.plow-inspector-coverage').textContent = `${coverage} · Can use partial evidence`;
+  root.querySelector('.plow-inspector-coverage').textContent =
+    /^[0-9]+\/[1-9][0-9]* PRs complete$/.test(coverage) ? `${coverage} · Can use partial evidence` : '';
 
   if (state === 'Loading' && content.firstElementChild && content.closest('dialog').open) return;
   if (state === 'Error') {

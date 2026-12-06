@@ -54,7 +54,7 @@ repeats in the same call. Open a tile to see its contributing spans.
 Both treemaps show five named operations and group the remaining observed
 amount in **Other**. The muted tile shows the sum and how many operation
 categories it contains. Beside **Inspect operations**, the coverage count
-shows complete PRs out of all selected merges. Tiles can use amounts from
+shows complete PRs out of all selected merges when the selection has PRs. Tiles can use amounts from
 partial PRs. Panel info explains the completeness checks for each metric.
 Target A preserves the full Viewer ranking and exact evidence fields.
 Target B projects it to tiles.
@@ -79,6 +79,13 @@ The compact inspectors use Grafana's Dashboard data source to read the same
 target B frames as the treemaps. The signed treemap plugin exposes its tile
 details through pointer events. Business Text supplies the keyboard path with
 a native dialog and links, using the existing evidence coordinates.
+The signed treemap plugin has no empty-message option. The saved dashboard
+uses the shared query's successful empty state to replace the plugin's setup
+alert with **No operations recorded** in panels 12 and 31. The browser
+enhancement watches those panels for Grafana to mount the alert and restores
+it when the query state changes. Query errors and the panel editor use
+Grafana's native presentation. The change concerns the rendered alert only.
+The shared operation queries and their frames also serve Viewer and MCP use.
 The inspector keeps its last result while an open dialog waits for a refresh.
 Matching by operation name keeps the active link in the DOM even when the
 example evidence or rank changes. A settled empty or error result replaces
@@ -92,7 +99,8 @@ same attributed operation amounts and completeness checks as the treemaps.
 The means include every complete PR in each cohort, including those with zero
 for the operation. Both cohorts need five complete PRs for a comparison.
 The panels list Latest before Preceding in both the counts and the means and
-distinguish unavailable comparisons from cohorts with no increases. Select an
+distinguish empty PR selections, unavailable comparisons and cohorts with no
+increases. Coverage and minimum-cohort advice apply when the selection has PRs. Select an
 operation to inspect its latest contributing complete PR's span evidence.
 Saved targets A in panels 16 and 44 include every increase, both means, cohort
 counts, and the same drill-down fields for Viewer and MCP use. The dashboard
