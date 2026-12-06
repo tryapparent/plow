@@ -21,8 +21,8 @@ post-merge work. Use **Open PR cycle evidence** to inspect individual PRs.
 Four native Stats sit to the right of the **Plant score**. Time is on the
 top row and estimated API spend is on the bottom. Before-open values are on
 the left. The current value averages the latest ten merges using the PRs
-with both phases observed for the metric. Each sparkline shows the rolling mean
-over up to ten merges, spaced evenly from oldest to newest. Saved target A
+with both phases observed for the metric. Each sparkline shows ten-merge rolling means across the latest ten and the selected
+preceding PRs, spaced evenly from oldest to newest. Saved target A
 preserves their exact timestamps. The header key labels the trend and the
 selected cohort once for all four Stats. The signed percentage below each
 value compares the latest ten with that preceding cohort. Increases are red
@@ -70,9 +70,10 @@ updates. If its evidence link disappears, focus moves to **Close**.
 Grafana's Stat plugin exposes the series name above its value in a vertical
 stack. The dashboard moves the signed series name below the value and gives
 the native sparkline its own strip so the line stays readable across the card.
-Changing the baseline changes the signed comparison while each rolling point
-continues to use its own ten-merge window. Both come from the same Bend2
-cohort publication as the score. The treemap
+Changing Preceding PRs changes the comparison and the history shown in the
+sparklines. Each point still averages ten merges. Both values come from the
+same Bend2 cohort publication as the score. Older publications can still show
+their default trend until the next publication. The treemap
 SQL groups presentation rows after the existing attributed-operation query,
 which preserves the ranked evidence and its existing retention rules.
 The compact inspectors use Grafana's Dashboard data source to read the same
