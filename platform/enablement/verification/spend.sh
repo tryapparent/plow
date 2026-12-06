@@ -130,7 +130,7 @@ jq -nc --argjson at "$((spend_base + 35))" '
   {kind:"token_count",eventId:"spend-late",sessionId:"spend-session",timestampMs:$at,provider:"openai",model:"gpt-6.2-astra",
    lastIncludesReasoning:true,last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
       output_tokens:25,reasoning_output_tokens:18,total_tokens:150},cumulative:{total_tokens:600}} as $receipt |
-  {streams:[{stream:{plow_source:"codex_history",fixture:"spend"},values:[[($at|tostring)+"000000",($receipt|tojson)]]}]}' +    > "$job/spend-late-evidence.json"
+  {streams:[{stream:{plow_source:"codex_history",fixture:"spend"},values:[[($at|tostring)+"000000",($receipt|tojson)]]}]}' > "$job/spend-late-evidence.json"
 loki_http loki/api/v1/push --json @"$job/spend-late-evidence.json"
 spend_next=$((spend_cutoff + 4))
 invoke PlowSpend/roll "$(jq -nc --argjson cutoff "$spend_next" '{cutoffMs:$cutoff}')" spend-refresh > "$job/spend-refresh.json"

@@ -9,14 +9,18 @@ jq --argjson cutoff "$cycle_cutoff" '
       fixture:"pr-ownership"},values:.})}
 ' "$job/pr-delivery-cycle-evidence.json" > "$job/pr-ownership.json"
 loki_http loki/api/v1/push --json @"$job/pr-ownership.json"
-ownership_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 8))" '{cutoffMs:$cutoff}')
+# These publications follow the overlap fixture and precede the completion recovery fixture.
+ownership_cutoff=$((cycle_cutoff + 5))
+native_cutoff=$((ownership_cutoff + 1))
+ownership_request=$(jq -nc --argjson cutoff "$ownership_cutoff" '{cutoffMs:$cutoff}')
 invoke PlowCycleTime/cycleTime "$ownership_request" delivery-cycle-ownership > "$job/pr-ownership-receipt.json"
 owners=$(postgres "SELECT pr_number,status,coalesce(thread_key,'') FROM plow_read.repository_pr_cycle_samples
   WHERE repository='fixture/cycles' AND pr_number IN ('10','11') ORDER BY pr_number")
 [[ $owners == $'10|measured|fixture:cycle-10\n11|ambiguous|' ]]
 
-# Keep indexed fixture clocks in the past even when the publication cutoff is the next hour.
-jq -nc --argjson cutoff "$cycle_cutoff" --argjson anchor "$rolling_cutoff" '
+# Keep native usage in PR history and outside the subsequent 24-hour spend fixture.
+native_history_anchor=$((rolling_cutoff - 172800000))
+jq -nc --argjson cutoff "$native_cutoff" --argjson anchor "$native_history_anchor" '
   def timed($at; $row):
     [($at|tostring)+"000000",($row+{timestampMs:$at,observedMs:$at,revisionMs:$at}|tojson)];
   def turn($session; $id; $at; $start; $end; $phase):
@@ -53,7 +57,7 @@ jq -nc --argjson cutoff "$cycle_cutoff" --argjson anchor "$rolling_cutoff" '
        turns("gap-session";"gap-second-turn";$merge-27000;$end)] | sort_by(.[0])}
   ]}' > "$job/pr-codex-ownership.json"
 loki_http loki/api/v1/push --json @"$job/pr-codex-ownership.json"
-native_request=$(jq -nc --argjson cutoff "$((cycle_cutoff + 9))" '{cutoffMs:$cutoff}')
+native_request=$(jq -nc --argjson cutoff "$native_cutoff" '{cutoffMs:$cutoff}')
 invoke PlowCycleTime/cycleTime "$native_request" delivery-cycle-codex-ownership > "$job/pr-codex-ownership-receipt.json"
 native_owners=$(postgres "SELECT pr_number,status,coalesce(thread_key,'') FROM plow_read.repository_pr_cycle_samples
   WHERE repository='fixture/codex-links' ORDER BY pr_number")
