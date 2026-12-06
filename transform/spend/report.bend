@@ -146,24 +146,33 @@ def accumulate(kind: String, state: Session, at: Nat, event: String, +ref: E.Ref
     case _ Session{owner,+prior,actions,unsafe} _:
       reconcile_usage(R.reconcile(prior,record),owner,at,event,ref,record,prior,actions,unsafe,inside,samples)
 
-def prepare(claims: List<&2,Claims.Claim>, +from: Nat, +cutoff: Nat, +covered: Bool, result: Prepared) -> List<&2,Sample>:
+def anchored(state: Session, kind: String, at: Nat, ref: E.Reference, record: W.Value, covered: Bool, providers: Map<&2,Claims.Slot>) -> Session:
+  match state kind covered:
+    case Session{+session,R.NoPrior{},actions,unsafe} "token_count" True{}:
+      Session{session,Provider.observed_prior(providers,session,at,ref,record),actions,unsafe}
+    case state _ _: state
+
+def prepare(claims: List<&2,Claims.Claim>, +from: Nat, +cutoff: Nat, +covered: Bool,
+    +providers: Map<&2,Claims.Slot>, result: Prepared) -> List<&2,Sample>:
   match claims result:
     case [] Prepared{_,samples}: List.reverse(&2,Sample,samples)
-    case Claims.Claim{owner,+at,event,kind,_,ref,record} <> rest Prepared{state,samples}:
-      prepare(rest,from,cutoff,covered,accumulate(kind,session_for(owner,state),at,event,ref,record,
+    case Claims.Claim{owner,+at,event,+kind,_,+ref,+record} <> rest Prepared{state,samples}:
+      +current = anchored(session_for(owner,state),kind,at,ref,record,covered,providers)
+      prepare(rest,from,cutoff,covered,providers,accumulate(kind,current,at,event,ref,record,
         Bool.and(Nat.is_ge(at,from),Nat.is_lt(at,cutoff)),covered,samples))
 
-def summarize(found: List<&2,Claims.Claim> & Nat, +from: Nat, +cutoff: Nat, +partial: Bool) -> Report:
+def summarize(found: List<&2,Claims.Claim> & Nat, +from: Nat, +cutoff: Nat, +partial: Bool,
+    providers: Map<&2,Claims.Slot>) -> Report:
   match found:
     case (claims,+unknown):
       +incomplete = Bool.or(partial,Nat.is_gt(unknown,0n))
       Report{from,cutoff,incomplete,partial,unknown,
-        prepare(S.sort(~Claims.Claim,~Claims.claim_before,claims),from,cutoff,Bool.not(incomplete),
+        prepare(S.sort(~Claims.Claim,~Claims.claim_before,claims),from,cutoff,Bool.not(incomplete),providers,
           Prepared{Session{"",R.NoPrior{},no_actions(),False{}},[]})}
 
-def report_index(indexed: Claims.Index, from: Nat, cutoff: Nat, partial: Bool) -> Report:
+def report_index(indexed: Claims.Index, from: Nat, cutoff: Nat, partial: Bool, providers: Map<&2,Claims.Slot>) -> Report:
   match indexed:
-    case Claims.Index{slots,unknown}: summarize(Claims.collect(Map.values(&2,Claims.Slot,slots),[],unknown),from,cutoff,partial)
+    case Claims.Index{slots,unknown}: summarize(Claims.collect(Map.values(&2,Claims.Slot,slots),[],unknown),from,cutoff,partial,providers)
 
 def with_provider(sample: Sample, witness: Maybe<&2,E.Reference>) -> Sample:
   match sample witness:
@@ -186,5 +195,8 @@ def provider_evidence(report: Report, providers: Map<&2,Claims.Slot>) -> Report:
       Report{from,cutoff,False{},source_partial,unknown,annotate(samples,providers,[])}
     case _: report
 
+def report_with_provider(from: Nat, cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>, providers: Map<&2,Claims.Slot>) -> Report:
+  report_index(Claims.index(rows,Claims.Index{Map.new(&2,Claims.Slot),0n}),from,cutoff,partial,providers)
+
 def report(from: Nat, cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>) -> Report:
-  report_index(Claims.index(rows,Claims.Index{Map.new(&2,Claims.Slot),0n}),from,cutoff,partial)
+  report_with_provider(from,cutoff,partial,rows,Map.new(&2,Claims.Slot))

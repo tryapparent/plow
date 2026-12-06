@@ -79,6 +79,19 @@ export function verifyModelResponses({base, observation, prior, live, currentTur
   const provider = {...response("67",8,"current-turn"),
     record:{kind:"token_count_provider",eventId:"codex-provider:fixture",sessionId:modelSample.sessionId,
       timestampMs:providerAt,chargeMs:currentTurnUsage.record.timestampMs,chargeSha256:currentTurnUsage.reference.lineSha256}};
+  const carried = {...provider,reference:{...provider.reference,lineSha256:"b".repeat(64)},
+    record:{...provider.record,priorUsageMs:prior.record.timestampMs,priorUsageSha256:prior.reference.lineSha256,
+      priorCumulative:prior.record.cumulative.total_tokens}};
+  const [unanchored] = run([provider,nextTurnInspect,currentTurnUsage]).samples;
+  const [restored] = run([carried,nextTurnInspect,currentTurnUsage]).samples;
+  assert.equal(unanchored.usageGap,true);
+  assert.equal(restored.usageGap,false);
+  assert.equal(restored.estimatedUsdNano,unanchored.estimatedUsdNano);
+  assert.equal(restored.sourceAction.invocationId,"inspect-call");
+  const contradictory = {...prior,record:{...prior.record,cumulative:{total_tokens:100}}};
+  assert.equal(run([contradictory,carried,nextTurnInspect,currentTurnUsage]).samples[0].usageGap,true);
+  const malformed = {...carried,record:{...carried.record,priorUsageMs:providerAt}};
+  assert.equal(run([malformed,nextTurnInspect,currentTurnUsage]).samples[0].usageGap,true);
   const providerReport = run([prior,provider,currentTurnUsage]);
   assert.deepEqual(run([provider,currentTurnUsage,provider,prior]),providerReport);
   const [providerSample] = providerReport.samples;

@@ -262,15 +262,13 @@ def evaluate(+report: S.Report, lookups: Map<&2,Lookup>, runs: Map<&2,PreparedRu
       linked_report(S.Report{from,cutoff,partial,source_partial,unknown,samples},lookups,runs,
         Request.build(samples))
 
-def evaluate_index(indexed: Claims.Index, runs: Map<&2,PreparedRun>, from: Nat, cutoff: Nat, partial: Bool) -> Analysis:
+def evaluate_index(indexed: Claims.Index, runs: Map<&2,PreparedRun>, from: Nat, cutoff: Nat, partial: Bool, clocks: Map<&2,Claims.Slot>) -> Analysis:
   match indexed:
     case Claims.Index{+slots,unknown}:
-      evaluate(S.report_index(Claims.Index{slots,unknown},from,cutoff,partial),
+      evaluate(S.report_index(Claims.Index{slots,unknown},from,cutoff,partial,clocks),
         lookup_index(Map.values(&2,Claims.Slot,slots),Map.new(&2,Lookup)),runs)
 
-def prepare_ci(ci: List<&2,W.Value>, from: Nat, cutoff: Nat) -> Map<&2,PreparedRun>:
-  index_runs(Map.values(&2,List<&2,W.Value>,ci_index(ci,Map.new(&2,List<&2,W.Value>))),
+def analyze(+from: Nat, +cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>, ci: List<&2,W.Value>, clocks: Map<&2,Claims.Slot>) -> Analysis:
+  +runs = index_runs(Map.values(&2,List<&2,W.Value>,ci_index(ci,Map.new(&2,List<&2,W.Value>))),
     from,cutoff,Map.new(&2,PreparedRun))
-
-def analyze(+from: Nat, +cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>, ci: List<&2,W.Value>) -> Analysis:
-  evaluate_index(Claims.index(rows,Claims.Index{Map.new(&2,Claims.Slot),0n}),prepare_ci(ci,from,cutoff),from,cutoff,partial)
+  evaluate_index(Claims.index(rows,Claims.Index{Map.new(&2,Claims.Slot),0n}),runs,from,cutoff,partial,clocks)

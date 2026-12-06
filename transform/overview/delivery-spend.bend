@@ -196,4 +196,5 @@ def analyze(input: Input, +cutoff: Nat, targets: List<&2,Target>, runs: List<&2,
   match input:
     case NoUsage{}: Compared{None{},True{},missing(targets,Map.new(&2,Cost))}
     case ObservedUsage{floor,partial,+rows}:
-      aggregate(Usage.report(floor,cutoff,partial,rows),targets,runs,Provider.index(rows,Map.new(&2,Claims.Slot)))
+      +providers = Provider.index(rows,Map.new(&2,Claims.Slot))
+      aggregate(Usage.report_with_provider(floor,cutoff,partial,rows,providers),targets,runs,providers)

@@ -84,6 +84,12 @@ unassigned. The witnessed request keeps its original price and contributes
 no purpose vote. It has a provider receipt locator even when Codex has no
 visible assistant response for the request.
 
+A witnessed preceding legacy receipt can establish the first request's
+baseline when the spend scan starts after that receipt. Transform verifies
+that the baseline and the current reported request add to the current
+cumulative total. The witness retains the preceding clock and digest.
+An earlier receipt read by the spend worker takes precedence.
+
 Operation spend uses the trace publication's scoped T3 run bindings to
 place a model response, a model request, or context compaction. Both the
 response or provider clock and the usage receipt must fit one complete run

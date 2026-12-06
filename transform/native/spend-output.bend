@@ -9,7 +9,6 @@ import ../spend/reconcile.bend as R
 import ../spend/report.bend as S
 import ../spend/report/claims.bend as Claims
 import ../spend/report/provider-usage.bend as Provider
-import ../runtime/json.bend as W
 import ../spend/attribution.bend as A
 import ../spend/summary.bend as B
 import ../spend/ci-retries.bend as CI
@@ -236,9 +235,7 @@ def encode_report(value: S.Report, +providers: Map<&2,Claims.Slot>, ci: Maybe<&2
         ("samples",V.JArr{sample_cells(samples,providers)})])
 
 
-def report(+value: S.Report, rows: List<&2,W.InputRow>, ci: Maybe<&2,CI.Report>, investigation: Maybe<&2,InvestigationReport>) -> V.Json:
+def report(+value: S.Report, +providers: Map<&2,Claims.Slot>, ci: Maybe<&2,CI.Report>, investigation: Maybe<&2,InvestigationReport>) -> V.Json:
   match value:
     case S.Report{_,_,True{},_,_,_}: encode_report(value,Map.new(&2,Claims.Slot),ci,investigation)
-    case _:
-      +providers = Provider.index(rows,Map.new(&2,Claims.Slot))
-      encode_report(S.provider_evidence(value,providers),providers,ci,investigation)
+    case _: encode_report(S.provider_evidence(value,providers),providers,ci,investigation)
