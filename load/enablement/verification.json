@@ -71,7 +71,7 @@
         "A conflicting variant without action evidence and multiple eligible owners in separate threads each make a receipt ambiguous and hide its estimate and locators. A mismatched action start and usage outside the run do not contribute. The subtotal excludes unpriced receipts and preserves both publication cutoffs.",
         "Exact polls nested under a published wait group or a phase roll up to their owning run once. The operation panel retains the original poll span and unlinked spend stays visible.",
         "Two compound calls contribute 462 ms of estimated credit across individual commands. Each share retains the original span and its estimate flag on replay. The paid call contributes its receipt once under the original operation.",
-        "The saved Viewer spend targets return within five seconds for selected, empty and missing runs with at least 50,400 trace spans and 21,600 spend receipts in the synthetic publications."
+        "The saved Viewer spend and operation span targets return within five seconds for selected, empty and missing runs with at least 50,400 trace spans and 21,600 spend receipts in the synthetic publications."
       ]
     },
     {

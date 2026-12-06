@@ -216,7 +216,8 @@ export async function buildPolicies(directory: string, policies: ReadonlyArray<r
     return policies.map(([source, filename, deadline]) => {
       const output = resolve(directory, filename);
       const threadTrace = !native && filename === "thread-trace.mjs";
-      const timeout = deadline ?? (native ? 480_000 : threadTrace ? 180_000 : 60_000);
+      // Cold worker builds compile the trace policy alongside native linking.
+      const timeout = deadline ?? (native ? 480_000 : threadTrace ? 300_000 : 60_000);
       const artifact = native ? join(scratch, "policy.c") : threadTrace ? join(scratch, filename) : output;
       const input = fileURLToPath(source);
       try {
