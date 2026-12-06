@@ -18,6 +18,7 @@ cp extract/enablement/fixtures/codex-usage.jsonl "$PLOW_CODEX_SESSIONS/rollout-u
 node --input-type=module - "$PLOW_CODEX_SESSIONS/rollout-usage.jsonl" <<'JS'
 import { readFileSync, writeFileSync } from "node:fs";
 import { longCommandFixtures } from "./extract/enablement/fixtures/command-labels.mjs";
+import { responseFixtures } from "./extract/enablement/fixtures/assistant-responses.mjs";
 const file = process.argv[2];
 const rollout = readFileSync(file, "utf8").trimEnd().split("\n");
 const beforeUsage = rollout.findIndex(line => JSON.parse(line).payload.type === "token_count");
@@ -47,6 +48,7 @@ const fixtureResult = JSON.stringify({ type: "response_item", payload: {
 rollout.push(
   recent("session_meta", { id: "fixture-replay-turn" }),
   recent("turn_context", { turn_id: "fixture-retained-turn" }),
+  ...responseFixtures(recent),
   recentCall("fixture-replayed-call"),
   recent("response_item", { type: "function_call_output", call_id: "fixture-replayed-call", output: "synthetic" }),
   recent("response_item", { type: "function_call", name: "wait", call_id: "fixture-replayed-wait",
@@ -115,10 +117,10 @@ projection_receipt() {
     import { readFileSync } from "node:fs";
     const state = JSON.parse(readFileSync("/state/codex-fixture-packaged-backfill.json", "utf8"));
     const mark = Object.entries(state.paths).find(([path]) => path.endsWith("/rollout-usage.jsonl"))[1];
-    if (!mark.done || !mark.projectionRevision || state.count !== 4)
-      throw Error("Expected the retained patch, recent action and replayed wait pair");
+    if (!mark.done || !mark.projectionRevision || state.count !== 5)
+      throw Error("Expected five replay receipts");
     const olderScanned = Object.keys(state.paths).filter(path => path.includes("/rollout-pending-")).length;
-    if (olderScanned < 7) throw Error("Expected ordinary archive work to continue alongside the replay");
+    if (olderScanned < 7) throw Error("Archive scan stalled during replay");
     console.log(JSON.stringify({ revision: mark.projectionRevision, records: state.count }));
   ' < /dev/null
 }
@@ -161,7 +163,9 @@ for (const [kind, field] of [["function_call","waitRequest"],["function_call_out
   assert.ok(values.every(row=>row[field]==="cell|g1:7"));
 }
 assert.doesNotMatch(JSON.stringify(waits), /PRIVATE_FIXTURE/);
+await verifyResponses(await readTraceSource(recent, endpoint, responseSelector));
 import { verifyCommandLabels } from "./extract/enablement/fixtures/command-labels.mjs";
+import { verifyResponses, responseSelector } from "./extract/enablement/fixtures/assistant-responses.mjs";
 const callsWindow = {startNs:String(timestamp-1_000_000_000n),endNs:String(timestamp)};
 const actions = await readCodexActions(callsWindow, endpoint);
 assert.equal(actions.partial, false);
