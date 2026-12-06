@@ -30,7 +30,12 @@ jq -nc --argjson day "$completion_day" --argjson cutoff "$completion_cutoff" '
     {stream:{plow_source:"t3_history",fixture:"pr-completions"}, values:([$prs[] |
       timed($work+60000; {kind:"t3_pr_link",repository:"fixture/completions",prNumber:.pr,eventId:(.thread+"-pr"),
         threadId:.thread,observedMs:($work+60000),threadCreatedMs:($day-60000)}),
-      timed(.at; run(.thread;.seen;.end))] | sort_by(.[0]))},
+      if .pr == "3" then
+        timed($work+100000; run(.thread;$work+100000;null)),
+        timed(.at; (run(.thread;.seen;.end) | .revisionMs=$work+100000)),
+        timed(.at+1; (run(.thread;$cutoff+1;.end) | .revisionMs=$work+100000))
+      else timed(.at; run(.thread;.seen;.end))
+      end] | sort_by(.[0]))},
     {stream:{plow_source:"codex_history",fixture:"pr-completions"}, values:([$prs[] |
       usage(.thread;$work+30000;600000), usage(.thread;$work+90000;1200000)] | sort_by(.[0]))}
   ]}' > "$job/pr-completions.json"
