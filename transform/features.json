@@ -149,6 +149,13 @@
       "verification": "transform/enablement/verification.json"
     },
     {
+      "id": "pr-cutover-comparison",
+      "name": "PR cohort comparison for a source cutover",
+      "entryPoint": "Export both PR publications using the same cutoff, repository and merge window. Run transform/overview/cutover/compare.ts with the two snapshots.",
+      "expectedResult": "Inspect every PR in either export, including conflicting and missing merge evidence, the legacy and native owner keys, and each timing and spend change. See partial coverage and unavailable metrics alongside observed zeros.",
+      "verification": "transform/enablement/verification.json#pr-cutover-comparison"
+    },
+    {
       "id": "session-plow-or-plant",
       "name": "Evidence policy for Plow or Plant",
       "entryPoint": "Read a selected session cohort and time window through the Viewer MCP session decision.",
