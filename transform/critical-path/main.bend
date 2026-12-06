@@ -112,7 +112,7 @@ def intervals_with_operations(+spans: List<&2,Link.Span>, operations: Map<&2,Str
 def intervals(spans: List<&2,Link.Span>) -> List<&2,Interval>:
   intervals_with_operations(spans,Map.new(&2,String))
 
-def eligible_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
+def eligible_spans(spans: List<&2,Link.Span>, +credit_running: Bool, +out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   match spans:
     case []: List.reverse(&2,Link.Span,out)
     case +span <> rest:
@@ -121,6 +121,7 @@ def eligible_spans(spans: List<&2,Link.Span>, +out: List<&2,Link.Span>) -> List<
           +operation = String.starts_with(id,"operation:")
           +local = Bool.or(String.eq(source,"t3_history"),String.eq(source,"transform"))
           +ci_estimate = Bool.and(String.eq(source,"transform"),String.starts_with(parent,"ci:"))
-          +display_only = Bool.or(String.eq(activity,"running"),Bool.or(String.eq(activity,"wait_group"),Bool.or(String.starts_with(parent,"wait-group:"),String.starts_with(parent,"wait-phase:"))))
-          eligible_spans(rest,Bool.pick(List<&2,Link.Span>,
+          +running_excluded = Bool.and(String.eq(activity,"running"),Bool.not(credit_running))
+          +display_only = Bool.or(running_excluded,Bool.or(String.eq(activity,"wait_group"),Bool.or(String.starts_with(parent,"wait-group:"),String.starts_with(parent,"wait-phase:"))))
+          eligible_spans(rest,credit_running,Bool.pick(List<&2,Link.Span>,
             Bool.or(display_only,Bool.or(ci_estimate,Bool.and(operation,local))),out,span <> out))

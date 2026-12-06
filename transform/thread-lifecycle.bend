@@ -12,6 +12,10 @@ def terminal(status: String) -> Bool:
     case "rolled_back": True{}
     case _: False{}
 
+def observed_prefix(+start: Nat, seen: Nat, +cutoff: Nat) -> Nat:
+  +through = Nat.min(seen,cutoff)
+  Bool.pick(Nat,Bool.and(Nat.is_gt(start,0n),Nat.is_lt(start,through)),through,0n)
+
 type ExecutionBounds is Data:
   ExecutionBounds{start: Nat, end: Nat, observedThrough: Nat, complete: Bool}
 

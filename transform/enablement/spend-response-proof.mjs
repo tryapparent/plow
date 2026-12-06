@@ -70,6 +70,10 @@ export function verifyModelResponses({base, observation, prior, live, currentTur
     operation:"Model response",sourceResponse:modelSample.sourceResponse};
   const prepared = compare([binding]);
   assert.deepEqual(prepared.modelAllocations,[expected]);
+  const openRun = {...binding,complete:false,observedThroughMs:base+11,endMs:base+100};
+  assert.deepEqual(compare([openRun]).modelAllocations,[expected]);
+  assert.equal(compare([{...openRun,observedThroughMs:base+10}]).modelAllocations,undefined);
+  assert.equal(compare([{...openRun,threadKey:"fixture:rival"},binding]).modelAllocations,undefined);
   assert.equal(prepared.groups,1);
   const reset = observation("51",7,150);
   reset.record.last = {input_tokens:0,cached_input_tokens:0,cache_write_input_tokens:0,output_tokens:0,

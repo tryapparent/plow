@@ -4,7 +4,7 @@ import ../../runtime/json.bend as W
 import ../../thread-lifecycle.bend as Life
 
 type Binding is Data:
-  Binding{threadKey: String, runKey: String, sessionId: String, startMs: Nat, endMs: Nat, complete: Bool}
+  Binding{threadKey: String, runKey: String, sessionId: String, startMs: Nat, endMs: Nat, observedThroughMs: Nat, complete: Bool}
 
 def run_key(run: String) -> String:
   String.append("run:",run)
@@ -12,11 +12,11 @@ def run_key(run: String) -> String:
 def append(+thread: String, +run: String, +session: String, bounds: Life.ExecutionBounds,
     +from: Nat, +tail: List<&2,Binding>) -> List<&2,Binding>:
   match bounds:
-    case Life.ExecutionBounds{+start,+end,_,complete}:
+    case Life.ExecutionBounds{+start,+end,through,complete}:
       +named = Bool.and(W.named(thread),Bool.and(W.named(run),W.named(session)))
       +visible = Bool.and(Nat.is_lt(start,end),Nat.is_lt(from,end))
       Bool.pick(List<&2,Binding>,Bool.and(named,visible),
-        Binding{thread,run_key(run),session,start,end,complete} <> tail,tail)
+        Binding{thread,run_key(run),session,start,end,through,complete} <> tail,tail)
 
 def collect(rows: List<&2,S.Evidence>, +from: Nat, +cutoff: Nat, +bindings: List<&2,Binding>) -> List<&2,Binding>:
   match rows:

@@ -203,10 +203,12 @@ def add_run(found: Map<&2,Tally> & Tally, current: Tally, exact: Bool) -> Tally:
 def total(rows: List<&2,Run>, +pr: String, +lo: Nat, +hi: Nat, +table: Map<&2,Tally>, +out: Tally) -> Tally:
   match rows:
     case []: out
-    case Run{key,_,_,start,end,_,complete} <> rest:
-      +overlap = Nat.is_lt(Nat.max(start,lo),Nat.min(end,hi))
+    case Run{key,_,_,start,end,through,_} <> rest:
+      +until = Nat.min(end,hi)
+      +overlap = Nat.is_lt(Nat.max(start,lo),until)
+      +covered = Nat.is_ge(through,until)
       total(rest,pr,lo,hi,table,Bool.pick(Tally,overlap,
-        add_run(Map.get(Tally,empty(),table,W.key(pr,key)),out,complete),out))
+        add_run(Map.get(Tally,empty(),table,W.key(pr,key)),out,covered),out))
 
 def result(tally: Tally, opened: Maybe<&2,Nat>, +shared: Bool, +partial: Bool) -> Cost:
   match tally:

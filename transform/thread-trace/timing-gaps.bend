@@ -1,6 +1,7 @@
 import Base
 import ../activity-spans.bend as S
 import ../runtime/pair.bend as P
+import ../thread-lifecycle.bend as Life
 
 type TimingGap is Data:
   TimingGap{reason: String, count: Nat}
@@ -88,8 +89,11 @@ def bounds(start: Nat, end: Nat, source: Scope) -> GapWindow:
     case start 0n: GapWindow{start,0n,source}
     case _ _: GapWindow{0n,0n,source}
 
-def row_window(row: S.Evidence) -> GapWindow:
+def row_window(row: S.Evidence, cutoff: Nat) -> GapWindow:
   match row:
+    case S.Evidence{"t3_history","run",_,_,_,_,_,"running",_,seen,_,_,+start,0n,_,_,_,_,_,_}:
+      +through = Life.observed_prefix(start,seen,cutoff)
+      GapWindow{Nat.max(start,through),0n,Scope{"local","",""}}
     case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,start,end,repository,_,head,_,_,_}:
       bounds(start,end,scope(kind,repository,head))
 
@@ -99,8 +103,8 @@ def codex_window(conflict: Bool, start: P.Claim, end: P.Claim) -> GapWindow:
     case False{} P.Missing{} P.Known{b}: GapWindow{0n,b,Scope{"local","",""}}
     case _ _ _: GapWindow{0n,0n,Scope{"local","",""}}
 
-def add_row(gaps: TimingGaps, +evidence: S.Evidence, lo: Nat) -> TimingGaps:
-  count(gaps,row(evidence,lo),row_window(evidence))
+def add_row(gaps: TimingGaps, +evidence: S.Evidence, lo: Nat, cutoff: Nat) -> TimingGaps:
+  count(gaps,row(evidence,lo),row_window(evidence,cutoff))
 
 def add_codex(gaps: TimingGaps, +conflict: Bool, +start: P.Claim, +end: P.Claim) -> TimingGaps:
   count(gaps,codex(conflict,start,end),codex_window(conflict,start,end))

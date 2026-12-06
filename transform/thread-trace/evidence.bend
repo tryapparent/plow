@@ -61,7 +61,7 @@ def trace_accept(state: TraceState, +records: List<&2,S.Evidence>, native: List<
 
 def publish_trace(prepared: Trace.PreparedRows & Nat, calls: List<&2,Pair.Call>, from: Nat, to: Nat) -> Trace.Publication & Nat:
   match prepared:
-    case (local,conflicts): (Trace.publication(local,calls,from,to),conflicts)
+    case (local,conflicts): (Trace.publication(local,calls,from,to,True{}),conflicts)
 
 def finish_trace(state: TraceState) -> Trace.Publication & Nat:
   match state:

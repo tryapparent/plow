@@ -89,7 +89,7 @@ def finish_time(+local: Trace.PreparedRows, +calls: List<&2,Pair.Call>, +from: N
     origins: Map<&2,Observed.Origin>, spending: List<&2,W.InputRow>, spend_partial: Bool) -> TimePublication:
   match local:
     case Trace.PreparedRows{runs,_,_,_,_,_}:
-      summarize(Trace.publication(local,calls,from,to),origins,
+      summarize(Trace.publication(local,calls,from,to,False{}),origins,
         matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs),calls)
 
 def trace_rows(prepared: Trace.PreparedRows & Nat) -> Trace.PreparedRows:

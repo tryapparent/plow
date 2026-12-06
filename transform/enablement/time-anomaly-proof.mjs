@@ -1,3 +1,4 @@
+import {verifyObservedPrefix} from "./fixtures/running-prefix-proof.mjs";
 import {verifyHostedCommands} from "./hosted-command-proof.mjs";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
@@ -197,10 +198,11 @@ assert.deepEqual(lane.blocks.map(b=>[b.startMs,b.endMs,b.classification,b.modelM
 assert.equal(lane.blocks[0].segments[0].spendActivity,"Implement");
 const running = (id, startedMs, observedMs, status = "running") => row("t3_history", {
   kind:"t3_activity_run", eventId:id, threadKey:`fixture:${id}`, timestampMs:startedMs || start,
-  observedMs, revisionMs:start, run:{id,status,startedMs,completedMs:null},
+  observedMs, revisionMs:start, run:{id,status,startedMs,completedMs:null,sessionId:id},
 });
 const firstSeen = running("active",start,start+1000);
 const lastSeen = running("active",start,start+2000);
+verifyObservedPrefix({run, receipts:[firstSeen,lastSeen], unobserved:running("no-prefix",start,0), start, cutoff});
 const recentEvidence = [firstSeen,lastSeen,running("queued",null,start+3000,"queued"),
   running("missing-start",null,start+3000),running("missing-observation",start,0),
   running("outside-window",cutoff-7205000,cutoff-7201000)];
