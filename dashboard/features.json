@@ -68,7 +68,7 @@
       "id": "pr-phase-stats",
       "name": "Time and estimated API spend by PR phase",
       "entryPoint": "Open Time and Tokens and read the four Stat tiles to the right of the Plant score.",
-      "expectedResult": "Four short-titled native Stats sit beside the Plant gauge. The header key names the ten-merge rolling mean and the currently selected comparison. Each sparkline has its own strip below the signed percentage, which is red for an increase and green for a decrease. The percentage uses the selected preceding cohort and the same paired phase inputs as Plant. The rolling history stays fixed when the baseline changes. Unknown or undefined changes stay unavailable.",
+      "expectedResult": "Four short-titled native Stats sit beside the Plant gauge. The header key names the ten-merge rolling mean and the currently selected comparison. Each sparkline has its own strip below the signed percentage, which is red for an increase and green for a decrease. The percentage uses the selected preceding cohort and the same paired phase inputs as Plant. The sparkline history follows the selected preceding PRs, with each point averaging ten consecutive merges. Unknown or undefined changes stay unavailable.",
       "verification": "dashboard/enablement/verification.json#pr-phase-stats"
     },
     {
