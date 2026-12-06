@@ -208,15 +208,15 @@ def targets(rows: List<&2,C.Cycle>) -> List<&2,S.Target>:
 
 type SpendEstimate is Data:
   NoEstimate{}
-  SpendEstimate{amount: Nat, coverage: String}
+  SpendEstimate{amount: Nat, coverage: String, priced: Nat}
 
 def record_estimate(found: Map<&2,S.Cost> & S.Cost, key: String, partial: Bool,
     estimates: Map<&2,SpendEstimate>) -> Map<&2,SpendEstimate>:
   match found:
-    case (_,S.Cost{_,_,_,status,Some{before},Some{after}}):
+    case (_,S.Cost{_,priced,_,status,Some{before},Some{after}}):
       +complete = Bool.and(String.eq(status,"measured"),Bool.not(partial))
       +coverage = Bool.pick(String,complete,"sequential-estimate","partial-sequential-estimate")
-      Map.set(&2,SpendEstimate,estimates,key,SpendEstimate{Nat.add(before,after),coverage})
+      Map.set(&2,SpendEstimate,estimates,key,SpendEstimate{Nat.add(before,after),coverage,priced})
     case _: estimates
 
 def collect_estimates(rows: List<&2,C.Cycle>, +costs: Map<&2,S.Cost>, +partial: Bool,
