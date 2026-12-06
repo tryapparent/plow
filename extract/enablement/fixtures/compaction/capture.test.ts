@@ -89,4 +89,9 @@ test("Codex capture proves a paid compaction across a collector restart", async 
   capture();
   assert.equal(providerCharges().length,2);
   assert.equal(providerCharges()[1].timestampMs,at+17);
+  const anchor = rows().find(line=>JSON.parse(line).timestampMs===at+16);
+  assert.ok(anchor);
+  assert.deepEqual({at:providerCharges()[1].priorUsageMs,total:providerCharges()[1].priorCumulative,
+    digest:providerCharges()[1].priorUsageSha256},{at:at+16,total:740,
+    digest:createHash("sha256").update(anchor).digest("hex")});
 });
