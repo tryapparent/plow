@@ -26,7 +26,8 @@ const exactPageLimit = 1024;
 const scanBudget = 64;
 const maxResponseBytes = 16 * 1024 * 1024;
 const maxScanBytes = 32 * 1024 * 1024;
-const maxWindowNs = 8n * 24n * 60n * 60n * 1_000_000_000n;
+const dayNs = 24n * 60n * 60n * 1_000_000_000n;
+const maxWindowNs = 8n * dayNs;
 const maxTimestampNs = 9_223_372_036_854_775_807n;
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -135,12 +136,16 @@ async function scan(endpoint: LokiEndpoint, start: bigint, end: bigint, selector
     throw error;
   });
   for (let queries = 0; from < end && queries < scanBudget && bytes < byteBudget; queries++) {
-    const limit = end - from === 1n ? exact : batchSize;
-    let page = await pageAt(end, limit);
+    // Loki can divide one page's limit across UTC days. Paginate inside one
+    // day so its last returned clock is a valid cursor for that page.
+    const midnight = (from / dayNs + 1n) * dayNs;
+    const to = midnight < end ? midnight : end;
+    const limit = to - from === 1n ? exact : batchSize;
+    let page = await pageAt(to, limit);
     if (!page) break;
     bytes += page.bytes;
     for (const issue of page.issues) issues.add(issue);
-    let next = end;
+    let next = to;
     if (page.count >= limit) {
       const latest = page.entries.reduce((max, entry) => {
         const at = BigInt(entry.reference.timestampNs);

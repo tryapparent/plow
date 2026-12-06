@@ -61,7 +61,7 @@
       "id": "evidence-replay",
       "name": "Evidence replay and handoff",
       "entryPoint": "Submit a bounded recent or historical window with extract/handoff.ts.",
-      "expectedResult": "An acknowledged Loki record can be read by reference and submitted again with the same admission key.",
+      "expectedResult": "An acknowledged Loki record can be read by reference and submitted again with the same admission key. Reads paginate inside individual UTC days so a cross-midnight scan keeps every receipt and its original locator.",
       "verification": "extract/enablement/verification.json"
     },
     {
