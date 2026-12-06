@@ -242,8 +242,8 @@ async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kinds: stri
   return { evidence: records, partial };
 }
 
-export function readCodexUsage(input: Window, endpoint: LokiEndpoint) {
-  return readCodexSpend(input, endpoint, "token_count|token_count_retraction|token_count_compaction");
+export function readCodexUsage(input: Window, endpoint: LokiEndpoint, provider = false) {
+  return readCodexSpend(input, endpoint, `token_count(_retraction|_compaction${provider ? "|_provider" : ""})?`);
 }
 
 export function readCodexActions(input: Window, endpoint: LokiEndpoint,

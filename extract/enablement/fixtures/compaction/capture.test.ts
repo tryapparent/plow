@@ -46,10 +46,20 @@ test("Codex capture proves a paid compaction across a collector restart", async 
     call(5,"token_usage_record",compaction)+call(6,"compacted",{compaction_response_id:compaction.response_id,
       latest_token_usage_record:compaction,replacement_history:["PRIVATE_FIXTURE"]})+legacy(7,tokens(0,0,190),150));
   const rows = () => readdirSync(join(spool,"codex")).flatMap(file =>
-    readFileSync(join(spool,"codex",file),"utf8").trim().split("\n"));
-  const charges = () => rows().map(line=>JSON.parse(line)).filter(row=>row.kind==="token_count_compaction");
+    readFileSync(join(spool,"codex",file),"utf8").trim().split("\n"))
+    .map(line=>line.replace(/^\{"chunkId":"[a-f0-9]{64}", */,"{"));
+  const kind = (value: string) => rows().map(line=>JSON.parse(line)).filter(row=>row.kind===value);
+  const charges = () => kind("token_count_compaction");
+  const providerCharges = () => kind("token_count_provider");
   capture();
   assert.deepEqual(charges(),[]);
+  const legacyAnchor = rows().find(line=>JSON.parse(line).timestampMs===at+4);
+  assert.ok(legacyAnchor);
+  const [providerCharge] = providerCharges();
+  assert.ok(providerCharge.eventId.startsWith("codex-provider:"));
+  assert.deepEqual({session:providerCharge.sessionId,at:providerCharge.timestampMs,charge:providerCharge.chargeMs,
+    digest:providerCharge.chargeSha256},{session:"fixture-session",at:at+3,charge:at+4,
+    digest:createHash("sha256").update(legacyAnchor).digest("hex")});
   appendFileSync(rollouts,call(8,"token_usage_record",native("response-next",next,565))+legacy(9,next,325));
   capture();
   const [added] = charges();
@@ -68,4 +78,9 @@ test("Codex capture proves a paid compaction across a collector restart", async 
     call(13,"token_usage_record",native("response-last",next,980))+legacy(14,next,740));
   capture();
   assert.deepEqual(charges(),[added]);
+  // The ledgers have different clocks and totals after the compaction.
+  assert.deepEqual(providerCharges(),[providerCharge]);
+  appendFileSync(rollouts,call(15,"token_usage_record",native("response-last",next,980))+legacy(16,next,980));
+  capture();
+  assert.deepEqual(providerCharges(),[providerCharge]);
 });

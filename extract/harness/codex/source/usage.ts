@@ -26,6 +26,7 @@ export type UsagePolicy = {
     last: UsageCounters, cumulative: UsageCounters, includesReasoning: string): string;
   codex_usage_retraction(legacy: string, parent: string, child: string, clock: string): string;
   codex_compaction(session: string, receipts: WireList<UsageObservation>): string;
+  codex_provider_usage(session: string, receipts: WireList<UsageObservation>): string;
 };
 
 function total(value: unknown) {
@@ -53,7 +54,7 @@ function native(kind: "native" | "checkpoint", payload: Record<string, unknown>,
 
 export function captureUsage(policy: UsagePolicy, window: CompactionWindow, envelope: unknown,
     payload: Record<string, unknown>, session: string, clock: string, usage: UsageContext,
-    emitLegacy: boolean, emitCompaction: boolean, inherited?: LegacyOwner): string[] {
+    emitLegacy: boolean, emitNative: boolean, inherited?: LegacyOwner): string[] {
   if (envelope === "token_usage_record") {
     observe(window,native("native",payload,clock,usage));
     return [];
@@ -79,7 +80,11 @@ export function captureUsage(policy: UsagePolicy, window: CompactionWindow, enve
     observe(window,{$:"Observation",kind:"legacy",session,response:"",clock,ledger,
       model:usage.model,provider:usage.provider,turn:usage.turn,counters:last,wire,reasoning:includesReasoning});
   }
-  if (wire && ledger && emitCompaction && window.length === 7 && window[3].kind === "checkpoint") {
+  if (wire && ledger && emitNative && window.at(-2)?.kind === "native") {
+    const charge = policy.codex_provider_usage(session,wireList(window.toReversed()));
+    if (charge) lines.push(charge);
+  }
+  if (wire && ledger && emitNative && window.length === 7 && window[3].kind === "checkpoint") {
     const compaction = policy.codex_compaction(session,wireList(window));
     if (compaction) lines.push(compaction);
   }
