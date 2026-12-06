@@ -74,6 +74,10 @@ jq -e --argjson cutoff "$cutoff" '
     prDurationSamples: (rows("A15") | length == 1 and .[0][0:2] == ["#15",120000]),
     prCadence: (rows("A19") | length == 1 and .[0][0:2] == ["#15",null]),
     unrelatedOperations: (all(["A12","A31","B12","B31"][]; rows(.) == [])),
+    unavailableOperationIncreases: (all(["A16","A44"][]; records(.) |
+      length == 1 and (.[0] | .Status == "Comparison unavailable" and .Increase == null
+        and .["Latest complete PRs"] == 0 and .["Latest selected PRs"] == 1
+        and .["Preceding complete PRs"] == 0 and .["Preceding selected PRs"] == 0))),
     plantGauges: (records("A50") |
       map([.Gauge,.Value,.Status,.["Cutoff ms"]]) ==
         [["Plant score",null,"Insufficient evidence",$cutoff],

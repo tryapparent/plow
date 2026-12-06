@@ -61,21 +61,28 @@
       "id": "time-and-tokens",
       "name": "Time and Tokens dashboard",
       "entryPoint": "Open the plow dashboard by UID plow-time-tokens.",
-      "expectedResult": "The Plant gauge and four phase Stats compare the latest 10 merges with the selected preceding cohort. Credited time and observed estimated spend show the top five named operations and an Other tile for remaining observed amounts. Read per-cohort coverage in the titles and follow named operation links to evidence. Saved target A retains the full ranking. PR evidence, Thread Details and Plow health remain available.",
+      "expectedResult": "The Plant gauge and four phase Stats compare the latest 10 merges with the selected preceding cohort. Credited time and attributed spend show the top five named operations and an Other tile for remaining amounts. Both treemaps can use partial evidence. The note beside Inspect operations gives the complete PR count when the selection contains merges. An empty operation result shows No operations recorded in the saved dashboard. Query errors and panel editor guidance remain available. Native panel info explains the coverage criteria. Open Inspect operations with the keyboard to read every displayed category's full name, amount and available evidence. Other shows its aggregate amount and operation count. During refresh, the inspector stays open and keeps focus on a matching evidence link or moves it to Close if that link disappears. Saved target A retains the full ranking. PR evidence, Thread Details and Plow health remain available.",
       "verification": "dashboard/enablement/verification.json"
     },
     {
       "id": "pr-phase-stats",
       "name": "Time and estimated API spend by PR phase",
       "entryPoint": "Open Time and Tokens and read the four Stat tiles to the right of the Plant score.",
-      "expectedResult": "Four short-titled native Stats sit beside the Plant gauge. Each shows a rolling sparkline and a signed percentage beneath the latest value, red for an increase and green for a decrease. The compare value uses the selected preceding cohort and the same paired phase inputs as Plant. Unknown or undefined changes stay unavailable.",
+      "expectedResult": "Four short-titled native Stats sit beside the Plant gauge. The header key names the ten-merge rolling mean and the currently selected comparison. Each sparkline has its own strip below the signed percentage, which is red for an increase and green for a decrease. The percentage uses the selected preceding cohort and the same paired phase inputs as Plant. The rolling history stays fixed when the baseline changes. Unknown or undefined changes stay unavailable.",
       "verification": "dashboard/enablement/verification.json#pr-phase-stats"
+    },
+    {
+      "id": "operation-increases",
+      "name": "Largest operation time and spend increases",
+      "entryPoint": "On Time and Tokens, select a repository and Preceding PRs, then look immediately below Inspect operations in each metric column.",
+      "expectedResult": "Separate ranked bars show up to three increases in mean credited time or attributed spend per complete PR. Each cohort needs five complete PRs. Latest comes before Preceding in the coverage counts and in each operation’s means. Empty PR selections, unavailable comparisons and cohorts with no increases have distinct messages. Operation links open the same span evidence as the treemaps. Saved targets A in panels 16 and 44 include every increase.",
+      "verification": "dashboard/enablement/verification.json#operation-increases"
     },
     {
       "id": "pr-heatmaps",
       "name": "Time and spend heatmaps for merged PRs",
-      "entryPoint": "Select a repository on Time and Tokens and open Total PR delivery time and Total estimated PR spend below the operation treemaps.",
-      "expectedResult": "Compare the latest 10 and selected preceding merges in two side-by-side heatmaps, newest first. Each PR has one total adjusted time and one total estimated API spend, combining the measurements before and after PR open. The spend heatmap can fill a shared-thread PR with a labeled estimate from a non-overlapping sequential window. A total stays blank when either phase is unavailable. Exponential opacity helps smaller totals remain visible alongside outliers. Inspect exact totals and coverage or open the PR.",
+      "entryPoint": "Select a repository on Time and Tokens and open Total PR delivery time and Total estimated PR spend below the operation increase rankings.",
+      "expectedResult": "Compare the latest 10 and selected preceding merges in two side-by-side heatmaps. Read the oldest and newest PR numbers at the ends of the axis, with intermediate PR numbers in merge order as space permits. A dashed Latest 10 PRs key identifies the boundary when preceding merges are available. Each PR has one total adjusted time and one total estimated API spend, combining the measurements before and after PR open. The spend heatmap can fill a shared-thread PR with a labeled estimate from a non-overlapping sequential window. A total stays blank when either phase is unavailable. Exponential opacity helps smaller totals remain visible alongside outliers. Inspect exact totals and coverage or open the PR.",
       "verification": "dashboard/enablement/verification.json#pr-heatmaps"
     },
     {

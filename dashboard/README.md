@@ -21,8 +21,13 @@ post-merge work. Use **Open PR cycle evidence** to inspect individual PRs.
 Four native Stats sit to the right of the **Plant score**. Time is on the
 top row and estimated API spend is on the bottom. Before-open values are on
 the left. The current value averages the latest ten merges using the PRs
-with both phases observed for the metric. The sparkline shows equally spaced merges. Saved target A preserves their exact timestamps.
-The signed percentage below each value compares the latest ten with the selected preceding cohort. Increases are red and decreases are green. An unavailable or zero baseline with a nonzero current value leaves the change unshown.
+with both phases observed for the metric. Each sparkline shows the rolling mean
+over up to ten merges, spaced evenly from oldest to newest. Saved target A
+preserves their exact timestamps. The header key labels the trend and the
+selected cohort once for all four Stats. The signed percentage below each
+value compares the latest ten with that preceding cohort. Increases are red
+and decreases are green. An unavailable or zero baseline with a nonzero
+current value leaves the change unshown.
 Time excludes observed waits for human input. Estimated spend uses the same
 sequential attribution as the Plant score. Through Grafana MCP, query the
 saved targets A from panels 60–63 for the same repository and preceding cohort.
@@ -38,32 +43,84 @@ commands in a pipeline share their stage. Command names preserve reviewed
 subcommands such as `git switch` and `git checkout`. **Estimated time** is
 included in each tile’s credited time. The tooltip shows the estimated share
 and the contributing span and PR counts. Open a tile’s example span to check
-the original command, timing and evidence. **Observed spend**
-uses the same command labels and stages for matched Codex requests. It
-divides each priced compound call across sequential stages, then across
-commands within a pipeline. The shares add up to the exact request estimate.
+the original command, timing and evidence. **Attributed spend**
+shows estimated API cost allocated to named operations using the same command
+labels as credited time. Each priced compound call divides its cost across
+sequential stages, then across commands within a pipeline. The shares add up
+to the exact request estimate.
 A tile counts each contributing priced request once, even when the command
 repeats in the same call. Open a tile to see its contributing spans.
 
 Both treemaps show five named operations and group the remaining observed
 amount in **Other**. The muted tile shows the sum and how many operation
-categories it contains. The titles show complete PRs out of the selected
-cohort. Partial PRs can contribute observed amounts. Target A preserves the
-full Viewer ranking and exact evidence fields. Target B projects it to tiles.
+categories it contains. Beside **Inspect operations**, the coverage count
+shows complete PRs out of all selected merges when the selection has PRs. Tiles can use amounts from
+partial PRs. Panel info explains the completeness checks for each metric.
+Target A preserves the full Viewer ranking and exact evidence fields.
+Target B projects it to tiles.
+Open **Inspect operations** below either chart with the keyboard to read the
+full category names and amounts, including tiles too small for a label.
+Underlined names open an exact time example or the contributing spend spans
+when the evidence is available. **Other** shows the aggregate and its operation
+count. Selecting the **Other** tile also opens the inspector. Press Escape or
+use **Close** to return to the inspector button. When the dashboard refreshes,
+the dialog stays open. Focus stays on the same operation as its amount or link
+updates. If its evidence link disappears, focus moves to **Close**.
 
 Grafana's Stat plugin exposes the series name above its value in a vertical
-stack. The dashboard styles the signed series name below the value so the
-native sparkline and current-value formatting continue to work. The series
-name comes from the same Bend2 cohort publication as the score. The treemap
+stack. The dashboard moves the signed series name below the value and gives
+the native sparkline its own strip so the line stays readable across the card.
+Changing the baseline changes the signed comparison while each rolling point
+continues to use its own ten-merge window. Both come from the same Bend2
+cohort publication as the score. The treemap
 SQL groups presentation rows after the existing attributed-operation query,
 which preserves the ranked evidence and its existing retention rules.
+The compact inspectors use Grafana's Dashboard data source to read the same
+target B frames as the treemaps. The signed treemap plugin exposes its tile
+details through pointer events. Business Text supplies the keyboard path with
+a native dialog and links, using the existing evidence coordinates.
+The signed treemap plugin has no empty-message option. The saved dashboard
+uses the shared query's successful empty state to replace the plugin's setup
+alert with **No operations recorded** in panels 12 and 31. The browser
+enhancement watches those panels for Grafana to mount the alert and restores
+it when the query state changes. Query errors and the panel editor use
+Grafana's native presentation. The change concerns the rendered alert only.
+The shared operation queries and their frames also serve Viewer and MCP use.
+The inspector keeps its last result while an open dialog waits for a refresh.
+Matching by operation name keeps the active link in the DOM even when the
+example evidence or rank changes. A settled empty or error result replaces
+the old rows.
+
+**Largest increases in credited time** and **Largest increases in attributed
+spend** sit immediately below their corresponding operation inspectors so each
+metric’s breakdown and changes can be read together. They show up to three
+operations each, sorted by the increase in mean per complete PR. They use the
+same attributed operation amounts and completeness checks as the treemaps.
+The means include every complete PR in each cohort, including those with zero
+for the operation. Both cohorts need five complete PRs for a comparison.
+The panels list Latest before Preceding in both the counts and the means and
+distinguish empty PR selections, unavailable comparisons and cohorts with no
+increases. Coverage and minimum-cohort advice apply when the selection has PRs. Select an
+operation to inspect its latest contributing complete PR's span evidence.
+Saved targets A in panels 16 and 44 include every increase, both means, cohort
+counts, and the same drill-down fields for Viewer and MCP use. The dashboard
+projects the first three operations from those query results.
 
 **Total PR delivery time** and **Total estimated PR spend** sit below the
-operation treemaps. Both show the selected merges newest first, with one column
-per PR. Blank cells mark missing totals. Inspect Data for exact values, measured
-zeros and coverage, or select a cell to open its PR. The saved Viewer targets
-are panels 58 and 57. Grafana adds one blank position to size a singleton and
-fits the rank axis to the selected cohort.
+operation increase rankings. Both show one column per PR, with the oldest
+selected merge on the left and the newest on the right. The axis always labels
+both ends and shows intermediate PR numbers as space permits. A dashed
+**Latest 10 PRs** key identifies the boundary when the selection includes
+preceding merges. Blank cells can indicate measured zeros or missing totals.
+Inspect Data for exact values and coverage, or select a cell to open its PR.
+The saved Viewer targets are panels 58 and 57.
+
+The pinned Grafana heatmap uses numeric scanlines for equal-width cells and
+row-indexed evidence links. Its native tick formatter handles time fields only.
+The asset patch uses uPlot's canvas and layout APIs to reverse the display
+scale, measure PR labels in the native font and reserve room at each edge. It
+selects real ranks for the ticks and leaves Viewer ranks in newest-first order
+for row-indexed links. The extra blank position for a singleton has no label.
 
 **PR open to merge** shows each selected PR’s open-to-merge duration.
 **Time between merged PRs** shows the gap between adjacent merges in the

@@ -1,3 +1,5 @@
+import { enhanceOperationTreemap } from './operation-treemaps.js';
+
 // The Grafana panels use DOM chart marks so exact evidence stays keyboard reachable.
 const styles = `
   .plow-chart { width:100%; min-width:0; max-height:100%; overflow:auto; padding:2px 6px 6px; }
@@ -13,56 +15,11 @@ const styles = `
   .plow-chart-track { height:7px; border-radius:2px; background:rgba(163,179,149,.17); margin:4px 0 2px; }
   .plow-chart-bar { display:block; height:100%; border-radius:2px; background:#A3B395; }
   .plow-chart-empty { padding-top:5px; }
+  .plow-operation-increases { padding-inline:12px; }
+  .plow-operation-increases > .plow-chart-context:first-of-type { margin-bottom:6px; }
 `;
 
 const integer = new Intl.NumberFormat('en');
-const statPanelKeys = ['panel-60', 'panel-61', 'panel-62', 'panel-63'];
-const statPanelSelector = statPanelKeys.map(key => `[data-viz-panel-key="${key}"]`).join(',');
-const phaseStyles = `
-  [data-plow-phase-change] {
-    order: 2; position: relative; z-index: 2; font-weight: 650;
-    background: var(--plow-phase-background, #1a130d);
-    padding: 2px 6px; border-radius: 4px;
-  }
-  [data-plow-phase-change="increase"] { color: #ff8f89; }
-  [data-plow-phase-change="decrease"] { color: #acd59c; }
-  [data-plow-phase-change="unavailable"] { display: none; }
-`;
-
-// Grafana's native Stat stacks the series name above its value. Its plugin
-// options do not expose the inverse order or color for a supplied cohort delta.
-export function stylePrPhaseStats(heading) {
-  const grid = heading.closest('.react-grid-layout');
-  if (!grid || heading.querySelector('style[data-plow-phase]')) return;
-  const style = document.createElement('style');
-  style.dataset.plowPhase = '';
-  style.textContent = phaseStyles;
-  heading.append(style);
-
-  function update() {
-    for (const panel of grid.querySelectorAll(statPanelSelector)) {
-      const stack = panel.querySelector('div[style*="flex-flow: column wrap"]');
-      const name = stack?.firstElementChild;
-      if (!name || !stack.children[1]) continue;
-      const change = name.textContent.trim();
-      const direction = change === 'Change unavailable' ? 'unavailable'
-        : /^[+][0-9]+%$/.test(change) ? 'increase'
-        : /^−[0-9]+%$/.test(change) ? 'decrease'
-        : change === '0%' ? 'unchanged' : null;
-      if (direction) {
-        name.dataset.plowPhaseChange = direction;
-        const background = getComputedStyle(document.body).backgroundColor;
-        name.style.setProperty('--plow-phase-background', background);
-      }
-    }
-  }
-  const observer = new MutationObserver(() => {
-    if (style.isConnected) update();
-    else observer.disconnect();
-  });
-  observer.observe(grid, { childList: true, subtree: true, characterData: true });
-  update();
-}
 
 const fromGrafana = frames => frames.flatMap(({ fields, length }) =>
   Array.from({ length }, (_, index) => Object.fromEntries(fields.map(({ name, values }) => [name, values[index]]))));
@@ -160,6 +117,52 @@ function threads(root, rows) {
   }
 }
 
+function operationLink(row, spend) {
+  if (!row._thread) return null;
+  const params = new URLSearchParams({ 'var-thread': row._thread });
+  if (spend && measured(row._from) && measured(row._to)) {
+    params.set('var-operation', row.Operation);
+    params.set('from', row._from);
+    params.set('to', row._to);
+    return `d/plow-operation-spans/plow-operation-spans?${params}`;
+  }
+  if (!spend && row._span && measured(row._span_from) && measured(row._span_to)) {
+    params.set('viewPanel', 'panel-1');
+    params.set('var-span', row._span);
+    params.set('from', row._span_from);
+    params.set('to', row._span_to);
+    return `d/plow-thread-details/plow-thread-details?${params}`;
+  }
+  return null;
+}
+
+const seconds = new Intl.NumberFormat('en', { maximumSignificantDigits: 4 });
+const usd = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumSignificantDigits: 4 });
+
+function operationIncreases(root, rows, spend) {
+  root.classList.add('plow-operation-increases');
+  const first = rows[0];
+  if (first['Latest selected PRs'] === 0 && first['Preceding selected PRs'] === 0) {
+    empty(root, 'No PRs in this selection');
+    return;
+  }
+  const coverage = `Latest ${first['Latest complete PRs']}/${first['Latest selected PRs']} · Preceding ${first['Preceding complete PRs']}/${first['Preceding selected PRs']}`;
+  if (first.Status !== 'Increases') {
+    empty(root, first.Status, `Complete PRs · ${coverage}`);
+    if (first.Status === 'Comparison unavailable') context(root, 'At least 5 complete PRs are needed in each cohort.');
+    return;
+  }
+
+  const format = spend ? value => usd.format(value) : value => `${seconds.format(value / 1000)} s`;
+  const maximum = first.Increase;
+  context(root, `Mean per complete PR · ${coverage}`);
+  for (const row of rows.slice(0, 3)) {
+    const item = mark(root, { title: row.Operation, value: row.Increase, detail: `+${format(row.Increase)}`,
+      href: operationLink(row, spend) }, maximum);
+    context(item, `Latest ${format(row['Latest mean'])} · Preceding ${format(row['Preceding mean'])}`);
+  }
+}
+
 export function renderOverviewChart(root, frames, name) {
   const rows = fromGrafana(frames);
   root.classList.add('plow-chart');
@@ -172,5 +175,163 @@ export function renderOverviewChart(root, frames, name) {
   switch (name) {
     case 'recoveries': recoveries(root, rows); break;
     case 'pr-threads': threads(root, rows); break;
+    case 'pr-time': operationIncreases(root, rows, false); break;
+    case 'pr-spend': operationIncreases(root, rows, true); break;
+  }
+}
+
+const operationInspectorStyles = `
+  .plow-operation-inspector { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; padding:2px 6px; }
+  .plow-operation-empty { margin:0; padding:8px 12px; text-align:center; }
+  .plow-operation-empty + [hidden] { display:none; }
+  .plow-inspector-coverage { font-size:12px; opacity:.88; }
+  .plow-operation-inspector button {
+    font:inherit; color:inherit; background:none; border:0; cursor:pointer;
+    min-height:24px; padding:0 4px; text-decoration:underline; text-underline-offset:3px;
+  }
+  .plow-operation-inspector :is(button, a):focus-visible {
+    outline:2px solid currentColor; outline-offset:1px;
+  }
+  .plow-operation-inspector dialog {
+    width:min(38rem, calc(100% - 32px)); max-height:calc(100% - 32px);
+    padding:20px; color:inherit; background:var(--plow-inspector-background);
+    border:1px solid currentColor; border-radius:4px;
+  }
+  .plow-operation-inspector dialog::backdrop { background:#0009; }
+  .plow-operation-inspector header {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;
+    margin-bottom:12px;
+  }
+  .plow-operation-inspector h2 { margin:0; font-size:1.125rem; }
+  .plow-operation-inspector table { width:100%; border-collapse:collapse; }
+  .plow-operation-inspector th { text-align:start; font-weight:600; }
+  .plow-operation-inspector td { padding-block:6px; vertical-align:top; }
+  .plow-operation-inspector td:first-child { padding-inline-end:12px; overflow-wrap:anywhere; }
+  .plow-operation-inspector :is(th, td):last-child { text-align:end; }
+  .plow-operation-inspector td:last-child { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .plow-operation-inspector a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+`;
+
+const creditedTime = new Intl.NumberFormat('en', { maximumFractionDigits: 9 });
+const estimatedCost = new Intl.NumberFormat('en', {
+  style: 'currency', currency: 'USD', maximumFractionDigits: 9,
+});
+
+function operationEvidence(row, time) {
+  const { _thread, Operation } = row;
+  if (row.Operations || !_thread) return null;
+  const [from, to] = time ? [row._span_from, row._span_to] : [row._from, row._to];
+  if (!measured(from) || !measured(to) || to <= from) return null;
+  const params = new URLSearchParams({ 'var-thread': _thread, from, to });
+  if (time) {
+    if (!/^[\da-f]{16}$/.test(row._span)) return null;
+    params.set('viewPanel', 'panel-1');
+    params.set('var-span', row._span);
+    return `d/plow-thread-details/plow-thread-details?${params}`;
+  }
+  params.set('var-operation', Operation);
+  return `d/plow-operation-spans/plow-operation-spans?${params}`;
+}
+
+function updateInspectorContent(content, next) {
+  if (content.firstElementChild?.isEqualNode(next)) return;
+  const focused = document.activeElement;
+  if (content.contains(focused)) {
+    // Target B groups by operation name.
+    const match = [...next.querySelectorAll('tbody a')].find(link => link.textContent === focused.textContent);
+    if (match) {
+      const currentRow = focused.closest('tr');
+      const nextRow = match.closest('tr');
+      const rows = Array.from(nextRow.parentElement.rows);
+      const index = nextRow.sectionRowIndex;
+      focused.href = match.href;
+      currentRow.cells[1].textContent = nextRow.cells[1].textContent;
+      // Keep the focused row connected while its rank changes.
+      for (const row of Array.from(currentRow.parentElement.rows)) {
+        if (row !== currentRow) row.remove();
+      }
+      currentRow.before(...rows.slice(0, index));
+      currentRow.after(...rows.slice(index + 1));
+      return;
+    }
+    content.closest('dialog').querySelector('header button').focus();
+  }
+  content.replaceChildren(next);
+}
+
+export function renderOperationInspector(root, { state, series, error, errors }, amountField, coverage) {
+  const time = amountField === 'Credited time';
+  const metric = time ? 'Credited time' : 'Attributed spend';
+  const tiles = series.filter(frame => frame.refId === 'B');
+  const rows = fromGrafana(tiles);
+  const emptyResult = state === 'Done' && !error && !errors?.length && tiles.length > 0 && !rows.length;
+  enhanceOperationTreemap(root, time, emptyResult);
+  let content = root.querySelector('.plow-inspector-content');
+  if (!content) {
+    const button = element('button', 'Inspect operations');
+    button.type = 'button';
+    button.setAttribute('aria-label', `Inspect operations by ${metric.toLowerCase()}`);
+    button.setAttribute('aria-haspopup', 'dialog');
+    const dialog = element('dialog');
+    const header = element('header');
+    const title = element('h2', `${metric} by operation`);
+    title.id = time ? 'plow-credited-operations' : 'plow-spend-operations';
+    dialog.setAttribute('aria-labelledby', title.id);
+    const close = element('button', 'Close');
+    close.type = 'button';
+    close.autofocus = true;
+    close.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => button.focus());
+    // Grafana's dashboard shortcuts can consume the native dialog dismissal.
+    dialog.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      event.preventDefault();
+      dialog.close();
+    });
+    button.addEventListener('click', () => {
+      dialog.style.setProperty('--plow-inspector-background', getComputedStyle(document.body).backgroundColor);
+      dialog.showModal();
+    });
+    header.append(title, close);
+    content = element('div', null, 'plow-inspector-content');
+    dialog.append(header, content);
+    root.replaceChildren(element('style', operationInspectorStyles), button,
+      element('span', null, 'plow-inspector-coverage'), dialog);
+  }
+  root.querySelector('.plow-inspector-coverage').textContent =
+    /^[0-9]+\/[1-9][0-9]* PRs complete$/.test(coverage) ? `${coverage} · Can use partial evidence` : '';
+
+  if (state === 'Loading' && content.firstElementChild && content.closest('dialog').open) return;
+  if (state === 'Error') {
+    updateInspectorContent(content, element('p', 'Operations unavailable. Refresh the dashboard to try again.'));
+  } else if (state === 'Loading') {
+    updateInspectorContent(content, element('p', 'Loading operations…'));
+  } else if (!rows.length) {
+    updateInspectorContent(content, element('p', 'No observed operations in this cohort.'));
+  } else {
+    const table = element('table');
+    const headings = table.createTHead().insertRow();
+    for (const column of ['Operation', metric]) {
+      const cell = element('th', column);
+      cell.scope = 'col';
+      headings.append(cell);
+    }
+    const body = table.createTBody();
+    for (const row of rows) {
+      const item = body.insertRow();
+      const operation = item.insertCell();
+      const href = operationEvidence(row, time);
+      const name = label(row.Operation, href && new URL(href, document.baseURI).href);
+      if (href) {
+        const action = time ? 'Open an exact contributing span' : 'Browse contributing spans';
+        name.setAttribute('aria-label', `${row.Operation} · ${action}`);
+      }
+      operation.append(name);
+      if (row.Operations) operation.append(document.createTextNode(` · ${row.Operations}`));
+      const amount = row[amountField];
+      item.insertCell().textContent = time ? `${creditedTime.format(amount)} ms` : estimatedCost.format(amount);
+    }
+    updateInspectorContent(content, table);
   }
 }

@@ -35,11 +35,17 @@ jq -e '.dashboard.templating.list[] | select(.name == "preceding")
   | .current.value == "50" and [.options[].value] == ["50","100","500","all"]' \
   "$job/pr-heatmaps-dashboard.json" > /dev/null
 jq -e '.dashboard.panels as $panels
-  | ($panels[] | select(.id == 12 and .type == "marcusolsson-treemap-panel") | .gridPos) as $operations
+  | ($panels[] | select(.id == 16) | .gridPos) as $timeRanking
+  | ($panels[] | select(.id == 44) | .gridPos) as $spendRanking
   | ($panels[] | select(.id == 58 and .type == "heatmap") | .gridPos) as $time
   | ($panels[] | select(.id == 57 and .type == "heatmap") | .gridPos) as $spend
-  | $time.y == ($operations.y + $operations.h) and $time.y == $spend.y
+  | ($panels[] | select(.id == 55) | .gridPos.y) as $evidenceStart
+  | $time.y == ($timeRanking.y + $timeRanking.h)
+    and $spend.y == ($spendRanking.y + $spendRanking.h) and $time.y == $spend.y
+    and ($time.y + $time.h) == $evidenceStart
     and $time.h == $spend.h and $time.w == $spend.w
+    and [$time.x, $time.w] == [$timeRanking.x, $timeRanking.w]
+    and [$spend.x, $spend.w] == [$spendRanking.x, $spendRanking.w]
     and ($time.x + $time.w) == $spend.x
 ' "$job/pr-heatmaps-dashboard.json" > /dev/null
 query_heatmaps() {
@@ -64,13 +70,17 @@ for size in 100 500 all; do
   query_heatmaps heatmaps "$size" | jq -e --argjson length "$length" '
     all(.results[]; .status == 200 and .frames[0].data.values[0] == [range(1; $length+1)])
     and (.results["58"].frames[0].data.values[2] == .results["57"].frames[0].data.values[2])
+    and all(.results[]; .frames[0].data.values as $values
+      | $values[2][0] == "#1"
+        and $values[2][-1] == ("#" + ([512, $length + 1] | min | tostring))
+        and $values[3] == [$values[2][] | sub("^#";"https://github.com/fixture/heatmaps/pull/")])
   ' > /dev/null
 done
 jq -e '
   def values($id): .results[$id] | select(.status == 200) | .frames[0].data.values;
   (values("58") as $time | values("57") as $spend |
     $time[0] == [range(1;61)] and $time[0] == $spend[0]
-    and $time[2] == $spend[2] and $time[2][:5] == ["#1","#3","#2","#5","#4"]
+    and $time[2] == $spend[2] and $time[2][:5] == ["#1","#3","#2","#5","#4"] and $time[2][-1] == "#61"
     and $time[1][:4] == [null,240000,0,360000]
     and $spend[1][:5] == [null,0.75,0,1.25,0.625]
     and $spend[3][1] == "https://github.com/fixture/heatmaps/pull/3"

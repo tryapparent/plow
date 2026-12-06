@@ -1,5 +1,5 @@
 {
-  "description": "Compare the latest 10 merged PRs with the selected preceding cohort. The gauge and Stat comparisons use the Plant publication. Operation treemaps show the top five and group the remaining observed operations as Other. Use target A of panels 12 and 31 for full operation results. Open Thread Details to find a thread or inspect an exact run. Heatmaps below the operation treemaps show total time and estimated spend per merged PR.",
+  "description": "Compare the latest 10 merged PRs with the selected preceding cohort. The gauge and Stat comparisons use the Plant publication. Operation treemaps show the top five and group the remaining observed operations as Other. Use target A of panels 12 and 31 for full operation results. Open Thread Details to find a thread or inspect an exact run. Each operation treemap is followed by its inspector and largest increases. Below the rankings, heatmaps show total time and estimated spend per merged PR.",
   "editable": true,
   "links": [
     {
@@ -132,9 +132,9 @@
       },
       "id": 10,
       "options": {
-        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1></div>",
-        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: flex-start; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #FFF4DF; background: #392820 url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }",
-        "afterRender": "void import(new URL('public/build/plow-brand/overview-charts.js?v=7', document.baseURI).href)\n  .then(({ stylePrPhaseStats }) => stylePrPhaseStats(context.element))\n  .catch(console.error);"
+        "defaultContent": "<div class=\"plow-heading plow-heading--field\"><h1>plow</h1><div class=\"plow-phase-key\"><span><i class=\"plow-phase-key-line\" aria-hidden=\"true\"></i>10-PR rolling mean</span><span><i class=\"plow-phase-key-change\" aria-hidden=\"true\">±%</i><span data-plow-phase-baseline>Latest 10 vs selected preceding PRs</span></span></div></div>",
+        "styles": "@font-face { font-family: 'Plow Young Serif'; src: url('public/build/plow-brand/youngserif.woff2') format('woff2'); font-display: swap; }\n& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; }\n.plow-heading--field { display: flex; flex: 1; justify-content: space-between; gap: 12px; align-items: center; min-width: 0; padding: 12px 28px; border-radius: 3px; color: #FFF4DF; background: #392820 url('public/build/plow-brand/field.jpg') right 82.1% / cover no-repeat; }\n.plow-heading h1 { color: inherit; margin: 0; font: 400 clamp(44px, 4vw, 64px) / 1 'Plow Young Serif', Georgia, serif; letter-spacing: -.025em; }\n.plow-phase-key { display: grid; gap: 5px; padding: 8px 10px; border-radius: 4px; background: #1A130D; font-size: 12px; line-height: 1.3; }\n.plow-phase-key > span { display: flex; align-items: center; gap: 7px; }\n.plow-phase-key i { flex: 0 0 24px; font-style: normal; text-align: center; }\n.plow-phase-key-line { border-top: 2px solid #A3B395; }\n.plow-phase-key-change { border: 1px solid #FFF4DF66; border-radius: 4px; font-size: 10px; }",
+        "afterRender": "void import(new URL('public/build/plow-brand/pr-phase-stats.js?v=1', document.baseURI).href)\n  .then(({ stylePrPhaseStats }) => stylePrPhaseStats(context.element, () => context.grafana.replaceVariables('${preceding:raw}')))\n  .catch(console.error);"
       },
       "targets": [
         {
@@ -280,7 +280,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more time.",
+      "description": "The line shows the rolling mean over up to 10 merges, oldest to newest. Each merge is equally spaced. Saved target A has the exact timestamps. The signed change below the value compares the latest 10 with the selected preceding cohort. A positive change means more time.",
       "gridPos": {
         "x": 8,
         "y": 3,
@@ -354,7 +354,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more time.",
+      "description": "The line shows the rolling mean over up to 10 merges, oldest to newest. Each merge is equally spaced. Saved target A has the exact timestamps. The signed change below the value compares the latest 10 with the selected preceding cohort. A positive change means more time.",
       "gridPos": {
         "x": 16,
         "y": 3,
@@ -428,7 +428,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more estimated API spend.",
+      "description": "The line shows the rolling mean over up to 10 merges, oldest to newest. Each merge is equally spaced. Saved target A has the exact timestamps. The signed change below the value compares the latest 10 with the selected preceding cohort. A positive change means more estimated API spend.",
       "gridPos": {
         "x": 8,
         "y": 7,
@@ -502,7 +502,7 @@
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
-      "description": "Rolling mean per merged PR in merge order. Use saved target A for exact merge timestamps. The signed change compares the latest 10 with the selected preceding cohort. A positive change means more estimated API spend.",
+      "description": "The line shows the rolling mean over up to 10 merges, oldest to newest. Each merge is equally spaced. Saved target A has the exact timestamps. The signed change below the value compares the latest 10 with the selected preceding cohort. A positive change means more estimated API spend.",
       "gridPos": {
         "x": 16,
         "y": 7,
@@ -571,14 +571,14 @@
     {
       "id": 12,
       "type": "marcusolsson-treemap-panel",
-      "title": "Credited time · Top 5 + Other · ${time_coverage}",
-      "description": "Ranks named commands, CI steps, and waits with an identified target across the selected merged PRs. Tile size shows credited time. Estimated time is the share allocated from compound calls. Tile tooltips show how many selected PRs have complete timing evidence. Other groups the rest of the ranked operations. Coverage is for the whole cohort.",
+      "title": "Credited time · Top 5 + Other",
+      "description": "Tile size shows the credited time for named commands, CI steps, and waits with an identified target across the selected merged PRs. Estimated time is the share allocated from compound calls. Tiles use available evidence from complete and partial PRs. The coverage count below the chart is for the whole selection. Timing evidence is complete when the PR’s interval fits within the retained trace window, the trace and CI publications have no partial coverage, and the linked thread has no unknown timing. Other groups the rest of the ranked operations. Use Inspect operations to read every tile and open available evidence.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
       "gridPos": {
-        "h": 9,
+        "h": 8,
         "w": 12,
         "x": 0,
         "y": 11
@@ -714,14 +714,14 @@
     {
       "id": 31,
       "type": "marcusolsson-treemap-panel",
-      "title": "Observed spend · Top 5 + Other · ${spend_coverage}",
-      "description": "Estimated API cost for the selected merged PRs. Compound calls divide the request estimate evenly across sequential stages, then across commands in each pipeline. Select a tile to see contributing spans. Other groups the rest of the ranked operations. Coverage is for the whole cohort.",
+      "title": "Attributed spend · Top 5 + Other",
+      "description": "Tile size shows estimated API cost attributed to named operations across the selected merged PRs. Compound calls divide the request estimate across sequential stages, then across commands in each pipeline. Tiles use available evidence from complete and partial PRs. The coverage count below the chart is for the whole selection. Spend evidence is complete when the PR’s interval has full spend and trace coverage, the PR has a measured estimate for that interval, and attributed costs sum to that estimate. Other groups the rest of the ranked operations. Use Inspect operations to read every tile and open available evidence.",
       "datasource": {
         "type": "postgres",
         "uid": "plow-runtime-postgres"
       },
       "gridPos": {
-        "h": 9,
+        "h": 8,
         "w": 12,
         "x": 12,
         "y": 11
@@ -848,15 +848,157 @@
       ]
     },
     {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 12,
+        "x": 0,
+        "y": 19
+      },
+      "id": 64,
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "allRows",
+        "content": "<div class=\"plow-operation-inspector\"></div>",
+        "defaultContent": "<div class=\"plow-operation-inspector\"></div>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; }",
+        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Credited time\", context.grafana.replaceVariables('${time_coverage:raw}'));\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 12,
+          "withTransforms": false
+        }
+      ],
+      "transparent": true,
+      "type": "marcusolsson-dynamictext-panel"
+    },
+    {
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Dashboard --"
+      },
+      "gridPos": {
+        "h": 1,
+        "w": 12,
+        "x": 12,
+        "y": 19
+      },
+      "id": 65,
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "allRows",
+        "content": "<div class=\"plow-operation-inspector\"></div>",
+        "defaultContent": "<div class=\"plow-operation-inspector\"></div>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; }",
+        "afterRender": "const root = context.element.querySelector('.plow-operation-inspector');\nif (!root) return;\nconst data = context.panelData;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOperationInspector }) => {\n    if (root.isConnected) renderOperationInspector(root, data, \"Estimated API cost\", context.grafana.replaceVariables('${spend_coverage:raw}'));\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Operations unavailable'; });"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "panelId": 31,
+          "withTransforms": false
+        }
+      ],
+      "transparent": true,
+      "type": "marcusolsson-dynamictext-panel"
+    },
+    {
+      "id": 16,
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 20
+      },
+      "title": "Largest increases in credited time",
+      "type": "marcusolsson-dynamictext-panel",
+      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Each cohort needs at least five PRs with complete timing evidence. A complete PR contributes zero for an operation it did not use. See the treemap’s panel info for the completeness criteria. The saved query includes every positive increase.",
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>Comparison unavailable</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-time');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH coverage AS MATERIALIZED (\n  SELECT merge_rank, complete_time AS complete\n  FROM plow_read.pr_overview(${repository:sqlstring}, ${preceding:sqlstring})\n), counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete) AS recent_complete,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete) AS prior_complete,\n         count(*) FILTER (WHERE merge_rank <= 10) AS recent_selected,\n         count(*) FILTER (WHERE merge_rank > 10) AS prior_selected\n  FROM coverage\n), totals AS (\n  SELECT operation,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank > 10), 0) AS prior_total,\n         (array_agg(op.\"from\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS from_ms,\n         (array_agg(op.\"to\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS to_ms,\n         (array_agg(op.thread_key ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'investigation') op\n  JOIN coverage USING (merge_rank)\n  WHERE coverage.complete\n  GROUP BY operation\n), increases AS (\n  SELECT totals.*,\n         recent_total * prior_complete - prior_total * recent_complete AS delta\n  FROM totals CROSS JOIN counts\n  WHERE recent_complete >= 5 AND prior_complete >= 5\n    AND recent_total * prior_complete > prior_total * recent_complete\n)\nSELECT operation AS \"Operation\",\n       (recent_total / nullif(recent_complete, 0))::double precision AS \"Latest mean\",\n       (prior_total / nullif(prior_complete, 0))::double precision AS \"Preceding mean\",\n       (delta / nullif(recent_complete * prior_complete, 0))::double precision AS \"Increase\",\n       recent_complete AS \"Latest complete PRs\", recent_selected AS \"Latest selected PRs\",\n       prior_complete AS \"Preceding complete PRs\", prior_selected AS \"Preceding selected PRs\",\n       CASE WHEN recent_complete < 5 OR prior_complete < 5 THEN 'Comparison unavailable'\n            WHEN operation IS NULL THEN 'No increases'\n            ELSE 'Increases' END AS \"Status\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\",\n       encode(substring(sha256(convert_to(example.span_id, 'UTF8')) FOR 8), 'hex') AS \"_span\",\n       example.span_start_ms / 1000 * 1000 AS \"_span_from\",\n       (example.span_end_ms / 1000 + 1) * 1000 AS \"_span_to\"\nFROM counts LEFT JOIN increases ON true\nLEFT JOIN LATERAL (\n  SELECT t.span_id, t.span_start_ms, t.span_end_ms\n  FROM plow_read.span_operation_time t\n  WHERE t.thread_key = increases.thread_key AND t.investigation = increases.operation\n    AND t.span_id IS NOT NULL AND t.start_ms < increases.to_ms AND t.end_ms > increases.from_ms\n  ORDER BY least(t.end_ms, increases.to_ms) - greatest(t.start_ms, increases.from_ms) DESC,\n           t.start_ms, t.span_id\n  LIMIT 1\n) example ON true\nORDER BY delta DESC NULLS LAST, operation",
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 20
+      },
+      "title": "Largest increases in attributed spend",
+      "type": "marcusolsson-dynamictext-panel",
+      "description": "Compares mean per merged PR across the latest 10 and the selected preceding PRs. Each cohort needs at least five PRs with complete spend attribution evidence. A complete PR contributes zero for an operation it did not use. See the treemap’s panel info for the completeness criteria. The saved query includes every positive increase.",
+      "options": {
+        "editor": {
+          "format": "html"
+        },
+        "renderMode": "data",
+        "content": "<div class=\"plow-overview-plot\"></div>",
+        "defaultContent": "<p>Comparison unavailable</p>",
+        "styles": "& > .dt-row { margin: 0; padding: 0; border: 0; flex: 1; display: flex; min-width: 0; min-height: 0; }\n.plow-overview-plot { flex: 1; }",
+        "afterRender": "const root = context.element.querySelector('.plow-overview-plot');\nif (!root) return;\nvoid import(new URL('public/build/plow-brand/overview-charts.js?v=11', document.baseURI).href)\n  .then(({ renderOverviewChart }) => {\n    if (root.isConnected) renderOverviewChart(root, context.panelData.series, 'pr-spend');\n  })\n  .catch(() => { if (root.isConnected) root.textContent = 'Comparison unavailable'; });"
+      },
+      "datasource": {
+        "type": "postgres",
+        "uid": "plow-runtime-postgres"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "plow-runtime-postgres"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH coverage AS MATERIALIZED (\n  SELECT merge_rank, complete_spend AS complete\n  FROM plow_read.pr_overview_spend_coverage(${repository:sqlstring}, ${preceding:sqlstring})\n), counts AS (\n  SELECT count(*) FILTER (WHERE merge_rank <= 10 AND complete) AS recent_complete,\n         count(*) FILTER (WHERE merge_rank > 10 AND complete) AS prior_complete,\n         count(*) FILTER (WHERE merge_rank <= 10) AS recent_selected,\n         count(*) FILTER (WHERE merge_rank > 10) AS prior_selected\n  FROM coverage\n), totals AS (\n  SELECT operation,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank <= 10), 0) AS recent_total,\n         coalesce(sum(op.amount) FILTER (WHERE op.merge_rank > 10), 0) AS prior_total,\n         (array_agg(op.\"from\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS from_ms,\n         (array_agg(op.\"to\" ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS to_ms,\n         (array_agg(op.thread_key ORDER BY op.merge_rank) FILTER (WHERE op.merge_rank <= 10))[1] AS thread_key\n  FROM plow_read.pr_overview_operations(${repository:sqlstring}, ${preceding:sqlstring}, 'spend') op\n  JOIN coverage USING (merge_rank)\n  WHERE coverage.complete\n  GROUP BY operation\n), increases AS (\n  SELECT totals.*,\n         recent_total * prior_complete - prior_total * recent_complete AS delta\n  FROM totals CROSS JOIN counts\n  WHERE recent_complete >= 5 AND prior_complete >= 5\n    AND recent_total * prior_complete > prior_total * recent_complete\n)\nSELECT operation AS \"Operation\",\n       (recent_total / nullif(recent_complete, 0) / 1000000000)::double precision AS \"Latest mean\",\n       (prior_total / nullif(prior_complete, 0) / 1000000000)::double precision AS \"Preceding mean\",\n       (delta / nullif(recent_complete * prior_complete, 0) / 1000000000)::double precision AS \"Increase\",\n       recent_complete AS \"Latest complete PRs\", recent_selected AS \"Latest selected PRs\",\n       prior_complete AS \"Preceding complete PRs\", prior_selected AS \"Preceding selected PRs\",\n       CASE WHEN recent_complete < 5 OR prior_complete < 5 THEN 'Comparison unavailable'\n            WHEN operation IS NULL THEN 'No increases'\n            ELSE 'Increases' END AS \"Status\",\n       from_ms AS \"_from\", to_ms AS \"_to\", thread_key AS \"_thread\"\nFROM counts LEFT JOIN increases ON true\nORDER BY delta DESC NULLS LAST, operation",
+          "editorMode": "code"
+        }
+      ]
+    },
+    {
       "id": 58,
       "type": "heatmap",
       "title": "Total PR delivery time",
-      "description": "Each column is one merged PR. Rank 1 is the newest merge. The heatmap uses the latest 10 and the selected number of preceding published merges for this repository. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
+      "description": "Each column is one merged PR, ordered from oldest on the left to newest on the right. Ticks show PR numbers. The dashed line marks where the latest 10 merges begin when preceding merges are available. Time combines both measured phases and excludes observed waits for human input. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 20
+        "y": 27
       },
       "datasource": {
         "type": "postgres",
@@ -962,12 +1104,12 @@
       "id": 57,
       "type": "heatmap",
       "title": "Total estimated PR spend",
-      "description": "Each column is one merged PR. Rank 1 is the newest merge. The heatmap uses the latest 10 and the selected number of preceding published merges for this repository. Spend combines both observed phase estimates for priced requests. On a shared thread, non-overlapping PRs can use spend between consecutive merges. Inspect → Data labels sequential and partial sequential estimates. These estimates can include follow-up work after the previous merge. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
+      "description": "Each column is one merged PR, ordered from oldest on the left to newest on the right. Ticks show PR numbers. The dashed line marks where the latest 10 merges begin when preceding merges are available. Spend combines both observed phase estimates for priced requests. On a shared thread, non-overlapping PRs can use spend between consecutive merges. Inspect → Data labels sequential and partial sequential estimates. These estimates can include follow-up work after the previous merge. Partial estimates can omit some requests. The total stays blank if either phase is unavailable. Opacity increases nonlinearly up to the largest total. Use Inspect → Data to distinguish a measured zero from a missing total and check exact values and coverage. Select a cell for its PR link.",
       "gridPos": {
         "h": 6,
         "w": 12,
         "x": 12,
-        "y": 20
+        "y": 27
       },
       "datasource": {
         "type": "postgres",
@@ -1079,7 +1221,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 26
+        "y": 33
       }
     },
     {
@@ -1121,7 +1263,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 27
+        "y": 34
       },
       "hideTimeOverride": true,
       "id": 15,
@@ -1206,7 +1348,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 27
+        "y": 34
       },
       "hideTimeOverride": true,
       "id": 19,
@@ -1262,7 +1404,7 @@
         "h": 7,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 42
       },
       "id": 17,
       "options": {
