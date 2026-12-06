@@ -226,10 +226,11 @@ async function withPolicy(mode: CompileMode, configured: string | undefined, run
 
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
-  if ((mode === "--compile-native" || mode === "--compile-native-source") && directory && !extra.length) {
+  if ((mode === "--compile-native" || mode === "--compile-native-source" || mode === "--compile-native-worker-source") && directory && !extra.length) {
     const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
-    const sourceOnly = mode === "--compile-native-source";
-    await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), sourceOnly ? "policy.c" : "transform"]],
+    const sourceOnly = mode !== "--compile-native";
+    const entry = mode === "--compile-native-worker-source" ? "../native/worker/main.bend" : "../native/main.bend";
+    await buildPolicies(directory, [[new URL(entry, import.meta.url), sourceOnly ? "policy.c" : "transform"]],
       undefined, sourceOnly ? "source" : true);
     return;
   }
