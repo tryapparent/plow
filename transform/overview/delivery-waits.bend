@@ -45,7 +45,7 @@ def index(rows: List<&2,S.Evidence>, table: Map<&2,List<&2,Interval>>) -> Map<&2
       index(rest,put(Map.get(List<&2,Interval>,[],table,thread),thread,Interval{a,b}))
     case _ <> rest: index(rest,table)
 
-def selected(result: A.Indexed, observations: List<&2,S.Evidence>, cutoff: Nat, +partial: Bool) -> Lifecycle:
+def selected(result: A.Indexed, observations: List<&2,S.Evidence>, +cutoff: Nat, +partial: Bool) -> Lifecycle:
   match result:
     case A.Indexed{+rows,_,disputed,_,_}:
       +runs = A.classifiers(rows,"run")
