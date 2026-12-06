@@ -110,7 +110,7 @@
       "id": "thread-run-spend",
       "name": "Prepared exact-run spend views",
       "entryPoint": "Query plow_read.thread_run_spend and plow_read.thread_run_spend_receipts as a Dashboard reader.",
-      "expectedResult": "Read the covered run interval, trace and spend cutoffs, pricing and attribution revisions and nullable subtotal. Only a scoped usage receipt with a matched Codex action and unique run ownership contributes. Unpriced and ambiguous receipts are visible separately. Identical replays count once. Exact-run reads join matching trace calls before resolving globally unique ownership. A poll can match through its published wait group or phase as well as directly under the run.",
+      "expectedResult": "Read the covered run interval, trace and spend cutoffs, pricing and attribution revisions and nullable subtotal for native Codex and historical T3 runs. Only a scoped usage receipt with a matched Codex action and unique run ownership contributes. Unpriced and ambiguous receipts are visible separately. Identical replays count once. Exact-run reads join matching trace calls before resolving globally unique ownership. A poll can match through its published wait group or phase as well as directly under the run.",
       "verification": "load/enablement/verification.json"
     },
     {
