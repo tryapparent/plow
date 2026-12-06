@@ -53,6 +53,60 @@ assert.equal(report([[started,turn("interrupted","competing-end",end+10),ended]]
 const summary = report([[ended,result],[started,request]],"--critical-path-summary-stream");
 assert.ok(summary.summary.timeline.some(item=>item.threadKey===threadKey&&item.runKey===run.id));
 
+const witness = (clock, through, status = "running", id = turnId) => row("codex_thread_observation", {
+  kind:"codex_thread_observation", schemaVersion:2, scope:"fixture", threadKey, sessionId,
+  eventId:`native-active:${clock}`, timestampMs:clock, observedMs:clock, turnObservedMs:through, activeTurnId:id, status,
+});
+const seen = start + 500;
+const running = witness(seen - 1, seen);
+const waiting = witness(seen + 5, seen + 6, "waiting_for_input");
+const unmatched = witness(seen + 7, seen + 8, "running", "different-turn");
+const future = witness(cutoff - 1, cutoff + 1);
+const observed = report([[waiting,unmatched,running,future],[request,started,result]]);
+assert.equal(observed.partial,false);
+assert.deepEqual(observed.runBindings,[{threadKey,runKey:run.id,sessionId,startMs:start,endMs:cutoff,observedThroughMs:seen,complete:false}]);
+assert.deepEqual(report([[running,unmatched,waiting],[ended,request,started,result,pr,ci]]),publication);
+assert.deepEqual(report([[running,unmatched]]).threads,[]);
+
+const failed = codex({...ended.record,failed:true});
+const recovered = report([[ended,started],[failed]]);
+assert.equal(recovered.partial,false);
+assert.equal(recovered.threads[0].spans.find(span=>span.id===run.id).status,"failed");
+assert.deepEqual(report([[failed,started],[ended]]),recovered);
+assert.equal(report([[ended,started,codex({...failed.record,eventId:"competing-failure"})]]).partial,true);
+
+const watchHead = "a".repeat(40);
+const watchRepo = "fixture/ci-only";
+const waitCall = (callId, from, to, waitRequest, waitResult, toolName) => [
+  codex({ kind:"function_call", eventId:callId, sessionId, callId, timestampMs:start+from, toolName, waitRequest }),
+  codex({ kind:"function_call_output", eventId:callId+"-result", sessionId, callId, timestampMs:start+to, waitResult }),
+];
+const ciObserver = waitCall("observe-native-ci",100,200,`ci-observer|${watchRepo}|210|2|${watchHead}`,"process|32","exec");
+const ciPoll = waitCall("poll-native-ci",3000,4500,"process|32","","write_stdin");
+const ciIdentity = {repository:watchRepo,runId:"210",attempt:"2",headSha:watchHead};
+const observedAttempt = row("github_history",{...ciIdentity,kind:"github_actions_attempt",eventId:"observed-native-attempt",
+  createdMs:start+2000,executionStartedMs:start+2500,executionCompletedMs:start+6500,timestampMs:start+6500});
+const observedJob = row("github_history",{...ciIdentity,kind:"github_actions_job",eventId:"observed-native-job",jobId:"211",
+  jobName:"Native verify",createdMs:start+2000,startedMs:start+2600,completedMs:start+6400,timestampMs:start+6400});
+const watchTrace = report([[started,...ciObserver,observedJob],[observedAttempt,...ciPoll,ended]]);
+assert.equal(watchTrace.partial,false);
+assert.equal(watchTrace.unlinkedCodex,0);
+const watchThread = watchTrace.threads.find(item=>item.threadKey===threadKey);
+const group = watchThread.spans.find(span=>span.id.startsWith("wait-group:") &&
+  span.url===`https://github.com/${watchRepo}/actions/runs/210/attempts/2`);
+assert.equal(group.parent,run.id);
+assert.ok(watchThread.spans.some(span=>span.evidenceId === "observed-native-job" &&
+  (span.parent===group.id || watchThread.spans.some(parent=>parent.id===span.parent && parent.parent===group.id))));
+assert.ok(watchThread.criticalPath.some(span=>span.classification==="ci_execution" && span.investigation==="CI job · Native verify" &&
+  span.start===start+3000 && span.end===start+4500));
+const differentAttempt = row("github_history",{...observedAttempt.record,attempt:"1",eventId:"different-native-attempt"});
+const differentJob = row("github_history",{...observedJob.record,attempt:"1",eventId:"different-native-job"});
+assert.deepEqual(report([[started,...ciObserver,differentAttempt,observedJob,differentJob],[observedAttempt,...ciPoll,ended]]),watchTrace);
+const pendingNative = row("github_history",{...observedAttempt.record,executionStartedMs:null,executionCompletedMs:null});
+const pendingTrace = report([[started,...ciObserver,pendingNative],[...ciPoll,ended]]);
+assert.ok(pendingTrace.threads[0].criticalPath.some(span=>span.classification==="ci_wait" &&
+  span.start===start+3000 && span.end===start+4500));
+
 const legacyKey = "fixture:legacy-thread";
 const legacyRun = row("t3_history",{ kind:"t3_activity_run", eventId:"legacy-run", threadKey:legacyKey,
   timestampMs:end, observedMs:end, run:{ id:"legacy-run", sessionId, requestedMs:start-1,

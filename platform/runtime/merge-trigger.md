@@ -64,3 +64,41 @@ and task for credential rotation so the counter and replay keys stay intact.
 
 Run `bash platform/enablement/verify.sh --etl` for an isolated
 Loki, Restate, worker and HTTPS webhook proof.
+
+## Native Codex cutover requirements
+
+Keep Restate's activation clocks, merge counts, score gate, remainders and
+batch identity when replacing the dispatch destination. Give each repository a
+continuing native thread and serialize submissions to that thread.
+
+In an isolated Codex App Server 0.172.0 with a loopback model fixture, two
+`turn/start` calls with the same `clientUserMessageId` started two distinct
+turns. The rollout retained the supplied ID on each `item_completed`
+`UserMessage` with its exact thread and turn. Use the ID for reconciliation
+and give the dispatch adapter a durable admission record per existing batch
+ID. Recover a lost RPC response from the matching owned rollout item and its
+turn outcome. Keep ambiguous submissions unresolved and visible.
+[Codex App Server protocol](https://learn.chatgpt.com/docs/app-server)
+
+Before switching the configured destination, verify admission, start,
+completion, replay and response-loss recovery for both repositories. Use a
+single active destination per repository during the switch. Preserve the
+existing activation and Restate journal so a credential or destination
+change keeps the batch counter and replay history.
+
+The native candidate accepts a `codex` destination in place of `url`. Its fields
+are `socket`, `scope` and `sessionId`. Configure a dedicated continuing Codex
+thread for each repository. The socket path is inside the worker, usually under
+`/run/plow-codex` when using [the native mount override](native-merge/compose.yaml).
+The rollout collector must use the same scope and read from the same App Server
+installation. If the configured App Server path is a symlink, mount the
+parent directory of the resolved socket and configure the socket's filename
+under `/run/plow-codex`. The override mounts a private durable state directory writable by
+the worker UID. Keep that directory with the Restate journal during upgrades and
+rollback. An admitted batch with an unresolved response retains its send claim.
+The worker reconciles the known thread and batch against the owned rollout
+before reporting completion. The private Restate handler
+`PlowMergeBatch/<batch-id>/receipt` exposes a terminal receipt and its exact
+Codex turn and source event IDs. Resolve outstanding legacy deliveries before
+changing their configured destination. Each batch keeps the transport selected
+at admission, and historical batch journals use their webhook transport.

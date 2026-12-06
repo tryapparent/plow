@@ -2,6 +2,20 @@
   "stream": "Transform",
   "features": [
     {
+      "id": "native-merge-turn-recovery",
+      "name": "Recover Codex merge batch completion",
+      "entryPoint": "Resolve an existing automation batch from retained native Codex evidence.",
+      "expectedResult": "A unique scoped submission resolves to its exact turn. A compatible terminal receipt supplies its final outcome and clock. Repeated receipts converge. Competing submissions stay ambiguous and incomplete reads stay unavailable.",
+      "verification": "platform/enablement/verification.json#nativeMergeDispatch"
+    },
+    {
+      "id": "codex-thread-lifecycle",
+      "name": "Native thread names and running turn timing",
+      "entryPoint": "Publish thread metadata, Overview and Thread Details from the private Codex rollout and App Server observations.",
+      "expectedResult": "Native titles are available for loaded idle and active threads. An exact running root turn observation extends the known portion of the matching open rollout turn up to the sample clock. An existing terminal clock takes precedence. A replayed failure flag refines the status of the same terminal event while preserving its timing. Unmatched, waiting and future samples supply no execution credit.",
+      "verification": "transform/enablement/verification.json#codex-thread-lifecycle"
+    },
+    {
       "id": "plow-merge-batches",
       "name": "Five-merge batches for Plow",
       "entryPoint": "Process a complete canonical PR merge publication with an active Plow trigger.",
@@ -133,6 +147,13 @@
       "entryPoint": "Publish a thread waterfall with a literal parallel Codex launch and its process waits.",
       "expectedResult": "Each process handle links to the command at its result position. A request and result with incompatible shapes leave the target unresolved. Unique cells and process handles resolve to named commands. Mixed batches retain one credited interval and candidate names. Known waits credit Guarded push, Dashboard verification, GitHub Actions or a verified rollout phase. A specific reviewed launch can refine its generic replay without duplicating or changing the wait clock. A wrapper without child clocks credits a single action or batch from its retained tool evidence. A batch that identifies PR targets alongside other work keeps its mixed-operation classification and original clocks when a newer preview arrives. The selected compound Bash preview supplies ordered stages for estimated individual command shares of critical-path credit. Sequential stages divide the credit and concurrent pipeline commands share their stage. Each estimate points to the original span. Resolved polls keep the compound launch as their wait target. The time investigation ranking credits specific command names, named CI steps and identifiable wait targets. Observed Codex cell waits with unresolved targets retain their wait classification, original clocks and span IDs for attribution coverage. They receive no named operation credit.",
       "verification": "transform/enablement/verification.json"
+    },
+    {
+      "id": "pr-cutover-comparison",
+      "name": "PR cohort comparison for a source cutover",
+      "entryPoint": "Export both PR publications using the same cutoff, repository and merge window. Run transform/overview/cutover/compare.ts with the two snapshots.",
+      "expectedResult": "Inspect every PR in either export, including conflicting and missing merge evidence, the legacy and native owner keys, and each timing and spend change. See partial coverage and unavailable metrics alongside observed zeros.",
+      "verification": "transform/enablement/verification.json#pr-cutover-comparison"
     },
     {
       "id": "session-plow-or-plant",

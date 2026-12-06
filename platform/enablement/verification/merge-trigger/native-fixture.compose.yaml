@@ -1,0 +1,14 @@
+services:
+  worker:
+    image: node:22.23.0-bookworm-slim
+    working_dir: /repo
+    environment:
+      PLOW_MERGE_TRIGGER_FILE: /proof/target.json
+      PLOW_NATIVE_MERGE_STATE_DIR: /proof/state
+      PLOW_MERGE_TRIGGER_MODULE: /proof/merge-trigger.mjs
+      PLOW_ETL_LOKI_ORIGIN: http://loki:3100
+      PLOW_ETL_LOKI_TENANT: native-trigger-fixture
+    volumes:
+      - ${PLOW_PROOF_REPO}:/repo:ro
+      - ${PLOW_PROOF_ROOT}:/proof
+    command: ["node", "--input-type=module", "-e", 'import * as restate from "@restatedev/restate-sdk"; import {mergeTrigger,mergeBatch} from "./platform/runtime/merge-trigger.ts"; await restate.serve({port:9086,services:[mergeTrigger,mergeBatch]});']

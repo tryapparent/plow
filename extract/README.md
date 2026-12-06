@@ -9,6 +9,7 @@ Alloy owns file positions, OTLP routing and durable Loki export. Harness-specifi
 | Indexed `plow_source` | Stored evidence |
 | --- | --- |
 | `codex_history` | Rollout tool call and result envelopes with native call and session IDs and source clocks, plus a validated request tool name and available safe input facts. Live and retained rollout capture also keeps reported token counts. |
+| `codex_thread_observation` | Native App Server thread names, sampled states, active root turn witnesses, and poll coverage. |
 | `claude_code_history` | Claude tool-use and tool-result receipts, message usage, and headless session summaries. |
 | `pi_history` | Pi session header, tool calls and results, message and tool usage, and standalone usage receipts from a session file. |
 | `antigravity_history` | Antigravity CLI headless init, step and result receipts. |
@@ -17,11 +18,48 @@ Alloy owns file positions, OTLP routing and durable Loki export. Harness-specifi
 | `t3_file_actions` | Provider command lifecycle frames with thread, turn and item IDs, structured actions and native item clocks. The provider log clock supplies indexed time when the item clock is unavailable. |
 | `github_history` | The [GitHub collector's](readers/github/README.md) scoped workflow, attempt and pull request evidence. Records with unknown source clocks retain null and use Alloy's observation clock for indexing. |
 
-Codex rollout capture preserves owned turn start, completion and interruption receipts with the installation scope, native session and turn IDs, and the original envelope clock. Where present, the payload's native start and completion clocks retain their reported precision in seconds. Keeping these clocks separate lets Transform distinguish the recorded event from its execution boundary. Copied fork prefixes and message content stay out of these receipts.
+Codex rollout capture preserves owned turn start, completion and interruption receipts with the installation scope, native session and turn IDs, and the original envelope clock. Where present, the payload's native start and completion clocks retain their reported precision in seconds. Keeping these clocks separate lets Transform distinguish the recorded event from its execution boundary. A terminal event with a structured error keeps a failure flag at the original event identity and clock. Copied fork prefixes, messages and error text stay out of these receipts.
 
 The Codex backfill revisits retained fork rollouts in the PR-cycle lookback. An observed child-owned checkpoint establishes when local usage belongs to the fork. The reader can reproduce the old projection for those records and stage a correction with the exact digest and clock of the obsolete parent receipt. Existing source rows remain in Loki for replay.
 
 Collector health remains on its separate tenant, and Tempo retains live Codex spans. Source windows describe acknowledged Loki entries. They cannot establish which native events were never emitted, retained or collected. The original record, clock fields and available structured metadata determine what the caller can infer about provenance and coverage.
+
+## Codex thread observation
+
+Use `node extract/harness/codex/source/lifecycle/read.ts` alongside an existing
+Codex App Server whose local transport is a Unix socket. Set
+`PLOW_CODEX_APP_SERVER_SOCKET` to the absolute socket path,
+`PLOW_CAPTURE_SCOPE` to the alias used by the rollout reader and PR creation
+command, `PLOW_CAPTURE_STATE` to private compiler state, and `PLOW_CAPTURE_SPOOL`
+to the shared Alloy spool. Add `--once` to sample once. Configure one reader per
+installation alias and keep the App Server socket accessible only to its trusted
+users. The reader opens an independent connection and only uses inventory,
+metadata, and turn-summary reads.
+
+Each poll covers up to 256 currently loaded threads, runs every 20 seconds, and
+has a 15-second deadline. It records scoped IDs, screened titles, states, and
+clocked observations. The active root turn ID is checked against the App Server's
+latest in-progress turn summary. The reader requests no turn items and persists
+no messages, command arguments, or directory paths. A missing socket, truncated
+inventory, unavailable thread, or unconfirmed active turn yields partial coverage.
+The inventory describes this server's loaded threads. Use the rollout reader
+for terminal clocks and historical replay. The existing Claude Code, Pi, and
+Antigravity imports read retained or streamed events. Their current inputs have
+no equivalent live loaded-thread inventory. [Codex App Server protocol](https://learn.chatgpt.com/docs/app-server#track-thread-status-changes)
+
+The five-minute observation read supplies screened titles for active and idle
+threads. Thread Details and Time and Tokens use a separate five-minute native
+observation read alongside their hourly history. An exact matching running
+sample extends the observed prefix of an open rollout turn through the sample
+clock. Completion and wait boundaries require their own evidence.
+
+Codex rollout capture preserves merge submissions that carry a scoped native
+turn and a valid `plow-merge` client message ID. The receipt contains the batch,
+thread, turn and item IDs and the source clocks. Prompt text is omitted. The
+existing Claude Code, Pi and Antigravity inputs have no matching Codex App Server
+message ID. [Native merge dispatch](../platform/runtime/merge-trigger.md#native-codex-cutover-requirements)
+
+The [native merge dispatch interface](harness/codex/source/dispatch/index.ts) gives Platform the Unix App Server transport and a bounded read for a scoped native batch. The reader returns source envelopes and partial coverage. Platform coordinates submission and uses Transform to reconcile the outcome.
 
 ## Pull request cycle evidence
 

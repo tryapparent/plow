@@ -1,5 +1,5 @@
 import * as restate from "@restatedev/restate-sdk";
-import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexUsage, readOverview, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
+import { read, readCiRecoveryChildren, readCiRetryAttempts, readCiVerifier, readCodexActions, readCodexThreadObservations, readCodexUsage, readOverview, readThreadObservations, readThreadTraceHours, validReference } from "../../extract/loki.ts";
 import { prepareAndPublishThreadTraces, transformCiVerifier, publish, publishOperationSpend, publishSpend, publishThreadTraces, transform, transformSpend, transformThreadMetadata, transformThreadTraces } from "./stages.ts";
 import { criticalPathInactivityMinutes, criticalPathService } from "./critical-path-limits.ts";
 import { mergeBatch, mergeTrigger, mergeTriggerTargets } from "./merge-trigger.ts";
@@ -102,16 +102,18 @@ const cycleTime = restate.service({
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       if (input.scheduled && prepared.partial === false && prepared.deliveryCycle?.samples) {
-        type Scope = { repository: string; enabledAtMs: number };
+        type Scope = { repository: string; enabledAtMs: number; destination?: "codex" | "webhook" };
         const target = await ctx.run<Scope | Scope[] | null>("read-merge-trigger-scope", () =>
-          mergeTriggerTargets().map(({ repository, enabledAtMs }) => ({ repository, enabledAtMs })), retry);
+          mergeTriggerTargets().map(({ repository, enabledAtMs, codex }) => ({
+            repository, enabledAtMs, destination: codex ? "codex" : "webhook",
+          })), retry);
         // Earlier journal entries contain a single scope or null.
         const scopes = Array.isArray(target) ? target : target ? [target] : [];
         const samples = prepared.deliveryCycle.samples.map(({ repository, prNumber, mergedMs }) =>
           ({ repository, prNumber, mergedMs }));
-        for (const { repository, enabledAtMs } of scopes) {
+        for (const { repository, enabledAtMs, destination } of scopes) {
           ctx.objectSendClient(mergeTrigger, `${repository}:${enabledAtMs}`).observe({
-            repository, enabledAtMs, start, cutoff, samples,
+            repository, enabledAtMs, start, cutoff, samples, destination,
             scores: prepared.deliveryCycle.plant ?? [],
             scoreCovered: prepared.deliveryCycle.threadPartial === false && prepared.deliveryCycle.usagePartial === false,
           });
@@ -127,6 +129,12 @@ const cycleTime = restate.service({
   },
 });
 
+async function* readTraceEvidence(start: number, cutoff: number) {
+  yield* readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint, { codexCommandSyntax: true });
+  const { evidence, partial } = await readCodexThreadObservations(range(ns(cutoff - intervalMs), ns(cutoff + 1)), endpoint);
+  yield { evidence, partial, t3Partial: false, ciPartial: false, diagnostics: [] };
+}
+
 const threadTraces = restate.service({
   name: "PlowThreadTraces",
   options: { inactivityTimeout: 4 * 60 * 1000 },
@@ -137,7 +145,7 @@ const threadTraces = restate.service({
       const start = cutoff - threadWindowMs;
       const observed = await ctx.date.now();
       const prepared = await ctx.run("prepare-thread-traces", () => prepareAndPublishThreadTraces(cutoff, start, observed,
-        () => readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint, { codexCommandSyntax: true })), retry);
+        () => readTraceEvidence(start, cutoff)), retry);
       // Older invocations may have journaled the compressed payload before this deployment.
       const publication = await ctx.run("publish-thread-traces", () => typeof prepared === "string" ? publishThreadTraces(prepared) : prepared, retry);
       await ctx.run("publish-operation-spend", publishOperationSpend, retry);
@@ -195,7 +203,7 @@ const time = restate.service({
         const recent = range(ns(cutoff - threadLookbackMs), ns(cutoff));
         const [usage, actions] = await Promise.all([readCodexUsage(recent, endpoint), readCodexActions(recent, endpoint)]);
         return transformThreadTraces(cutoff, start, observed,
-          readThreadTraceHours(range(ns(start - threadLookbackMs), ns(cutoff)), endpoint, { codexCommandSyntax: true }), {
+          readTraceEvidence(start, cutoff), {
             evidence: [...usage.evidence, ...actions.evidence], partial: usage.partial || actions.partial,
           });
       }, { ...retry, maxRetryAttempts: 2, maxRetryDuration: 30_000 });

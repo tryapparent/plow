@@ -2,6 +2,20 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "native-codex-merge-dispatch",
+      "name": "Continue a Codex thread after qualifying PR merges",
+      "entryPoint": "Configure a native Codex destination for a repository on the PR cycle worker.",
+      "expectedResult": "The existing five-merge gate and activation state produce one batch per eligible set. A locked submission uses the batch ID as its native message ID. Repeated deliveries use the resulting source evidence to recover the exact turn and terminal outcome. A lost App Server response cannot authorize another submission for the same batch.",
+      "verification": "platform/enablement/verification.json#nativeMergeDispatch"
+    },
+    {
+      "id": "codex-thread-lifecycle-publication",
+      "name": "Recent Codex thread state in scheduled reports",
+      "entryPoint": "Run the Thread Details and Time and Tokens schedules with the native Codex App Server observation reader.",
+      "expectedResult": "A bounded recent observation read joins the normal hourly source frames at each cutoff. The existing metadata publication supplies the screened names and the reports retain measured prefixes of matching open Codex turns.",
+      "verification": "transform/enablement/verification.json#codex-thread-lifecycle"
+    },
+    {
       "id": "verification-command-clocks",
       "name": "Measured commands inside hosted verification wrappers",
       "entryPoint": "Run the Platform or Grafana integration job through the prepared-image GitHub action.",

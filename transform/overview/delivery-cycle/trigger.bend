@@ -1,4 +1,6 @@
 import Base
+import ../../runtime/json.bend as W
+import ./native-dispatch.bend as Dispatch
 
 type Merge is Data:
   Merge{repository: String, prNumber: String, mergedMs: Nat}
@@ -68,3 +70,8 @@ def trigger(+repository: String, enabled: Nat, start: Nat, cutoff: Nat, previous
   +seen = rebuild(previous,start,Map.new(&2,Merge))
   +report = plan(admit(List.sort(~Merge,~earlier,rows),repository,enabled,cutoff,(seen,[])),remainder)
   delivery(report,Bool.and(covered,qualified(scores,repository)))
+
+
+def recover_dispatch(scope: String, session: String, batch: String, from: Nat, cutoff: Nat, partial: Bool,
+    rows: List<&2,W.InputRow>) -> Dispatch.Recovery:
+  Dispatch.recover(scope,session,batch,from,cutoff,partial,rows)

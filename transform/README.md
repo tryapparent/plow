@@ -6,6 +6,8 @@ Transform v1 pairs source evidence, publishes canonical execution records, and r
 
 The Platform worker runs a native Bend2 executable for ranking and Overview. Build it with `node transform/cli/main.ts --compile-native "$out"` using Node 22.18 or later and Clang 14 or later. Run `"$out/transform" +RTS --threads 2 -RTS` with one JSON request on stdin. The worker sets a two-thread budget per invocation. Overview divides larger groups of independent thread batches across the CPU pool and sorts the combined result before publishing.
 
+The worker image compiles the ranking, overview, PR-cycle and spend dispatch through `--compile-native-worker-source`. Its Thread Details lane uses the separately compiled streaming policy. The standalone `--compile-native` command also includes native trace compatibility. The separate worker entry point keeps the combined compiler graph out of the hosted image build.
+
 The native build pins the MIT-licensed [ezjson package](https://bendlib.github.io/bendlib/pkg/0x597f8af3f77d8983aacfa076df42d235/index.html) by content in the shared compiler bundle. The small [stdin effect](native/stdin.c) reads the inherited descriptor directly because the worker can supply a socket as stdin and the pinned Bend2 File API opens handles by path. Bend2 handles the JSON conversion and policy execution.
 
 The Platform worker uses the compiled `thread-trace.mjs` policy to process one hour of evidence at a time. `node transform/cli/main.ts --thread-trace-stream` accepts newline-delimited JSON with a header containing `windowStartMs`, `cutoffMs` and `observedMs`, followed by hourly `evidence` arrays and their `partial`, `t3Partial` and `ciPartial` flags. An explicit `{"complete":true}` frame ends the stream. Bend2 accumulates coverage and keeps the receipt indexes across hours, then resolves pairing and ownership for a single publication after the stream completes. Build the module with `node transform/cli/main.ts --compile-thread-trace "$out"` and set `PLOW_THREAD_TRACE_MODULE` to its absolute path. To compare ranking and Overview against a compiled native binary, set `PLOW_TRANSFORM_BINARY` to its absolute path and run `bash transform/enablement/verify.sh`.
@@ -103,14 +105,20 @@ Each execution supplies `estimates` and an optional `estimateMethod`. A normaliz
 
 Send `{mode:"transform-overview-v1", cutoffMs, partial, evidence}` to the same CLI. Build `overview-v1.mjs` with `node transform/cli/main.ts --compile-overview "$out"` and set `PLOW_OVERVIEW_MODULE="$out/overview-v1.mjs"` in a packaged process. The overview and ranking have independent artifacts and publication keys. The CLI forwards compiled results to stdout and serializes Bend2 decimals as JSON numbers.
 
-The fixed 24-hour window ends at `cutoffMs`. Include the bounded lookback used to find T3 runs crossing the start boundary. The overview uses `t3_activity_run` and `operation` records from `t3_history`, `github_actions_job` records from `github_history`, and version 2 `t3_thread_observation` and `t3_thread_observation_coverage` records from Extract's live shell inventory. Evidence must have been observed by the cutoff. A replay of the same evidence, in any order, produces the same publication.
+The fixed 24-hour window ends at `cutoffMs`. Include the bounded lookback used to find T3 runs crossing the start boundary. The overview uses `t3_activity_run` and `operation` records from `t3_history`, `github_actions_job` records from `github_history`, and version 2 `t3_thread_observation` and `t3_thread_observation_coverage` records from Extract's live shell inventory. The native Codex observation stream supplies version 2 thread states and poll coverage on the same cutoff. Evidence must have been observed by the cutoff. A replay of the same evidence, in any order, produces the same publication.
 
 - `workShare.ratio` in a version 2 publication is the mean of each measured thread's provider runtime outside observed tools divided by its total measured provider and admission time. The fraction has twelve decimal places. The historical point's timestamp is `cutoffMs`. The ratio is null when `measuredThreadCount` is zero.
 - `workShare.buckets` and `operations` use the thread clock partition. Each thread's overlapping spans resolve to one category at a time. Distinct threads add their own time. Provider runtime, commands and other tool activity have separate categories. `executionCount` counts measured intervals after the partition. Independently measured GitHub job queue and execution intervals are clipped to the window and add their job minutes under CI. Version 3 groups these intervals by the collector’s reviewed job name when it is available. Jobs may overlap and CI does not feed the share.
 - `measuredMs` adds provider and admission time. `gapMs` measures observed intervals outside runs, including gaps caused by missing clocks. `denominatorMs` adds those two values. These aggregate millisecond totals are null when no intervals are observed. The share uses the per-thread mean independently of these totals.
 - `activeThreads` uses the latest version 2 receipt per scoped thread key. A receipt is fresh through 60 seconds after collection. Supported states include starting, running, waiting for approval or input, and waiting on another thread. A stale previously active receipt appears as unknown. Archived and inactive threads stay out of the roster. Settled threads require newer observed activity or an active override.
 - `phases` carry observed run and blocking request clocks in UTC, clipped at the window start. Displayed-run clocks apply to an active run when their IDs agree. Conflicting starts and missing endpoints stay unknown. A thread wait can identify a phase with both endpoints unknown.
-- A fresh poll marker distinguishes observed coverage with no active threads from missing lifecycle coverage. The latest marker per scope contributes its partial flag. Conflicting latest receipts contribute coverage gaps and leave unresolved threads out of the roster.
+- A fresh poll marker distinguishes observed coverage with no active threads from missing lifecycle coverage. The latest marker per source and scope contributes its partial flag. Conflicting latest receipts contribute coverage gaps and leave unresolved threads out of the roster.
+
+An idle native observation feeds the thread metadata publication. A running
+native observation extends an open Thread Details run through the last clock at
+which the App Server witnessed its exact scoped root turn. Retained rollout
+receipts establish the actual start and completion. A terminal receipt
+supersedes the sampled interval.
 
 Run the compiled CLI integration check in [verification.json](enablement/verification.json) with synthetic evidence.
 
@@ -131,7 +139,8 @@ for execution evidence. Pair start and terminal events by installation,
 session, and turn. Use each event envelope's millisecond clock and check it
 against the coarser native clock when available. This preserves the source's
 resolution without treating the start of a reported second as an execution
-boundary. Compatible replay is idempotent. Conflicting boundaries and
+boundary. A failure flag can enrich a prior compatible terminal event at the same clock
+while keeping its original receipt identity and measured duration. Conflicting boundaries and
 terminal events without a start leave lifecycle coverage partial. A unique
 start remains usable for delivery timing when the terminal event is missing
 or disputed. Its execution interval stays open for spend coverage. Turn gaps
@@ -193,6 +202,12 @@ supported baseline for Grafana to select.
 The Codex collector preserves explicit PR targets on supported literal tool calls. Pairing keeps the newest compatible preview and the original request and result clocks. A wrapper with a PR call and other work still classifies as a mixed tool batch. The wrapper has one observed interval and one linked provider receipt when available. Its targets do not establish ownership for activity between calls or satisfy complete PR coverage.
 
 ### Process wait targets
+
+An exact native GitHub Actions observer ties a measured Codex poll to its
+repository, workflow run, attempt and head. In a Codex-only trace, the matching
+job can own the portion of the critical path inside that poll. A known observer
+without a measured job preserves the observed CI wait. A different attempt
+supplies no job for that poll.
 
 Codex receipts can carry scoped process and cell handles. The CLI syntax decoder extracts literal handles, validated process-return headers and the success receipt from the bounded GitHub Actions observer. The supported post-merge command shape also supplies its declared repository and head without retaining the raw shell script. Older receipts and harnesses without a comparable handle chain continue to use their observed tool and timing evidence.
 

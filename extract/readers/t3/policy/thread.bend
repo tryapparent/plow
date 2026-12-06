@@ -27,12 +27,6 @@ def observed_value(parsed: Maybe<&2,Nat>) -> Nat:
 def known(+value: String, values: List<&2,String>) -> String:
   Bool.pick(String,List.contains(~String,~String.eq,values,value),value,"")
 
-def title(+value: String) -> String:
-  +lower = String.to_lower(value)
-  +blocked = Bool.or(String.starts_with(lower,"sk-"),P.has_marker(lower,
-    ["bearer ","authorization:","password","secret=","token=","api_key","api-key"," sk-","sk-ant-","sk-proj-","ghp_","gho_","github_pat_","-----begin "]))
-  Bool.pick(String,Bool.and(Nat.is_le(String.length(value),256n),Bool.not(blocked)),value,"")
-
 def run_status(status: String) -> String:
   known(status,["idle","preparing","queued","starting","running","waiting","completed","interrupted","failed","cancelled","rolled_back"])
 
@@ -71,7 +65,7 @@ def project(+scope: String,+id: String,name: String,status: String,+seen: String
   +id_valid = Bool.and(P.token(scope),H.stock_id(id))
   row : J.Val = J.Obj{[P.text_field("kind","t3_thread_observation"),P.clock_field("schemaVersion",2n),
     P.text_field("eventId",String.concat([key,":shell:",seen])),P.text_field("threadKey",key),P.text_field("threadId",id),
-    nullable("title",title(name)),nullable("status",run_status(status)),
+    nullable("title",P.thread_title(name)),nullable("status",run_status(status)),
     P.clock_field("observedMs",at),P.clock_field("timestampMs",at),clock("sourceRevisionMs",revision),
     identity("latestRunId",latest_id),clock("latestRunRequestedMs",requested),
     clock("latestRunStartedMs",started),clock("latestRunCompletedMs",completed),

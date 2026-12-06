@@ -118,14 +118,31 @@ export function transformCiVerifier(windowStartMs: number, cutoffMs: number, sli
 
 type Merge = { repository: string; prNumber: string; mergedMs: number };
 export type PlantScore = { repository: string; preceding: string; plantBps: number | null; qualityBps: number };
+export type MergeDestination = "codex" | "webhook";
 export type MergeTriggerScan = { repository: string; enabledAtMs: number; start: number; cutoff: number; samples: Merge[];
-  scores?: PlantScore[]; scoreCovered?: boolean };
+  scores?: PlantScore[]; scoreCovered?: boolean; destination?: MergeDestination };
 type MergeTriggerDecision = { seen: Merge[]; remainder: string[]; batches: string[][] };
 
 export function transformMergeTrigger(scan: MergeTriggerScan, previous: Pick<MergeTriggerDecision, "seen" | "remainder">) {
   return stage(process.execPath, ["transform/cli/main.ts"], JSON.stringify({
     mode: "transform-merge-trigger", ...scan, ...previous,
   })) as Promise<MergeTriggerDecision>;
+}
+
+export type NativeMergeRecovery = {
+  status: "unavailable" | "missing" | "ambiguous" | "admitted" | "completed" | "interrupted" | "failed";
+  turnId: string | null;
+  submissionEventId: string | null;
+  submittedMs: number | null;
+  terminalEventId: string | null;
+  finishedMs: number | null;
+};
+
+export function transformNativeMergeRecovery(input: { scope: string; sessionId: string; batchId: string;
+    windowStartMs: number; cutoffMs: number; evidence: unknown[]; partial: boolean }) {
+  return stage(process.execPath, ["transform/cli/main.ts"], JSON.stringify({
+    mode: "recover-native-merge-dispatch", ...input,
+  })) as Promise<NativeMergeRecovery>;
 }
 
 type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };

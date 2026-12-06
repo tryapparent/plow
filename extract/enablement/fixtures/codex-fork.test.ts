@@ -42,7 +42,13 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
     type: "event_msg", timestamp: new Date(timestamp).toISOString(),
     payload: { type, turn_id: "fixture-turn", root_turn_id: "fixture-turn", ...fields },
   });
-  const prefix = [...fork.prefix, event("task_started", started, { turn_id: "copied-turn" })];
+  const batch = "a".repeat(64);
+  const submission = (id: string, owner: string, clientId = `plow-merge:${batch}`) => event("item_completed", completed, {
+    completed_at_ms: completed, thread_id: owner, item: { type: "UserMessage", id, client_id: clientId,
+      content: [{ type: "Text", text: "private-native-merge-input" }] },
+  });
+  const prefix = [...fork.prefix, event("task_started", started, { turn_id: "copied-turn" }),
+    submission("copied-item", fork.child)];
   writeFileSync(lifecycle, rolloutLines([
     { type: "session_meta", timestamp: new Date(started).toISOString(), payload: { id: "fixture-lifecycle" } },
     event("task_started", started, { started_at: Math.floor(started / 1000) }),
@@ -64,7 +70,12 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
     event("task_complete", completed, { started_at: Math.floor(started / 1000), completed_at: Math.floor(completed / 1000),
       last_agent_message: "private-message-omitted" }),
     event("turn_aborted", completed + 100, { turn_id: "fixture-interrupted" }),
+    event("task_complete", completed + 300, { turn_id: "fixture-failed", root_turn_id: "fixture-failed",
+      error: { codex_error_info: "other", message: "private-failure-message" } }),
     event("task_complete", completed + 200, { turn_id: "invalid turn" }),
+    submission("fixture-message", "fixture-lifecycle"),
+    submission("foreign-message", "another-thread"),
+    submission("unscoped-message", "fixture-lifecycle", "private-client-id"),
   ]));
   const forkRows = () => rows().filter(row => row.kind !== "token_count_retraction" &&
     [fork.parent, fork.child].includes(row.sessionId));
@@ -80,11 +91,17 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   appendFileSync(child, rolloutLines(fork.local.slice(0, 3)));
   capture("backfill");
   const turns = lifecycleRows();
-  assert.deepEqual(turns.map(row => row.phase).sort(), ["completed", "interrupted", "started"]);
-  const finish = turns.find(row => row.phase === "completed");
+  assert.deepEqual(turns.map(row => row.phase).sort(), ["completed", "completed", "interrupted", "started"]);
+  const finish = turns.find(row => row.phase === "completed" && row.turnId === "fixture-turn");
   assert.equal(finish.timestampMs, completed);
   assert.equal(finish.completedSeconds, Math.floor(completed / 1000));
-  assert.doesNotMatch(JSON.stringify(turns), /private-message-omitted|last_agent_message|invalid turn/);
+  assert.equal(finish.failed, undefined);
+  assert.equal(turns.find(row => row.turnId === "fixture-failed")?.failed, true);
+  assert.doesNotMatch(JSON.stringify(turns), /private-message-omitted|private-failure-message|last_agent_message|invalid turn/);
+  const submissions = rows().filter(row => row.kind === "codex_merge_submission");
+  assert.deepEqual(submissions.map(row => [row.threadKey, row.turnId, row.itemId, row.batchId, row.submittedMs]),
+    [["codex:fixture:fixture-lifecycle", "fixture-turn", "fixture-message", batch, completed]]);
+  assert.doesNotMatch(JSON.stringify(submissions), /private-native-merge-input|private-client-id|foreign-message|copied-item/);
   assert.equal(forkRows().filter(row => row.sessionId === fork.child).length, 1);
   appendFileSync(child, rolloutLines(fork.local.slice(3)));
   capture("backfill");

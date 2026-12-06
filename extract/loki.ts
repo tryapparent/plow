@@ -1,22 +1,20 @@
-import { createHash } from "node:crypto";
+import { labels, object, referenceKey, sha256, sources, threadObservations, timestamp, validReference, type Reference } from "./loki/reference.ts";
 import { readTraceSlice, threadTraceHourReader, sameTimestampLimit, type ReadIssue } from "./loki-trace.ts";
 import { codexSpendRecord, codexSpendRecordWithRunTarget } from "./harness/codex/spend/evidence.ts";
 import { type CycleReader, readPullRequestLinks as readCycleLinks, readPullRequestThreadEvidence as readCycleThreads, readPullRequestUsage as readCycleUsage, readT3Slice } from "./readers/cycle.ts";
 import { addCommandSyntax, reviewedCommandPreview, type BashSyntax } from "./syntax.ts";
 
+export { referenceKey, validReference, type Reference } from "./loki/reference.ts";
 export { readCiVerifier } from "./readers/github/verifier/read.ts";
 export { readCiRecoveryChildren, readCiRetryAttempts } from "./readers/github/spend/read.ts";
 
 export type LokiEndpoint = { origin: string; tenant: string };
 export type Window = { startNs: string; endNs: string };
-export type Reference = { version: 1; labels: Record<string, string>; timestampNs: string; lineSha256: string };
 export type Evidence = { reference: Reference; record: Record<string, unknown>; metadata: Record<string, unknown>; syntax?: BashSyntax };
 type Entry = { reference: Reference; line: string; metadata: Record<string, unknown> };
 
-const sources = new Set(["codex_history", "t3", "t3_history", "t3_file_actions", "github_history", "claude_code_history", "antigravity_history", "pi_history"]);
-const threadObservations = "t3_thread_observation";
-const observationSelection = '{plow_source="' + threadObservations + '"}';
-const overviewSelection = '{plow_source=~"' + [...sources, threadObservations].join("|") + '"}';
+const observationSelection = '{plow_source=~"' + [...threadObservations].join("|") + '"}';
+const overviewSelection = '{plow_source=~"' + [...sources, ...threadObservations].join("|") + '"}';
 const activitySelection = '{plow_source="t3_history"} | json overview_kind="kind" | overview_kind=~"t3_activity_run|operation" or __error__!=""';
 const ciJobSelection = '{plow_source="github_history"} | json overview_kind="kind" | overview_kind="github_actions_job" or __error__!=""';
 const selection = '{plow_source=~"' + [...sources].join("|") + '"}';
@@ -27,30 +25,6 @@ const maxResponseBytes = 16 * 1024 * 1024;
 const maxScanBytes = 32 * 1024 * 1024;
 const dayNs = 24n * 60n * 60n * 1_000_000_000n;
 const maxWindowNs = 8n * dayNs;
-const maxTimestampNs = 9_223_372_036_854_775_807n;
-
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function timestamp(value: unknown): value is string {
-  return typeof value === "string" && /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= maxTimestampNs;
-}
-
-function labels(value: unknown): value is Record<string, string> {
-  return object(value) && typeof value.plow_source === "string" && (sources.has(value.plow_source) || value.plow_source === threadObservations) &&
-    Object.keys(value).length <= 20 && Object.entries(value).every(([key, item]) =>
-      /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(key) && typeof item === "string" && item.length <= 2048);
-}
-
-function sha256(value: string) {
-  return createHash("sha256").update(value).digest("hex");
-}
-
-export function referenceKey(reference: Reference) {
-  return sha256(JSON.stringify([reference.version, Object.keys(reference.labels).sort().map(key => [key, reference.labels[key]]),
-    reference.timestampNs, reference.lineSha256]));
-}
 
 function interval(input: Window): [bigint, bigint] {
   if (!timestamp(input.startNs) || !timestamp(input.endNs)) throw Error("Expected decimal Loki nanosecond bounds");
@@ -58,12 +32,6 @@ function interval(input: Window): [bigint, bigint] {
   const end = BigInt(input.endNs);
   if (end <= start || end - start > maxWindowNs) throw Error("Expected a nonempty Loki window of at most eight days");
   return [start, end];
-}
-
-export function validReference(reference: unknown, includeThreadObservations = false): reference is Reference {
-  return object(reference) && Object.keys(reference).length === 4 && reference.version === 1 && labels(reference.labels) &&
-    (includeThreadObservations || reference.labels.plow_source !== threadObservations) &&
-    timestamp(reference.timestampNs) && typeof reference.lineSha256 === "string" && /^[a-f0-9]{64}$/.test(reference.lineSha256);
 }
 
 async function fetchPage(endpoint: LokiEndpoint, selector: string, start: bigint, end: bigint, limit: number,
@@ -206,6 +174,10 @@ export function readThreadObservations(input: Window, endpoint: LokiEndpoint) {
   return readEvidence(input, endpoint, observationSelection).then(publicEvidence);
 }
 
+export function readCodexThreadObservations(input: Window, endpoint: LokiEndpoint) {
+  return readEvidence(input, endpoint, '{plow_source="codex_thread_observation"}').then(publicEvidence);
+}
+
 export function readPullRequestMerges(input: Window, endpoint: LokiEndpoint) {
   return readEvidence(input, endpoint,
     '{plow_source="github_history"} |= "github_pr" | json pr_kind="kind", pr_status="status" | (pr_kind="github_pr" and pr_status="merged") or __error__!=""',
@@ -322,7 +294,7 @@ async function readEvidence(input: EvidenceWindow, endpoint: LokiEndpoint, histo
       result.issues.add("invalid_record");
       continue;
     }
-    if (reference.labels.plow_source === threadObservations && record.kind === "t3_thread_observation_coverage" &&
+    if (threadObservations.has(reference.labels.plow_source) && record.kind === reference.labels.plow_source + "_coverage" &&
         record.schemaVersion === 2 && record.partial === true) {
       result.partial = true;
     }

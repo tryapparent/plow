@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
-type List<T> = { $: "Nil" } | { $: "Con"; head: T; tail: List<T> };
+import { bendList, type List, wire } from "./wire.ts";
 function object(value: unknown, field: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw Error(`Expected an object for ${field}`);
@@ -61,16 +61,20 @@ function traceWindow(request: Record<string, unknown>) {
   return [from, to, nat(request.observedMs)] as const;
 }
 
+function compactRow(value: unknown) {
+  return { $: "InputRow", encoded: "", value: wire(value) };
+}
+
 function traceBatch(request: Record<string, unknown>) {
   if (!Array.isArray(request.evidence)) throw Error("Expected a thread evidence array");
   const rows: ReturnType<typeof evidence>[] = [];
-  const codex: { $: string; encoded: string; value: object }[] = [];
+  const codex: ReturnType<typeof compactRow>[] = [];
   for (const value of request.evidence) {
     const row = object(value, "source evidence");
     const reference = object(row.reference, "reference");
     const source = field(object(reference.labels, "source labels").plow_source);
-    if (source === "codex_history") {
-      codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record: row.record, syntax: row.syntax ?? null }) });
+    if (source === "codex_history" || source === "codex_thread_observation") {
+      codex.push(compactRow({ reference, record: row.record, syntax: row.syntax ?? null }));
     } else {
       rows.push(evidence(source, row.record, row.syntax));
     }
@@ -90,21 +94,20 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   const start = summary ? policy.time_start : policy.trace_report_start;
   const accept = (state: unknown, frame: Record<string, unknown>) => {
     if (summary && Array.isArray(frame.spendEvidence)) {
-      return policy.time_usage(state, bendList(frame.spendEvidence.map(row =>
-        ({ $: "InputRow", encoded: "", value: wire(row) }))), frame.partial === true);
+      return policy.time_usage(state, bendList(frame.spendEvidence.map(compactRow)), frame.partial === true);
     }
     const { rows, codex, coverage } = traceBatch(frame);
     if (summary) {
       const source = (frame.evidence as unknown[]).map(value => {
         const row = object(value, "source evidence");
         const record = object(row.record, "source record");
-        return { $: "InputRow", encoded: "", value: wire({reference: row.reference, record: {
+        return compactRow({reference: row.reference, record: {
           eventId: record.eventId ?? null, run: {id: object(record.run ?? {}, "run").id ?? null},
           kind: record.kind ?? null, sessionId: record.sessionId ?? null, callId: record.callId ?? null,
           jobName: record.jobName ?? null, stepName: record.stepName ?? null,
           repository: record.repository ?? null, runId: record.runId ?? null,
           attempt: record.attempt ?? null, headSha: record.headSha ?? null,
-        }}) };
+        }});
       });
       return policy.time_accept(state, rows, codex, ...coverage, bendList(source));
     }
@@ -156,20 +159,6 @@ async function compile(directory: string, mode: CompileMode) {
   }
 }
 
-function bendList<T>(values: T[]): List<T> {
-  return values.reduceRight<List<T>>((tail, head) => ({ $: "Con", head, tail }), { $: "Nil" });
-}
-
-function wire(value: unknown, depth = 0): object {
-  if (value === null || depth > 32) return { $: "NullValue" };
-  if (typeof value === "string") return { $: "StringValue", text: value };
-  if (typeof value === "number") return { $: "NumericValue", number: String(value) };
-  if (typeof value === "boolean") return { $: "BoolValue", value };
-  if (Array.isArray(value)) return { $: "ArrayValue", items: bendList(value.map(item => wire(item, depth + 1))) };
-  return { $: "ObjectValue", fields: bendList(Object.entries(value as object).map(([key, item]) =>
-    ({ $: "Field", key, value: wire(item, depth + 1) }))) };
-}
-
 async function etl(request: Record<string, unknown>, module: string, entry: "metadata" | "transform_v1" | "overview_v1" | "cycle_time_v1" | "ci_verifier_v1") {
   if (!Array.isArray(request.evidence)) throw Error("Expected an evidence array");
   const { default: policy } = await import(pathToFileURL(module).href);
@@ -190,6 +179,14 @@ async function etl(request: Record<string, unknown>, module: string, entry: "met
 }
 
 async function mergeTrigger(request: Record<string, unknown>, module: string) {
+  if (request.mode === "recover-native-merge-dispatch") {
+    if (!Array.isArray(request.evidence)) throw Error("Expected a dispatch evidence array");
+    const { default: policy } = await import(pathToFileURL(module).href);
+    const receipt = policy.recover_dispatch(field(request.scope), field(request.sessionId), field(request.batchId),
+      nat(request.windowStartMs), nat(request.cutoffMs), request.partial === true, bendList(request.evidence.map(compactRow)));
+    process.stdout.write(JSON.stringify(receipt, serialize) + "\n");
+    return;
+  }
   const { default: policy } = await import(pathToFileURL(module).href);
   const merges = (values: unknown) => bendList((values as unknown[]).map(value => {
     const row = object(value, "merge");
@@ -229,10 +226,11 @@ async function withPolicy(mode: CompileMode, configured: string | undefined, run
 
 async function main() {
   const [mode, directory, ...extra] = process.argv.slice(2);
-  if ((mode === "--compile-native" || mode === "--compile-native-source") && directory && !extra.length) {
+  if ((mode === "--compile-native" || mode === "--compile-native-source" || mode === "--compile-native-worker-source") && directory && !extra.length) {
     const { buildPolicies } = await import("../../platform/enablement/bend/compiler.ts");
-    const sourceOnly = mode === "--compile-native-source";
-    await buildPolicies(directory, [[new URL("../native/main.bend", import.meta.url), sourceOnly ? "policy.c" : "transform"]],
+    const sourceOnly = mode !== "--compile-native";
+    const entry = mode === "--compile-native-worker-source" ? "../native/worker/main.bend" : "../native/main.bend";
+    await buildPolicies(directory, [[new URL(entry, import.meta.url), sourceOnly ? "policy.c" : "transform"]],
       undefined, sourceOnly ? "source" : true);
     return;
   }
@@ -259,7 +257,7 @@ async function main() {
   if (request.mode === "transform-ci-verifier-v1") {
     return withPolicy("--compile-ci-verifier", process.env.PLOW_CI_VERIFIER_MODULE, module => etl(request, module, "ci_verifier_v1"));
   }
-  if (request.mode === "transform-merge-trigger") {
+  if (request.mode === "transform-merge-trigger" || request.mode === "recover-native-merge-dispatch") {
     return withPolicy("--compile-merge-trigger", process.env.PLOW_MERGE_TRIGGER_MODULE, module => mergeTrigger(request, module));
   }
   if (!trace && !cycle && request.mode !== "transform-v1" && request.mode !== "transform-overview-v1") {
