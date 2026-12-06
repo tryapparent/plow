@@ -118,10 +118,11 @@ function groupCalls(call: Node | undefined): Node[] {
 function prAction(name: string, values: Fields | undefined): string {
   const repository = "[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}";
   if (name === "mcp__t3_code__watch_pull_request" && typeof values?.url === "string") {
+    if (Object.hasOwn(values, "repository") || Object.hasOwn(values, "number")) return "";
     const target = new RegExp(`^https://github\\.com/(${repository})/pull/([1-9][0-9]{0,9})$`).exec(values.url);
-    if (target) return target[1].toLowerCase() + "#" + target[2];
+    return target ? target[1].toLowerCase() + "#" + target[2] : "";
   }
-  if ((name !== "mcp__t3_code__pull_request_read" && name !== "mcp__t3_code__pull_request_merge") ||
+  if (!prTool(name) ||
       typeof values?.repository !== "string" || !new RegExp(`^${repository}$`).test(values.repository) ||
       typeof values.number !== "number" || values.number < 1 || values.number > 9_999_999_999 ||
       Object.hasOwn(values, "stack")) return "";

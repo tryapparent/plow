@@ -75,7 +75,7 @@ test("Codex reader replays only the allowlisted push-result observations at exac
       request("explicit-pr", `const response = await tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410,environmentId:"${privateText}"}); text(response)`),
       request("shared-prs", 'const responses = await Promise.allSettled([tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410}), tools.mcp__t3_code__watch_pull_request({url:"https://github.com/fixture/repo/pull/411"})]); text(responses)'),
       request("shared-and-other", 'const responses = await Promise.allSettled([tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410}), tools.mcp__t3_code__watch_pull_request({url:"https://github.com/fixture/repo/pull/411"}), tools.exec_command({cmd:"git status"})]); text(responses)'),
-      request("unwrapped-field", 'text((await tools.mcp__t3_code__watch_pull_request({url:"https://github.com/fixture/repo/pull/411"})).content)'),
+      request("unwrapped-field", 'text((await tools.mcp__t3_code__watch_pull_request({repository:"fixture/repo",number:411})).content)'),
       request("unresolved-prs", 'await Promise.all([tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410}), tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:dynamic})])'),
       request("conditional-pr", 'if (false) await tools.mcp__t3_code__pull_request_read({repository:"fixture/repo",number:410})'),
       row("custom_tool_call_output", "unsupported", [wrapped[1]], timestamp),
