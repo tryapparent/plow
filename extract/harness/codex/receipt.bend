@@ -50,7 +50,7 @@ def project_labels(private_wrapper: Bool, labels: String, fields: List<&1,Bytes.
 def label_fields(kind: String, +labels: String, details: T.ToolDetails, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
   match kind labels details:
     case "function_call" "" _: fields
-    case "function_call" _ T.ToolDetails{_,_,_,_,_,_,+request,_,_}:
+    case "function_call" _ T.ToolDetails{_,_,_,_,_,_,+request,_,_,_}:
       +private_wrapper = Bool.or(String.starts_with(request,"ci-observer|"),String.eq(request,"command|dashboard/enablement/thread-trace-proof.sh"))
       project_labels(private_wrapper,labels,fields)
     case _ _ _: fields

@@ -8,7 +8,7 @@ type ShellDetails is Data:
   ShellDetails{words: List<&2,String>, exact: String, input: String}
 
 type ToolDetails is Data:
-  ToolDetails{name: String, nested: String, operations: String, shell: List<&2,ShellDetails>, stdin: String, commandMatch: String, waitRequest: String, waitResult: String, waitPhase: String}
+  ToolDetails{name: String, nested: String, operations: String, shell: List<&2,ShellDetails>, stdin: String, commandMatch: String, waitRequest: String, waitResult: String, waitPhase: String, prTargets: String}
 
 def namespace(parts: List<&2,String>) -> Bool:
   match parts:
@@ -236,17 +236,25 @@ def preview_fields(revised: Bool, tail: List<&1,Bytes.Bytes & Json.Val>) -> List
     case True{}: P.clock_field("toolInputRevision",1n) <> tail
     case False{}: tail
 
+# Use the existing revision-aware preview slot. The syntax decoder supplies
+# only literal repository and PR identities from the entire observed wrapper.
+def pr_preview(+targets: String, fallback: String) -> String:
+  +prefix = Bool.pick(String,String.contains(targets,","),"Shared PR targets: ","PR target: ")
+  +private = P.has_marker(String.to_lower(targets),["ghp_","gho_","github_pat_","sk-ant-","sk-proj-","xoxb-","xoxp-"])
+  +valid = Bool.and(Bool.not(private),Bool.and(Bool.not(String.is_empty(targets)),Nat.is_le(String.length(targets),1018n)))
+  Bool.pick(String,valid,String.append(prefix,targets),fallback)
+
 def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match kind details:
-    case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,+request,_,_}:
+    case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,+request,_,_,prs}:
       +name = tool_name(raw)
       +private_wrapper = Bool.or(String.starts_with(request,"ci-observer|"),String.eq(request,"command|dashboard/enablement/thread-trace-proof.sh"))
-      +preview = Bool.pick(String,private_wrapper,"",tool_input(name,nested,details,stdin))
+      +preview = Bool.pick(String,private_wrapper,"",pr_preview(prs,tool_input(name,nested,details,stdin)))
       +multiline_batch = Bool.and(String.starts_with(preview,"exec_commands:"),String.contains(preview," ⏎ "))
       fields = preview_fields(multiline_batch,tail)
       optional_tool_field("toolName",name,optional_tool_field("toolInput",preview,
         optional_tool_field("nestedOperations",operation_names(String.split(operations,',')),
           optional_tool_field("commandMatch",commandMatch,optional_tool_field("waitRequest",request,fields)))))
-    case "function_call_output" ToolDetails{_,_,_,_,_,_,_,result,phase}:
+    case "function_call_output" ToolDetails{_,_,_,_,_,_,_,result,phase,_}:
       optional_tool_field("waitResult",result,optional_tool_field("waitPhase",phase,tail))
     case _ _: tail
