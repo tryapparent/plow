@@ -64,9 +64,14 @@ def timing_gap(value: Gaps.TimingGap) -> V.Json:
     case Gaps.TimingGap{reason,count}:
       J.obj([("reason",J.str(reason)),("count",O.number(count))])
 
-def gap_window(value: Gaps.GapWindow) -> V.Json:
+def gap_window(value: Gaps.GapBounds) -> V.Json:
   match value:
-    case Gaps.GapWindow{from,to}: J.obj([("fromMs",O.number(from)),("toMs",O.number(to))])
+    case Gaps.GapBounds{from,to}: J.obj([("fromMs",O.number(from)),("toMs",O.number(to))])
+
+def gap_origin(value: Gaps.Scope) -> V.Json:
+  match value:
+    case Gaps.Scope{scope,repo,head}:
+      J.obj([("scope",J.str(scope)),("repository",J.str(repo)),("headSha",J.str(head))])
 
 def command_stages(value: Stages.Entry) -> V.Json:
   match value:
@@ -79,13 +84,14 @@ def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Jso
 
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
-    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps,windows,stages,spend}:
+    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps,windows,stages,spend,origins}:
       J.obj(("threadKey",J.str(threadKey)) <>
         ("spans",O.array(~Link.Span,~span,spans)) <>
         ("unknown",O.number(unknown)) <>
         ("criticalPath",O.array(~Critical.Interval,~interval,critical_path)) <>
         ("timingGaps",O.array(~Gaps.TimingGap,~timing_gap,gaps)) <>
-        ("timingGapWindows",O.array(~Gaps.GapWindow,~gap_window,windows)) <>
+        ("timingGapWindows",O.array(~Gaps.GapBounds,~gap_window,windows)) <>
+        ("timingGapOrigins",O.array(~Gaps.Scope,~gap_origin,origins)) <>
         ("spendParts",O.array(~Critical.Interval,~interval,spend)) <> command_stage_field(stages))
 
 def run_binding(value: Bindings.Binding) -> V.Json:
