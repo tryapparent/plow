@@ -125,4 +125,3 @@ FROM plow_read.span_operation_spend receipt
 CROSS JOIN LATERAL plow_read.allocate_operation_receipt(
     receipt.thread_key, receipt.span_id, receipt.operation, receipt.estimated_usd_nano
 ) share;
-
