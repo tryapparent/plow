@@ -53,6 +53,12 @@ observation read alongside their hourly history. An exact matching running
 sample extends the observed prefix of an open rollout turn through the sample
 clock. Completion and wait boundaries require their own evidence.
 
+Codex rollout capture preserves merge submissions that carry a scoped native
+turn and a valid `plow-merge` client message ID. The receipt contains the batch,
+thread, turn and item IDs and the source clocks. Prompt text is omitted. The
+existing Claude Code, Pi and Antigravity inputs have no matching Codex App Server
+message ID. [Native merge dispatch](../platform/runtime/merge-trigger.md#native-codex-cutover-requirements)
+
 ## Pull request cycle evidence
 
 The scheduled PR-cycle read scans exact PR, thread, and session keys in UTC

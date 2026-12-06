@@ -29,7 +29,7 @@ export class AppServer {
       if (!request) return;
       this.#pending.delete(reply.id);
       if (Object.hasOwn(reply, "result")) request.resolve(reply.result);
-      else request.reject(Error("Codex App Server read rejected"));
+      else request.reject(Error("Codex App Server request rejected"));
     });
   }
 
@@ -38,13 +38,26 @@ export class AppServer {
     this.#pending.clear();
   }
 
-  async connect(deadline: AbortSignal) {
+  async connect(deadline: AbortSignal, clientName = "plow-native-lifecycle") {
     await once(this.#socket, "open", { signal: deadline });
-    await this.read("initialize", { clientInfo: { name: "plow-native-lifecycle", version: "1" } });
+    await this.read("initialize", { clientInfo: { name: clientName, version: "1" } });
     this.#socket.send(JSON.stringify({ method: "initialized" }));
   }
 
   read(method: ReadMethod, params: Record<string, unknown>): Promise<unknown> {
+    return this.#request(method, params);
+  }
+
+  resumeThread(threadId: string): Promise<unknown> {
+    return this.#request("thread/resume", { threadId, excludeTurns: true });
+  }
+
+  startMergeTurn(threadId: string, batchId: string, prompt: string): Promise<unknown> {
+    return this.#request("turn/start", { threadId, clientUserMessageId: "plow-merge:" + batchId,
+      turnTrigger: "plow-merge-batch", input: [{ type: "text", text: prompt, text_elements: [] }] });
+  }
+
+  #request(method: ReadMethod | "thread/resume" | "turn/start", params: Record<string, unknown>): Promise<unknown> {
     return new Promise((resolve, reject) => {
       if (this.#socket.readyState !== WebSocket.OPEN) {
         reject(Error("Codex App Server disconnected"));

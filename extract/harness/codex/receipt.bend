@@ -10,10 +10,15 @@ import ./source/usage.bend as U
 import ./source/compaction.bend as C
 import ./source/provider-usage.bend as N
 import ./source/turn.bend as Turn
+import ./source/merge-submission.bend as Merge
 
 def codex_turn(kind: String, scope: String, session: String, turn: String, root: String,
     timestamp: String, started: String, completed: String, failed: Bool) -> String:
   Turn.receipt(kind,scope,session,turn,root,timestamp,started,completed,failed)
+
+def merge_submission(event: String, kind: String, scope: String, session: String, owner: String, turn: String,
+    item: String, client: String, clock: String, completed: String) -> String:
+  Merge.submission(event,kind,scope,session,owner,turn,item,client,clock,completed)
 
 def wrapped_shell_input(command: List<&2,String>, +exact: String, wrapper: String) -> String:
   +projected = T.shell_input(command,exact)
