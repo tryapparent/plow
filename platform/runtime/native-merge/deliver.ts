@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, linkSync, openSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { AppServer, object } from "../../../extract/harness/codex/source/lifecycle/app-server.ts";
+import { AppServer, object } from "../../../extract/harness/codex/source/dispatch/index.ts";
 import type { LokiEndpoint } from "../../../extract/loki.ts";
 import { recoverNativeMergeDispatch } from "./recovery.ts";
 

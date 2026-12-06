@@ -74,7 +74,7 @@ COPY transform/cli/main.ts transform/cli/wire.ts ./transform/cli/
 COPY extract/handoff.ts extract/loki.ts extract/loki-trace.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY extract/loki/reference.ts ./extract/loki/reference.ts
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
-COPY extract/harness/codex/source/merge-read.ts ./extract/harness/codex/source/merge-read.ts
+COPY extract/harness/codex/source/dispatch/index.ts ./extract/harness/codex/source/dispatch/index.ts
 COPY extract/harness/codex/source/lifecycle/app-server.ts ./extract/harness/codex/source/lifecycle/app-server.ts
 COPY extract/readers/cycle.ts ./extract/readers/cycle.ts
 COPY extract/readers/github/spend/read.ts ./extract/readers/github/spend/read.ts

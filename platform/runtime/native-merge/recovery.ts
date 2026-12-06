@@ -1,4 +1,4 @@
-import { readNativeMergeDispatch, type NativeMergeIdentity } from "../../../extract/harness/codex/source/merge-read.ts";
+import { readNativeMergeDispatch, type NativeMergeIdentity } from "../../../extract/harness/codex/source/dispatch/index.ts";
 import type { LokiEndpoint } from "../../../extract/loki.ts";
 import { transformNativeMergeRecovery } from "../stages.ts";
 

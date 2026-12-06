@@ -41,7 +41,8 @@ def owner_grammar(+extension: String) -> String:
 def local_import(+owner: String, +target: String, target_owner: String) -> Bool:
   Bool.or(String.eq(owner, target_owner),
     Bool.or(Bool.and(String.eq(target, "platform/enablement/bend/compiler.ts"), Bool.or(String.eq(owner, "extract"), String.eq(owner, "transform"))),
-      Bool.and(String.eq(target, "extract/loki.ts"), String.eq(owner, "platform"))))
+      Bool.and(Bool.or(String.eq(target, "extract/loki.ts"),
+        String.eq(target, "extract/harness/codex/source/dispatch/index.ts")), String.eq(owner, "platform"))))
 
 def disallowed_specifier(+value: String) -> Bool:
   Bool.or(String.is_empty(value), Bool.or(String.contains(value, "\\"),
