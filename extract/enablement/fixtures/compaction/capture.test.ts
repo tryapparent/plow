@@ -35,8 +35,8 @@ test("Codex capture proves a paid compaction across a collector restart", async 
   const native = (response_id: string, usage: ReturnType<typeof tokens>, cumulative: number) => ({
     session_id:"fixture-session",response_id,usage,thread_token_usage:{total_tokens:cumulative},
   });
-  const legacy = (ms: number, last_token_usage: ReturnType<typeof tokens>, cumulative: number) =>
-    call(ms,"event_msg",{type:"token_count",info:{last_token_usage,total_token_usage:{total_tokens:cumulative}}});
+  const legacy = (ms: number, last_token_usage: ReturnType<typeof tokens>, cumulative: number, extra = {}) =>
+    call(ms,"event_msg",{type:"token_count",info:{last_token_usage,total_token_usage:{...extra,total_tokens:cumulative}}});
   const previous = tokens(100,50);
   const compaction = native("response-compaction",tokens(200,40),390);
   const next = tokens(150,25);
@@ -94,4 +94,27 @@ test("Codex capture proves a paid compaction across a collector restart", async 
   assert.deepEqual({at:providerCharges()[1].priorUsageMs,total:providerCharges()[1].priorCumulative,
     digest:providerCharges()[1].priorUsageSha256},{at:at+16,total:740,
     digest:createHash("sha256").update(anchor).digest("hex")});
+
+  appendFileSync(rollouts,legacy(19,next,915)+legacy(20,next,915));
+  capture();
+  assert.equal(providerCharges().length,2);
+  appendFileSync(rollouts,call(21,"token_usage_record",native("response-after-replay",next,1330))+legacy(22,next,1090));
+  capture();
+  const afterReplay = providerCharges()[2];
+  const canonical = rows().find(line=>JSON.parse(line).timestampMs===at+18);
+  const current = rows().find(line=>JSON.parse(line).timestampMs===at+22);
+  assert.ok(canonical&&current);
+  assert.deepEqual({at:afterReplay.timestampMs,charge:afterReplay.chargeMs,
+    chargeDigest:afterReplay.chargeSha256,prior:afterReplay.priorUsageMs,
+    priorDigest:afterReplay.priorUsageSha256,total:afterReplay.priorCumulative},
+  {at:at+21,charge:at+22,chargeDigest:createHash("sha256").update(current).digest("hex"),
+    prior:at+18,priorDigest:createHash("sha256").update(canonical).digest("hex"),total:915});
+  capture();
+  assert.equal(providerCharges().length,3);
+
+  appendFileSync(rollouts,legacy(23,next,1090,{cached_input_tokens:1})+
+    call(24,"token_usage_record",native("response-after-conflict",next,1505))+legacy(25,next,1265));
+  capture();
+  assert.equal(providerCharges().length,3);
+  assert.deepEqual(charges(),[added]);
 });

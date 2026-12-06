@@ -9,7 +9,36 @@ import ./compaction.bend as C
 type Baseline is Data:
   Baseline{legacy: String, native: String, clock: String, digest: String}
 
-def previous(receipts: List<&2,C.Observation>, +session: String, +event: String, clock: Nat) -> Maybe<&2,Baseline>:
+def retain(name: String, value: J.Val, rest: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match name:
+    case "eventId": rest
+    case "timestampMs": rest
+    case name: (J.utf8(name),value) <> rest
+
+def stable_fields(fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match fields:
+    case []: []
+    case (key,value) <> rest: retain(Bytes.to_string(key),value,stable_fields(rest))
+
+def stable_usage(parsed: Maybe<&1,J.Val>) -> String:
+  match parsed:
+    case Some{J.Obj{fields}}: P.render(J.Obj{stable_fields(fields)})
+    case _: ""
+
+def same_usage(+later: String, earlier: String) -> Bool:
+  +claim = stable_usage(J.parse.strict.bytes(J.utf8(earlier),16))
+  Bool.and(Bool.not(String.is_empty(claim)),String.eq(claim,stable_usage(J.parse.strict.bytes(J.utf8(later),16))))
+
+def replay_of(later: C.Observation, earlier: C.Observation, before: Nat) -> Bool:
+  match later earlier:
+    case C.Observation{"legacy",left,_,later_clock,later_total,_,_,_,_,later_wire,_}
+         C.Observation{"legacy",right,_,earlier_clock,earlier_total,_,_,_,_,earlier_wire,_}:
+      +same_ledger = Bool.and(String.eq(left,right),String.eq(later_total,earlier_total))
+      +ordered = C.ordered([P.clock(earlier_clock),P.clock(later_clock),Some{before}],0n)
+      Bool.and(same_ledger,Bool.and(ordered,same_usage(later_wire,earlier_wire)))
+    case _ _: False{}
+
+def previous(receipts: List<&2,C.Observation>, +session: String, +event: String, +clock: Nat) -> Maybe<&2,Baseline>:
   match receipts:
     case []: Some{Baseline{"0","0","",""}}
     case C.Observation{"legacy",left,_,+old_clock,legacy,_,_,_,last,wire,_} <>
@@ -18,6 +47,8 @@ def previous(receipts: List<&2,C.Observation>, +session: String, +event: String,
       +ordered = C.ordered([P.clock(prior_clock),P.clock(old_clock),Some{clock}],0n)
       Bool.pick(Maybe<&2,Baseline>,Bool.and(identity,Bool.and(ordered,U.same(last,counters))),
         Some{Baseline{legacy,native,old_clock,Sha.hex_of_text(wire)}},None{})
+    case later <> +earlier <> rest:
+      Bool.pick(Maybe<&2,Baseline>,replay_of(later,earlier,clock),previous(earlier <> rest,session,event,clock),None{})
     case _: None{}
 
 def advances(baseline: Maybe<&2,Baseline>, legacy: String, native: String,
