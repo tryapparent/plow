@@ -8,6 +8,7 @@ import ../runtime/event.bend as E
 import ../spend/report/claims.bend as Claims
 import ../spend/report/provider-usage.bend as Provider
 import ./delivery-cycle/spend-runs.bend as Runs
+import ./delivery-cycle/quiet-usage.bend as Quiet
 
 type Target is Data:
   Target{key: String, thread: String, start: Nat, end: Nat, opened: Maybe<&2,Nat>, shared: Bool}
@@ -132,25 +133,28 @@ def tally(rows: List<&2,Usage.Sample>, +sessions: Map<&2,List<&2,Runs.Run>>, +ta
       tally(rest,sessions,targets,providers,
         observe(Map.get(List<&2,Runs.Run>,[],sessions,session),at,witness,decision,targets,totals))
 
-def combine(total: Tally, current: Tally, exact: Bool) -> Tally:
+def combine(total: Tally, current: Tally, exact: Bool, quiet: Bool) -> Tally:
   match total current:
     case Tally{p,u,c,b,n,g,a} Tally{+priced,unknown,cost,before,before_count,gap,ambiguous}:
-      +incomplete = Bool.or(gap,Bool.or(Nat.is_eq(priced,0n),Bool.not(exact)))
+      +missing = Bool.and(Nat.is_eq(priced,0n),Bool.not(quiet))
+      +incomplete = Bool.or(gap,Bool.or(missing,Bool.not(exact)))
       Tally{Nat.add(p,priced),Nat.add(u,unknown),Nat.add(c,cost),Nat.add(b,before),Nat.add(n,before_count),Bool.or(g,incomplete),Bool.or(a,ambiguous)}
 
-def add_run(found: Map<&2,Tally> & Tally, current: Tally, exact: Bool) -> Tally:
+def add_run(found: Map<&2,Tally> & Tally, current: Tally, exact: Bool, quiet: Bool) -> Tally:
   match found:
-    case (_,observed): combine(current,observed,exact)
+    case (_,observed): combine(current,observed,exact,quiet)
 
-def total(rows: List<&2,Runs.Run>, +pr: String, +lo: Nat, +hi: Nat, +table: Map<&2,Tally>, +out: Tally) -> Tally:
+def total(rows: List<&2,Runs.Run>, +pr: String, +lo: Nat, +hi: Nat, +table: Map<&2,Tally>,
+    +quiet: Map<&2,List<&2,Provider.QuietWindow>>, +out: Tally) -> Tally:
   match rows:
     case []: out
-    case Runs.Run{key,_,_,start,end,through,_} <> rest:
+    case Runs.Run{key,_,session,start,end,through,_} <> rest:
+      +from = Nat.max(start,lo)
       +until = Nat.min(end,hi)
-      +overlap = Nat.is_lt(Nat.max(start,lo),until)
+      +overlap = Nat.is_lt(from,until)
       +covered = Nat.is_ge(through,until)
-      total(rest,pr,lo,hi,table,Bool.pick(Tally,overlap,
-        add_run(Map.get(Tally,empty(),table,W.key(pr,key)),out,covered),out))
+      total(rest,pr,lo,hi,table,quiet,Bool.pick(Tally,overlap,
+        add_run(Map.get(Tally,empty(),table,W.key(pr,key)),out,covered,Quiet.covered(quiet,session,from,until)),out))
 
 def result(tally: Tally, opened: Maybe<&2,Nat>, +shared: Bool, +partial: Bool) -> Cost:
   match tally:
@@ -166,25 +170,26 @@ def result(tally: Tally, opened: Maybe<&2,Nat>, +shared: Bool, +partial: Bool) -
         Bool.pick(Maybe<&2,Nat>,Bool.and(phase_known,Bool.or(complete,Nat.is_gt(priced,before_count))),Some{Nat.sub(amount,before)},None{})}
 
 def settle(found: Map<&2,List<&2,Runs.Run>> & List<&2,Runs.Run>, pr: String, start: Nat, end: Nat, opened: Maybe<&2,Nat>, shared: Bool, partial: Bool,
-    table: Map<&2,Tally>) -> Cost:
+    table: Map<&2,Tally>, quiet: Map<&2,List<&2,Provider.QuietWindow>>) -> Cost:
   match found:
-    case (_,runs): result(total(runs,pr,start,end,table,empty()),opened,shared,partial)
+    case (_,runs): result(total(runs,pr,start,end,table,quiet,empty()),opened,shared,partial)
 
 def results(rows: List<&2,Target>, +runs: Map<&2,List<&2,Runs.Run>>, +floor: Nat, +partial: Bool, +totals: Map<&2,Tally>,
-    costs: Map<&2,Cost>) -> Map<&2,Cost>:
+    +quiet: Map<&2,List<&2,Provider.QuietWindow>>, costs: Map<&2,Cost>) -> Map<&2,Cost>:
   match rows:
     case []: costs
     case Target{+key,thread,+start,end,opened,shared} <> rest:
-      +value = settle(Map.get(List<&2,Runs.Run>,[],runs,thread),key,start,end,opened,shared,Bool.or(partial,Nat.is_lt(start,floor)),totals)
-      results(rest,runs,floor,partial,totals,Map.set(&2,Cost,costs,key,value))
+      +value = settle(Map.get(List<&2,Runs.Run>,[],runs,thread),key,start,end,opened,shared,Bool.or(partial,Nat.is_lt(start,floor)),totals,quiet)
+      results(rest,runs,floor,partial,totals,quiet,Map.set(&2,Cost,costs,key,value))
 
-def aggregate(found: Usage.Report, +targets: List<&2,Target>, +runs: List<&2,Runs.Run>, providers: Map<&2,Claims.Slot>) -> Compared:
+def aggregate(found: Usage.Report, +targets: List<&2,Target>, +runs: List<&2,Runs.Run>, +providers: Map<&2,Claims.Slot>) -> Compared:
   match found:
-    case Usage.Report{+start,_,+partial,_,_,samples}:
+    case Usage.Report{+start,_,+partial,_,_,+samples}:
       +totals = tally(samples,Runs.index_runs(runs,True{},Map.new(&2,List<&2,Runs.Run>)),
         index_targets(targets,Map.new(&2,List<&2,Target>)),providers,Map.new(&2,Tally))
+      +quiet = Quiet.index(samples,providers,Map.new(&2,List<&2,Provider.QuietWindow>))
       Compared{Some{start},partial,results(targets,Runs.index_runs(runs,False{},Map.new(&2,List<&2,Runs.Run>)),
-        start,partial,totals,Map.new(&2,Cost))}
+        start,partial,totals,quiet,Map.new(&2,Cost))}
 
 def missing(rows: List<&2,Target>, costs: Map<&2,Cost>) -> Map<&2,Cost>:
   match rows:

@@ -100,3 +100,22 @@ def priced_clock(decision: R.Decision, table: Map<&2,C.Slot>, session: String, a
     case R.Count{P.Estimated{amount},False{}}:
       Bool.pick(Maybe<&2,E.Reference>,Nat.is_gt(amount,0n),find(table,session,at,ref),None{})
     case _: None{}
+
+
+type QuietWindow is Data:
+  QuietWindow{after: Nat, before: Nat}
+
+def window(prior: R.Prior, floor: Maybe<&2,Nat>, native_at: Nat) -> Maybe<&2,QuietWindow>:
+  match prior floor:
+    case R.Prior{_,_} Some{at}: Some{QuietWindow{at,native_at}}
+    case _ _: None{}
+
+def without_charges(claim: Maybe<&2,C.Claim>, decision: R.Decision) -> Maybe<&2,QuietWindow>:
+  match claim decision:
+    case Some{C.Claim{_,+native_at,_,_,_,_,+record}} R.Count{P.Estimated{1n+_},False{}}:
+      +clock = W.clock(record,"priorUsageMs")
+      window(before(native_at,clock,W.clock(record,"priorCumulative"),W.field(record,"priorUsageSha256")),clock,native_at)
+    case _ _: None{}
+
+def quiet_window(table: Map<&2,C.Slot>, session: String, at: Nat, ref: E.Reference, decision: R.Decision) -> Maybe<&2,QuietWindow>:
+  without_charges(verified(table,session,at,ref),decision)
