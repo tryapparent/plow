@@ -159,7 +159,8 @@ const spend = restate.service({
           const slices = [];
           for (let from = fromMs; from < toMs; from += spendReadSliceMs) {
             const window = range(ns(from), ns(Math.min(from + spendReadSliceMs, toMs)));
-            slices.push(...await Promise.all([readCodexUsage(window, endpoint), readCodexActions(window, endpoint, { githubRunLookups })]));
+            slices.push(...await Promise.all([readCodexUsage(window, endpoint),
+              readCodexActions(window, endpoint, { githubRunLookups, assistantResponses: true })]));
           }
           return slices;
         };
