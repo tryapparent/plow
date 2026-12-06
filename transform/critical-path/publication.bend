@@ -98,6 +98,6 @@ def trace_rows(prepared: Trace.PreparedRows & Nat) -> Trace.PreparedRows:
 
 def time_finish(state: TimeState) -> TimePublication:
   match state:
-    case TimeState{Evidence.TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial,execution},origins,spending,spend_partial,seen}:
-      local calls = Evidence.prepare_local(receipts,partial,t3_partial,ci_partial,execution,to) Trace.pair_codex(codex,from,to)
+    case TimeState{Evidence.TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial,execution,observed_runs},origins,spending,spend_partial,seen}:
+      local calls = Evidence.prepare_local(receipts,partial,t3_partial,ci_partial,execution,observed_runs,to) Trace.pair_codex(codex,from,to)
       finish_time(trace_rows(local),calls,from,to,origins,spending,Bool.or(spend_partial,Bool.not(seen)))

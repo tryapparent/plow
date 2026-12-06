@@ -44,8 +44,8 @@ function episode(index, start, duration, wait = duration) {
 
 const baseline = Array.from({length:5}, (_, i) => episode(i, cutoff-3*3600000+i*10000, 1000)).flat();
 const spike = episode(5,cutoff-10000,2000);
-const run = (evidence, partial = false, spending, mode = "--critical-path-summary-stream") => {
-  const input = [{windowStartMs:cutoff-day,cutoffMs:cutoff,observedMs:cutoff}, {evidence,partial},
+const run = (evidence, partial = false, spending, mode = "--critical-path-summary-stream", observedMs = cutoff) => {
+  const input = [{windowStartMs:cutoff-day,cutoffMs:cutoff,observedMs}, {evidence,partial},
     ...(spending ? [{spendEvidence:spending}] : []),
     {complete:true}].map(JSON.stringify).join("\n")+"\n";
   return JSON.parse(execFileSync(process.execPath, ["transform/cli/main.ts",mode], {
@@ -202,7 +202,7 @@ const running = (id, startedMs, observedMs, status = "running") => row("t3_histo
 });
 const firstSeen = running("active",start,start+1000);
 const lastSeen = running("active",start,start+2000);
-verifyObservedPrefix({run, receipts:[firstSeen,lastSeen], unobserved:running("no-prefix",start,0), start, cutoff});
+verifyObservedPrefix({run,row,receipts:[firstSeen,lastSeen],unobserved:running("no-prefix",start,0),start,cutoff});
 verifyPrefixOperations({run,row,receipts:[firstSeen,lastSeen],start});
 const recentEvidence = [firstSeen,lastSeen,running("queued",null,start+3000,"queued"),
   running("missing-start",null,start+3000),running("missing-observation",start,0),

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export function verifyObservedPrefix({run, receipts, unobserved, start, cutoff}) {
+export function verifyObservedPrefix({run, row, receipts, unobserved, start, cutoff}) {
   const observedTrace = run(receipts,false,undefined,"--thread-trace-stream");
   assert.deepEqual(observedTrace.threads[0].timingGapWindows,[{fromMs:start+2000,toMs:0}]);
   assert.deepEqual(observedTrace.threads[0].criticalPath.map(({classification,start,end})=>[classification,start,end]),
@@ -10,6 +10,25 @@ export function verifyObservedPrefix({run, receipts, unobserved, start, cutoff})
   const unobservedTrace = run([unobserved],false,undefined,"--thread-trace-stream");
   assert.deepEqual(unobservedTrace.threads[0].timingGapWindows,[{fromMs:start,toMs:0}]);
   assert.deepEqual(unobservedTrace.threads[0].criticalPath,[]);
+
+  const latest = receipts.at(-1).record;
+  const observe = (observedMs, revisionMs = latest.revisionMs, sessionId = latest.run.sessionId) =>
+    row("t3_history",{...latest,observedMs,revisionMs,run:{...latest.run,sessionId}});
+  const afterCutoff = observe(cutoff+74,start+10);
+  const trace = evidence => run(evidence,false,undefined,"--thread-trace-stream",cutoff+181);
+  const late = trace([...receipts,afterCutoff]);
+  assert.equal(late.threads[0].spans.find(span=>span.id==="run:active").end,cutoff);
+  assert.deepEqual(late.runBindings,observedTrace.runBindings);
+  assert.deepEqual(trace([afterCutoff,...receipts.slice().reverse()]).runBindings,late.runBindings);
+  assert.deepEqual(trace([...receipts,observe(cutoff+74)]).runBindings,late.runBindings);
+
+  assert.equal(trace([afterCutoff]).runBindings[0].observedThroughMs,0);
+  const conflicting = observe(start+3000,latest.revisionMs,"different-session");
+  assert.equal(trace([...receipts,conflicting,afterCutoff]).runBindings[0].observedThroughMs,0);
+  const changedOwner = trace([...receipts,observe(cutoff+74,start+10,"different-session")]);
+  assert.equal(changedOwner.runBindings[0].sessionId,"different-session");
+  assert.equal(changedOwner.runBindings[0].observedThroughMs,0);
+  assert.equal(trace([...receipts,observe(cutoff,start+10)]).runBindings[0].observedThroughMs,cutoff);
 }
 
 export function verifyPrefixOperations({run, row, receipts, start}) {
