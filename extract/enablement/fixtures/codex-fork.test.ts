@@ -64,6 +64,8 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
     event("task_complete", completed, { started_at: Math.floor(started / 1000), completed_at: Math.floor(completed / 1000),
       last_agent_message: "private-message-omitted" }),
     event("turn_aborted", completed + 100, { turn_id: "fixture-interrupted" }),
+    event("task_complete", completed + 300, { turn_id: "fixture-failed", root_turn_id: "fixture-failed",
+      error: { codex_error_info: "other", message: "private-failure-message" } }),
     event("task_complete", completed + 200, { turn_id: "invalid turn" }),
   ]));
   const forkRows = () => rows().filter(row => row.kind !== "token_count_retraction" &&
@@ -80,11 +82,13 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   appendFileSync(child, rolloutLines(fork.local.slice(0, 3)));
   capture("backfill");
   const turns = lifecycleRows();
-  assert.deepEqual(turns.map(row => row.phase).sort(), ["completed", "interrupted", "started"]);
-  const finish = turns.find(row => row.phase === "completed");
+  assert.deepEqual(turns.map(row => row.phase).sort(), ["completed", "completed", "interrupted", "started"]);
+  const finish = turns.find(row => row.phase === "completed" && row.turnId === "fixture-turn");
   assert.equal(finish.timestampMs, completed);
   assert.equal(finish.completedSeconds, Math.floor(completed / 1000));
-  assert.doesNotMatch(JSON.stringify(turns), /private-message-omitted|last_agent_message|invalid turn/);
+  assert.equal(finish.failed, undefined);
+  assert.equal(turns.find(row => row.turnId === "fixture-failed")?.failed, true);
+  assert.doesNotMatch(JSON.stringify(turns), /private-message-omitted|private-failure-message|last_agent_message|invalid turn/);
   assert.equal(forkRows().filter(row => row.sessionId === fork.child).length, 1);
   appendFileSync(child, rolloutLines(fork.local.slice(3)));
   capture("backfill");

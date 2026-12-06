@@ -16,7 +16,7 @@ import { captureUsage, type CompactionWindow, type UsagePolicy } from "./source/
 type CodexPolicy = ResultPolicy & UsagePolicy & {
   codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails, labels: string): string;
   codex_turn(kind: string, scope: string, session: string, turn: string, root: string, clock: string,
-    started: string, completed: string): string;
+    started: string, completed: string, failed: boolean): string;
   wrapped_shell_input(command: WireList<string>, exact: string, wrapper: string): string;
 };
 
@@ -45,7 +45,7 @@ export async function fixturePolicy(scratch: string) {
 }
 
 const patchProjectionRevision = 1;
-const projectionRevision = 18;
+const projectionRevision = 19;
 const forkUsageReplayAgeMs = 28 * 24 * 60 * 60 * 1000;
 const projectionReplayAgeMs = (7 * 24 + 1) * 60 * 60 * 1000;
 const actionTurnReplayAgeMs = 48 * 60 * 60 * 1000;
@@ -156,7 +156,7 @@ async function codexFile(path: string, scope: string, previous: Mark | undefined
       if (!owner.local) continue;
       if (envelope.type === "event_msg" && (!previouslyRead || Number(t) >= turnReplayAfter)) {
         const event = policy.codex_turn(string(payload.type), scope, session, string(payload.turn_id), string(payload.root_turn_id),
-          t, seconds(payload.started_at), seconds(payload.completed_at));
+          t, seconds(payload.started_at), seconds(payload.completed_at), typeof object(payload.error).message === "string");
         if (event) lines.push(event);
       }
       if (envelope.type === "response_item") {

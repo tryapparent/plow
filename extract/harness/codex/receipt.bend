@@ -12,8 +12,8 @@ import ./source/provider-usage.bend as N
 import ./source/turn.bend as Turn
 
 def codex_turn(kind: String, scope: String, session: String, turn: String, root: String,
-    timestamp: String, started: String, completed: String) -> String:
-  Turn.receipt(kind,scope,session,turn,root,timestamp,started,completed)
+    timestamp: String, started: String, completed: String, failed: Bool) -> String:
+  Turn.receipt(kind,scope,session,turn,root,timestamp,started,completed,failed)
 
 def wrapped_shell_input(command: List<&2,String>, +exact: String, wrapper: String) -> String:
   +projected = T.shell_input(command,exact)
