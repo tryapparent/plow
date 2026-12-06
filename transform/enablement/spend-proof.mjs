@@ -33,7 +33,7 @@ const run = (evidence, windowStartMs = base+1, cutoffMs = base+100, partial = fa
     reference.version,reference.labels.plow_hour,reference.timestampNs,reference.lineSha256,
     ["kind","sessionId","eventId","timestampMs","callId","turnId","toolName","toolInput","provider","model",
       "lastIncludesReasoning","forkedFromSessionId","last","cumulative","githubRunLookup","spendCommands","nestedOperations",
-      "retractedSha256","correctedSessionId","toolInputRevision","compactionResetMs"].map(key=>record[key]),
+      "retractedSha256","correctedSessionId","toolInputRevision","compactionResetMs","chargeMs","chargeSha256"].map(key=>record[key]),
   ]);
   const compact = transform({mode:"transform-spend-v2",windowStartMs,cutoffMs,partial,evidence:packed});
   assert.deepEqual(compact,legacy);

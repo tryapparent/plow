@@ -75,6 +75,36 @@ export function verifyModelResponses({base, observation, prior, live, currentTur
   assert.equal(compare([{...openRun,observedThroughMs:base+10}]).modelAllocations,undefined);
   assert.equal(compare([{...openRun,threadKey:"fixture:rival"},binding]).modelAllocations,undefined);
   assert.equal(prepared.groups,1);
+  const providerAt = base+8;
+  const provider = {...response("67",8,"current-turn"),
+    record:{kind:"token_count_provider",eventId:"codex-provider:fixture",sessionId:modelSample.sessionId,
+      timestampMs:providerAt,chargeMs:currentTurnUsage.record.timestampMs,chargeSha256:currentTurnUsage.reference.lineSha256}};
+  const providerReport = run([prior,provider,currentTurnUsage]);
+  assert.deepEqual(run([provider,currentTurnUsage,provider,prior]),providerReport);
+  const [providerSample] = providerReport.samples;
+  assert.equal(providerSample.activityStatus,"provider_request");
+  assert.equal(providerSample.sourceResponse.kind,"provider_usage");
+  assert.equal(providerSample.sourceResponse.lineSha256,provider.reference.lineSha256);
+  assert.equal(providerSample.estimatedUsdNano,modelSample.estimatedUsdNano);
+  assert.deepEqual(providerReport.summary,withResponse.summary);
+  assert.deepEqual(run([prior,provider,currentResponse,currentTurnUsage]),withResponse);
+  assert.equal(run([prior,provider,nextTurnInspect,currentTurnUsage]).samples[0].sourceAction.invocationId,"inspect-call");
+  for (const contender of [
+    {...provider,reference:{...provider.reference,lineSha256:"f".repeat(64)},record:{...provider.record,eventId:"codex-provider:rival"}},
+    {...provider,reference:{...provider.reference,lineSha256:"e".repeat(64)},record:{...provider.record,chargeMs:base+11}},
+  ]) {
+    const report = run([prior,provider,contender,currentTurnUsage]);
+    assert.equal(report.partial,false);
+    assert.equal(report.samples[0].activityStatus,"no_attributable_action");
+  }
+  const providerReceipt = {...providerSample,responseMs:providerAt,hasAction:false};
+  const providerOptions = {modelReceipts:[providerReceipt]};
+  const [providerAllocation] = compare([binding],providerOptions).modelAllocations;
+  assert.deepEqual({...providerAllocation,sourceResponse:undefined},{...expected,responseMs:providerAt,
+    operation:"Model request",sourceResponse:undefined});
+  assert.equal(providerAllocation.sourceResponse.lineSha256,provider.reference.lineSha256);
+  assert.equal(compare([{...binding,startMs:providerAt+1}],providerOptions).modelAllocations,undefined);
+  assert.equal(compare([binding],{modelReceipts:[{...providerReceipt,usageGap:true}]}).modelAllocations,undefined);
   const reset = observation("51",7,150);
   reset.record.last = {input_tokens:0,cached_input_tokens:0,cache_write_input_tokens:0,output_tokens:0,
     reasoning_output_tokens:0,total_tokens:90};

@@ -5,6 +5,7 @@ import ./reconcile.bend as R
 import ./attribution.bend as A
 import ./votes.bend as V
 import ./report/claims.bend as Claims
+import ./report/provider-usage.bend as Provider
 import ../activity-spans.bend as S
 
 type Sample is Data:
@@ -163,6 +164,27 @@ def summarize(found: List<&2,Claims.Claim> & Nat, +from: Nat, +cutoff: Nat, +par
 def report_index(indexed: Claims.Index, from: Nat, cutoff: Nat, partial: Bool) -> Report:
   match indexed:
     case Claims.Index{slots,unknown}: summarize(Claims.collect(Map.values(&2,Claims.Slot,slots),[],unknown),from,cutoff,partial)
+
+def with_provider(sample: Sample, witness: Maybe<&2,E.Reference>) -> Sample:
+  match sample witness:
+    case Sample{session,at,event,ref,result,_,_,usage,_,purpose} Some{provider_ref}:
+      Sample{session,at,event,ref,result,A.ProviderRequest{},Some{provider_ref},usage,None{},purpose}
+    case sample _: sample
+
+def annotate(samples: List<&2,Sample>, +providers: Map<&2,Claims.Slot>, result: List<&2,Sample>) -> List<&2,Sample>:
+  match samples:
+    case []: List.reverse(&2,Sample,result)
+    case Sample{+session,+at,event,+ref,R.Count{estimate,False{}},A.NoAction{},None{},usage,None{},purpose} <> rest:
+      +sample = with_provider(Sample{session,at,event,ref,R.Count{estimate,False{}},A.NoAction{},None{},usage,None{},purpose},
+        Provider.find(providers,session,at,ref))
+      annotate(rest,providers,sample <> result)
+    case sample <> rest: annotate(rest,providers,sample <> result)
+
+def provider_evidence(report: Report, rows: List<&2,W.InputRow>) -> Report:
+  match report:
+    case Report{from,cutoff,False{},source_partial,unknown,samples}:
+      Report{from,cutoff,False{},source_partial,unknown,annotate(samples,Provider.index(rows,Map.new(&2,Claims.Slot)),[])}
+    case _: report
 
 def report(from: Nat, cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>) -> Report:
   report_index(Claims.index(rows,Claims.Index{Map.new(&2,Claims.Slot),0n}),from,cutoff,partial)

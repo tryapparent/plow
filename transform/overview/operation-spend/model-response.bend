@@ -9,6 +9,7 @@ import ../../thread-trace/spend/run-bindings.bend as Runs
 
 type ResponseKind is Data:
   Conversation{}
+  ProviderUsage{}
   Compaction{}
 
 type Response is Data:
@@ -23,11 +24,13 @@ type Allocation is Data:
 def operation(kind: ResponseKind) -> String:
   match kind:
     case Conversation{}: "Model response"
+    case ProviderUsage{}: "Model request"
     case Compaction{}: "Context compaction"
 
 def in_request(kind: ResponseKind, response: Nat, usage: Nat) -> Bool:
   match kind:
     case Conversation{}: Nat.is_lt(response,usage)
+    case ProviderUsage{}: Nat.is_le(response,usage)
     case Compaction{}: Nat.is_eq(response,usage)
 
 def value(found: Maybe<&2,Nat>) -> Nat:
@@ -85,6 +88,7 @@ def append(found: Map<&2,List<&2,Runs.Binding>> & List<&2,Runs.Binding>, +receip
 def typed_response(tag: String, event: String, +at: Nat, +ref: E.Reference) -> Maybe<&2,Response>:
   match tag:
     case "": Some{Response{at,ref,Conversation{}}}
+    case "provider_usage": Some{Response{at,ref,ProviderUsage{}}}
     case "context_compaction":
       Bool.pick(Maybe<&2,Response>,String.starts_with(event,"codex-compaction:"),Some{Response{at,ref,Compaction{}}},None{})
     case _: None{}

@@ -48,6 +48,7 @@ def activity_status(activity: A.Activity) -> V.Json:
     case A.Unclassified{}: J.str("unclassified_action")
     case A.NoAction{}: J.str("no_attributable_action")
     case A.ModelResponse{_}: J.str("model_response")
+    case A.ProviderRequest{}: J.str("provider_request")
     case A.ContextCompaction{}: J.str("context_compaction")
     case A.TurnMismatch{}: J.str("turn_mismatch")
     case A.AmbiguousTurn{}: J.str("ambiguous_turn")
@@ -61,6 +62,8 @@ def action_evidence(invocation: Maybe<&2,String>, locator: Maybe<&2,E.Reference>
 def response_evidence(activity: A.Activity, locator: Maybe<&2,E.Reference>, tail: List<&1,String & V.Json>) -> List<&1,String & V.Json>:
   match activity locator:
     case A.ModelResponse{_} Some{ref}: ("sourceResponse",Evidence.reference(ref)) <> tail
+    case A.ProviderRequest{} Some{ref}:
+      ("sourceResponse",J.obj(("kind",J.str("provider_usage")) <> Evidence.reference_fields(ref))) <> tail
     case A.ContextCompaction{} Some{ref}:
       ("sourceResponse",J.obj(("kind",J.str("context_compaction")) <> Evidence.reference_fields(ref))) <> tail
     case _ _: tail

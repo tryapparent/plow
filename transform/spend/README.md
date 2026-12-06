@@ -76,9 +76,18 @@ locator is published as `sourceResponse`. The response supplies no purpose vote.
 The locator identifies the source event for later verification against an
 independently observed run.
 
+When no tool or assistant response can be linked, a matching native provider
+receipt can establish a model request. The session, legacy clock and exact
+legacy receipt digest must match. A native response identity can witness
+only one legacy charge, and conflicting witnesses leave the request
+unassigned. The witnessed request keeps its original price and contributes
+no purpose vote. It has a provider receipt locator even when Codex has no
+visible assistant response for the request.
+
 Operation spend uses the trace publication's scoped T3 run bindings to
-place a model response or context compaction. Both the response clock and the usage receipt must
-fit one complete run. An overlapping binding for the same session, a
+place a model response, a model request, or context compaction. Both the
+response or provider clock and the usage receipt must fit one complete run
+or a uniquely bound run's observed prefix. An overlapping binding for the same session, a
 usage gap, a competing receipt, or partial source coverage leaves the
 amount unmatched. An accepted allocation uses the usage clock for PR
 reconciliation and preserves the response clock and locator for drill-down.
