@@ -71,6 +71,7 @@ COPY --from=compiled-policies --chmod=0644 /thread-trace.mjs /ci-verifier.mjs /t
 COPY --from=merge-trigger --chmod=0644 /opt/plow/policy/merge-trigger.mjs ./policy/
 COPY transform/cli/main.ts ./transform/cli/main.ts
 COPY extract/handoff.ts extract/loki.ts extract/loki-trace.ts extract/shell.ts extract/syntax.ts ./extract/
+COPY extract/loki/reference.ts ./extract/loki/reference.ts
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
 COPY extract/readers/cycle.ts ./extract/readers/cycle.ts
 COPY extract/readers/github/spend/read.ts ./extract/readers/github/spend/read.ts
