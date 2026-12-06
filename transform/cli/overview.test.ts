@@ -127,6 +127,27 @@ test("compiled overview publishes per-thread work share and observed active life
     assert.deepEqual(empty.activeThreads, []);
     assert.equal(empty.coverage.lifecycleStatus, "observed");
     assert.equal(empty.coverage.partial, true);
+    const native = (sessionId: string, status: string, observedMs: number, threadKey = `codex:local:${sessionId}`) =>
+      receipt("codex_thread_observation", { schemaVersion: 2, kind: "codex_thread_observation", scope: "local",
+        sessionId, threadKey, status, title: "Native title", eventId: `${sessionId}:${observedMs}`,
+        observedMs, timestampMs: observedMs });
+    const nativePoll = receipt("codex_thread_observation", { schemaVersion: 2,
+      kind: "codex_thread_observation_coverage", scope: "local", eventId: "native-poll", partial: true,
+      observedMs: cutoff - 2000, timestampMs: cutoff - 2000 });
+    const nativeRows = [native("running", "running", cutoff - 1000), native("input", "waiting_for_input", cutoff - 1000),
+      native("idle", "running", cutoff - 2000), native("idle", "idle", cutoff - 1000),
+      native("conflict", "running", cutoff - 1000), native("conflict", "waiting_for_approval", cutoff - 1000),
+      native("wrong", "running", cutoff - 1000, "foreign-thread"), nativePoll, poll(cutoff - 1000)];
+    const observed = JSON.parse(overview(nativeRows));
+    assert.deepEqual(observed.activeThreads.map(({ threadKey, status, title, phases }) => [threadKey, status, title, phases]), [
+      ["codex:local:input", "waiting_for_input", "Native title", [{ phase: "waiting_for_input", startMs: null, endMs: null }]],
+      ["codex:local:running", "running", "Native title", [{ phase: "provider", startMs: null, endMs: null }]],
+    ]);
+    assert.equal(observed.coverage.lifecycleStatus, "observed");
+    assert.equal(observed.coverage.conflictingThreadObservations, 1);
+    assert.equal(observed.coverage.partial, true);
+    assert.equal(JSON.parse(overview([nativePoll, poll(cutoff - 1000)])).coverage.partial, true);
+    assert.equal(overview(nativeRows), overview([...nativeRows, ...nativeRows].reverse()));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

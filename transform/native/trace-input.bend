@@ -117,6 +117,8 @@ def add_row(source: String, ref: W.Value, +raw: Json.Json, syntax: W.Value, rows
     case "codex_history" Rows{records,codex}:
       +kind = field(Input.wire(2n,J.get(raw,"kind")))
       Rows{records,W.InputRow{"",W.ObjectValue{[W.Field{"reference",ref},W.Field{"record",codex_record(kind,raw)}]}} <> codex}
+    case "codex_thread_observation" Rows{records,codex}:
+      Rows{records,W.InputRow{"",W.ObjectValue{[W.Field{"reference",ref},W.Field{"record",Input.wire(4n,raw)}]}} <> codex}
     case source Rows{records,codex}:
       Rows{record(source,Input.wire(33n,raw),syntax) <> records,codex}
 

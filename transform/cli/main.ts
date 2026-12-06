@@ -61,16 +61,20 @@ function traceWindow(request: Record<string, unknown>) {
   return [from, to, nat(request.observedMs)] as const;
 }
 
+function compactRow(value: unknown) {
+  return { $: "InputRow", encoded: "", value: wire(value) };
+}
+
 function traceBatch(request: Record<string, unknown>) {
   if (!Array.isArray(request.evidence)) throw Error("Expected a thread evidence array");
   const rows: ReturnType<typeof evidence>[] = [];
-  const codex: { $: string; encoded: string; value: object }[] = [];
+  const codex: ReturnType<typeof compactRow>[] = [];
   for (const value of request.evidence) {
     const row = object(value, "source evidence");
     const reference = object(row.reference, "reference");
     const source = field(object(reference.labels, "source labels").plow_source);
-    if (source === "codex_history") {
-      codex.push({ $: "InputRow", encoded: "", value: wire({ reference, record: row.record, syntax: row.syntax ?? null }) });
+    if (source === "codex_history" || source === "codex_thread_observation") {
+      codex.push(compactRow({ reference, record: row.record, syntax: row.syntax ?? null }));
     } else {
       rows.push(evidence(source, row.record, row.syntax));
     }
@@ -90,21 +94,20 @@ async function threadTrace(module: string, request?: Record<string, unknown>, su
   const start = summary ? policy.time_start : policy.trace_report_start;
   const accept = (state: unknown, frame: Record<string, unknown>) => {
     if (summary && Array.isArray(frame.spendEvidence)) {
-      return policy.time_usage(state, bendList(frame.spendEvidence.map(row =>
-        ({ $: "InputRow", encoded: "", value: wire(row) }))), frame.partial === true);
+      return policy.time_usage(state, bendList(frame.spendEvidence.map(compactRow)), frame.partial === true);
     }
     const { rows, codex, coverage } = traceBatch(frame);
     if (summary) {
       const source = (frame.evidence as unknown[]).map(value => {
         const row = object(value, "source evidence");
         const record = object(row.record, "source record");
-        return { $: "InputRow", encoded: "", value: wire({reference: row.reference, record: {
+        return compactRow({reference: row.reference, record: {
           eventId: record.eventId ?? null, run: {id: object(record.run ?? {}, "run").id ?? null},
           kind: record.kind ?? null, sessionId: record.sessionId ?? null, callId: record.callId ?? null,
           jobName: record.jobName ?? null, stepName: record.stepName ?? null,
           repository: record.repository ?? null, runId: record.runId ?? null,
           attempt: record.attempt ?? null, headSha: record.headSha ?? null,
-        }}) };
+        }});
       });
       return policy.time_accept(state, rows, codex, ...coverage, bendList(source));
     }

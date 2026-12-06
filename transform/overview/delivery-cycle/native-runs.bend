@@ -9,7 +9,7 @@ type Claim is Data:
   Conflict{}
 
 type Turn is Data:
-  Turn{thread: String, session: String, id: String, start: Claim, terminal: Claim}
+  Turn{thread: String, session: String, id: String, start: Claim, terminal: Claim, activeThrough: Nat}
 
 type Projection is Data:
   Projection{runs: List<&2,S.Evidence>, partial: Bool}
@@ -25,10 +25,10 @@ def reconcile(prior: Claim, +next: Claim) -> Claim:
 
 def update(found: Map<&2,Turn> & Turn, key: String, starting: Bool, claim: Claim) -> Map<&2,Turn>:
   match found starting:
-    case (table,Turn{thread,session,id,start,ending}) True{}:
-      Map.set(&2,Turn,table,key,Turn{thread,session,id,reconcile(start,claim),ending})
-    case (table,Turn{thread,session,id,start,ending}) False{}:
-      Map.set(&2,Turn,table,key,Turn{thread,session,id,start,reconcile(ending,claim)})
+    case (table,Turn{thread,session,id,start,ending,through}) True{}:
+      Map.set(&2,Turn,table,key,Turn{thread,session,id,reconcile(start,claim),ending,through})
+    case (table,Turn{thread,session,id,start,ending,through}) False{}:
+      Map.set(&2,Turn,table,key,Turn{thread,session,id,start,reconcile(ending,claim),through})
 
 def store(+row: W.Value, +at: Nat, +cutoff: Nat, +table: Map<&2,Turn>) -> Map<&2,Turn>:
   +scope = W.field(row,"scope")
@@ -49,12 +49,36 @@ def store(+row: W.Value, +at: Nat, +cutoff: Nat, +table: Map<&2,Turn>) -> Map<&2
   +evidence = W.field(row,"eventId")
   +claim = Bool.pick(Claim,Bool.and(consistent,W.named(evidence)),Witness{at,second,phase,evidence},Conflict{})
   +key = W.key(thread,id)
-  empty : Turn = Turn{thread,session,id,Absent{},Absent{}}
+  empty : Turn = Turn{thread,session,id,Absent{},Absent{},0n}
   Bool.pick(Map<&2,Turn>,accepted,update(Map.get(Turn,empty,table,key),key,starting,claim),table)
+
+def witness(found: Map<&2,Turn> & Turn, key: String, at: Nat) -> Map<&2,Turn>:
+  match found:
+    case (table,Turn{thread,session,id,start,terminal,prior}):
+      Map.set(&2,Turn,table,key,Turn{thread,session,id,start,terminal,Nat.max(prior,at)})
+
+# A bounded App Server sample can corroborate an open root turn. Only rollout
+# evidence owns its start and terminal clocks. A waiting sample gives no execution credit.
+def store_active(+row: W.Value, cutoff: Nat, +table: Map<&2,Turn>) -> Map<&2,Turn>:
+  +scope = W.field(row,"scope")
+  +session = W.field(row,"sessionId")
+  +thread = String.concat(["codex:",scope,":",session])
+  +id = W.field(row,"activeTurnId")
+  +observed = Input.clock(row,"observedMs")
+  +through = Input.clock(row,"turnObservedMs")
+  +identity = Bool.and(W.named(scope),Bool.and(W.named(session),Bool.and(W.named(id),String.eq(thread,W.field(row,"threadKey")))))
+  +clocked = Bool.and(Nat.is_gt(observed,0n),Bool.and(Nat.is_eq(observed,Input.clock(row,"timestampMs")),
+    Bool.and(Nat.is_le(observed,through),Nat.is_le(through,cutoff))))
+  +valid = Bool.and(identity,Bool.and(clocked,Bool.and(String.eq(W.field(row,"status"),"running"),
+    Nat.is_eq(Input.clock(row,"schemaVersion"),2n))))
+  +key = W.key(thread,id)
+  empty : Turn = Turn{thread,session,id,Absent{},Absent{},0n}
+  Bool.pick(Map<&2,Turn>,valid,witness(Map.get(Turn,empty,table,key),key,through),table)
 
 def ingest(source: String, kind: String, +row: W.Value, cutoff: Nat, table: Map<&2,Turn>) -> Map<&2,Turn>:
   match source kind:
     case "codex_history" "codex_turn": store(row,Input.clock(row,"timestampMs"),cutoff,table)
+    case "codex_thread_observation" "codex_thread_observation": store_active(row,cutoff,table)
     case _ _: table
 
 def index(rows: List<&2,W.InputRow>, +cutoff: Nat, table: Map<&2,Turn>) -> Map<&2,Turn>:
@@ -64,25 +88,26 @@ def index(rows: List<&2,W.InputRow>, +cutoff: Nat, table: Map<&2,Turn>) -> Map<&
       +row = W.at(envelope,"record")
       index(rest,cutoff,ingest(Input.source(envelope),W.field(row,"kind"),row,cutoff,table))
 
-def run(thread: String, session: String, id: String, evidence: String, status: String, +stamp: Nat, +start: Nat, end: Nat) -> S.Evidence:
-  S.Evidence{"codex_history","run",evidence,thread,id,session,"",status,stamp,stamp,stamp,start,start,end,
+def run(thread: String, session: String, id: String, evidence: String, status: String, +stamp: Nat, seen: Nat, +start: Nat, end: Nat) -> S.Evidence:
+  S.Evidence{"codex_history","run",evidence,thread,id,session,"",status,stamp,seen,stamp,start,start,end,
     "","","","","",S.no_tool_evidence()}
 
 def finish(compatible: Bool, thread: String, session: String, id: String, evidence: String, phase: String, +start: Nat, +end: Nat,
     out: Projection) -> Projection:
   match compatible out:
-    case True{} Projection{runs,partial}: Projection{run(thread,session,id,evidence,phase,end,start,end) <> runs,partial}
-    case False{} Projection{runs,_}: Projection{run(thread,session,id,evidence,"running",start,start,0n) <> runs,True{}}
+    case True{} Projection{runs,partial}: Projection{run(thread,session,id,evidence,phase,end,end,start,end) <> runs,partial}
+    case False{} Projection{runs,_}: Projection{run(thread,session,id,evidence,"running",start,start,start,0n) <> runs,True{}}
 
 def project(turn: Turn, out: Projection) -> Projection:
   match turn out:
-    case Turn{thread,session,id,Witness{+start,_,_,evidence},Absent{}} Projection{runs,partial}:
-      Projection{run(thread,session,id,evidence,"running",start,start,0n) <> runs,partial}
-    case Turn{thread,session,id,Witness{+start,_,_,evidence},Conflict{}} Projection{runs,_}:
-      Projection{run(thread,session,id,evidence,"running",start,start,0n) <> runs,True{}}
-    case Turn{thread,session,id,Witness{+start,_,_,evidence},Witness{+end,+second,phase,_}} out:
+    case Turn{thread,session,id,Witness{+start,_,_,evidence},Absent{},through} Projection{runs,partial}:
+      Projection{run(thread,session,id,evidence,"running",start,Nat.max(start,through),start,0n) <> runs,partial}
+    case Turn{thread,session,id,Witness{+start,_,_,evidence},Conflict{},_} Projection{runs,_}:
+      Projection{run(thread,session,id,evidence,"running",start,start,start,0n) <> runs,True{}}
+    case Turn{thread,session,id,Witness{+start,_,_,evidence},Witness{+end,+second,phase,_},_} out:
       +agrees = Bool.or(Nat.is_eq(second,0n),Nat.is_eq(second,Nat.div(start,1000n)))
       finish(Bool.and(agrees,Nat.is_lt(start,end)),thread,session,id,evidence,phase,start,end,out)
+    case Turn{_,_,_,Absent{},Absent{},_} out: out
     case _ Projection{runs,_}: Projection{runs,True{}}
 
 def retain(legacy: Set & Bool, turn: Turn, state: Projection) -> Projection:
@@ -95,7 +120,7 @@ def collect(rows: List<&2,Turn>, +legacy: Set, state: Projection) -> Projection:
     case []: state
     case +turn <> rest:
       match turn:
-        case Turn{_,session,_,_,_}: collect(rest,legacy,retain(Set.has(legacy,session),turn,state))
+        case Turn{_,session,_,_,_,_}: collect(rest,legacy,retain(Set.has(legacy,session),turn,state))
 
 def finish_index(turns: Map<&2,Turn>, legacy: Set) -> Projection:
   collect(Map.values(&2,Turn,turns),legacy,Projection{[],False{}})

@@ -53,6 +53,21 @@ assert.equal(report([[started,turn("interrupted","competing-end",end+10),ended]]
 const summary = report([[ended,result],[started,request]],"--critical-path-summary-stream");
 assert.ok(summary.summary.timeline.some(item=>item.threadKey===threadKey&&item.runKey===run.id));
 
+const witness = (clock, through, status = "running", id = turnId) => row("codex_thread_observation", {
+  kind:"codex_thread_observation", schemaVersion:2, scope:"fixture", threadKey, sessionId,
+  eventId:`native-active:${clock}`, timestampMs:clock, observedMs:clock, turnObservedMs:through, activeTurnId:id, status,
+});
+const seen = start + 500;
+const running = witness(seen - 1, seen);
+const waiting = witness(seen + 5, seen + 6, "waiting_for_input");
+const unmatched = witness(seen + 7, seen + 8, "running", "different-turn");
+const future = witness(cutoff - 1, cutoff + 1);
+const observed = report([[waiting,unmatched,running,future],[request,started,result]]);
+assert.equal(observed.partial,false);
+assert.deepEqual(observed.runBindings,[{threadKey,runKey:run.id,sessionId,startMs:start,endMs:cutoff,observedThroughMs:seen,complete:false}]);
+assert.deepEqual(report([[running,unmatched,waiting],[ended,request,started,result,pr,ci]]),publication);
+assert.deepEqual(report([[running,unmatched]]).threads,[]);
+
 const legacyKey = "fixture:legacy-thread";
 const legacyRun = row("t3_history",{ kind:"t3_activity_run", eventId:"legacy-run", threadKey:legacyKey,
   timestampMs:end, observedMs:end, run:{ id:"legacy-run", sessionId, requestedMs:start-1,

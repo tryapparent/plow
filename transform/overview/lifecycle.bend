@@ -42,26 +42,38 @@ def is_boolean(value: W.Value) -> Bool:
     case W.BoolValue{_}: True{}
     case _: False{}
 
-def collect(table: Map<&2,Receipt>, +row: W.Value, +digest: String, +from: Nat, cutoff: Nat) -> Map<&2,Receipt>:
+def native_source(source: String) -> Bool:
+  String.eq(source,"codex_thread_observation")
+
+def scoped(+row: W.Value, thread: String, native: Bool) -> Bool:
+  match native:
+    case False{}: True{}
+    case True{}:
+      +scope = W.field(row,"scope")
+      +session = W.field(row,"sessionId")
+      +key = String.concat(["codex:",scope,":",session])
+      Bool.and(W.named(scope),Bool.and(W.named(session),String.eq(key,thread)))
+
+def collect(table: Map<&2,Receipt>, +row: W.Value, +digest: String, +from: Nat, cutoff: Nat, +source: String) -> Map<&2,Receipt>:
   +kind = W.field(row,"kind")
-  +poll = String.eq(kind,"t3_thread_observation_coverage")
-  +key = Bool.pick(String,poll,W.field(row,"scope"),W.field(row,"threadKey"))
-  +index = W.key(Bool.pick(String,poll,"poll","thread"),key)
+  +poll = String.eq(kind,String.append(source,"_coverage"))
+  +thread = W.field(row,"threadKey")
+  +key = Bool.pick(String,poll,W.field(row,"scope"),thread)
+  +index = W.key(Bool.pick(String,poll,source,"thread"),key)
   +at = I.clock(row,"observedMs")
   +version = Nat.is_eq(I.clock(row,"schemaVersion"),2n)
   +marker = Bool.and(poll,is_boolean(W.at(row,"partial")))
-  +known = Bool.or(marker,String.eq(kind,"t3_thread_observation"))
+  +known = Bool.or(marker,Bool.and(String.eq(kind,source),scoped(row,thread,native_source(source))))
   +within = Bool.and(Nat.is_lt(from,at),Nat.is_le(at,cutoff))
   +same_clock = Nat.is_eq(at,I.clock(row,"timestampMs"))
   +identity = Bool.and(W.named(key),Bool.and(W.named(W.field(row,"eventId")),W.named(digest)))
   +ok = Bool.and(Bool.and(version,known),Bool.and(identity,Bool.and(within,same_clock)))
   remember(table,index,key,at,digest,row,poll,ok)
 
-def include(+table: Map<&2,Receipt>, +envelope: W.Value, from: Nat, to: Nat, kind: String, version: Nat) -> Map<&2,Receipt>:
-  match kind version:
-    case "t3_thread_observation" 1n:
-      collect(table,W.at(envelope,"record"),W.field(W.at(envelope,"reference"),"lineSha256"),from,to)
-    case _ _: table
+def include(+table: Map<&2,Receipt>, +envelope: W.Value, from: Nat, to: Nat, +source: String, version: Nat) -> Map<&2,Receipt>:
+  +known = Bool.or(String.eq(source,"t3_thread_observation"),native_source(source))
+  Bool.pick(Map<&2,Receipt>,Bool.and(known,Nat.is_eq(version,1n)),
+    collect(table,W.at(envelope,"record"),W.field(W.at(envelope,"reference"),"lineSha256"),from,to,source),table)
 
 def index(rows: List<&2,W.InputRow>, +from: Nat, +to: Nat, +table: Map<&2,Receipt>) -> Map<&2,Receipt>:
   match rows:
@@ -101,13 +113,27 @@ def publish(key: String, row: W.Value, +at: Nat, state: T.State, +recent: Bool, 
       +seen = Bool.and(W.named(status),Bool.not(String.eq(status,"unknown")))
       Bool.pick(List<&2,ActiveThread>,seen,ActiveThread{key,title,current,at,intervals} <> tail,tail)
 
+def native_row(row: W.Value) -> Bool:
+  native_source(W.field(row,"kind"))
+
+def native_state(status: String) -> T.State:
+  match status:
+    case "running": T.State{"running",0n,0n,0n,0n}
+    case "waiting_for_approval": T.State{"waiting_for_approval",0n,0n,0n,0n}
+    case "waiting_for_input": T.State{"waiting_for_input",0n,0n,0n,0n}
+    case "waiting": T.State{"waiting",0n,0n,0n,0n}
+    case _: T.State{"",0n,0n,0n,0n}
+
+def observation(+row: W.Value, at: Nat) -> T.State:
+  Bool.pick(T.State,native_row(row),native_state(W.field(row,"status")),T.observation(row,at))
+
 def record(+key: String, +at: Nat, +row: W.Value, poll: Bool, +recent: Bool, from: Nat, out: Lifecycle) -> Lifecycle:
   match poll out:
     case True{} Lifecycle{threads,fresh,stale,conflicts,observed,partial}:
       Lifecycle{threads,fresh,stale,conflicts,Bool.or(observed,recent),
         Bool.or(partial,Bool.and(recent,W.flag(row,"partial")))}
     case False{} Lifecycle{threads,fresh,stale,conflicts,observed,partial}:
-      +state = T.observation(row,at)
+      +state = observation(row,at)
       Lifecycle{publish(key,row,at,state,recent,from,threads),
         Nat.add(fresh,Bool.pick(Nat,recent,1n,0n)),Nat.add(stale,Bool.pick(Nat,recent,0n,1n)),conflicts,
         observed,partial}
@@ -147,14 +173,26 @@ type Metadata is Data:
 type MetadataPublication is Data:
   MetadataPublication{cutoffMs: Nat, threads: List<&2,Metadata>}
 
-def metadata_rows(rows: List<&2,ActiveThread>) -> List<&2,Metadata>:
+def named_title(+row: W.Value) -> Maybe<&2,String>:
+  +title = W.field(row,"title")
+  Bool.pick(Maybe<&2,String>,W.named(title),Some{title},None{})
+
+def retained(state: T.State, native: Bool) -> Bool:
+  match state:
+    case T.State{+status,_,_,_,_}: Bool.or(native,Bool.and(W.named(status),Bool.not(String.eq(status,"unknown"))))
+
+def metadata_rows(rows: List<&2,Receipt>) -> List<&2,Metadata>:
   match rows:
     case []: []
-    case ActiveThread{key,title,_,at,_} <> rest: Metadata{key,title,at} <> metadata_rows(rest)
+    case Observed{key,+at,_,+row,False{}} <> rest:
+      +remaining = metadata_rows(rest)
+      Bool.pick(List<&2,Metadata>,retained(observation(row,at),native_row(row)),Metadata{key,named_title(row),at} <> remaining,remaining)
+    case _ <> rest: metadata_rows(rest)
 
-def metadata_publication(cutoff: Nat, result: Lifecycle) -> MetadataPublication:
-  match result:
-    case Lifecycle{threads,_,_,_,_,_}: MetadataPublication{cutoff,metadata_rows(threads)}
+def metadata_before(a: Metadata,b: Metadata) -> Bool:
+  match a b:
+    case Metadata{key,_,_} Metadata{other,_,_}: String.is_lt(key,other)
 
 def metadata(+cutoff: Nat, rows: List<&2,W.InputRow>) -> MetadataPublication:
-  metadata_publication(cutoff,active(rows,Nat.sub(cutoff,300000n),cutoff))
+  +evidence = index(rows,Nat.sub(cutoff,300000n),cutoff,Map.new(&2,Receipt))
+  MetadataPublication{cutoff,S.sort(~Metadata,~metadata_before,metadata_rows(Map.values(&2,Receipt,evidence)))}
