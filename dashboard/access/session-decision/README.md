@@ -81,7 +81,8 @@ execution time.
 ## Implementation and verification
 
 The existing authenticated Viewer bridge projects bounded observed records
-from the current prepared trace, spend, and merge publications. It passes
+from the current prepared trace, spend, and merge publications. Native Codex and
+historical T3 run roots use the same evidence window and session policy. It passes
 them to the compiled [Bend2 decision policy](../../../transform/thread-trace/session-decision.bend)
 and returns the result with links. The policy clips credited intervals to the
 requested window and keeps blocked agent-session time separate from spend and
@@ -92,10 +93,10 @@ for its Node runtime with the shared pinned compiler. The work per request
 is bounded, so it can run inside the bridge without a separate service.
 
 Run the fixture with the regular build guard on Clanker. It opens fresh
-Viewer MCP sessions against synthetic observed sessions, a known repository
+Viewer MCP sessions against synthetic native Codex sessions, a known repository
 with unmatched sessions, a partial window and a repository scope conflict. It also
-checks a gap at the exclusive window end, the same gap in a wider window and
-legacy gap evidence without clocks.
+checks a gap at the exclusive window end, the same gap in a wider window,
+legacy gap evidence without clocks and repository scope on a historical T3 run.
 
 ```sh
 /home/simon/.local/bin/t3-build -- bash dashboard/enablement/verify.sh --session-decision

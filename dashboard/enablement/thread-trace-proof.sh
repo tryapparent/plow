@@ -184,5 +184,6 @@ source "$trace_checks/time-tokens-run.sh"
 source "$trace_checks/run-spend.sh"
 source "$trace_checks/fixtures/verifier.sh"
 verify_legacy_timing_gaps
+source "$trace_checks/fixtures/native-turn.sh"
 
 printf 'Verified Codex, T3, and CI evidence in native Tempo.\n'
