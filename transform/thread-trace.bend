@@ -75,7 +75,7 @@ def codex_span(+key: String, +session: String, +invocation: String, start: P.Cla
       +input = Bool.pick(String,has_tool,P.preview_value(input_claim),"")
       +outline = Bool.pick(String,has_tool,P.preview_stages(input_claim),"")
       +placed = Project.add(Link.codex_command(id,invocation,a,b,tool,input,outline,P.fingerprint_value(match_claim),
-        P.text_value(actions),P.text_value(request),rows),from,to,spans)
+        P.text_value(actions),P.text_value(request),rows,to),from,to,spans)
       +attached = Stages.attach(S.touches_window(a,b,from,to),id,outline,input_claim,stages)
       Map.set(&2,ThreadTrace,table,key,ThreadTrace{key,placed,
         Gaps.add_codex(gaps,False{},P.Known{a},P.Known{b}),attached})

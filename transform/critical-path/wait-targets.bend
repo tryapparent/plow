@@ -217,8 +217,8 @@ def grouped(value: WaitGrouping) -> WaitProjection:
 def run_starts(rows: List<&2,Link.Span>, +out: Map<&2,Nat>) -> Map<&2,Nat>:
   match rows:
     case []: out
-    case Link.Span{id,_,"Agent run","t3_history",_,_,start,_,_,_,_,_,_,_} <> rest:
-      run_starts(rest,Map.set(&2,Nat,out,id,start))
+    case Link.Span{+id,"",_,"t3_history",_,_,start,_,_,_,_,_,_,_} <> rest:
+      run_starts(rest,Bool.pick(Map<&2,Nat>,String.starts_with(id,"run:"),Map.set(&2,Nat,out,id,start),out))
     case _ <> rest: run_starts(rest,out)
 
 def run_start(found: Map<&2,Nat> & Nat) -> Nat:
