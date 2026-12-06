@@ -137,7 +137,8 @@ for execution evidence. Pair start and terminal events by installation,
 session, and turn. Use each event envelope's millisecond clock and check it
 against the coarser native clock when available. This preserves the source's
 resolution without treating the start of a reported second as an execution
-boundary. Compatible replay is idempotent. Conflicting boundaries and
+boundary. A failure flag can enrich a prior compatible terminal event at the same clock
+while keeping its original receipt identity and measured duration. Conflicting boundaries and
 terminal events without a start leave lifecycle coverage partial. A unique
 start remains usable for delivery timing when the terminal event is missing
 or disputed. Its execution interval stays open for spend coverage. Turn gaps

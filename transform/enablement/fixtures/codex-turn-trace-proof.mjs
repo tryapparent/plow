@@ -68,6 +68,13 @@ assert.deepEqual(observed.runBindings,[{threadKey,runKey:run.id,sessionId,startM
 assert.deepEqual(report([[running,unmatched,waiting],[ended,request,started,result,pr,ci]]),publication);
 assert.deepEqual(report([[running,unmatched]]).threads,[]);
 
+const failed = codex({...ended.record,failed:true});
+const recovered = report([[ended,started],[failed]]);
+assert.equal(recovered.partial,false);
+assert.equal(recovered.threads[0].spans.find(span=>span.id===run.id).status,"failed");
+assert.deepEqual(report([[failed,started],[ended]]),recovered);
+assert.equal(report([[ended,started,codex({...failed.record,eventId:"competing-failure"})]]).partial,true);
+
 const legacyKey = "fixture:legacy-thread";
 const legacyRun = row("t3_history",{ kind:"t3_activity_run", eventId:"legacy-run", threadKey:legacyKey,
   timestampMs:end, observedMs:end, run:{ id:"legacy-run", sessionId, requestedMs:start-1,

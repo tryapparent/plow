@@ -82,6 +82,6 @@
   ],
   "codex-thread-lifecycle": {
     "command": "node transform/enablement/fixtures/codex-turn-trace-proof.mjs <compiled-thread-trace.mjs>",
-    "expectedResult": "Stream synthetic Codex rollout and App Server receipts through the trace entry point. Check the exact running witness, missing root start, waiting and future samples, terminal precedence, and the historical T3 compatibility path. The Extract native App Server recipe verifies real title publication."
+    "expectedResult": "Stream synthetic Codex rollout and App Server receipts through the trace entry point. Check the exact running witness, missing root start, waiting and future samples, terminal precedence, failed outcome enrichment in both replay orders, and the historical T3 compatibility path. The Extract native App Server recipe verifies real title publication."
   }
 }

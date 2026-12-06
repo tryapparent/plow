@@ -14,13 +14,21 @@ type Turn is Data:
 type Projection is Data:
   Projection{runs: List<&2,S.Evidence>, partial: Bool}
 
+def physical_phase(+status: String) -> String:
+  Bool.pick(String,String.eq(status,"failed"),"completed",status)
+
+def richer_outcome(prior: String, +next: String) -> String:
+  Bool.pick(String,String.eq(prior,"failed"),"failed",next)
+
 def reconcile(prior: Claim, +next: Claim) -> Claim:
   match prior next:
     case Absent{} next: next
-    case Witness{at,+second,phase,evidence} Witness{+other,+other_second,+other_phase,+other_evidence}:
+    case Witness{at,+second,+phase,evidence} Witness{+other,+other_second,+other_phase,+other_evidence}:
       +seconds_agree = Bool.or(Nat.is_eq(second,other_second),Bool.or(Nat.is_eq(second,0n),Nat.is_eq(other_second,0n)))
-      +same = Bool.and(Nat.is_eq(at,other),Bool.and(seconds_agree,Bool.and(String.eq(phase,other_phase),String.eq(evidence,other_evidence))))
-      Bool.pick(Claim,same,Witness{other,Nat.max(second,other_second),other_phase,other_evidence},Conflict{})
+      +same_event = Bool.and(Nat.is_eq(at,other),String.eq(evidence,other_evidence))
+      +same_phase = String.eq(physical_phase(phase),physical_phase(other_phase))
+      +same = Bool.and(same_event,Bool.and(seconds_agree,same_phase))
+      Bool.pick(Claim,same,Witness{other,Nat.max(second,other_second),richer_outcome(phase,other_phase),other_evidence},Conflict{})
     case _ _: Conflict{}
 
 def update(found: Map<&2,Turn> & Turn, key: String, starting: Bool, claim: Claim) -> Map<&2,Turn>:
@@ -47,7 +55,9 @@ def store(+row: W.Value, +at: Nat, +cutoff: Nat, +table: Map<&2,Turn>) -> Map<&2
   +boundary = Bool.pick(Nat,starting,second,Input.clock(row,"completedSeconds"))
   +consistent = Bool.or(Nat.is_eq(boundary,0n),Nat.is_eq(Nat.div(at,1000n),boundary))
   +evidence = W.field(row,"eventId")
-  +claim = Bool.pick(Claim,Bool.and(consistent,W.named(evidence)),Witness{at,second,phase,evidence},Conflict{})
+  +failure = Bool.and(String.eq(phase,"completed"),W.flag(row,"failed"))
+  +status = Bool.pick(String,failure,"failed",phase)
+  +claim = Bool.pick(Claim,Bool.and(consistent,W.named(evidence)),Witness{at,second,status,evidence},Conflict{})
   +key = W.key(thread,id)
   empty : Turn = Turn{thread,session,id,Absent{},Absent{},0n}
   Bool.pick(Map<&2,Turn>,accepted,update(Map.get(Turn,empty,table,key),key,starting,claim),table)

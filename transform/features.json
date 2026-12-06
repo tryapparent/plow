@@ -5,7 +5,7 @@
       "id": "codex-thread-lifecycle",
       "name": "Native thread names and running turn timing",
       "entryPoint": "Publish thread metadata, Overview and Thread Details from the private Codex rollout and App Server observations.",
-      "expectedResult": "Native titles are available for loaded idle and active threads. An exact running root turn observation extends the known portion of the matching open rollout turn up to the sample clock. An existing terminal clock takes precedence. Unmatched, waiting and future samples supply no execution credit.",
+      "expectedResult": "Native titles are available for loaded idle and active threads. An exact running root turn observation extends the known portion of the matching open rollout turn up to the sample clock. An existing terminal clock takes precedence. A replayed failure flag refines the status of the same terminal event while preserving its timing. Unmatched, waiting and future samples supply no execution credit.",
       "verification": "transform/enablement/verification.json#codex-thread-lifecycle"
     },
     {
