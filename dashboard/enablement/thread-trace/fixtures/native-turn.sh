@@ -26,9 +26,14 @@ jq -nc --arg thread "$native_thread" --argjson start "$native_start" --argjson e
 ' > "$job/native-turn-input.json"
 curl -fsS --max-time 10 -H 'X-Scope-OrgID: plow-fixture' -H 'Content-Type: application/json' \
   --data-binary @"$job/native-turn-input.json" "http://$loki/loki/api/v1/push"
-jq -n --argjson cutoff "$((cutoff+2))" '{cutoffMs:$cutoff}' > "$job/native-turn-roll.json"
+# The prior coverage proof cached the closed UTC hour before this start was imported.
+compose restart plow-etl
+# Publish beyond the seeded legacy timing snapshot so the replay performs a fresh read.
+native_cutoff=$(db "SELECT greatest(coalesce(max(cutoff_ms),0),$cutoff)+1 FROM plow_read.thread_trace_publication")
+jq -n --argjson cutoff "$native_cutoff" '{cutoffMs:$cutoff}' > "$job/native-turn-roll.json"
 curl -fsS --max-time 80 --json @"$job/native-turn-roll.json" \
   "http://$restate/PlowThreadTraces/roll" > "$job/native-turn-publication.json"
+jq -e --argjson cutoff "$native_cutoff" '.cutoffMs == $cutoff' "$job/native-turn-publication.json" > /dev/null
 curl -fsS --max-time 80 --json @"$job/native-turn-roll.json" \
   "http://$restate/PlowCycleTime/cycleTime" > "$job/native-pr-publication.json"
 api "$origin/api/dashboards/uid/plow-time-tokens" > "$job/native-pr-dashboard.json"
