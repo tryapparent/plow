@@ -6,6 +6,14 @@ Gap origins use the same order as the published clock windows. A GitHub gap carr
 
 An explicitly observed running prefix appears in the detailed critical path up to the retained observation. Its gap starts there and keeps an open end. The global time summary still excludes provisional running intervals. Spend bindings expose that same distinction between the last confirmed execution clock and the possible remainder of an open run.
 
+The trace can read a newer running revision while starting a publication just
+after its scheduled cutoff. The detailed trace can show the run through the
+cutoff. Spend requires a running observation made by that cutoff, so the trace
+also resolves the earlier run revisions independently. A later compatible
+observation preserves the latest admissible prefix for the same run, session
+and start clocks. Missing or conflicting cutoff evidence leaves the spend
+prefix unknown.
+
 The execution filter and spend binding builder accumulate retained T3 runs in reverse and restore their original order once. This keeps their compiled JavaScript stack bounded when a retained window contains many runs, while preserving the order passed into trace assembly.
 
 Missing clocks on other job records, reversed measured clocks, and incomplete agent runs still contribute timing gaps. A PR watch uses its own observed clocks to measure agent blocking. The attempt and job spans give context for that wait when their clocks are available.
