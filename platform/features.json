@@ -2,6 +2,13 @@
   "stream": "Platform",
   "features": [
     {
+      "id": "codex-thread-lifecycle-publication",
+      "name": "Recent Codex thread state in scheduled reports",
+      "entryPoint": "Run the Thread Details and Time and Tokens schedules with the native Codex App Server observation reader.",
+      "expectedResult": "A bounded recent observation read joins the normal hourly source frames at each cutoff. The existing metadata publication supplies the screened names and the reports retain measured prefixes of matching open Codex turns.",
+      "verification": "transform/enablement/verification.json#codex-thread-lifecycle"
+    },
+    {
       "id": "verification-command-clocks",
       "name": "Measured commands inside hosted verification wrappers",
       "entryPoint": "Run the Platform or Grafana integration job through the prepared-image GitHub action.",
