@@ -1,0 +1,16 @@
+services:
+  plow-etl:
+    environment:
+      PLOW_NATIVE_MERGE_STATE_DIR: /var/lib/plow-native-merge
+    volumes:
+      - type: bind
+        source: ${PLOW_NATIVE_MERGE_STATE_PATH:?Set the durable native merge state directory}
+        target: /var/lib/plow-native-merge
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PLOW_NATIVE_MERGE_SOCKET_PATH:?Set the Codex App Server Unix socket directory}
+        target: /run/plow-codex
+        read_only: true
+        bind:
+          create_host_path: false

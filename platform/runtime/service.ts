@@ -102,16 +102,18 @@ const cycleTime = restate.service({
       }, retry);
       const publication = await ctx.run("publish-pr-cycle-time", () => publish("publish-pr-cycle-time", prepared), retry);
       if (input.scheduled && prepared.partial === false && prepared.deliveryCycle?.samples) {
-        type Scope = { repository: string; enabledAtMs: number };
+        type Scope = { repository: string; enabledAtMs: number; destination?: "codex" | "webhook" };
         const target = await ctx.run<Scope | Scope[] | null>("read-merge-trigger-scope", () =>
-          mergeTriggerTargets().map(({ repository, enabledAtMs }) => ({ repository, enabledAtMs })), retry);
+          mergeTriggerTargets().map(({ repository, enabledAtMs, codex }) => ({
+            repository, enabledAtMs, destination: codex ? "codex" : "webhook",
+          })), retry);
         // Earlier journal entries contain a single scope or null.
         const scopes = Array.isArray(target) ? target : target ? [target] : [];
         const samples = prepared.deliveryCycle.samples.map(({ repository, prNumber, mergedMs }) =>
           ({ repository, prNumber, mergedMs }));
-        for (const { repository, enabledAtMs } of scopes) {
+        for (const { repository, enabledAtMs, destination } of scopes) {
           ctx.objectSendClient(mergeTrigger, `${repository}:${enabledAtMs}`).observe({
-            repository, enabledAtMs, start, cutoff, samples,
+            repository, enabledAtMs, start, cutoff, samples, destination,
             scores: prepared.deliveryCycle.plant ?? [],
             scoreCovered: prepared.deliveryCycle.threadPartial === false && prepared.deliveryCycle.usagePartial === false,
           });

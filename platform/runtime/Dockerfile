@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN apt-get update && apt-get install -y --no-install-recommends clang libc6-dev && rm -rf /var/lib/apt/lists/*
 RUN npm ci --ignore-scripts
 COPY platform/enablement/bend/compiler.ts platform/enablement/bend/compiler.ts
-COPY transform/cli/main.ts transform/cli/main.ts
+COPY transform/cli/main.ts transform/cli/wire.ts transform/cli/
 
 FROM build AS trace-inputs
 COPY transform/*.bend transform/
@@ -50,8 +50,9 @@ COPY transform/overview/activity-input.bend transform/overview/lifecycle.bend tr
 COPY transform/runtime/json.bend transform/runtime/
 RUN mkdir policy && node transform/cli/main.ts --compile-thread-metadata policy
 
-FROM build AS merge-trigger
-COPY transform/overview/delivery-cycle/trigger.bend transform/overview/delivery-cycle/
+FROM trace-inputs AS merge-trigger
+COPY transform/overview/activity-input.bend transform/overview/
+COPY transform/overview/delivery-cycle/trigger.bend transform/overview/delivery-cycle/native-dispatch.bend transform/overview/delivery-cycle/native-runs.bend transform/overview/delivery-cycle/
 RUN mkdir policy && node transform/cli/main.ts --compile-merge-trigger policy
 
 FROM scratch AS compiled-policies
@@ -69,10 +70,12 @@ COPY --from=compiled-policies --chmod=0755 /transform ./policy/
 # Restore readable modules when a release downloads its artifacts with a private umask.
 COPY --from=compiled-policies --chmod=0644 /thread-trace.mjs /ci-verifier.mjs /thread-metadata.mjs ./policy/
 COPY --from=merge-trigger --chmod=0644 /opt/plow/policy/merge-trigger.mjs ./policy/
-COPY transform/cli/main.ts ./transform/cli/main.ts
+COPY transform/cli/main.ts transform/cli/wire.ts ./transform/cli/
 COPY extract/handoff.ts extract/loki.ts extract/loki-trace.ts extract/shell.ts extract/syntax.ts ./extract/
 COPY extract/loki/reference.ts ./extract/loki/reference.ts
 COPY extract/harness/codex/spend/evidence.ts ./extract/harness/codex/spend/evidence.ts
+COPY extract/harness/codex/source/merge-read.ts ./extract/harness/codex/source/merge-read.ts
+COPY extract/harness/codex/source/lifecycle/app-server.ts ./extract/harness/codex/source/lifecycle/app-server.ts
 COPY extract/readers/cycle.ts ./extract/readers/cycle.ts
 COPY extract/readers/github/spend/read.ts ./extract/readers/github/spend/read.ts
 COPY extract/readers/github/verifier/read.ts ./extract/readers/github/verifier/read.ts

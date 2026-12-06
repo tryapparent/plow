@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as restate from "@restatedev/restate-sdk";
-import { transformMergeTrigger, type MergeTriggerScan } from "./stages.ts";
+import { transformMergeTrigger, type MergeTriggerScan, type MergeDestination } from "./stages.ts";
+import { dayMs, deliverNativeMerge, validNativeTarget, type NativeMergeTarget } from "./native-merge/deliver.ts";
 
 type State = { cutoffMs: number; seen: MergeTriggerScan["samples"]; remainder: string[] };
-type Target = { repository: string; enabledAtMs: number; url: string };
-type Batch = { repository: string; enabledAtMs: number; pullRequests: string[]; sendBeforeMs: number; passedPlantGate?: true };
+type Target = { repository: string; enabledAtMs: number } &
+  ({ url: string; codex?: never } | { codex: NativeMergeTarget; url?: never });
+type Batch = { repository: string; enabledAtMs: number; pullRequests: string[]; sendBeforeMs: number;
+  passedPlantGate?: true; destination?: MergeDestination };
 
 export function mergeTriggerTargets(): Target[] {
   const path = process.env.PLOW_MERGE_TRIGGER_FILE;
@@ -20,11 +23,15 @@ export function mergeTriggerTargets(): Target[] {
     const config = JSON.parse(value) as Target | Target[];
     const targets = Array.isArray(config) ? config : [config];
     const repositories = new Set<string>();
-    for (const { repository, enabledAtMs, url } of targets) {
-      const endpoint = new URL(url);
+    for (const { repository, enabledAtMs, url, codex } of targets) {
       if (typeof repository !== "string" || !/^[a-z0-9_.-]+\/[a-z0-9_.-]+$/.test(repository) ||
-          repositories.has(repository) || !Number.isSafeInteger(enabledAtMs) || enabledAtMs <= 0 ||
-          endpoint.protocol !== "https:" || endpoint.username || endpoint.password) throw Error();
+          repositories.has(repository) || !Number.isSafeInteger(enabledAtMs) || enabledAtMs <= 0) throw Error();
+      if (codex !== undefined) {
+        if (!codex || url !== undefined || !validNativeTarget(codex)) throw Error();
+      } else {
+        const endpoint = new URL(url!);
+        if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) throw Error();
+      }
       repositories.add(repository);
     }
     return targets;
@@ -48,12 +55,13 @@ export const mergeTrigger = restate.object({
         transformMergeTrigger(request, { seen: previous?.seen ?? [], remainder: previous?.remainder ?? [] }));
       ctx.set("merges", { cutoffMs: cutoff, seen, remainder });
 
-      const sendBeforeMs = await ctx.date.now() + 24 * 60 * 60 * 1000;
+      const sendBeforeMs = await ctx.date.now() + dayMs;
       // Older observations may have journaled batches before the score gate existed.
       if (request.scoreCovered !== true) return;
       for (const pullRequests of batches) {
         const batchId = createHash("sha256").update(JSON.stringify([repository, enabledAtMs, pullRequests])).digest("hex");
-        ctx.objectSendClient(mergeBatch, batchId).deliver({ repository, enabledAtMs, pullRequests, sendBeforeMs, passedPlantGate: true });
+        ctx.objectSendClient(mergeBatch, batchId).deliver({ repository, enabledAtMs, pullRequests, sendBeforeMs, passedPlantGate: true,
+          ...(request.destination === "codex" && { destination: "codex" as const }) });
       }
     },
   },
@@ -62,17 +70,26 @@ export const mergeTrigger = restate.object({
 export const mergeBatch = restate.object({
   name: "PlowMergeBatch",
   handlers: {
+    receipt: restate.handlers.object.shared(async (ctx: restate.ObjectSharedContext) => ctx.get("receipt")),
     async deliver(ctx: restate.ObjectContext, batch: Batch) {
       if (batch.passedPlantGate !== true) return;
       if (await ctx.get("receipt")) return;
+      // Preserve the journaled delivery step for already admitted legacy batches.
       const receipt = await ctx.run("send-t3-webhook", async () => {
+        const target = mergeTriggerTargets().find(({ repository, enabledAtMs }) =>
+          repository === batch.repository && enabledAtMs === batch.enabledAtMs);
+        const nativeState = process.env.PLOW_NATIVE_MERGE_STATE_DIR ?? "";
+        if (batch.destination === "codex") {
+          return deliverNativeMerge(nativeState, target?.codex, ctx.key, batch, {
+            origin: process.env.PLOW_ETL_LOKI_ORIGIN ?? "http://loki:3100",
+            tenant: process.env.PLOW_ETL_LOKI_TENANT ?? "plow-fixture",
+          });
+        }
         if (Date.now() >= batch.sendBeforeMs) {
           // T3's replay keys expire. Stop retrying well inside that window.
           throw new restate.TerminalError("T3 webhook delivery window expired");
         }
-        const target = mergeTriggerTargets().find(({ repository, enabledAtMs }) =>
-          repository === batch.repository && enabledAtMs === batch.enabledAtMs);
-        if (!target) {
+        if (!target?.url) {
           throw Error("Merge trigger destination unavailable");
         }
         let response: Response;

@@ -12,6 +12,7 @@
     "extract/readers/github/enablement/legacy.compose.yaml",
     "extract/handoff.ts",
     "extract/loki.ts",
+    "extract/loki/reference.ts",
     "extract/loki-trace.ts",
     "extract/readers/cycle.ts",
     "extract/syntax.ts",
@@ -54,6 +55,7 @@
     ".githooks/verification/",
     ".dockerignore",
     "transform/cli/main.ts",
+    "transform/cli/wire.ts",
     "platform/legacy/tempo.yaml",
     "public/assets/plow-cream.png",
     "public/assets/youngserif.woff2",
@@ -61,6 +63,11 @@
     "public/assets/field.jpg",
     "transform/*.bend"
   ],
+  "nativeMergeDispatch": {
+    "command": "bash platform/enablement/verification/merge-trigger/native.sh",
+    "requires": ["Codex CLI with Unix App Server transport", "Node.js 22", "Docker Compose"],
+    "expectedResult": "Two qualifying five-merge batches reach the real Restate dispatch worker and continue separate native Codex threads. A loopback model completes the turns. Deliberately drop one App Server response after forwarding the turn request. Capture the source rollout in Loki and recover both exact terminal receipts with no duplicate turn on repeated delivery. Verify that a legacy batch keeps its webhook route after native configuration is present."
+  },
   "recipes": [
     {
       "name": "Five merged PRs trigger one T3 webhook",
