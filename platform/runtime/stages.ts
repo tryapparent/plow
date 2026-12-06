@@ -131,7 +131,7 @@ export function transformMergeTrigger(scan: MergeTriggerScan, previous: Pick<Mer
 type SpendSlice = { evidence: Pick<Evidence, "reference" | "record">[]; partial: boolean };
 
 function spendReceipt({ reference, record }: SpendSlice["evidence"][number]) {
-  const supplemental = [record.retractedSha256, record.correctedSessionId, record.toolInputRevision, record.compactionResetMs];
+  const supplemental = [record.retractedSha256, record.correctedSessionId, record.toolInputRevision, record.compactionResetMs, record.chargeMs, record.chargeSha256];
   while (supplemental.length && supplemental.at(-1) == null) supplemental.pop();
   return [
     reference.version, reference.labels.plow_hour, reference.timestampNs, reference.lineSha256,
