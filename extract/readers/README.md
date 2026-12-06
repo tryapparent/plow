@@ -291,9 +291,10 @@ reference. Replacement history, response content and prompt text stay out.
 
 When a native provider receipt immediately precedes a legacy usage record,
 the collector can retain a separate witness for that charge. Both ledgers
-must have identical request counters and cumulative totals. The previous
-native receipt supplies the baseline, or the current request accounts for
-the entire recorded total. The witness stores the native clock and scoped
+must have identical request counters. Their previous paired receipts
+establish that each ledger advanced by the reported request, even when
+their historical totals differ. The first request can account for the entire
+recorded total. The witness stores the native clock and scoped
 response identity alongside the legacy clock and source digest. It contains
 no price or duplicate token counters. The scheduled spend read requests
 these witnesses alongside the regular usage evidence.

@@ -50,7 +50,7 @@ test("Codex capture proves a paid compaction across a collector restart", async 
     .map(line=>line.replace(/^\{"chunkId":"[a-f0-9]{64}", */,"{"));
   const kind = (value: string) => rows().map(line=>JSON.parse(line)).filter(row=>row.kind===value);
   const charges = () => kind("token_count_compaction");
-  const providerCharges = () => kind("token_count_provider");
+  const providerCharges = () => kind("token_count_provider").sort((left,right)=>left.timestampMs-right.timestampMs);
   capture();
   assert.deepEqual(charges(),[]);
   const legacyAnchor = rows().find(line=>JSON.parse(line).timestampMs===at+4);
@@ -80,7 +80,13 @@ test("Codex capture proves a paid compaction across a collector restart", async 
   assert.deepEqual(charges(),[added]);
   // The ledgers have different clocks and totals after the compaction.
   assert.deepEqual(providerCharges(),[providerCharge]);
-  appendFileSync(rollouts,call(15,"token_usage_record",native("response-last",next,980))+legacy(16,next,980));
+  appendFileSync(rollouts,call(15,"token_usage_record",native("response-last",next,980))+legacy(16,next,740));
   capture();
   assert.deepEqual(providerCharges(),[providerCharge]);
+  // This paired request advances both ledgers while retaining the offset.
+  const final = native("response-final",next,1155);
+  appendFileSync(rollouts,call(17,"token_usage_record",final)+legacy(18,next,915));
+  capture();
+  assert.equal(providerCharges().length,2);
+  assert.equal(providerCharges()[1].timestampMs,at+17);
 });
