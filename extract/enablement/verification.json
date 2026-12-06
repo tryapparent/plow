@@ -52,6 +52,11 @@
     "Load 1,100 T3 run observations at one Loki nanosecond and verify exact receipt clocks and digests, the next record, and complete coverage through the hourly read. Load more observations than the lane limit and verify the timestamp-limit diagnostic and the next record. Read overlapping completed hours from real Loki with concurrent Thread Details and Time and Tokens options. Check one five-lane read, identical receipt locators, and Codex syntax only for Time and Tokens. Insert a late receipt into the cached hour and check clipped edges immediately and the full hour after expiry. Simulate a hard read failure and retry. A fresh worker sees late receipts, and partial hours always reread with the original diagnostics.",
     "Restate ingress contract and duplicate admission keys"
   ],
+  "codexLifecycle": {
+    "command": "PLOW_CODEX_LIFECYCLE_PROOF=1 bash extract/enablement/verify.sh",
+    "requires": ["Codex CLI with Unix App Server transport, thread statuses, and item-free turn summaries"],
+    "expectedResult": "In a private App Server with a new state directory, run a shell-only turn and capture idle, exactly running, and idle observations. Verify title screening, absence of thread contents, original Loki timestamps and digests, the idle title returned by Transform, and partial coverage when the socket closes."
+  },
   "t3RetainedRunReplay": {
     "command": "bash extract/readers/t3/enablement/replay-runs.sh",
     "expectedResult": "The reader stages the selected terminal run with its native clocks, excludes a running and an out-of-window run, omits transcript data, and stages no duplicate on replay."

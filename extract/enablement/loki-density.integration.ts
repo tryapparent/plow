@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { createThreadTraceHourReader, readThreadTraceHours, readTraceSource } from "../loki.ts";
 
 const origin = process.env.PLOW_LOKI_ORIGIN;
+
+const appServerFixture = process.env.PLOW_CODEX_LIFECYCLE_PROOF === "1";
+test("isolated Codex App Server samples reach Loki and thread metadata", {
+  skip: !appServerFixture,
+  timeout: 150_000,
+}, () => {
+  const workdir = process.env.PLOW_LGTM_WORKDIR;
+  assert(origin && workdir, "Run the App Server fixture with the Extract verification stack");
+  execFileSync(process.execPath, ["extract/enablement/codex-lifecycle.integration.ts", workdir],
+    { stdio: "inherit", timeout: 145_000 });
+});
 
 test("Loki pagination preserves the ordered receipt prefix across midnight", {
   skip: !origin,

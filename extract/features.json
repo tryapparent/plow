@@ -2,6 +2,13 @@
   "stream": "Extract",
   "features": [
     {
+      "id": "codex-thread-observations",
+      "name": "Current Codex thread observations",
+      "entryPoint": "Run the Codex App Server observation reader on the existing local Unix socket and read the private Alloy spool in Loki.",
+      "expectedResult": "Loaded threads publish screened titles and native idle and active states. Running root turns retain an exact scoped ID and an independent observation clock. An unavailable or incomplete poll reports partial coverage. Thread contents stay private.",
+      "verification": "extract/enablement/verification.json#codexLifecycle"
+    },
+    {
       "id": "ci-verifier-evidence",
       "name": "Platform verifier attempt receipts",
       "entryPoint": "Read retained GitHub Actions evidence for Plow repository-policy main pushes.",

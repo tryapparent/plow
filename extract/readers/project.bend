@@ -22,6 +22,12 @@ def has_marker(+value: String,markers: List<&2,String>) -> Bool:
     case []: False{}
     case marker <> rest: Bool.or(String.contains(value,marker),has_marker(value,rest))
 
+def thread_title(+value: String) -> String:
+  +lower = String.to_lower(value)
+  +blocked = Bool.or(String.starts_with(lower,"sk-"),has_marker(lower,
+    ["bearer ","authorization:","password","secret=","token=","api_key","api-key"," sk-","sk-ant-","sk-proj-","ghp_","gho_","github_pat_","-----begin "]))
+  Bool.pick(String,Bool.and(Nat.is_le(String.length(value),256n),Bool.not(blocked)),value,"")
+
 def text_field(key: String, value: String) -> Bytes.Bytes & Json.Val:
   (Json.utf8(key), Json.Str{Json.utf8(value)})
 
