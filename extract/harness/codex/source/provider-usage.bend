@@ -51,6 +51,19 @@ def previous(receipts: List<&2,C.Observation>, +session: String, +event: String,
       Bool.pick(Maybe<&2,Baseline>,replay_of(later,earlier,clock),previous(earlier <> rest,session,event,clock),None{})
     case _: None{}
 
+def after_compaction(proof: Maybe<&2,C.CompactionProof>, response: String) -> Maybe<&2,Baseline>:
+  match proof:
+    case Some{C.CompactionProof{+previous,_,_,native,_,_,_,_,_,reset,legacy,wire}}:
+      +distinct = Bool.and(P.token(previous),Bool.not(String.eq(previous,response)))
+      Bool.pick(Maybe<&2,Baseline>,distinct,Some{Baseline{legacy,native,reset,Sha.hex_of_text(wire)}},None{})
+    case None{}: None{}
+
+def baseline(prior: Maybe<&2,Baseline>, receipts: List<&2,C.Observation>,
+    session: String, response: String) -> Maybe<&2,Baseline>:
+  match prior:
+    case Some{pair}: Some{pair}
+    case None{}: after_compaction(C.verify(session,List.reverse(&2,C.Observation,receipts)),response)
+
 def advances(baseline: Maybe<&2,Baseline>, legacy: String, native: String,
     +counters: List<&2,U.UsageCounter>) -> Bool:
   match baseline:
@@ -76,17 +89,17 @@ def emit(valid: Bool, +session: String, response: String, at: Nat, charge: Nat, 
     case _ _: ""
 
 def matched(+session: String, +response: String, pair: Maybe<&2,Nat> & Maybe<&2,Nat>, legacy: String, native: String,
-    counters: List<&2,U.UsageCounter>, wire: String, rest: List<&2,C.Observation>) -> String:
+    counters: List<&2,U.UsageCounter>, wire: String, rest: List<&2,C.Observation>, receipts: List<&2,C.Observation>) -> String:
   match pair:
     case (Some{+at},Some{+charge}):
-      +baseline = previous(rest,session,response,at)
-      +advances = advances(baseline,legacy,native,counters)
-      emit(Bool.and(Nat.is_le(at,charge),advances),session,response,at,charge,wire,baseline)
+      +prior = baseline(previous(rest,session,response,at),receipts,session,response)
+      +advanced = advances(prior,legacy,native,counters)
+      emit(Bool.and(Nat.is_le(at,charge),advanced),session,response,at,charge,wire,prior)
     case _: ""
 
 # An ordinary native receipt is a witness for an existing charge. Both ledgers
 # must advance by the same request, without requiring the same historical total.
-def provider_usage(+session: String, receipts: List<&2,C.Observation>) -> String:
+def provider_usage(+session: String, +receipts: List<&2,C.Observation>) -> String:
   match receipts:
     case C.Observation{"legacy",left,_,charge,legacy,+model,+provider,turn,last,wire,+legacy_reasoning} <>
         C.Observation{"native",right,+response,clock,ledger,native_model,native_provider,native_turn,+counters,_,+native_reasoning} <> rest:
@@ -95,5 +108,6 @@ def provider_usage(+session: String, receipts: List<&2,C.Observation>) -> String
         Bool.and(String.eq(provider,native_provider),Bool.and(String.eq(model,native_model),String.eq(turn,native_turn)))))
       +totals = Bool.and(U.same(last,counters),
         Bool.or(String.is_empty(native_reasoning),Bool.or(String.is_empty(legacy_reasoning),String.eq(native_reasoning,legacy_reasoning))))
-      Bool.pick(String,Bool.and(identity,Bool.and(context,totals)),matched(session,response,(P.clock(clock),P.clock(charge)),legacy,ledger,counters,wire,rest),"")
+      Bool.pick(String,Bool.and(identity,Bool.and(context,totals)),
+        matched(session,response,(P.clock(clock),P.clock(charge)),legacy,ledger,counters,wire,rest,receipts),"")
     case _: ""

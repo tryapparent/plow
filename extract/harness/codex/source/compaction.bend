@@ -8,6 +8,10 @@ type Observation is Data:
   Observation{kind: String, session: String, response: String, clock: String, ledger: String,
     model: String, provider: String, turn: String, counters: List<&2,U.UsageCounter>, wire: String, reasoning: String}
 
+type CompactionProof is Data:
+  CompactionProof{previousResponse: String, response: String, clock: String, nativeTotal: String, model: String, provider: String,
+    turn: String, counters: List<&2,U.UsageCounter>, reasoning: String, resetClock: String, legacyTotal: String, resetWire: String}
+
 def advances(before: Maybe<&2,Nat>, after: Maybe<&2,Nat>, count: Maybe<&2,Nat>) -> Bool:
   match before after count:
     case Some{+a} Some{+b} Some{1n+n}:
@@ -41,11 +45,11 @@ def model_parts(parts: List<&2,String>) -> Bool:
     case []: True{}
     case value <> rest: Bool.and(P.token(value),model_parts(rest))
 
-def emit(valid: Bool, +session: String, response: String, clock: Maybe<&2,Nat>, reset: Maybe<&2,Nat>,
+def emit(+session: String, response: String, clock: Maybe<&2,Nat>, reset: Maybe<&2,Nat>,
     model: String, provider: String, turn: String, counters: List<&2,U.UsageCounter>, wire: String,
     +reasoning: String) -> String:
-  match valid clock reset:
-    case True{} Some{at} Some{reset_at}:
+  match clock reset:
+    case Some{at} Some{reset_at}:
       reasoning_flag = Bool.pick(J.Val,String.eq(reasoning,"true"),J.Flag{True{}},
         Bool.pick(J.Val,String.eq(reasoning,"false"),J.Flag{False{}},J.Null{}))
       P.render(J.Obj{[
@@ -55,13 +59,13 @@ def emit(valid: Bool, +session: String, response: String, clock: Maybe<&2,Nat>, 
         P.text_field("provider",provider),P.text_field("model",model),P.text_field("turnId",turn),
         P.clock_field("compactionResetMs",reset_at),P.text_field("retractedSha256",Sha.hex_of_text(wire)),
         (J.utf8("last"),J.Obj{U.fields(counters)}),(J.utf8("lastIncludesReasoning"),reasoning_flag)]})
-    case _ _ _: ""
+    case _ _: ""
 
 # Both ledgers account for the ordinary requests surrounding the checkpoint.
 # The native ledger alone advances by the compaction request in between.
-def compaction(+session: String, receipts: List<&2,Observation>) -> String:
+def verify(+session: String, receipts: List<&2,Observation>) -> Maybe<&2,CompactionProof>:
   match receipts:
-    case [Observation{"native",before_session,_,before_clock,before_total,_,_,_,before_usage,_,_},
+    case [Observation{"native",before_session,before_response,before_clock,before_total,_,_,_,before_usage,_,_},
           Observation{"legacy",old_session,_,old_clock,+old_total,_,_,_,old_usage,_,_},
           Observation{"native",comp_session,+response,+clock,+total,+model,+provider,turn,+counters,_,reasoning},
           Observation{"checkpoint",embedded_session,embedded_response,checkpoint_clock,embedded_total,_,_,_,embedded,_,_},
@@ -82,5 +86,15 @@ def compaction(+session: String, receipts: List<&2,Observation>) -> String:
         Bool.and(marker(reset_usage),Bool.and(U.same(before_usage,old_usage),
           Bool.and(U.same(next_usage,final_usage),follows(reset_total,final_total,next_usage))))))
       +valid = Bool.and(same_owner,Bool.and(identity,Bool.and(context,Bool.and(clocks,Bool.and(native,legacy)))))
-      emit(valid,session,response,P.clock(clock),P.clock(reset),model,provider,turn,counters,wire,reasoning)
-    case _: ""
+      Bool.pick(Maybe<&2,CompactionProof>,valid,
+        Some{CompactionProof{before_response,response,clock,total,model,provider,turn,counters,reasoning,reset,reset_total,wire}},None{})
+    case _: None{}
+
+def publish(session: String, proof: Maybe<&2,CompactionProof>) -> String:
+  match proof:
+    case Some{CompactionProof{_,response,clock,_,model,provider,turn,counters,reasoning,reset,_,wire}}:
+      emit(session,response,P.clock(clock),P.clock(reset),model,provider,turn,counters,wire,reasoning)
+    case None{}: ""
+
+def compaction(+session: String, receipts: List<&2,Observation>) -> String:
+  publish(session,verify(session,receipts))
