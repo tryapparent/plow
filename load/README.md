@@ -134,6 +134,9 @@ The exact-run reader joins the prepared Spend and Thread traces publications in 
 PostgreSQL matches each scoped receipt to Codex spans by canonical invocation ID and start clock before joining run roots. A materialized call match keeps the planner from pairing every receipt with run roots before the exact join. Partial indexes serve the Codex lookup and the T3 root join without indexing other spans. Variant and owner counts still use the full publications before a selected-run filter can take effect. Bend2 supplies the prepared evidence, while this join and its indexes run in PostgreSQL so a reader can use the two current snapshots without republishing either one.
 
 The operation spend view joins the current priced receipts to exact run matches. PostgreSQL estimates very few rows for the JSON receipt expansion and can choose a nested loop across the actual receipt population. A full join on the receipt keys permits a hash or merge join. Keeping only rows with a positive price from the usage side preserves the priced population and retains unmatched receipts. The query boundary keeps the planner from pushing the drill-down’s matched-span filter into the receipt join, which would otherwise restore the nested-loop plan. The overview and drill-down use the same receipt rows. The operation regression worker also reads these matches.
+
+The retained operation-spend clock is computed from the current singleton spend publication. Materializing that small projection keeps the planner from decoding the same large historical receipt document again for each PR or matched call. Daily fallback and retention certification still use the same publication fields.
+
 After either source publication, it computes and stores a Bend2 comparison
 for the joint trace and spend cutoffs. The reader only shows results for
 the active cutoff pair, and an older or replayed comparison cannot replace
