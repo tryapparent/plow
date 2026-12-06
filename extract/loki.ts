@@ -228,8 +228,7 @@ const readCycleT3Source: CycleReader = (input, endpoint, selector, deadline) =>
   readT3Slice(window => readEvidence(window, endpoint, selector, 2048, undefined, false, deadline, 128 * 1024 * 1024),
     input, deadline);
 
-async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "token_count" | "function_call", includeRunTargets = false) {
-  const kinds = kind === "token_count" ? "token_count|token_count_retraction" : kind;
+async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kinds: string, includeRunTargets = false) {
   const { evidence, partial } = await readTraceSource(input, endpoint,
     `{plow_source="codex_history"} | json spend_kind="kind" | spend_kind=~"${kinds}" or __error__!=""`);
   const records = includeRunTargets
@@ -239,11 +238,13 @@ async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kind: "toke
 }
 
 export function readCodexUsage(input: Window, endpoint: LokiEndpoint) {
-  return readCodexSpend(input, endpoint, "token_count");
+  return readCodexSpend(input, endpoint, "token_count|token_count_retraction");
 }
 
-export function readCodexActions(input: Window, endpoint: LokiEndpoint, options: { githubRunLookups?: boolean } = {}) {
-  return readCodexSpend(input, endpoint, "function_call", options.githubRunLookups);
+export function readCodexActions(input: Window, endpoint: LokiEndpoint,
+    options: { githubRunLookups?: boolean; assistantResponses?: boolean } = {}) {
+  const kinds = options.assistantResponses ? "function_call|assistant_response" : "function_call";
+  return readCodexSpend(input, endpoint, kinds, options.githubRunLookups);
 }
 
 export function createThreadTraceHourReader(now = () => performance.now()) {
