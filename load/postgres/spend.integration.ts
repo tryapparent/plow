@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { publish, read, reader, receipt } from "./fixture-client.ts";
+import { verifyModelSpend } from "./model-spend-proof.ts";
 
 const cutoff = 1796000100000;
 const totals = { estimatedUsdNano: 310000, implementationUsdNano: 310000, pricedRequests: 1,
@@ -213,4 +214,5 @@ for (const [i, {coverage, priced,expected}] of scenarios.entries()) {
 receipt({...extended, cutoffMs:extendedCutoff+1, windowStartMs:extendedStart+1,
   summary:{...extended.summary,operationHistory:{...history,cutoffMs:extendedStart+1,partial:true}}});
 assert.equal(read("SELECT count(*) FROM plow_read.operation_spend_receipts"), "1");
+verifyModelSpend(extended);
 console.log("Load spend proof passed for shared cutoff, readers, receipts, conflicts and replacement.");
