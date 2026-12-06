@@ -110,12 +110,11 @@ def timing(pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wa
       C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{elapsed},Some{waiting},
         Some{Nat.sub(elapsed,waiting)},"measured",C.phases(opened,thread,at,merged,waiting,waits),Spend.unmeasured("missing-usage"),head}
 
-def timed(valid: Bool, pr: PullRequest, +thread: String, +at: Nat, waits: Wait.Waits) -> C.Cycle:
-  match valid pr waits:
-    case False{} pr _: missing(pr,Some{thread},"missing-start")
-    case True{} PullRequest{repo,number,opened,+merged,head} Wait.Waits{human,unknown}:
-      +gap = Wait.unknown_gap(Map.get(List<&2,Wait.Interval>,[],unknown,thread),at,merged)
-      timing(PullRequest{repo,number,opened,merged,head},thread,at,human,gap)
+def timed(valid: Bool, pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
+  match valid pr:
+    case False{} pr: missing(pr,Some{thread},"missing-start")
+    case True{} PullRequest{repo,number,opened,+merged,head}:
+      timing(PullRequest{repo,number,opened,merged,head},thread,at,waits,Wait.unknown_gap(waits,thread,at,merged))
 
 def clock_or(clock: Maybe<&2,Nat>, fallback: Nat) -> Nat:
   match clock:
@@ -127,7 +126,7 @@ def start_in_window(found: Map<&2,Nat> & Nat, floor: Nat) -> Bool:
     case (_,+created): Bool.or(Nat.is_eq(created,0n),Nat.is_ge(created,floor))
 
 def linked_timing(found: Map<&2,Start> & Start, +pr: PullRequest, +thread: String, +floor: Nat,
-    created: Map<&2,Nat>, waits: Wait.Waits) -> C.Cycle:
+    created: Map<&2,Nat>, waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
   match found pr:
     case (_,Observed{_,+at}) PullRequest{_,_,opened,merged,_}:
       +inside = Bool.and(Nat.is_ge(at,floor),Nat.is_le(at,clock_or(opened,merged)))
@@ -136,7 +135,7 @@ def linked_timing(found: Map<&2,Start> & Start, +pr: PullRequest, +thread: Strin
     case _ pr: missing(pr,Some{thread},"missing-start")
 
 def cycle(pr: PullRequest, bound: Link.Link, starts: Map<&2,Start>, floor: Nat, created: Map<&2,Nat>,
-    waits: Wait.Waits) -> C.Cycle:
+    waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
   match pr bound:
     case _ Link.Unlinked{}: missing(pr,None{},"unlinked")
     case _ Link.Ambiguous{}: missing(pr,None{},"ambiguous")
@@ -144,7 +143,7 @@ def cycle(pr: PullRequest, bound: Link.Link, starts: Map<&2,Start>, floor: Nat, 
       linked_timing(Map.get(Start,Unknown{},starts,thread),pr,thread,floor,created,waits)
 
 def samples(rows: List<&2,PullRequest>, +links: Map<&2,Link.Link>, +creators: Map<&2,Link.Link>, +starts: Map<&2,Start>, +floor: Nat,
-    +created: Map<&2,Nat>, +waits: Wait.Waits) -> List<&2,C.Cycle>:
+    +created: Map<&2,Nat>, +waits: Map<&2,List<&2,Wait.Interval>>) -> List<&2,C.Cycle>:
   match rows:
     case []: []
     case +pr <> rest:
