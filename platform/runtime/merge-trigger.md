@@ -64,3 +64,24 @@ and task for credential rotation so the counter and replay keys stay intact.
 
 Run `bash platform/enablement/verify.sh --etl` for an isolated
 Loki, Restate, worker and HTTPS webhook proof.
+
+## Native Codex cutover requirements
+
+Keep Restate's activation clocks, merge counts, score gate, remainders and
+batch identity when replacing the dispatch destination. Give each repository a
+continuing native thread and serialize submissions to that thread.
+
+In an isolated Codex App Server 0.172.0 with a loopback model fixture, two
+`turn/start` calls with the same `clientUserMessageId` started two distinct
+turns. The rollout retained the supplied ID on each `item_completed`
+`UserMessage` with its exact thread and turn. Use the ID for reconciliation
+and give the dispatch adapter a durable admission record per existing batch
+ID. Recover a lost RPC response from the matching owned rollout item and its
+turn outcome. Keep ambiguous submissions unresolved and visible.
+[Codex App Server protocol](https://learn.chatgpt.com/docs/app-server)
+
+Before switching the configured destination, verify admission, start,
+completion, replay and response-loss recovery for both repositories. Use a
+single active destination per repository during the switch. Preserve the
+existing activation and Restate journal so a credential or destination
+change keeps the batch counter and replay history.
