@@ -47,6 +47,11 @@ def project_labels(private_wrapper: Bool, labels: String, fields: List<&1,Bytes.
     case True{}: fields
     case False{}: P.clock_field("toolInputRevision",2n) <> P.text_field("commandLabels",labels) <> fields
 
+def pr_labels(has_pr: Bool, private_wrapper: Bool, labels: String, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
+  match has_pr private_wrapper:
+    case True{} False{}: P.text_field("commandLabels",labels) <> fields
+    case _ _: project_labels(private_wrapper,labels,fields)
+
 def label_fields(kind: String, +labels: String, details: T.ToolDetails, fields: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
   match kind labels details:
     case "function_call" "" _: fields
@@ -54,8 +59,7 @@ def label_fields(kind: String, +labels: String, details: T.ToolDetails, fields: 
       +private_wrapper = Bool.or(String.starts_with(request,"ci-observer|"),String.eq(request,"command|dashboard/enablement/thread-trace-proof.sh"))
       +preview = T.pr_preview(prs,T.tool_input(name,nested,shell,stdin))
       +has_pr = Bool.and(Bool.not(String.is_empty(prs)),T.has_pr_preview(preview))
-      Bool.pick(List<&1,Bytes.Bytes & J.Val>,Bool.and(Bool.not(private_wrapper),has_pr),
-        P.text_field("commandLabels",labels) <> fields,project_labels(private_wrapper,labels,fields))
+      pr_labels(has_pr,private_wrapper,labels,fields)
     case _ _ _: fields
 
 def tool_receipt(wire_kind: String,+session: String,+call: String,clock: String, turn: String, +details: T.ToolDetails, labels: String) -> String:
