@@ -85,10 +85,24 @@ export function verifyModelResponses({base, observation, prior, live, currentTur
   assert.equal(providerSample.activityStatus,"provider_request");
   assert.equal(providerSample.sourceResponse.kind,"provider_usage");
   assert.equal(providerSample.sourceResponse.lineSha256,provider.reference.lineSha256);
+  assert.equal(providerSample.sourceCharge.lineSha256,provider.reference.lineSha256);
   assert.equal(providerSample.estimatedUsdNano,modelSample.estimatedUsdNano);
   assert.deepEqual(providerReport.summary,withResponse.summary);
-  assert.deepEqual(run([prior,provider,currentResponse,currentTurnUsage]),withResponse);
-  assert.equal(run([prior,provider,nextTurnInspect,currentTurnUsage]).samples[0].sourceAction.invocationId,"inspect-call");
+  const visible = run([prior,provider,currentResponse,currentTurnUsage]);
+  assert.equal(visible.samples[0].sourceResponse.lineSha256,currentResponse.reference.lineSha256);
+  assert.deepEqual(visible.summary,withResponse.summary);
+  const [toolCharge] = run([prior,provider,nextTurnInspect,currentTurnUsage]).samples;
+  assert.equal(toolCharge.sourceAction.invocationId,"inspect-call");
+  assert.equal(toolCharge.sourceCharge.lineSha256,provider.reference.lineSha256);
+  const toolOptions = {modelReceipts:[{...toolCharge,chargeMs:providerAt,hasAction:true}]};
+  const charged = compare([binding],toolOptions);
+  assert.equal(charged.modelAllocations,undefined);
+  assert.deepEqual(charged.chargeClocks.map(row=>[row.eventId,row.timestampMs,row.chargeMs,row.runKey]),[
+    [toolCharge.eventId,toolCharge.timestampMs,providerAt,binding.runKey],
+  ]);
+  assert.equal(compare([{...binding,startMs:providerAt+1}],toolOptions).chargeClocks,undefined);
+  const rival = {...binding,startMs:providerAt+1,endMs:providerAt+2,threadKey:"fixture:rival",runKey:"run:short"};
+  assert.equal(compare([binding,rival],toolOptions).chargeClocks,undefined);
   for (const contender of [
     {...provider,reference:{...provider.reference,lineSha256:"f".repeat(64)},record:{...provider.record,eventId:"codex-provider:rival"}},
     {...provider,reference:{...provider.reference,lineSha256:"e".repeat(64)},record:{...provider.record,chargeMs:base+11}},

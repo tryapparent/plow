@@ -7,6 +7,9 @@ import ../runtime/event.bend as E
 import ../spend/pricing.bend as P
 import ../spend/reconcile.bend as R
 import ../spend/report.bend as S
+import ../spend/report/claims.bend as Claims
+import ../spend/report/provider-usage.bend as Provider
+import ../runtime/json.bend as W
 import ../spend/attribution.bend as A
 import ../spend/summary.bend as B
 import ../spend/ci-retries.bend as CI
@@ -68,13 +71,24 @@ def response_evidence(activity: A.Activity, locator: Maybe<&2,E.Reference>, tail
       ("sourceResponse",J.obj(("kind",J.str("context_compaction")) <> Evidence.reference_fields(ref))) <> tail
     case _ _: tail
 
-def sample(value: S.Sample) -> V.Json:
+def charge_field(witness: Maybe<&2,E.Reference>, tail: List<&1,String & V.Json>) -> List<&1,String & V.Json>:
+  match witness:
+    case Some{ref}: ("sourceCharge",Evidence.reference(ref)) <> tail
+    case None{}: tail
+
+def sample(value: S.Sample, providers: Map<&2,Claims.Slot>) -> V.Json:
   match value:
-    case S.Sample{session,at,event,ref,result,+activity,+action_ref,_,single,_}:
+    case S.Sample{+session,+at,event,+ref,+result,+activity,+action_ref,_,single,_}:
+      +clock = Provider.priced_clock(result,providers,session,at,ref)
       J.obj(("sessionId",J.str(session)) <> ("timestampMs",O.number(at)) <> ("eventId",J.str(event)) <>
         ("reference",Evidence.reference(ref)) <> ("activity",category(activity)) <>
         ("activityStatus",activity_status(activity)) <> ("activityReference",activity_reference(activity,action_ref)) <>
-        response_evidence(activity,action_ref,action_evidence(single,action_ref,decision(result))))
+        charge_field(clock,response_evidence(activity,action_ref,action_evidence(single,action_ref,decision(result)))))
+
+def sample_cells(rows: List<&2,S.Sample>, +providers: Map<&2,Claims.Slot>) -> V.Json:
+  match rows:
+    case []: V.JNil{}
+    case row <> rest: V.JCons{sample(row,providers),sample_cells(rest,providers)}
 
 def totals(value: B.Totals) -> V.Json:
   match value:
@@ -211,11 +225,20 @@ def summary(value: B.Summary, evaluation: Anomaly.Evaluation, +source_partial: B
         ("anomalies",O.array(~Anomaly.Anomaly,~anomaly,anomalies))],
         List.append(&1,String & V.Json,ci_field(ci,with_evidence(investigation)),investigation_field(investigation,source_partial))))
 
-def report(value: S.Report, ci: Maybe<&2,CI.Report>, investigation: Maybe<&2,InvestigationReport>) -> V.Json:
+def encode_report(value: S.Report, +providers: Map<&2,Claims.Slot>, ci: Maybe<&2,CI.Report>,
+    investigation: Maybe<&2,InvestigationReport>) -> V.Json:
   match value:
     case S.Report{+from,+cutoff,+partial,source_partial,unknown,+samples}:
       J.obj([("windowStartMs",O.number(from)),("cutoffMs",O.number(cutoff)),("pricingRevision",J.str(P.revision())),
         ("attributionRevision",J.str(A.revision())),("partial",J.bool(partial)),("unresolvedReceipts",O.number(unknown)),
         ("summary",summary(B.summary(samples,from,cutoff),Anomaly.evaluate(partial,B.observations(samples),from,cutoff),
           source_partial,ci,investigation)),
-        ("samples",O.array(~S.Sample,~sample,samples))])
+        ("samples",V.JArr{sample_cells(samples,providers)})])
+
+
+def report(+value: S.Report, rows: List<&2,W.InputRow>, ci: Maybe<&2,CI.Report>, investigation: Maybe<&2,InvestigationReport>) -> V.Json:
+  match value:
+    case S.Report{_,_,True{},_,_,_}: encode_report(value,Map.new(&2,Claims.Slot),ci,investigation)
+    case _:
+      +providers = Provider.index(rows,Map.new(&2,Claims.Slot))
+      encode_report(S.provider_evidence(value,providers),providers,ci,investigation)

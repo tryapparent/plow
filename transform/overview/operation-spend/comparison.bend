@@ -113,23 +113,28 @@ def model_field(rows: List<&2,Model.Allocation>) -> List<&1,String & V.Json>:
     case []: []
     case rows: [("modelAllocations",O.array(~Model.Allocation,~Model.encode,rows))]
 
+def charge_field(rows: List<&2,Model.Allocation>) -> List<&1,String & V.Json>:
+  match rows:
+    case []: []
+    case rows: [("chargeClocks",O.array(~Model.Allocation,~Model.encode_clock,rows))]
+
 def report(+doc: W.Value, complete: Bool, +groups: Nat, assessment: Assessment,
-    models: List<&2,Model.Allocation>) -> V.Json:
+    models: List<&2,Model.Allocation>, charges: List<&2,Model.Allocation>) -> V.Json:
   match assessment:
     case Assessment{+eligible,+outliers}:
       J.obj(("traceCutoffMs",O.number(clock(doc,"traceCutoffMs"))) <> ("spendCutoffMs",O.number(clock(doc,"spendCutoffMs"))) <>
         ("status",J.str(status(complete,groups,eligible,List.length(&2,Comparison,outliers)))) <> ("groups",O.number(groups)) <>
         ("eligible",O.number(eligible)) <> ("outliers",O.array(~Comparison,~encode,List.sort(~Comparison,~higher,outliers))) <>
-        model_field(models))
+        List.append(&1,String & V.Json,model_field(models),charge_field(charges)))
 
 def evaluate_coverage(partial: Bool, +doc: W.Value, rows: V.Json) -> V.Json:
   match partial:
-    case True{}: report(doc,False{},0n,Assessment{0n,[]},[])
+    case True{}: report(doc,False{},0n,Assessment{0n,[]},[],[])
     case False{}:
-      +models = Model.resolve(doc)
+      +models = Model.resolve(doc,False{})
       spans = Map.values(&2,Span,model_spans(models,clock(doc,"comparisonWindowStartMs"),group(rows,Map.new(&2,Span))))
       +cohorts = Map.values(&2,Cohorts,sample(List.sort(~Span,~newer,spans),Map.new(&2,Cohorts)))
-      report(doc,True{},List.length(&2,Cohorts,cohorts),assess(cohorts,0n,[]),models)
+      report(doc,True{},List.length(&2,Cohorts,cohorts),assess(cohorts,0n,[]),models,Model.resolve(doc,True{}))
 
 def evaluate(+doc: W.Value, rows: V.Json) -> V.Json:
   evaluate_coverage(W.flag(doc,"partial"),doc,rows)

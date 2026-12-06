@@ -93,6 +93,13 @@ amount unmatched. An accepted allocation uses the usage clock for PR
 reconciliation and preserves the response clock and locator for drill-down.
 For a context compaction both clocks come from the same native charge receipt.
 
+For a matched provider receipt, the native charge can occur before a tool
+returns and the legacy counter is logged. When both clocks fit a uniquely
+observed run, PR spend uses the native clock and retains the original
+price and legacy receipt identity. The same proof selects the attributed
+operation receipts. Overlapping runs, ambiguous proof, and clocks outside
+the observed run leave the original legacy attribution in place.
+
 Daily reported tokens sum the last-request totals of reconciled usage
 receipts, including requests that could not be priced. Provider share uses
 the number of those requests by observed model provider divided by all of

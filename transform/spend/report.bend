@@ -180,10 +180,10 @@ def annotate(samples: List<&2,Sample>, +providers: Map<&2,Claims.Slot>, result: 
       annotate(rest,providers,sample <> result)
     case sample <> rest: annotate(rest,providers,sample <> result)
 
-def provider_evidence(report: Report, rows: List<&2,W.InputRow>) -> Report:
+def provider_evidence(report: Report, providers: Map<&2,Claims.Slot>) -> Report:
   match report:
     case Report{from,cutoff,False{},source_partial,unknown,samples}:
-      Report{from,cutoff,False{},source_partial,unknown,annotate(samples,Provider.index(rows,Map.new(&2,Claims.Slot)),[])}
+      Report{from,cutoff,False{},source_partial,unknown,annotate(samples,providers,[])}
     case _: report
 
 def report(from: Nat, cutoff: Nat, partial: Bool, rows: List<&2,W.InputRow>) -> Report:

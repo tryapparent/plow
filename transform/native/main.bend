@@ -47,7 +47,7 @@ def investigation(result: Investigation.Analysis, ci: Retries.Report, ci_partial
   match result:
     case Investigation.Analysis{receipt_report,+links,runs,+ambiguous}:
       +summary = RetrySummary.summarize(links,ambiguous)
-      report(S.report(Spend.provider_evidence(receipt_report,items),Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,summary,links,
+      report(S.report(receipt_report,items,Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,summary,links,
         Opportunities.evaluate(runs,summary,links,ambiguous)}}))
 
 def spend_evidence(lookup: Bool, +from: Nat, +cutoff: Nat, partial: Bool, +items: List<&2,W.InputRow>,
@@ -56,8 +56,7 @@ def spend_evidence(lookup: Bool, +from: Nat, +cutoff: Nat, partial: Bool, +items
     case True{} W.ArrayValue{+rows}:
       investigation(Investigation.analyze(from,cutoff,partial,items,rows),Retries.evaluate(from,cutoff,ci_partial,rows),ci_partial,target_partial,items)
     case _ evidence:
-      +prepared = Spend.provider_evidence(Spend.report(from,cutoff,partial,items),items)
-      report(S.report(prepared,retries(from,cutoff,ci_partial,evidence),None{}))
+      report(S.report(Spend.report(from,cutoff,partial,items),items,retries(from,cutoff,ci_partial,evidence),None{}))
 
 def spend(valid: Bool, lookup: Bool, from: Nat, cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
     ci_partial: Bool, target_partial: Bool, evidence: V.Json) -> IO(Unit):

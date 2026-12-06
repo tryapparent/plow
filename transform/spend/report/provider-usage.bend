@@ -2,6 +2,8 @@ import Base
 import ../../runtime/json.bend as W
 import ../../runtime/event.bend as E
 import ./claims.bend as C
+import ../reconcile.bend as R
+import ../pricing.bend as P
 
 def charge_key(session: String, clock: Nat, digest: String) -> String:
   W.key("charge",W.key(session,W.key(Nat.show(clock),digest)))
@@ -61,3 +63,10 @@ def confirm(found: Map<&2,C.Slot> & C.Slot) -> Maybe<&2,E.Reference>:
 def find(table: Map<&2,C.Slot>, session: String, at: Nat, ref: E.Reference) -> Maybe<&2,E.Reference>:
   match ref:
     case E.Reference{_,_,_,_,digest}: confirm(Map.get(C.Slot,C.Empty{},table,charge_key(session,at,digest)))
+
+
+def priced_clock(decision: R.Decision, table: Map<&2,C.Slot>, session: String, at: Nat, ref: E.Reference) -> Maybe<&2,E.Reference>:
+  match decision:
+    case R.Count{P.Estimated{amount},False{}}:
+      Bool.pick(Maybe<&2,E.Reference>,Nat.is_gt(amount,0n),find(table,session,at,ref),None{})
+    case _: None{}
