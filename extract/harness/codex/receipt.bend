@@ -66,7 +66,7 @@ def label_fields(kind: String, +labels: String, details: T.ToolDetails, fields: 
       project_labels(private_wrapper,labels,fields)
     case _ _ _: fields
 
-def codex(wire_kind: String,+session: String,+call: String,clock: String, turn: String, +details: T.ToolDetails, labels: String) -> String:
+def tool_receipt(wire_kind: String,+session: String,+call: String,clock: String, turn: String, +details: T.ToolDetails, labels: String) -> String:
   +kind = codex_kind(wire_kind)
   +at = clock_value(P.clock(clock))
   +key = String.concat([session,":",call,":",kind,":",Nat.show(at)])
@@ -102,6 +102,22 @@ def token_count(+session: String, clock: Maybe<&2,Nat>, provider: String, model:
 def codex_usage(session: String, clock: String, provider: String, model: String, turn: String, forked_from: String,
     last: List<&2,UsageCounter>, cumulative: List<&2,UsageCounter>, reasoning: String) -> String:
   token_count(session,P.clock(clock),provider,model,turn,forked_from,last,cumulative,reasoning)
+
+def response_observation(+session: String, parsed: Maybe<&2,Nat>, +turn: String, value: J.Val) -> String:
+  match parsed value:
+    case Some{1n+offset} J.Str{identity}:
+      +at = Nat.add(offset,1n)
+      +key = String.concat([session,":",turn,":",Nat.show(at)])
+      Bool.pick(String,P.token(session),P.render(J.Obj{[
+        P.text_field("kind","assistant_response"),P.text_field("eventId",String.append("codex-response:",Sha.hex_of_text(key))),
+        P.text_field("sessionId",session),P.clock_field("timestampMs",at),(J.utf8("turnId"),J.Str{identity})
+      ]}),"")
+    case _ _: ""
+
+def codex(kind: String, session: String, call: String, clock: String, +turn: String, details: T.ToolDetails, labels: String) -> String:
+  match kind:
+    case "assistant_response": response_observation(session,P.clock(clock),turn,usage_identifier(turn))
+    case _: tool_receipt(kind,session,call,clock,turn,details,labels)
 
 def usage_retraction(+legacy_line: String, +parent: String, +child: String, clock: Maybe<&2,Nat>) -> String:
   match clock:
