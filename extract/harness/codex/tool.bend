@@ -231,27 +231,40 @@ def operation_names(items: List<&2,String>) -> String:
     case []: ""
     case value <> rest: append_operation(tool_name(value),operation_names(rest))
 
-def preview_fields(revised: Bool, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
-  match revised:
-    case True{}: P.clock_field("toolInputRevision",1n) <> tail
-    case False{}: tail
+def preview_fields(explicit_pr: Bool, multiline_batch: Bool, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
+  match explicit_pr multiline_batch:
+    case True{} _: P.clock_field("toolInputRevision",3n) <> tail
+    case False{} True{}: P.clock_field("toolInputRevision",1n) <> tail
+    case False{} False{}: tail
 
 # Use the existing revision-aware preview slot. The syntax decoder supplies
 # only literal repository and PR identities from the entire observed wrapper.
-def pr_preview(+targets: String, fallback: String) -> String:
-  +prefix = Bool.pick(String,String.contains(targets,","),"Shared PR targets: ","PR target: ")
+def pr_projection(+targets: String, +fallback: String, mixed: Bool) -> String:
+  +shared = String.contains(targets,",")
+  +prefix = Bool.pick(String,mixed,
+    Bool.pick(String,shared,"Shared PR targets and other work: ","PR target and other work: "),
+    Bool.pick(String,shared,"Shared PR targets: ","PR target: "))
   +private = P.has_marker(String.to_lower(targets),["ghp_","gho_","github_pat_","sk-ant-","sk-proj-","xoxb-","xoxp-"])
-  +valid = Bool.and(Bool.not(private),Bool.and(Bool.not(String.is_empty(targets)),Nat.is_le(String.length(targets),1018n)))
-  Bool.pick(String,valid,String.append(prefix,targets),fallback)
+  +detail = Bool.pick(String,String.is_empty(fallback),"",String.append("\n",fallback))
+  +preview = String.concat([prefix,targets,detail])
+  +valid = Bool.and(Bool.not(private),Bool.and(Bool.not(String.is_empty(targets)),Nat.is_le(String.length(preview),1038n)))
+  Bool.pick(String,valid,preview,fallback)
+
+def has_pr_preview(+preview: String) -> Bool:
+  Bool.or(String.starts_with(preview,"PR target"),String.starts_with(preview,"Shared PR targets"))
+
+def pr_preview(+targets: String, fallback: String) -> String:
+  +mixed = String.ends_with(targets,"|")
+  pr_projection(Bool.pick(String,mixed,String.take(targets,Nat.sub(String.length(targets),1n)),targets),fallback,mixed)
 
 def tool_fields(kind: String, details: ToolDetails, tail: List<&1,Bytes.Bytes & Json.Val>) -> List<&1,Bytes.Bytes & Json.Val>:
   match kind details:
-    case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,+request,_,_,prs}:
+    case "function_call" ToolDetails{raw,nested,operations,details,stdin,commandMatch,+request,_,_,+prs}:
       +name = tool_name(raw)
       +private_wrapper = Bool.or(String.starts_with(request,"ci-observer|"),String.eq(request,"command|dashboard/enablement/thread-trace-proof.sh"))
       +preview = Bool.pick(String,private_wrapper,"",pr_preview(prs,tool_input(name,nested,details,stdin)))
       +multiline_batch = Bool.and(String.starts_with(preview,"exec_commands:"),String.contains(preview," ⏎ "))
-      fields = preview_fields(multiline_batch,tail)
+      fields = preview_fields(Bool.and(Bool.not(String.is_empty(prs)),has_pr_preview(preview)),multiline_batch,tail)
       optional_tool_field("toolName",name,optional_tool_field("toolInput",preview,
         optional_tool_field("nestedOperations",operation_names(String.split(operations,',')),
           optional_tool_field("commandMatch",commandMatch,optional_tool_field("waitRequest",request,fields)))))

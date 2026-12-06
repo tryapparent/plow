@@ -128,24 +128,36 @@ function prAction(name: string, values: Fields | undefined): string {
   return values.repository.toLowerCase() + "#" + values.number;
 }
 
-function prCalls(root: Node, calls: Node[]): string[] {
+function prTool(name: string): boolean {
+  return /^mcp__t3_code__(watch_pull_request|pull_request_read|pull_request_merge)$/.test(name);
+}
+
+function awaitedValue(expression: Node | undefined): Node | undefined {
+  if (expression?.type === "member_expression") return awaitedValue(expression.childForFieldName("object") ?? undefined);
+  if (expression?.type === "parenthesized_expression") return awaitedValue(onlyChild(expression));
+  if (expression?.type === "await_expression") return onlyChild(expression);
+}
+
+function prCalls(root: Node, calls: Node[]): string {
   // Only top-level awaited calls and literal awaited groups establish targets.
   // Reject the whole wrapper if any other call uses the tools object.
   const statements = root.namedChildren.filter(child => child.type !== "comment");
-  const toolStatements = statements.flatMap(statement => {
-    const expression = statement.type === "lexical_declaration"
-      ? onlyChild(statement)?.childForFieldName("value")
-      : onlyChild(statement);
+  const expressions = statements.flatMap(statement => statement.type === "lexical_declaration"
+    ? statement.namedChildren.map(node => node.childForFieldName("value") ?? undefined)
+    : [statement.type === "expression_statement" ? onlyChild(statement) : undefined]);
+  const toolStatements = expressions.flatMap(expression => {
     const wrapped = expression?.type === "call_expression" &&
       expression.childForFieldName("function")?.text === "text"
       ? onlyChild(expression.childForFieldName("arguments")) : expression;
-    const call = wrapped?.type === "await_expression" ? onlyChild(wrapped) : undefined;
+    const call = awaitedValue(wrapped);
     return call ? (toolCall(call) ? [call] : groupCalls(call)) : [];
   });
   if (!calls.length || calls.length !== toolStatements.length ||
-      calls.some(call => !toolStatements.some(statement => statement.id === call.id))) return [];
+      calls.some(call => !toolStatements.some(statement => statement.id === call.id))) return "";
   const targets = calls.map(call => prAction(toolCall(call), argumentsOf(call)));
-  return targets.every(Boolean) ? [...new Set(targets)].sort() : [];
+  if (calls.some((call, index) => !targets[index] && prTool(toolCall(call)))) return "";
+  const prs = [...new Set(targets.filter(Boolean))].sort().join(",");
+  return prs && targets.some(target => target === "") ? prs + "|" : prs;
 }
 
 function parallelCommands(calls: Node[]): string[] {
@@ -217,7 +229,7 @@ export async function loadNestedCalls() {
         pending.push(...node.namedChildren.reverse());
       }
       return { ...(shellCount === 1 && found ? found : { name: "", values: {}, commands }), operations, singleLaunch,
-        prTargets: toolReferences === count ? prCalls(tree.rootNode, calls) : [] };
+        prTargets: toolReferences === count ? prCalls(tree.rootNode, calls) : "" };
     } finally {
       tree.delete();
     }
