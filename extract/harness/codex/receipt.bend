@@ -6,6 +6,8 @@ import 0xec25e4adfb02e59e4b817801115988ee/bytes.bend as Bytes
 
 import ./tool.bend as T
 import ./results/project.bend as R
+import ./source/usage.bend as U
+import ./source/compaction.bend as C
 
 def wrapped_shell_input(command: List<&2,String>, +exact: String, wrapper: String) -> String:
   +projected = T.shell_input(command,exact)
@@ -24,20 +26,6 @@ def codex_kind(kind: String) -> String:
     case "web_search_call": "function_call"
     case "custom_tool_call_output": "function_call_output"
     case _: ""
-
-type UsageCounter is Data:
-  UsageCounter{key: String, value: String}
-
-def usage_field(key: String, value: Maybe<&2,Nat>, rest: List<&1,Bytes.Bytes & J.Val>) -> List<&1,Bytes.Bytes & J.Val>:
-  match value:
-    case Some{number}: P.clock_field(key,number) <> rest
-    case None{}: rest
-
-def usage_fields(counters: List<&2,UsageCounter>) -> List<&1,Bytes.Bytes & J.Val>:
-  match counters:
-    case []: []
-    case UsageCounter{key,value} <> rest:
-      usage_field(key,Nat.read(value),usage_fields(rest))
 
 def dotted_parts(parts: List<&2,String>) -> Bool:
   match parts:
@@ -85,7 +73,7 @@ def usage_reasoning(value: String) -> J.Val:
     case _: J.Null{}
 
 def token_count(+session: String, clock: Maybe<&2,Nat>, provider: String, model: String, turn: String, forked_from: String,
-    last: List<&2,UsageCounter>, cumulative: List<&2,UsageCounter>, reasoning: String) -> String:
+    last: List<&2,U.UsageCounter>, cumulative: List<&2,U.UsageCounter>, reasoning: String) -> String:
   match clock:
     case None{}: ""
     case Some{+at}:
@@ -95,13 +83,16 @@ def token_count(+session: String, clock: Maybe<&2,Nat>, provider: String, model:
         P.text_field("sessionId",session),P.clock_field("timestampMs",at),
         (J.utf8("provider"),usage_identifier(provider)),(J.utf8("model"),usage_identifier(model)),
         (J.utf8("turnId"),usage_identifier(turn)),(J.utf8("forkedFromSessionId"),usage_identifier(forked_from)),
-        (J.utf8("last"),J.Obj{usage_fields(last)}),(J.utf8("cumulative"),J.Obj{usage_fields(cumulative)}),
+        (J.utf8("last"),J.Obj{U.fields(last)}),(J.utf8("cumulative"),J.Obj{U.fields(cumulative)}),
         (J.utf8("lastIncludesReasoning"),usage_reasoning(reasoning))]}
       Bool.pick(String,P.token(session),P.render(row),"")
 
 def codex_usage(session: String, clock: String, provider: String, model: String, turn: String, forked_from: String,
-    last: List<&2,UsageCounter>, cumulative: List<&2,UsageCounter>, reasoning: String) -> String:
+    last: List<&2,U.UsageCounter>, cumulative: List<&2,U.UsageCounter>, reasoning: String) -> String:
   token_count(session,P.clock(clock),provider,model,turn,forked_from,last,cumulative,reasoning)
+
+def codex_compaction(session: String, receipts: List<&2,C.Observation>) -> String:
+  C.compaction(session,receipts)
 
 def response_observation(+session: String, parsed: Maybe<&2,Nat>, +turn: String, value: J.Val) -> String:
   match parsed value:

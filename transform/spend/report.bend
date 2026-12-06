@@ -135,6 +135,11 @@ def accumulate(kind: String, state: Session, at: Nat, event: String, +ref: E.Ref
     case "assistant_response" Session{owner,prior,actions,unsafe} True{}:
       Prepared{Session{owner,prior,add_response(actions,W.field(record,"turnId"),at,ref),unsafe},samples}
     case "assistant_response" session False{}: Prepared{session,samples}
+    case "token_count_compaction" Session{+owner,prior,actions,unsafe} complete:
+      +decision = R.compaction(W.clock(W.at(record,"last"),"total_tokens"),record)
+      +activity = Bool.pick(A.Activity,complete,A.ContextCompaction{},A.NoAction{})
+      Prepared{Session{owner,prior,actions,unsafe},
+        next_sample(Sample{owner,at,event,ref,decision,activity,Some{ref},usage(record),None{},""},inside,samples)}
     case "action_conflict" Session{owner,prior,actions,_} _:
       Prepared{Session{owner,prior,actions,True{}},samples}
     case _ Session{owner,+prior,actions,unsafe} _:

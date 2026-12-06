@@ -45,10 +45,10 @@ def group(rows: V.Json, spans: Map<&2,Span>) -> Map<&2,Span>:
 def model_spans(rows: List<&2,Model.Allocation>, +from: Nat, +spans: Map<&2,Span>) -> Map<&2,Span>:
   match rows:
     case []: spans
-    case Model.Allocation{_,_,session,event,at,amount,Model.Response{response_at,_}} <> rest:
+    case Model.Allocation{_,_,session,event,at,amount,Model.Response{response_at,_,kind}} <> rest:
       +key = W.key("model-response",W.key(session,event))
       model_spans(rest,from,Bool.pick(Map<&2,Span>,Nat.is_ge(at,from),
-        Map.set(&2,Span,spans,key,Span{Model.operation(),response_at,amount,key}),spans))
+        Map.set(&2,Span,spans,key,Span{Model.operation(kind),response_at,amount,key}),spans))
 
 def newer(a: Span, b: Span) -> Bool:
   match a b:

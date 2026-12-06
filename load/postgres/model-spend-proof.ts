@@ -11,6 +11,11 @@ export function verifyModelSpend(previous: { cutoffMs: number; summary: object; 
   const threadKey = "fixture:model-operation", runKey = "run:model", sessionId = "model-session";
   const eventId = "model-usage", estimatedUsdNano = 14721;
   const modelReceipt = { sessionId, eventId, timestampMs, estimatedUsdNano, status: "estimated", usageGap: false, sourceResponse };
+  const compactionMs = timestampMs - 20;
+  const compactionSource = {...sourceResponse,kind:"context_compaction",lineSha256:"compaction-fixture",
+    timestampNs:String(BigInt(compactionMs)*1000000n)};
+  const compactionReceipt = {...modelReceipt,eventId:"codex-compaction:fixture",timestampMs:compactionMs,
+    estimatedUsdNano:2750,sourceResponse:compactionSource};
   const run = { threadKey, runKey, sessionId, startMs: responseMs - 50, endMs: timestampMs + 50, complete: true };
   const trace = { version: 1, cutoffMs, windowStartMs: cutoffMs - 172800000, partial: false, ciPartial: false,
     unlinkedCodex: 0, runBindings: [run], threads: [{ threadKey, unknown: 0, spans: [
@@ -19,13 +24,15 @@ export function verifyModelSpend(previous: { cutoffMs: number; summary: object; 
     ] }] };
   const spend = { ...previous, cutoffMs, windowStartMs, partial: false, unresolvedReceipts: 0, samples: [],
     summary: { ...previous.summary, operationHistory: { windowStartMs: trace.windowStartMs, cutoffMs: windowStartMs,
-      partial: false, unresolvedReceipts: 0, samples: [modelReceipt] } } };
+      partial: false, unresolvedReceipts: 0, samples: [modelReceipt,compactionReceipt] } } };
   const publishedTrace = receipt(trace, "publish-thread-traces");
   assert.deepEqual(receipt(trace, "publish-thread-traces"), publishedTrace);
   receipt(spend);
   const request = receipt({}, "read-operation-spend");
   assert.deepEqual(request.runBindings, [run]);
-  assert.deepEqual(request.modelReceipts, [{ ...modelReceipt, responseMs, hasAction: false }]);
+  assert.deepEqual(request.modelReceipts.toSorted((a, b) => a.timestampMs - b.timestampMs), [
+    {...compactionReceipt,responseMs:compactionMs,hasAction:false},{...modelReceipt,responseMs,hasAction:false},
+  ]);
   assert.equal(request.modelWindowStartMs, trace.windowStartMs);
   assert.equal(request.comparisonWindowStartMs, windowStartMs);
   assert.equal(read("SELECT count(*) FROM plow_read.operation_model_spend"), "0");
@@ -33,15 +40,17 @@ export function verifyModelSpend(previous: { cutoffMs: number; summary: object; 
   const prepared = { traceCutoffMs: cutoffMs, spendCutoffMs: cutoffMs, modelAllocations: [
     { threadKey, runKey, sessionId, eventId, timestampMs, estimatedUsdNano, responseMs,
       operation: "Model response", sourceResponse },
+    {...compactionReceipt,threadKey,runKey,operation:"Context compaction",responseMs:compactionMs},
   ] };
   assert.deepEqual(receipt(prepared, "publish-operation-spend"), { published: true });
   assert.deepEqual(receipt(prepared, "publish-operation-spend"), { published: false });
   assert.equal(read(`SELECT concat_ws('|', event_id, thread_key, run_key, operation, estimated_usd_nano)
-    FROM plow_read.span_operation_spend_allocated WHERE operation IS NOT NULL`),
-  "model-usage|fixture:model-operation|run:model|Model response|14721");
+    FROM plow_read.span_operation_spend_allocated WHERE operation IS NOT NULL ORDER BY event_id`),
+  "codex-compaction:fixture|fixture:model-operation|run:model|Context compaction|2750\nmodel-usage|fixture:model-operation|run:model|Model response|14721");
   assert.equal(read(`SELECT concat_ws('|', count(*), sum(estimated_usd_nano))
     FROM plow_read.span_operation_spend WHERE event_id = 'model-usage'`), "1|14721");
-  assert.equal(read(`SELECT "sourceResponse"->>'lineSha256' FROM plow_read.operation_model_spend`), sourceResponse.lineSha256);
+  assert.equal(read(`SELECT "sourceResponse"->>'lineSha256' FROM plow_read.operation_model_spend
+    WHERE "eventId"='model-usage'`), sourceResponse.lineSha256);
 
   const repository = "fixture/model-response-spend";
   receipt({ cutoffMs: cutoffMs + 2, partial: false,
@@ -49,7 +58,7 @@ export function verifyModelSpend(previous: { cutoffMs: number; summary: object; 
     deliveryCycle: {
       samples: [{ repository, prNumber: "1", openedMs: responseMs, startedMs: run.startMs, mergedMs: run.endMs,
         threadKey, spendStatus: "ambiguous", sequentialSpendCoverage: "sequential-estimate",
-        sequentialSpendUsdNano: estimatedUsdNano, sequentialPricedRequests: 1 }],
+        sequentialSpendUsdNano: estimatedUsdNano+compactionReceipt.estimatedUsdNano, sequentialPricedRequests: 2 }],
       overviewSamples: [{ repository, prNumber: "1", rank: 1, startMs: run.startMs }],
     },
   }, "publish-pr-cycle-time");

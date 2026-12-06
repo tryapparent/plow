@@ -51,3 +51,8 @@ def reconcile(prior: Prior, +receipt: W.Value) -> Decision:
   +last = W.at(receipt,"last")
   decide(prior,W.clock(W.at(receipt,"cumulative"),"total_tokens"),W.clock(last,"total_tokens"),signature(last),
     W.named(W.field(receipt,"forkedFromSessionId")),C.estimate(receipt))
+
+def compaction(last: Maybe<&2,Nat>, receipt: W.Value) -> Decision:
+  match last:
+    case Some{1n+_}: Count{C.estimate(receipt),False{}}
+    case _: Uncertain{"unknown_cumulative_usage"}

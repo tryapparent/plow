@@ -243,7 +243,7 @@ async function readCodexSpend(input: Window, endpoint: LokiEndpoint, kinds: stri
 }
 
 export function readCodexUsage(input: Window, endpoint: LokiEndpoint) {
-  return readCodexSpend(input, endpoint, "token_count|token_count_retraction");
+  return readCodexSpend(input, endpoint, "token_count|token_count_retraction|token_count_compaction");
 }
 
 export function readCodexActions(input: Window, endpoint: LokiEndpoint,

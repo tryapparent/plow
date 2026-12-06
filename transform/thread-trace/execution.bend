@@ -52,15 +52,19 @@ def pre_execution_row(row: S.Evidence, facts: History, cutoff: Nat) -> Bool:
       pre_execution(status,end,key(event,thread,run),session,cutoff,facts)
     case _: False{}
 
-def eligible(rows: List<&2,S.Evidence>, +facts: History, +cutoff: Nat) -> List<&2,S.Evidence>:
+def retain_run(skip: Bool, row: S.Evidence, kept: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
+  match skip:
+    case True{}: kept
+    case False{}: row <> kept
+
+def eligible(rows: List<&2,S.Evidence>, +facts: History, +cutoff: Nat, kept: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
-    case []: []
+    case []: List.reverse(&2,S.Evidence,kept)
     case +row <> rest:
-      +tail = eligible(rest,facts,cutoff)
-      Bool.pick(List<&2,S.Evidence>,pre_execution_row(row,facts,cutoff),tail,row <> tail)
+      eligible(rest,facts,cutoff,retain_run(pre_execution_row(row,facts,cutoff),row,kept))
 
 def start() -> History:
   History{Map.new(&2,Nat),Map.new(&2,Bool)}
 
 def runs_with_possible_execution(runs: List<&2,S.Evidence>, facts: History, cutoff: Nat) -> List<&2,S.Evidence>:
-  eligible(runs,facts,cutoff)
+  eligible(runs,facts,cutoff,[])

@@ -18,15 +18,16 @@ def append(+thread: String, +run: String, +session: String, bounds: Life.Executi
       Bool.pick(List<&2,Binding>,Bool.and(named,visible),
         Binding{thread,run_key(run),session,start,end,complete} <> tail,tail)
 
-def collect(rows: List<&2,S.Evidence>, +from: Nat, +cutoff: Nat) -> List<&2,Binding>:
+def collect(rows: List<&2,S.Evidence>, +from: Nat, +cutoff: Nat, +bindings: List<&2,Binding>) -> List<&2,Binding>:
   match rows:
-    case []: []
+    case []: List.reverse(&2,Binding,bindings)
     case S.Evidence{"t3_history","run",_,thread,run,+session,_,status,stamp,seen,_,req,started,end,_,_,_,_,_,_} <> rest:
-      append(thread,run,session,Life.execution_bounds(status,W.named(session),stamp,seen,req,started,end,cutoff),
-        from,collect(rest,from,cutoff))
-    case _ <> rest: collect(rest,from,cutoff)
+      +next = append(thread,run,session,Life.execution_bounds(status,W.named(session),stamp,seen,req,started,end,cutoff),
+        from,bindings)
+      collect(rest,from,cutoff,next)
+    case _ <> rest: collect(rest,from,cutoff,bindings)
 
 def covered(partial: Bool, rows: List<&2,S.Evidence>, from: Nat, cutoff: Nat) -> List<&2,Binding>:
   match partial:
     case True{}: []
-    case False{}: collect(rows,from,cutoff)
+    case False{}: collect(rows,from,cutoff,[])

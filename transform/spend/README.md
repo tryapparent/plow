@@ -19,6 +19,16 @@ reported request and marks a gap. Conflicts and decreases yield no estimate.
 A fork needs a preceding cumulative observation before an estimate can be
 assigned to the child. No cumulative total is summed as request usage.
 
+Codex sometimes records a paid compaction in its native response ledger and
+leaves the legacy cumulative counter unchanged. The collector retains that
+charge only when the compaction checkpoint names the same native response
+and both ledgers reconcile their surrounding ordinary requests. Bend2 removes
+the exact zero-breakdown legacy reset by session, clock and source digest.
+It prices the compaction separately and keeps the legacy baseline for the next
+ordinary request. Unsupported or incomplete pairs leave the original evidence
+as it was. Pi already retains native compaction counters in its import. The
+Claude Code and Antigravity adapters do not expose Codex's paired ledgers.
+
 Codex tool requests between reconciled usage receipts supply purpose
 evidence. The scheduled input includes bounded command heads and known
 tool operations, including literal calls inside a functions.exec wrapper.
@@ -67,11 +77,12 @@ The locator identifies the source event for later verification against an
 independently observed run.
 
 Operation spend uses the trace publication's scoped T3 run bindings to
-place a model response. Both the response clock and the usage receipt must
+place a model response or context compaction. Both the response clock and the usage receipt must
 fit one complete run. An overlapping binding for the same session, a
 usage gap, a competing receipt, or partial source coverage leaves the
 amount unmatched. An accepted allocation uses the usage clock for PR
 reconciliation and preserves the response clock and locator for drill-down.
+For a context compaction both clocks come from the same native charge receipt.
 
 Daily reported tokens sum the last-request totals of reconciled usage
 receipts, including requests that could not be priced. Provider share uses
