@@ -20,13 +20,21 @@ if (!writer) {
   process.exit(2);
 }
 
+const operationSpendRead = writer === "read_operation_spend";
+// PostgreSQL must stop this read even when the 120-second caller is interrupted.
+const readDeadline = operationSpendRead ? `SELECT set_config('statement_timeout',
+  least(coalesce(nullif(setting::integer, 0), 90000), 90000)::text, false) AS operation_spend_timeout
+FROM pg_settings WHERE name = 'statement_timeout'
+\\gset
+` : "";
+
 const payload = readFileSync(0).toString("hex");
 const result = spawnSync("psql", [
   "-X", "-qAtw", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=sqlstate",
 ], {
-  input: `SELECT plow_load.${writer}(convert_from(decode($1, 'hex'), 'UTF8')::jsonb)\n\\bind '${payload}'\n\\g\n`,
+  input: `${readDeadline}SELECT plow_load.${writer}(convert_from(decode($1, 'hex'), 'UTF8')::jsonb)\n\\bind '${payload}'\n\\g\n`,
   encoding: "utf8",
-  maxBuffer: writer === "read_operation_spend" ? 16 * 1024 * 1024 : undefined,
+  maxBuffer: operationSpendRead ? 16 * 1024 * 1024 : undefined,
   env: { ...process.env, PGCLIENTENCODING: "UTF8" },
 });
 

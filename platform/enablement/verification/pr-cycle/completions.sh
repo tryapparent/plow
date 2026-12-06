@@ -17,7 +17,8 @@ jq -nc --argjson day "$completion_day" --argjson cutoff "$completion_cutoff" '
   [{pr:"1",thread:"fixture:recover-completion",at:($work+120000),seen:($work+120001),end:($work+120000)},
    {pr:"2",thread:"fixture:unobserved-completion",at:($work+120000),seen:($cutoff+1),end:($work+120000)},
    {pr:"3",thread:"fixture:observed-running",at:($work+210000),seen:($work+210000),end:null},
-   {pr:"4",thread:"fixture:unobserved-running-tail",at:($work+90000),seen:($work+90000),end:null}] as $prs |
+   {pr:"4",thread:"fixture:unobserved-running-tail",at:($work+90000),seen:($work+90000),end:null},
+   {pr:"5",thread:"fixture:partly-observed-window",at:($work+120000),seen:($work+120000),end:null}] as $prs |
   {streams:[
     {stream:{plow_source:"github_history",fixture:"pr-completions"}, values:[$prs[] |
       timed($work+180000; {kind:"github_pr",repository:"fixture/completions",prNumber:.pr,eventId:.thread,
@@ -55,6 +56,6 @@ invoke PlowCycleTime/cycleTime "$completion_request" delivery-cycle-completions 
 completion_samples=$(postgres "SELECT pr_number,status,spend_status,priced_requests,
   observed_before_open_usd_nano,observed_after_open_usd_nano
   FROM plow_read.repository_pr_cycle_samples WHERE repository='fixture/completions' ORDER BY pr_number")
-[[ $completion_samples == $'1|measured|measured|2|1980000000|1980000000\n2|measured|missing-usage|0||\n3|measured|partial-usage|2|1980000000|1980000000\n4|measured|ambiguous|1||' ]]
+[[ $completion_samples == $'1|measured|measured|2|1980000000|1980000000\n2|measured|missing-usage|0||\n3|measured|measured|2|1980000000|1980000000\n4|measured|ambiguous|1||\n5|measured|partial-usage|2|1980000000|1980000000' ]]
 [[ $(postgres "SELECT thread_partial,usage_partial FROM plow_read.repository_plant_cohorts
   WHERE repository='fixture/completions' AND preceding='50'") == 't|f' ]]

@@ -48,23 +48,26 @@ def index_runs(rows: List<&2,W.Value>, +table: Map<&2,List<&2,Runs.Binding>>) ->
     case []: table
     case +row <> tail:
       +session = W.field(row,"sessionId")
+      +end = clock(row,"endMs")
+      +complete = W.flag(row,"complete")
+      +through = Bool.pick(Nat,complete,end,Nat.min(end,clock(row,"observedThroughMs")))
       +binding : Runs.Binding = Runs.Binding{W.field(row,"threadKey"),W.field(row,"runKey"),session,clock(row,"startMs"),
-        clock(row,"endMs"),W.flag(row,"complete")}
+        end,through,complete}
       index_runs(tail,append_run(Map.get(List<&2,Runs.Binding>,[],table,session),session,binding))
 
 def overlapping(rows: List<&2,Runs.Binding>, +lo: Nat, +hi: Nat) -> List<&2,Runs.Binding>:
   match rows:
     case []: []
-    case Runs.Binding{thread,run,session,+start,+end,complete} <> rest:
+    case Runs.Binding{thread,run,session,+start,+end,through,complete} <> rest:
       +tail = overlapping(rest,lo,hi)
       Bool.pick(List<&2,Runs.Binding>,Bool.and(Nat.is_le(start,hi),Nat.is_lt(lo,end)),
-        Runs.Binding{thread,run,session,start,end,complete} <> tail,tail)
+        Runs.Binding{thread,run,session,start,end,through,complete} <> tail,tail)
 
 def allocate(candidates: List<&2,Runs.Binding>, receipt: Receipt, +tail: List<&2,Allocation>) -> List<&2,Allocation>:
   match candidates receipt:
-    case [Runs.Binding{+thread,+run,_,start,end,True{}}] Receipt{session,event,+at,amount,Some{Response{+response_at,ref,kind}}}:
+    case [Runs.Binding{+thread,+run,_,start,_,through,_}] Receipt{session,event,+at,amount,Some{Response{+response_at,ref,kind}}}:
       +named = Bool.and(W.named(thread),W.named(run))
-      +contains = Bool.and(Nat.is_le(start,response_at),Nat.is_lt(at,end))
+      +contains = Bool.and(Nat.is_le(start,response_at),Nat.is_lt(at,through))
       Bool.pick(List<&2,Allocation>,Bool.and(named,contains),
         Allocation{thread,run,session,event,at,amount,Response{response_at,ref,kind}} <> tail,tail)
     case _ _: tail

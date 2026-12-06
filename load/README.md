@@ -135,6 +135,8 @@ PostgreSQL matches each scoped receipt to Codex spans by canonical invocation ID
 
 The operation spend view joins the current priced receipts to exact run matches. PostgreSQL estimates very few rows for the JSON receipt expansion and can choose a nested loop across the actual receipt population. A full join on the receipt keys permits a hash or merge join. Keeping only rows with a positive price from the usage side preserves the priced population and retains unmatched receipts. The query boundary keeps the planner from pushing the drill-down’s matched-span filter into the receipt join, which would otherwise restore the nested-loop plan. The overview and drill-down use the same receipt rows. The operation regression worker also reads these matches.
 
+The operation-spend preparation read has a PostgreSQL statement deadline of at most 90 seconds, inside the worker’s 120-second process budget. A shorter configured database deadline still applies. This releases read locks even when the caller stops waiting.
+
 The retained operation-spend clock is computed from the current singleton spend publication. Materializing that small projection keeps the planner from decoding the same large historical receipt document again for each PR or matched call. Daily fallback and retention certification still use the same publication fields.
 
 After either source publication, it computes and stores a Bend2 comparison

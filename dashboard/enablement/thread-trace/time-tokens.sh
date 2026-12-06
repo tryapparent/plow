@@ -58,10 +58,10 @@ jq -ce --slurpfile ci "$job/ci-dashboard.json" \
 ' "$job/time-tokens-dashboard.json" > "$job/time-tokens-queries.json"
 api --json @"$job/time-tokens-queries.json" "$origin/api/ds/query" > "$job/time-tokens-frames.json"
 [[ $(db "SELECT EXISTS (SELECT FROM plow_read.thread_critical_path WHERE classification = 'scheduled_wait')
-  AND NOT EXISTS (SELECT FROM plow_read.critical_path_by_activity WHERE classification IN ('scheduled_wait','human_wait'))
+  AND NOT EXISTS (SELECT FROM plow_read.critical_path_by_activity WHERE classification IN ('scheduled_wait','human_wait','running'))
   AND (SELECT sum(duration_ms) FROM plow_read.critical_path_by_activity) =
       (SELECT sum(end_ms-start_ms) FROM plow_read.thread_critical_path
-       WHERE classification NOT IN ('scheduled_wait','human_wait'))") == t ]]
+       WHERE classification NOT IN ('scheduled_wait','human_wait','running'))") == t ]]
 jq -e --argjson cutoff "$cutoff" '
   .results as $r |
   def rows($query): $r[$query].frames[0].data.values | transpose;

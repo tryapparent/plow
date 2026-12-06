@@ -96,9 +96,10 @@ def thread_trace(value: T.PublishedThread) -> V.Json:
 
 def run_binding(value: Bindings.Binding) -> V.Json:
   match value:
-    case Bindings.Binding{thread,run,session,start,end,complete}:
+    case Bindings.Binding{thread,run,session,start,end,through,complete}:
       J.obj([("threadKey",J.str(thread)),("runKey",J.str(run)),("sessionId",J.str(session)),
-        ("startMs",O.number(start)),("endMs",O.number(end)),("complete",J.bool(complete))])
+        ("startMs",O.number(start)),("endMs",O.number(end)),("observedThroughMs",O.number(through)),
+        ("complete",J.bool(complete))])
 
 def publication(value: T.Publication) -> V.Json:
   match value:
