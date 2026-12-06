@@ -18,10 +18,22 @@ def add(+row: W.Value, table: Map<&2,Bool>) -> Map<&2,Bool>:
     String.eq(W.field(row,"eventId"),String.append("codex-fork-retraction:",digest))))
   remember(parent,digest,W.clock(row,"timestampMs"),valid,table)
 
-def include(source: String, version: Maybe<&2,Nat>, kind: String, row: W.Value,
+def remove_reset(clock: Maybe<&2,Nat>, reset: Maybe<&2,Nat>, session: String, +digest: String, event: String,
+    table: Map<&2,Bool>) -> Map<&2,Bool>:
+  match clock reset:
+    case Some{1n+at} Some{+marker}:
+      +valid = Bool.and(String.starts_with(event,"codex-compaction:"),
+        Bool.and(Nat.is_eq(String.length(digest),64n),Nat.is_lt(Nat.add(at,1n),marker)))
+      remember(session,digest,Some{marker},valid,table)
+    case _ _: table
+
+def include(source: String, version: Maybe<&2,Nat>, kind: String, +row: W.Value,
     table: Map<&2,Bool>) -> Map<&2,Bool>:
   match source version kind:
     case "codex_history" Some{1n} "token_count_retraction": add(row,table)
+    case "codex_history" Some{1n} "token_count_compaction":
+      remove_reset(W.clock(row,"timestampMs"),W.clock(row,"compactionResetMs"),W.field(row,"sessionId"),
+        W.field(row,"retractedSha256"),W.field(row,"eventId"),table)
     case _ _ _: table
 
 def index(rows: List<&2,W.InputRow>, table: Map<&2,Bool>) -> Map<&2,Bool>:

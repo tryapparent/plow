@@ -6,15 +6,18 @@ import ../runtime/event.bend as E
 import ../runtime/rank.bend as R
 import ../runtime/transform-v1.bend as T
 
-def reference(value: E.Reference) -> V.Json:
+def reference_fields(value: E.Reference) -> List<&1,String & V.Json>:
   match value:
     case E.Reference{version,plowSource,plowHour,timestampNs,lineSha256}:
-      J.obj([
+      [
         ("version",O.number(version)),
         ("plowSource",J.str(plowSource)),
         ("plowHour",J.str(plowHour)),
         ("timestampNs",J.str(timestampNs)),
-        ("lineSha256",J.str(lineSha256))])
+        ("lineSha256",J.str(lineSha256))]
+
+def reference(value: E.Reference) -> V.Json:
+  J.obj(reference_fields(value))
 
 def receipt(value: E.Receipt) -> V.Json:
   match value:

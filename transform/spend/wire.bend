@@ -16,7 +16,7 @@ def envelope(values: List<&2,W.Value>) -> W.Value:
         W.Field{"timestampNs",timestamp},W.Field{"lineSha256",digest}]}},
         W.Field{"record",W.ObjectValue{fields(["kind","sessionId","eventId","timestampMs","callId","turnId","toolName","toolInput",
           "provider","model","lastIncludesReasoning","forkedFromSessionId","last","cumulative","githubRunLookup","spendCommands","nestedOperations",
-          "retractedSha256","correctedSessionId","toolInputRevision"],W.rows(record))}}]}
+          "retractedSha256","correctedSessionId","toolInputRevision","compactionResetMs"],W.rows(record))}}]}
     case _: W.NullValue{}
 
 def rows(items: List<&2,W.InputRow>) -> List<&2,W.InputRow>:

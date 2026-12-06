@@ -71,6 +71,24 @@ export function verifyModelResponses({base, observation, prior, live, currentTur
   const prepared = compare([binding]);
   assert.deepEqual(prepared.modelAllocations,[expected]);
   assert.equal(prepared.groups,1);
+  const reset = observation("51",7,150);
+  reset.record.last = {input_tokens:0,cached_input_tokens:0,cache_write_input_tokens:0,output_tokens:0,
+    reasoning_output_tokens:0,total_tokens:90};
+  const compact = observation("52",6,300);
+  compact.record = {...compact.record,kind:"token_count_compaction",eventId:"codex-compaction:fixture",
+    compactionResetMs:base+7,retractedSha256:reset.reference.lineSha256};
+  const compactionReport = run([prior,compact,reset,live]);
+  assert.deepEqual(compactionReport,run([live,reset,compact,prior,compact]));
+  assert.deepEqual(compactionReport.samples.map(sample=>[sample.activityStatus,sample.estimatedUsdNano]),[
+    ["context_compaction",310000],["no_attributable_action",310000]]);
+  const compactSample = compactionReport.samples[0];
+  assert.equal(compactSample.sourceResponse.kind,"context_compaction");
+  const compactionReceipt = {...compactSample,responseMs:base+6,hasAction:false};
+  assert.deepEqual(compare([binding],{modelReceipts:[compactionReceipt]}).modelAllocations.map(row=>[row.operation,row.estimatedUsdNano]),
+    [["Context compaction",310000]]);
+  assert.equal(compare([binding],{modelReceipts:[{...compactionReceipt,responseMs:base+5}]}).modelAllocations,undefined);
+  const unrelated = {...reset,reference:{...reset.reference,lineSha256:"f".repeat(64)}};
+  assert.ok(run([prior,compact,unrelated,live]).samples.some(sample=>sample.status==="cumulative_conflict"));
   assert.deepEqual(compare([binding],{comparisonWindowStartMs:base+11}).modelAllocations,[expected]);
   assert.equal(compare([binding],{comparisonWindowStartMs:base+11}).groups,0);
   assert.deepEqual(compare([{...binding,sessionId:"other-session",runKey:"run:other-session"},binding]),prepared);
