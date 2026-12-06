@@ -295,7 +295,11 @@ must have identical request counters. Their previous paired receipts
 establish that each ledger advanced by the reported request, even when
 their historical totals differ. An intervening legacy snapshot can repeat
 every projected usage field except its clock and receipt ID. Use the
-original paired receipt as the baseline after an exact repeat. Conflicting
+original paired receipt as the baseline after an exact repeat. After a
+verified paid compaction, use the native compaction total and the exact
+legacy reset as the two baselines for the next ordinary request. The
+checkpoint proof accounts for the native-only increment and preserves both
+independently priced requests at their original clocks. Conflicting
 snapshots leave the provider witness unresolved. The first request can
 account for the entire recorded total. The witness stores the native clock and scoped
 response identity alongside the legacy clock and source digest. It contains

@@ -64,13 +64,22 @@ test("Codex capture proves a paid compaction across a collector restart", async 
   capture();
   const [added] = charges();
   const reset = rows().find(line=>JSON.parse(line).timestampMs===at+7);
-  assert.ok(reset);
+  const resumed = rows().find(line=>JSON.parse(line).timestampMs===at+9);
+  assert.ok(reset&&resumed);
+  assert.equal(providerCharges().length,2);
+  const afterCompaction = providerCharges()[1];
+  assert.deepEqual({at:afterCompaction.timestampMs,charge:afterCompaction.chargeMs,
+    chargeDigest:afterCompaction.chargeSha256,prior:afterCompaction.priorUsageMs,
+    priorDigest:afterCompaction.priorUsageSha256,total:afterCompaction.priorCumulative},
+  {at:at+8,charge:at+9,chargeDigest:createHash("sha256").update(resumed).digest("hex"),
+    prior:at+7,priorDigest:createHash("sha256").update(reset).digest("hex"),total:150});
   assert.deepEqual({session:added.sessionId,clock:added.timestampMs,model:added.model,last:added.last,reset:added.compactionResetMs,
     digest:added.retractedSha256},{session:"fixture-session",clock:at+5,model:"gpt-6.2-sol",last:compaction.usage,
     reset:at+7,digest:createHash("sha256").update(reset).digest("hex")});
   assert.doesNotMatch(JSON.stringify(added),/PRIVATE_FIXTURE/);
   capture();
   assert.deepEqual(charges(),[added]);
+  assert.deepEqual(providerCharges(),[providerCharge,afterCompaction]);
   // Another compaction is already included by the next legacy counter.
   const billed = native("response-billed",tokens(200,40),805);
   appendFileSync(rollouts,call(10,"token_usage_record",billed)+call(11,"compacted",{
@@ -78,29 +87,30 @@ test("Codex capture proves a paid compaction across a collector restart", async 
     call(13,"token_usage_record",native("response-last",next,980))+legacy(14,next,740));
   capture();
   assert.deepEqual(charges(),[added]);
-  // The ledgers have different clocks and totals after the compaction.
-  assert.deepEqual(providerCharges(),[providerCharge]);
+  // The legacy increment includes the compaction, so it cannot prove the ordinary receipt.
+  assert.deepEqual(providerCharges(),[providerCharge,afterCompaction]);
   appendFileSync(rollouts,call(15,"token_usage_record",native("response-last",next,980))+legacy(16,next,740));
   capture();
-  assert.deepEqual(providerCharges(),[providerCharge]);
+  assert.deepEqual(providerCharges(),[providerCharge,afterCompaction]);
   // This paired request advances both ledgers while retaining the offset.
   const final = native("response-final",next,1155);
   appendFileSync(rollouts,call(17,"token_usage_record",final)+legacy(18,next,915));
   capture();
-  assert.equal(providerCharges().length,2);
-  assert.equal(providerCharges()[1].timestampMs,at+17);
+  assert.equal(providerCharges().length,3);
+  const finalCharge = providerCharges()[2];
+  assert.equal(finalCharge.timestampMs,at+17);
   const anchor = rows().find(line=>JSON.parse(line).timestampMs===at+16);
   assert.ok(anchor);
-  assert.deepEqual({at:providerCharges()[1].priorUsageMs,total:providerCharges()[1].priorCumulative,
-    digest:providerCharges()[1].priorUsageSha256},{at:at+16,total:740,
+  assert.deepEqual({at:finalCharge.priorUsageMs,total:finalCharge.priorCumulative,
+    digest:finalCharge.priorUsageSha256},{at:at+16,total:740,
     digest:createHash("sha256").update(anchor).digest("hex")});
 
   appendFileSync(rollouts,legacy(19,next,915)+legacy(20,next,915));
   capture();
-  assert.equal(providerCharges().length,2);
+  assert.equal(providerCharges().length,3);
   appendFileSync(rollouts,call(21,"token_usage_record",native("response-after-replay",next,1330))+legacy(22,next,1090));
   capture();
-  const afterReplay = providerCharges()[2];
+  const afterReplay = providerCharges()[3];
   const canonical = rows().find(line=>JSON.parse(line).timestampMs===at+18);
   const current = rows().find(line=>JSON.parse(line).timestampMs===at+22);
   assert.ok(canonical&&current);
@@ -110,11 +120,11 @@ test("Codex capture proves a paid compaction across a collector restart", async 
   {at:at+21,charge:at+22,chargeDigest:createHash("sha256").update(current).digest("hex"),
     prior:at+18,priorDigest:createHash("sha256").update(canonical).digest("hex"),total:915});
   capture();
-  assert.equal(providerCharges().length,3);
+  assert.equal(providerCharges().length,4);
 
   appendFileSync(rollouts,legacy(23,next,1090,{cached_input_tokens:1})+
     call(24,"token_usage_record",native("response-after-conflict",next,1505))+legacy(25,next,1265));
   capture();
-  assert.equal(providerCharges().length,3);
+  assert.equal(providerCharges().length,4);
   assert.deepEqual(charges(),[added]);
 });
