@@ -149,6 +149,11 @@ a newer one.
 `plow_read.thread_metadata` exposes the scoped thread key, the observation time, and the screened title when present. The migration seeds retained observations from Overview. The timeline and thread cards use the latest nonempty title for each displayed thread. The Thread Details picker uses observations within its selected range and keeps an exact-run selection available. The publisher deduplicates replay by scoped key and observation time.
 
 
+The operation spend comparison stores an optional native charge clock for each
+exact receipt and observed run. When its cutoff pair remains current, the PR
+operation coverage and the operation details read that clock. Price and
+receipt identity remain bound to the legacy usage record.
+
 The time coverage join applies later GitHub timing gaps only to a compatible landed repository and head. It compares each gap with the delivery window before using its GitHub origin, so missing in-window clocks remain visible. Legacy publications preserve the earlier conservative behavior when their gap origins are unavailable.
 
 The investigation ranking also reads post-merge CI intervals. Transform publishes
