@@ -10,6 +10,7 @@ FROM build AS trace-inputs
 COPY transform/*.bend transform/
 COPY transform/runtime/ transform/runtime/
 COPY transform/thread-trace/*.bend transform/thread-trace/
+COPY transform/thread-trace/projection/*.bend transform/thread-trace/projection/
 COPY transform/thread-trace/spend/*.bend transform/thread-trace/spend/
 
 FROM trace-inputs AS native-source
