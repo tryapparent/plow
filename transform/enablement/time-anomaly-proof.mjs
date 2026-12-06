@@ -1,4 +1,4 @@
-import {verifyObservedPrefix} from "./fixtures/running-prefix-proof.mjs";
+import {verifyObservedPrefix,verifyPrefixOperations} from "./fixtures/running-prefix-proof.mjs";
 import {verifyHostedCommands} from "./hosted-command-proof.mjs";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
@@ -203,6 +203,7 @@ const running = (id, startedMs, observedMs, status = "running") => row("t3_histo
 const firstSeen = running("active",start,start+1000);
 const lastSeen = running("active",start,start+2000);
 verifyObservedPrefix({run, receipts:[firstSeen,lastSeen], unobserved:running("no-prefix",start,0), start, cutoff});
+verifyPrefixOperations({run,row,receipts:[firstSeen,lastSeen],start});
 const recentEvidence = [firstSeen,lastSeen,running("queued",null,start+3000,"queued"),
   running("missing-start",null,start+3000),running("missing-observation",start,0),
   running("outside-window",cutoff-7205000,cutoff-7201000)];
