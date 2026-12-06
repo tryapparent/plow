@@ -15,6 +15,8 @@ import { captureUsage, type CompactionWindow, type UsagePolicy } from "./source/
 
 type CodexPolicy = ResultPolicy & UsagePolicy & {
   codex(kind: string, session: string, call: string, clock: string, turn: string, details: ToolDetails, labels: string): string;
+  codex_turn(kind: string, scope: string, session: string, turn: string, root: string, clock: string,
+    started: string, completed: string): string;
   wrapped_shell_input(command: WireList<string>, exact: string, wrapper: string): string;
 };
 
@@ -35,6 +37,7 @@ type Projection = {
 const object = (value: unknown) => (value && typeof value === "object" ? value as Record<string, unknown> : {});
 const string = (value: unknown) => typeof value === "string" ? value : "";
 const millis = (value: unknown) => String(Date.parse(string(value)));
+const seconds = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) ? String(value) : "";
 
 export async function fixturePolicy(scratch: string) {
   const path = process.env.PLOW_COLLECT_MODULE ?? await buildPolicy(scratch, new URL("./rollout.bend", import.meta.url), "collect.mjs");
@@ -81,7 +84,7 @@ function anchor(file: number, offset: number) {
   return readBytes(file, offset - size, size).toString("base64");
 }
 
-async function codexFile(path: string, previous: Mark | undefined, reproject: boolean, project: Projection, policy: CodexPolicy,
+async function codexFile(path: string, scope: string, previous: Mark | undefined, reproject: boolean, project: Projection, policy: CodexPolicy,
     details: (payload: Record<string, unknown>) => ToolDetails, turnReplayAfter: number) {
   const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   let closeFile = true;
@@ -151,6 +154,11 @@ async function codexFile(path: string, previous: Mark | undefined, reproject: bo
         newest = Math.max(newest, Number(t));
       }
       if (!owner.local) continue;
+      if (envelope.type === "event_msg" && (!previouslyRead || Number(t) >= turnReplayAfter)) {
+        const event = policy.codex_turn(string(payload.type), scope, session, string(payload.turn_id), string(payload.root_turn_id),
+          t, seconds(payload.started_at), seconds(payload.completed_at));
+        if (event) lines.push(event);
+      }
       if (envelope.type === "response_item") {
         if (!previouslyRead || Number(t) >= turnReplayAfter) {
           lines.push(...projectResults(policy, payload.type, payload.output,
@@ -235,7 +243,7 @@ export async function captureCodex(lane: string, once: boolean) {
         try {
           const previous = state.paths[file];
           const reproject = replay.has(file);
-          const result = await codexFile(file, previous, reproject, project, events, details, turnReplayAfter);
+          const result = await codexFile(file, scope, previous, reproject, project, events, details, turnReplayAfter);
           publish(join(spool, "codex"), scope + "-" + lane, result.lines, 1024);
           state.paths[file] = { ...result.mark, projectionRevision: calls ? projectionRevision : undefined,
             repairingFork: repairing.has(file) && !result.done ? true : undefined };

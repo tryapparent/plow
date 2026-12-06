@@ -11,7 +11,7 @@ const lanes = {
   t3_commands: [`${t3}trace_kind="operation" or __error__!=""`, true],
   t3_ci_links: [`${t3}trace_kind=~"t3_ci_link|t3_pr_link" or __error__!=""`, false],
   github_actions: ['{plow_source="github_history"} | json trace_kind="kind" | trace_kind=~"github_actions_attempt|github_actions_job|github_actions_step" or __error__!=""', true],
-  codex_calls: ['{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output" or __error__!=""', false],
+  codex_calls: ['{plow_source="codex_history"} | json trace_kind="kind" | trace_kind=~"function_call|function_call_output|codex_turn|codex_pr_link" or __error__!=""', false],
 } as const;
 
 export function sameTimestampLimit(selector: string) {

@@ -35,9 +35,37 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   const fork = forkRollouts(Date.now());
   const parent = join(root, "rollout-fork-parent.jsonl");
   const child = join(root, "rollout-fork-child.jsonl");
+  const lifecycle = join(root, "rollout-lifecycle.jsonl");
+  const started = Date.now() - 10_000;
+  const completed = started + 5_000;
+  const event = (type: string, timestamp: number, fields: Record<string, unknown> = {}) => ({
+    type: "event_msg", timestamp: new Date(timestamp).toISOString(),
+    payload: { type, turn_id: "fixture-turn", root_turn_id: "fixture-turn", ...fields },
+  });
+  const prefix = [...fork.prefix, event("task_started", started, { turn_id: "copied-turn" })];
+  writeFileSync(lifecycle, rolloutLines([
+    { type: "session_meta", timestamp: new Date(started).toISOString(), payload: { id: "fixture-lifecycle" } },
+    event("task_started", started, { started_at: Math.floor(started / 1000) }),
+  ]));
   writeFileSync(parent, rolloutLines(fork.parentRecords));
-  writeFileSync(child, rolloutLines(fork.prefix));
+  writeFileSync(child, rolloutLines(prefix));
   capture("backfill");
+  const lifecycleRows = () => rows().filter(row => row.kind === "codex_turn");
+  const firstTurn = lifecycleRows()[0];
+  assert.equal(firstTurn.scope, "fixture");
+  assert.equal(firstTurn.threadKey, "codex:fixture:fixture-lifecycle");
+  assert.equal(firstTurn.sessionId, "fixture-lifecycle");
+  assert.equal(firstTurn.turnId, "fixture-turn");
+  assert.equal(firstTurn.timestampMs, started);
+  assert.equal(firstTurn.startedSeconds, Math.floor(started / 1000));
+  assert.equal(firstTurn.completedSeconds, null);
+  assert.equal(firstTurn.phase, "started");
+  appendFileSync(lifecycle, rolloutLines([
+    event("task_complete", completed, { started_at: Math.floor(started / 1000), completed_at: Math.floor(completed / 1000),
+      last_agent_message: "private-message-omitted" }),
+    event("turn_aborted", completed + 100, { turn_id: "fixture-interrupted" }),
+    event("task_complete", completed + 200, { turn_id: "invalid turn" }),
+  ]));
   const forkRows = () => rows().filter(row => row.kind !== "token_count_retraction" &&
     [fork.parent, fork.child].includes(row.sessionId));
   assert.deepEqual(forkRows().map(row => row.sessionId), [fork.parent]);
@@ -51,6 +79,12 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   writeFileSync(checkpointPath, JSON.stringify(forkState));
   appendFileSync(child, rolloutLines(fork.local.slice(0, 3)));
   capture("backfill");
+  const turns = lifecycleRows();
+  assert.deepEqual(turns.map(row => row.phase).sort(), ["completed", "interrupted", "started"]);
+  const finish = turns.find(row => row.phase === "completed");
+  assert.equal(finish.timestampMs, completed);
+  assert.equal(finish.completedSeconds, Math.floor(completed / 1000));
+  assert.doesNotMatch(JSON.stringify(turns), /private-message-omitted|last_agent_message|invalid turn/);
   assert.equal(forkRows().filter(row => row.sessionId === fork.child).length, 1);
   appendFileSync(child, rolloutLines(fork.local.slice(3)));
   capture("backfill");
@@ -62,7 +96,7 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   assert.ok(owned.filter(row => row.kind === "token_count").every(row => row.provider === "openai"));
   const distinct = forkRows().map(({ chunkId, ...row }) => row).sort((a, b) => a.eventId.localeCompare(b.eventId));
   assert.equal(new Set(distinct.map(row => row.eventId)).size, 5);
-  writeFileSync(join(root, "rollout-fork-gzip.jsonl.gz"), gzipSync(rolloutLines([...fork.prefix, ...fork.local])));
+  writeFileSync(join(root, "rollout-fork-gzip.jsonl.gz"), gzipSync(rolloutLines([...prefix, ...fork.local])));
   writeFileSync(join(root, "rollout-fork-ambiguous.jsonl"), rolloutLines(fork.ambiguous));
   capture("backfill");
   const replayed = forkRows().map(({ chunkId, ...row }) => row).sort((a, b) => a.eventId.localeCompare(b.eventId));
@@ -78,4 +112,5 @@ test("Codex capture preserves fork ownership through checkpoint recovery and arc
   capture("backfill");
   assert.ok(JSON.parse(readFileSync(checkpointPath, "utf8")).paths[child].legacy);
   assert.ok(!rows().some(row => row.sessionId === "fixture-fork-unbound" || row.callId === "copied-action"));
+  assert.deepEqual(lifecycleRows(), turns);
 });

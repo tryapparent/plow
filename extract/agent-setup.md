@@ -44,6 +44,19 @@ docker compose -f platform/legacy/compose.yaml up -d --no-deps codex-backfill
 
 Query the `codex_history` source for tool-call and result receipts with their native IDs and available clocks. [Codex capture and retained history](readers/README.md#continuous-capture-and-retained-history)
 
+To retain the exact thread that creates a GitHub pull request, run the
+following inside a Codex shell tool call. Use the same scope as the rollout
+collector and the private spool already configured for Alloy.
+
+```bash
+PLOW_CAPTURE_SCOPE="$PLOW_CODEX_SCOPE" \
+  node extract/harness/codex/results/pr-create.ts owner/repo request.json
+```
+
+The JSON input uses the GitHub PR creation fields. The command prints the
+created PR URL and records the native thread and call IDs from the shell
+environment. The GitHub collector independently supplies the merge. [PR receipt and recovery](README.md#pull-request-cycle-evidence)
+
 ### T3 Code
 
 If you run the root Compose stack, use its [T3 profiles](../platform/self-host/README.md#connect-t3-code) to connect directly to the existing self-hosted spool.
