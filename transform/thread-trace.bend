@@ -21,7 +21,8 @@ type ThreadTrace is Data:
 
 type PublishedThread is Data:
   PublishedThread{threadKey: String, spans: List<&2,Link.Span>, unknown: Nat, criticalPath: List<&2,Critical.Interval>, timingGaps: List<&2,Gaps.TimingGap>,
-    timingGapWindows: List<&2,Gaps.GapWindow>, commandStages: List<&2,Stages.Entry>, spendParts: List<&2,Critical.Interval>}
+    timingGapWindows: List<&2,Gaps.GapBounds>, commandStages: List<&2,Stages.Entry>, spendParts: List<&2,Critical.Interval>,
+    timingGapOrigins: List<&2,Gaps.Scope>}
 
 type PreparedRows is Data:
   PreparedRows{runs: List<&2,S.Evidence>, rows: List<&2,S.Evidence>, partial: Bool, ciPartial: Bool,
@@ -177,23 +178,20 @@ def pair_codex(input: V.Input, from: Nat, to: Nat) -> List<&2,P.Call>:
   match input:
     case V.Input{rows,index,_,_,_,_}: P.calls(rows,index,from,to)
 
-def empty_codex() -> V.Input:
-  V.Input{[],Map.new(&2,P.TextClaim),Map.new(&2,P.TextClaim),Map.new(&2,Bool),Set.new(),Set.new()}
-
 def project_context(row: S.Evidence, from: Nat, to: Nat, out: List<&2,Link.Span>) -> List<&2,Link.Span>:
   project(row,from,to,out)
 
 def finish_thread(key: String, gaps: Gaps.TimingGaps, +stages: List<&2,Stages.Entry>,
     value: Targets.WaitProjection, context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat) -> PublishedThread:
   match gaps value:
-    case Gaps.TimingGaps{unknown,reasons,windows} Targets.WaitProjection{+trace,path}:
+    case Gaps.TimingGaps{unknown,reasons,+windows} Targets.WaitProjection{+trace,path}:
       +eligible = Waits.path_spans(Critical.eligible_spans(trace,[]))
       +extra = WaitCI.bindings(trace,context,Map.new(&2,WaitCI.Phase))
       +spans = WaitCI.context_spans(~project_context,extra,from,to,trace)
       +entries = Stages.context_stages(extra,from,to,stages)
       PublishedThread{key,spans,unknown,Stages.intervals(entries,path,eligible,spans),
-        Map.values(&2,Gaps.TimingGap,reasons),windows,Stages.compound(entries,[]),
-        Stages.spend_parts(stages,trace)}
+        Map.values(&2,Gaps.TimingGap,reasons),Gaps.windows(windows),Stages.compound(entries,[]),
+        Stages.spend_parts(stages,trace),Gaps.origins(windows)}
 
 def finalize(rows: List<&2,ThreadTrace>, +facts: Targets.WaitIndex, +context: Map<&2,List<&2,S.Evidence>>, +from: Nat, +to: Nat, +out: List<&2,PublishedThread>) -> List<&2,PublishedThread>:
   match rows:

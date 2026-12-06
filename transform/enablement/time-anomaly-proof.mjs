@@ -146,6 +146,16 @@ assert.equal(run([...ciPrior,...attemptRows,earlierInventory,disputedAttempt]).c
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
 const startOnlyOperation = row("t3_history", {...completedOperation.record,
   timestampMs:completedOperation.record.startedMs, completedMs:null});
+const openJob = row("github_history", {...ciRecent[3].record, status:"in_progress",
+  completedMs:null, timestampMs:ciRecent[3].record.startedMs});
+const withGapOrigins = run([...ciRecent.slice(0,3),openJob,startOnlyOperation],false,undefined,"--thread-trace-stream");
+const sourceGaps = withGapOrigins.threads[0];
+assert.deepEqual(sourceGaps.timingGapWindows.map((bounds,index) => ({
+  ...bounds,...sourceGaps.timingGapOrigins[index],
+})).sort((a,b) => a.scope.localeCompare(b.scope)),[
+  {fromMs:openJob.record.startedMs,toMs:0,scope:"github_actions",repository:"fixture/repo",headSha:"5".repeat(40)},
+  {fromMs:startOnlyOperation.record.startedMs,toMs:0,scope:"local",repository:"",headSha:""},
+]);
 const completedEpisode = spike.map(item => item === spike[1] ? completedOperation : item);
 const completionReport = run([...baseline,...completedEpisode]);
 assert.equal(completionReport.partial,false);

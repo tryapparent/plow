@@ -2,6 +2,8 @@
 
 GitHub workflow attempts can have a terminal outcome without an exact completion clock. The last job's completion is a lower bound and GitHub's update clock is mutable. Neither supplies the attempt's execution end. Skipped jobs have no worker execution interval. GitHub can also carry a completed job forward into a retry. The exact-attempt reader marks jobs whose execution ended before that retry began, so their original outcome remains available without creating a retry timing gap. The collector revisits retry job receipts in the recent trace window through its existing bounded scan. Thread Details leaves these spans unmeasured, and their expected absence does not count as a timing gap for Plow or Plant.
 
+Gap origins use the same order as the published clock windows. A GitHub gap carries the source repository and head separately from local run and operation gaps. The reader can check a later GitHub gap against the PR’s landed commit. The overflow sentinel carries unknown origin and unbounded clocks.
+
 The execution filter and spend binding builder accumulate retained T3 runs in reverse and restore their original order once. This keeps their compiled JavaScript stack bounded when a retained window contains many runs, while preserving the order passed into trace assembly.
 
 Missing clocks on other job records, reversed measured clocks, and incomplete agent runs still contribute timing gaps. A PR watch uses its own observed clocks to measure agent blocking. The attempt and job spans give context for that wait when their clocks are available.

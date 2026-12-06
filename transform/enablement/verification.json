@@ -15,7 +15,7 @@
     {
       "name": "Repository-relative GitHub wrapper attribution",
       "command": "node transform/enablement/time-anomaly-proof.mjs \"$PLOW_THREAD_TRACE_MODULE\"",
-      "expectedResult": "Two GitHub Actions wrappers with the same basename and different repository-relative paths produce distinct investigation labels. The original step clocks supply 3,000 ms to each label, including the failed step. Neither credit is estimated. A verifier with overlapping measured children exposes both clocks and credits every millisecond once. A replay without child data keeps the measured commands and their outcomes."
+      "expectedResult": "Two GitHub Actions wrappers with the same basename and different repository-relative paths produce distinct investigation labels. The original step clocks supply 3,000 ms to each label, including the failed step. Neither credit is estimated. A verifier with overlapping measured children exposes both clocks and credits every millisecond once. A replay without child data keeps the measured commands and their outcomes. An open GitHub job and local operation publish separate gap origins at their retained start clocks."
     },
     {
       "name": "Critical-path activity and model-call trend",
