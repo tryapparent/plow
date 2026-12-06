@@ -63,7 +63,9 @@ full category names and amounts, including tiles too small for a label.
 Underlined names open an exact time example or the contributing spend spans
 when the evidence is available. **Other** shows the aggregate and its operation
 count. Selecting the **Other** tile also opens the inspector. Press Escape or
-use **Close** to return to the control.
+use **Close** to return to the inspector button. When the dashboard refreshes,
+the dialog stays open. Focus stays on the same operation as its amount or link
+updates. If its evidence link disappears, focus moves to **Close**.
 
 Grafana's Stat plugin exposes the series name above its value in a vertical
 stack. The dashboard moves the signed series name below the value and gives
@@ -77,6 +79,10 @@ The compact inspectors use Grafana's Dashboard data source to read the same
 target B frames as the treemaps. The signed treemap plugin exposes its tile
 details through pointer events. Business Text supplies the keyboard path with
 a native dialog and links, using the existing evidence coordinates.
+The inspector keeps its last result while an open dialog waits for a refresh.
+Matching by operation name keeps the active link in the DOM even when the
+example evidence or rank changes. A settled empty or error result replaces
+the old rows.
 
 **Largest increases in credited time** and **Largest increases in attributed
 spend** sit immediately below their corresponding operation inspectors so each

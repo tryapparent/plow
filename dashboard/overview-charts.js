@@ -243,6 +243,32 @@ function operationEvidence(row, time) {
   return `d/plow-operation-spans/plow-operation-spans?${params}`;
 }
 
+function updateInspectorContent(content, next) {
+  if (content.firstElementChild?.isEqualNode(next)) return;
+  const focused = document.activeElement;
+  if (content.contains(focused)) {
+    // Target B groups by operation name.
+    const match = [...next.querySelectorAll('tbody a')].find(link => link.textContent === focused.textContent);
+    if (match) {
+      const currentRow = focused.closest('tr');
+      const nextRow = match.closest('tr');
+      const rows = Array.from(nextRow.parentElement.rows);
+      const index = nextRow.sectionRowIndex;
+      focused.href = match.href;
+      currentRow.cells[1].textContent = nextRow.cells[1].textContent;
+      // Keep the focused row connected while its rank changes.
+      for (const row of Array.from(currentRow.parentElement.rows)) {
+        if (row !== currentRow) row.remove();
+      }
+      currentRow.before(...rows.slice(0, index));
+      currentRow.after(...rows.slice(index + 1));
+      return;
+    }
+    content.closest('dialog').querySelector('header button').focus();
+  }
+  content.replaceChildren(next);
+}
+
 export function renderOperationInspector(root, { state, series }, amountField, coverage) {
   const time = amountField === 'Credited time';
   const metric = time ? 'Credited time' : 'Attributed spend';
@@ -283,12 +309,13 @@ export function renderOperationInspector(root, { state, series }, amountField, c
   }
   root.querySelector('.plow-inspector-coverage').textContent = `${coverage} · Can use partial evidence`;
 
+  if (state === 'Loading' && content.firstElementChild && content.closest('dialog').open) return;
   if (state === 'Error') {
-    content.replaceChildren(element('p', 'Operations unavailable. Refresh the dashboard to try again.'));
+    updateInspectorContent(content, element('p', 'Operations unavailable. Refresh the dashboard to try again.'));
   } else if (state === 'Loading') {
-    content.replaceChildren(element('p', 'Loading operations…'));
+    updateInspectorContent(content, element('p', 'Loading operations…'));
   } else if (!rows.length) {
-    content.replaceChildren(element('p', 'No observed operations in this cohort.'));
+    updateInspectorContent(content, element('p', 'No observed operations in this cohort.'));
   } else {
     const table = element('table');
     const headings = table.createTHead().insertRow();
@@ -312,6 +339,6 @@ export function renderOperationInspector(root, { state, series }, amountField, c
       const amount = row[amountField];
       item.insertCell().textContent = time ? `${creditedTime.format(amount)} ms` : estimatedCost.format(amount);
     }
-    content.replaceChildren(table);
+    updateInspectorContent(content, table);
   }
 }
