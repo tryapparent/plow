@@ -43,6 +43,20 @@ export function verifyModelSpend(previous: { cutoffMs: number; summary: object; 
     FROM plow_read.span_operation_spend WHERE event_id = 'model-usage'`), "1|14721");
   assert.equal(read(`SELECT "sourceResponse"->>'lineSha256' FROM plow_read.operation_model_spend`), sourceResponse.lineSha256);
 
+  const repository = "fixture/model-response-spend";
+  receipt({ cutoffMs: cutoffMs + 2, partial: false,
+    days: Array.from({length: 28}, (_, day) => ({dayMs: 1795996800000 - day * 86400000, mergedCount: 0, sampleCount: 0})),
+    deliveryCycle: {
+      samples: [{ repository, prNumber: "1", openedMs: responseMs, startedMs: run.startMs, mergedMs: run.endMs,
+        threadKey, spendStatus: "ambiguous", sequentialSpendCoverage: "sequential-estimate",
+        sequentialSpendUsdNano: estimatedUsdNano, sequentialPricedRequests: 1 }],
+      overviewSamples: [{ repository, prNumber: "1", rank: 1, startMs: run.startMs }],
+    },
+  }, "publish-pr-cycle-time");
+  const coverage = "SELECT complete_spend FROM plow_read.pr_overview_spend_coverage('fixture/model-response-spend','50')";
+  assert.equal(read(coverage), "t");
+
   receipt({ ...spend, cutoffMs: cutoffMs + 1, windowStartMs: windowStartMs + 1, partial: true });
   assert.equal(read("SELECT count(*) FROM plow_read.operation_model_spend"), "0");
+  assert.equal(read(coverage), "f");
 }
