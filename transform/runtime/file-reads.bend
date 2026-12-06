@@ -102,4 +102,4 @@ def threads(items: List<&2,Trace.PublishedThread>) -> List<&2,ThreadReads>:
 
 def publication(value: Trace.Publication) -> List<&2,ThreadReads>:
   match value:
-    case Trace.Publication{_,_,_,_,_,_,items}: threads(items)
+    case Trace.Publication{_,_,_,_,_,_,items,_}: threads(items)

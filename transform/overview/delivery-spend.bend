@@ -34,20 +34,16 @@ def input(floor: Maybe<&2,Nat>, partial: Bool, rows: List<&2,W.InputRow>) -> Inp
 def unmeasured(status: String) -> Cost:
   Cost{None{},0n,0n,status,None{},None{}}
 
-def read_run(row: S.Evidence, +cutoff: Nat) -> Maybe<&2,Run>:
-  match row:
-    case S.Evidence{_,"run",_,+thread,+id,+session,_,+status,+stamp,+seen,_,+req,+started,+end,_,_,_,_,_,_}:
-      +start = Bool.pick(Nat,Nat.is_gt(started,0n),started,Bool.pick(Nat,Nat.is_gt(req,0n),req,stamp))
-      +reported_end = Nat.min(end,cutoff)
-      +end_known = Bool.and(Life.terminal(status),Nat.is_lt(start,reported_end))
-      +until = Bool.pick(Nat,end_known,reported_end,cutoff)
-      +clocked = Bool.and(W.named(session),Nat.is_gt(started,0n))
-      +complete = Bool.and(clocked,Bool.and(end_known,Nat.is_ge(cutoff,end)))
-      +running = Bool.and(String.eq(status,"running"),Nat.is_eq(end,0n))
-      +observed = Bool.and(clocked,Bool.and(running,Bool.and(Nat.is_lt(started,seen),Nat.is_le(seen,cutoff))))
-      +through = Bool.pick(Nat,complete,until,Bool.pick(Nat,observed,seen,0n))
+def bounded_run(+thread: String, +id: String, session: String, bounds: Life.ExecutionBounds) -> Maybe<&2,Run>:
+  match bounds:
+    case Life.ExecutionBounds{+start,+until,through,complete}:
       Bool.pick(Maybe<&2,Run>,Bool.and(W.named(thread),Bool.and(W.named(id),Nat.is_lt(start,until))),
         Some{Run{W.key(thread,id),thread,session,start,until,through,complete}},None{})
+
+def read_run(row: S.Evidence, cutoff: Nat) -> Maybe<&2,Run>:
+  match row:
+    case S.Evidence{_,"run",_,thread,id,+session,_,status,stamp,seen,_,req,started,end,_,_,_,_,_,_}:
+      bounded_run(thread,id,session,Life.execution_bounds(status,W.named(session),stamp,seen,req,started,end,cutoff))
     case _: None{}
 
 def insert_run(decoded: Maybe<&2,Run>, tail: List<&2,Run>) -> List<&2,Run>:

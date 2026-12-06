@@ -127,6 +127,7 @@ def add(found: Map<&2,Slot> & Slot, key: String, +claim: Claim, unknown: Nat) ->
 def identity(kind: String, at: Nat, event: String) -> String:
   match kind:
     case "token_count": W.key("usage",Nat.show(at))
+    case "assistant_response": W.key("response",event)
     case _: W.key("action",event)
 
 def ingest(decoded: Slot, indexed: Index) -> Index:
@@ -153,6 +154,7 @@ def accepts(source: String, kind: String, +row: W.Value, +ref: W.Value, retracte
   match source kind:
     case "codex_history" "token_count": usage(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),retracted,indexed)
     case "codex_history" "function_call": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
+    case "codex_history" "assistant_response": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
     case _ _: indexed
 
 def index_rows(rows: List<&2,W.InputRow>, +retracted: Map<&2,Bool>, indexed: Index) -> Index:

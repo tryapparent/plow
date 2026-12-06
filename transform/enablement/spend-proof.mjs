@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { verifyLargeDeviations } from "./spend-deviation-proof.mjs";
 import { verifyRetryReceipts } from "./retry-receipts-proof.mjs";
+import { verifyModelResponses } from "./spend-response-proof.mjs";
 const base = 1796000000000;
 const observation = (name, offset, total, model = "gpt-6.2-sol") => {
   const timestampMs = base + offset;
@@ -114,6 +115,7 @@ const singleSource = run([prior,nextTurnInspect,currentTurnUsage]).samples[0].so
 assert.equal(singleSource.invocationId,"inspect-call");
 assert.equal(singleSource.reference.lineSha256,inspect.reference.lineSha256);
 assert.equal(run([prior,nextTurnInspect,live]).samples[0].sourceAction,undefined);
+verifyModelResponses({base, observation, prior, live, currentTurnUsage, nextTurnInspect, absentClock, run, transform});
 const noTurnRevision = {
   reference: { ...inspect.reference, lineSha256: "0".repeat(64) },
   record: { ...nextTurnInspect.record, turnId: undefined },

@@ -3,6 +3,7 @@ import ../runtime/json.bend as W
 import ./main.bend as C
 import ../thread-command-links.bend as Link
 import ../thread-trace.bend as Trace
+import ../thread-trace/spend/run-bindings.bend as Bindings
 import ../activity-spans.bend as Evidence
 import ../spend/report.bend as Spend
 import ../spend/attribution.bend as Attribute
@@ -249,7 +250,7 @@ def bindings(rows: List<&2,Evidence.Evidence>, table: Map<&2,List<&2,Binding>>) 
     case Evidence.Evidence{_,"run",_,+thread,+run,+session,_,_,_,_,_,_,+start,+end,_,_,_,_,_,_} <> rest:
       +identity = Bool.and(W.named(thread),Bool.and(W.named(run),W.named(session)))
       +valid = Bool.and(identity,Evidence.valid(start,end))
-      bindings(rest,put_binding(valid,session,Binding{thread,Trace.t3_key(run),start,end},table))
+      bindings(rest,put_binding(valid,session,Binding{thread,Bindings.run_key(run),start,end},table))
     case _ <> rest: bindings(rest,table)
 
 def owner(inside: Bool, +thread: String, +run: String, prior: Owner) -> Owner:

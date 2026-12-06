@@ -57,6 +57,20 @@ action evidence from the affected request. The receipt and anomaly views
 retain request-level evidence, while activity tiles and the Implement
 share use the new window policy.
 
+A same-turn assistant response between consecutive usage receipts supplies
+request-level model evidence when the action scan is complete, the cumulative
+delta reconciles and no tool request occurs in the interval. Its original
+locator is published as `sourceResponse`. The response supplies no purpose vote.
+The locator identifies the source event for later verification against an
+independently observed run.
+
+Operation spend uses the trace publication's scoped T3 run bindings to
+place a model response. Both the response clock and the usage receipt must
+fit one complete run. An overlapping binding for the same session, a
+usage gap, a competing receipt, or partial source coverage leaves the
+amount unmatched. An accepted allocation uses the usage clock for PR
+reconciliation and preserves the response clock and locator for drill-down.
+
 Daily reported tokens sum the last-request totals of reconciled usage
 receipts, including requests that could not be priced. Provider share uses
 the number of those requests by observed model provider divided by all of

@@ -73,7 +73,7 @@ type Credits is Data:
 
 def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>, spending: Credits, calls: List<&2,Pair.Call>) -> TimePublication:
   match publication spending:
-    case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads} Credits{credits,spend_partial}:
+    case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads,_} Credits{credits,spend_partial}:
       TimePublication{version,from,to,partial,ci_partial,
         ranked(Time.summary(S.concat(~Critical.Interval,paths(threads,[])),from,to),
           Anomaly.evaluate_time(Bool.or(partial,ci_partial),Observed.threads(threads,Observed.codex_commands(calls,(origins,[]))),from,to),
@@ -88,7 +88,7 @@ def matched_spending(report: Spend.Report, runs: List<&2,S.Evidence>) -> Credits
 def finish_time(+local: Trace.PreparedRows, +calls: List<&2,Pair.Call>, +from: Nat, +to: Nat,
     origins: Map<&2,Observed.Origin>, spending: List<&2,W.InputRow>, spend_partial: Bool) -> TimePublication:
   match local:
-    case Trace.PreparedRows{runs,_,_,_,_}:
+    case Trace.PreparedRows{runs,_,_,_,_,_}:
       summarize(Trace.publication(local,calls,from,to),origins,
         matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs),calls)
 
