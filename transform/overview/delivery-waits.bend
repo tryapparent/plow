@@ -1,6 +1,6 @@
 import Base
 import ./activity-input.bend as Input
-import ./delivery-cycle/execution.bend as Execution
+import ../thread-trace/execution.bend as Execution
 import ./delivery-cycle/run-wire.bend as RunWire
 import ../activity.bend as A
 import ../activity-spans.bend as S
@@ -50,7 +50,7 @@ def selected(result: A.Indexed, observations: List<&2,S.Evidence>, cutoff: Nat, 
     case A.Indexed{+rows,_,disputed,_,_}:
       +runs = A.classifiers(rows,"run")
       +has_gap = Bool.or(partial,disputed)
-      Lifecycle{Execution.spend_runs(runs,observations,cutoff),
+      Lifecycle{Execution.runs_with_possible_execution(runs,Execution.history(observations,cutoff,Execution.start()),cutoff),
         index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),Map.new(&2,List<&2,Interval>)),has_gap}
 
 def read(rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:

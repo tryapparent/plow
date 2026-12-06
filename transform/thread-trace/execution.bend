@@ -1,6 +1,6 @@
 import Base
-import ../../activity-spans.bend as S
-import ../../runtime/json.bend as W
+import ../activity-spans.bend as S
+import ../runtime/json.bend as W
 
 type History is Data:
   History{queued: Map<&2,Nat>, other: Map<&2,Bool>}
@@ -59,5 +59,8 @@ def eligible(rows: List<&2,S.Evidence>, +facts: History, +cutoff: Nat) -> List<&
       +tail = eligible(rest,facts,cutoff)
       Bool.pick(List<&2,S.Evidence>,pre_execution_row(row,facts,cutoff),tail,row <> tail)
 
-def spend_runs(runs: List<&2,S.Evidence>, observations: List<&2,S.Evidence>, +cutoff: Nat) -> List<&2,S.Evidence>:
-  eligible(runs,history(observations,cutoff,History{Map.new(&2,Nat),Map.new(&2,Bool)}),cutoff)
+def start() -> History:
+  History{Map.new(&2,Nat),Map.new(&2,Bool)}
+
+def runs_with_possible_execution(runs: List<&2,S.Evidence>, facts: History, cutoff: Nat) -> List<&2,S.Evidence>:
+  eligible(runs,facts,cutoff)
