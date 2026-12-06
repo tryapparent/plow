@@ -36,6 +36,8 @@ def nested_call(items: List<&2,String>, +input: String, request: String) -> C.Co
       named_nested(Bool.and(same_operation(rest,name),Bool.not(shell)),name,rest,input,request)
 
 def trace_call(+tool: String, +input: String, operations: String, request: String) -> C.CodexLabel:
+  +other_work = Bool.or(String.starts_with(input,"PR target and other work: "),String.starts_with(input,"Shared PR targets and other work: "))
   Bool.pick(C.CodexLabel,String.eq(C.tool_leaf(tool),"exec"),
-    nested_call(String.split(operations,','),input,request),C.codex_call(tool,input))
+    Bool.pick(C.CodexLabel,other_work,C.CodexLabel{"Mixed tool batch",""},nested_call(String.split(operations,','),input,request)),
+    C.codex_call(tool,input))
 
