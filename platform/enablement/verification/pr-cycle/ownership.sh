@@ -15,7 +15,8 @@ owners=$(postgres "SELECT pr_number,status,coalesce(thread_key,'') FROM plow_rea
   WHERE repository='fixture/cycles' AND pr_number IN ('10','11') ORDER BY pr_number")
 [[ $owners == $'10|measured|fixture:cycle-10\n11|ambiguous|' ]]
 
-jq -nc --argjson cutoff "$cycle_cutoff" '
+# Keep indexed fixture clocks in the past even when the publication cutoff is the next hour.
+jq -nc --argjson cutoff "$cycle_cutoff" --argjson anchor "$rolling_cutoff" '
   def timed($at; $row):
     [($at|tostring)+"000000",($row+{timestampMs:$at,observedMs:$at,revisionMs:$at}|tojson)];
   def turn($session; $id; $at; $start; $end; $phase):
@@ -29,7 +30,7 @@ jq -nc --argjson cutoff "$cycle_cutoff" '
       model:"gpt-6.2-sol",lastIncludesReasoning:true,cumulative:{total_tokens:$total},
       last:{input_tokens:125,cached_input_tokens:100,cache_write_input_tokens:0,
         output_tokens:25,reasoning_output_tokens:18,total_tokens:150}});
-  ($cutoff-60000) as $merge |
+  ($anchor-60000) as $merge |
   ($merge-40000+123) as $start | ($merge+1000+456) as $end |
   {streams:[
     {stream:{plow_source:"github_history",fixture:"codex-pr-ownership"},
