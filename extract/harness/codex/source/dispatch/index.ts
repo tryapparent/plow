@@ -1,4 +1,5 @@
-import { readTraceSource, type LokiEndpoint, type Window } from "../../../loki.ts";
+import { readTraceSource, type LokiEndpoint, type Window } from "../../../../loki.ts";
+export { AppServer, object } from "../lifecycle/app-server.ts";
 
 export type NativeMergeIdentity = { scope: string; sessionId: string; batchId: string };
 

@@ -59,6 +59,8 @@ thread, turn and item IDs and the source clocks. Prompt text is omitted. The
 existing Claude Code, Pi and Antigravity inputs have no matching Codex App Server
 message ID. [Native merge dispatch](../platform/runtime/merge-trigger.md#native-codex-cutover-requirements)
 
+The [native merge dispatch interface](harness/codex/source/dispatch/index.ts) gives Platform the Unix App Server transport and a bounded read for a scoped native batch. The reader returns source envelopes and partial coverage. Platform coordinates submission and uses Transform to reconcile the outcome.
+
 ## Pull request cycle evidence
 
 The scheduled PR-cycle read scans exact PR, thread, and session keys in UTC
