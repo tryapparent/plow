@@ -61,6 +61,11 @@ def first_action(first: Maybe<&2,E.Reference>, current: Maybe<&2,String>) -> May
     case None{}: current
     case Some{_}: None{}
 
+def tool_actions(present: Actions) -> Actions:
+  match present:
+    case Actions{_,_,A.ModelResponse{_},_,_,_}: no_actions()
+    case actions: actions
+
 def add_action(present: Actions, +record: W.Value, +ref: E.Reference) -> Actions:
   match present:
     case Actions{+prior,multiple,activity,+first,_,votes}:
@@ -73,9 +78,19 @@ def add_action(present: Actions, +record: W.Value, +ref: E.Reference) -> Actions
         Actions{W.prefer(turn,prior),multiple,A.merge(activity,observed),keep_reference(first,ref),
           first_action(first,single),V.observe(record,votes)})
 
-def scoped_actions(+turn: String, existing: Actions) -> Actions:
-  match existing:
-    case Actions{+scope,+multiple,activity,ref,single,votes}:
+def add_response(present: Actions, +turn: String, at: Nat, ref: E.Reference) -> Actions:
+  match present:
+    case Actions{_,_,A.NoAction{},_,_,_}:
+      Bool.pick(Actions,W.named(turn),Actions{turn,False{},A.ModelResponse{at},Some{ref},None{},V.empty()},no_actions())
+    case actions: actions
+
+def scoped_actions(+turn: String, at: Nat, existing: Actions, prior: R.Prior) -> Actions:
+  match existing prior:
+    case Actions{_,_,A.ModelResponse{_},_,_,_} R.NoPrior{}: no_actions()
+    case Actions{+scope,_,A.ModelResponse{+response_at},ref,_,_} _:
+      Bool.pick(Actions,Bool.and(String.eq(scope,turn),Nat.is_lt(response_at,at)),
+        Actions{scope,False{},A.ModelResponse{response_at},ref,None{},V.empty()},no_actions())
+    case Actions{+scope,+multiple,activity,ref,single,votes} _:
       Bool.pick(Actions,Claims.different_turn(scope,turn),Actions{"",False{},A.TurnMismatch{},None{},None{},V.empty()},
         Bool.pick(Actions,Bool.and(multiple,Bool.not(W.named(turn))),Actions{"",False{},A.AmbiguousTurn{},None{},None{},V.empty()},
           Actions{scope,multiple,activity,ref,
@@ -97,7 +112,7 @@ def priced_sample(owner: String, at: Nat, event: String, ref: E.Reference, decis
     case False{} Actions{_,_,activity,action_ref,single,votes}:
       Sample{owner,at,event,ref,decision,activity,action_ref,usage,single,V.winner(votes,False{})}
 
-def reconcile_usage(+decision: R.Decision, +owner: String, at: Nat, event: String, ref: E.Reference,
+def reconcile_usage(+decision: R.Decision, +owner: String, +at: Nat, event: String, ref: E.Reference,
     +record: W.Value, +prior: R.Prior, actions: Actions, unsafe: Bool, inside: Bool,
     samples: List<&2,Sample>) -> Prepared:
   match decision:
@@ -107,33 +122,38 @@ def reconcile_usage(+decision: R.Decision, +owner: String, at: Nat, event: Strin
     case R.Count{estimated,False{}}:
       Prepared{Session{owner,next_prior(record,prior),no_actions(),False{}},
         next_sample(priced_sample(owner,at,event,ref,R.Count{estimated,False{}},usage(record),unsafe,
-          scoped_actions(W.field(record,"turnId"),actions)),inside,samples)}
+          scoped_actions(W.field(record,"turnId"),at,actions,prior)),inside,samples)}
     case decision:
       Prepared{Session{owner,next_prior(record,prior),no_actions(),False{}},
         next_sample(Sample{owner,at,event,ref,decision,A.NoAction{},None{},usage(record),None{},""},inside,samples)}
 
 def accumulate(kind: String, state: Session, at: Nat, event: String, +ref: E.Reference, +record: W.Value,
-    inside: Bool, samples: List<&2,Sample>) -> Prepared:
-  match kind state:
-    case "function_call" Session{owner,prior,actions,unsafe}:
-      Prepared{Session{owner,prior,add_action(actions,record,ref),unsafe},samples}
-    case "action_conflict" Session{owner,prior,actions,_}:
+    inside: Bool, covered: Bool, samples: List<&2,Sample>) -> Prepared:
+  match kind state covered:
+    case "function_call" Session{owner,prior,actions,unsafe} _:
+      Prepared{Session{owner,prior,add_action(tool_actions(actions),record,ref),unsafe},samples}
+    case "assistant_response" Session{owner,prior,actions,unsafe} True{}:
+      Prepared{Session{owner,prior,add_response(actions,W.field(record,"turnId"),at,ref),unsafe},samples}
+    case "assistant_response" session False{}: Prepared{session,samples}
+    case "action_conflict" Session{owner,prior,actions,_} _:
       Prepared{Session{owner,prior,actions,True{}},samples}
-    case _ Session{owner,+prior,actions,unsafe}:
+    case _ Session{owner,+prior,actions,unsafe} _:
       reconcile_usage(R.reconcile(prior,record),owner,at,event,ref,record,prior,actions,unsafe,inside,samples)
 
-def prepare(claims: List<&2,Claims.Claim>, +from: Nat, +cutoff: Nat, result: Prepared) -> List<&2,Sample>:
+def prepare(claims: List<&2,Claims.Claim>, +from: Nat, +cutoff: Nat, +covered: Bool, result: Prepared) -> List<&2,Sample>:
   match claims result:
     case [] Prepared{_,samples}: List.reverse(&2,Sample,samples)
     case Claims.Claim{owner,+at,event,kind,_,ref,record} <> rest Prepared{state,samples}:
-      prepare(rest,from,cutoff,accumulate(kind,session_for(owner,state),at,event,ref,record,
-        Bool.and(Nat.is_ge(at,from),Nat.is_lt(at,cutoff)),samples))
+      prepare(rest,from,cutoff,covered,accumulate(kind,session_for(owner,state),at,event,ref,record,
+        Bool.and(Nat.is_ge(at,from),Nat.is_lt(at,cutoff)),covered,samples))
 
 def summarize(found: List<&2,Claims.Claim> & Nat, +from: Nat, +cutoff: Nat, +partial: Bool) -> Report:
   match found:
     case (claims,+unknown):
-      Report{from,cutoff,Bool.or(partial,Nat.is_gt(unknown,0n)),partial,unknown,
-        prepare(S.sort(~Claims.Claim,~Claims.claim_before,claims),from,cutoff,Prepared{Session{"",R.NoPrior{},no_actions(),False{}},[]})}
+      +incomplete = Bool.or(partial,Nat.is_gt(unknown,0n))
+      Report{from,cutoff,incomplete,partial,unknown,
+        prepare(S.sort(~Claims.Claim,~Claims.claim_before,claims),from,cutoff,Bool.not(incomplete),
+          Prepared{Session{"",R.NoPrior{},no_actions(),False{}},[]})}
 
 def report_index(indexed: Claims.Index, from: Nat, cutoff: Nat, partial: Bool) -> Report:
   match indexed:

@@ -3,6 +3,7 @@ import ../runtime/classify.bend as C
 
 type Activity is Data:
   NoAction{}
+  ModelResponse{at: Nat}
   TurnMismatch{}
   AmbiguousTurn{}
   Unclassified{}
