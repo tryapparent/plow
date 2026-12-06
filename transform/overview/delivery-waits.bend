@@ -50,22 +50,13 @@ def index(rows: List<&2,S.Evidence>, +waits: Waits) -> Waits:
       index(rest,Waits{put(Map.get(List<&2,Interval>,[],human,thread),thread,Interval{a,b}),unknown})
     case _ <> rest waits: index(rest,waits)
 
-def native_runs(rows: List<&2,S.Evidence>, out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
-  match rows:
-    case []: out
-    case +row <> rest:
-      match row:
-        case S.Evidence{"codex_history",_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_,_}: native_runs(rest,row <> out)
-        case _: native_runs(rest,out)
-
 def selected(result: A.Indexed, observations: List<&2,S.Evidence>, +cutoff: Nat, +partial: Bool) -> Lifecycle:
   match result:
     case A.Indexed{+rows,_,disputed,_,_}:
       +runs = A.classifiers(rows,"run")
       +has_gap = Bool.or(partial,disputed)
       empty : Waits = Waits{Map.new(&2,List<&2,Interval>),Map.new(&2,List<&2,Interval>)}
-      +observed = index(Life.intervals(runs,Life.trigger_rows(rows,[]),True{}),empty)
-      +waits = index(Life.intervals(native_runs(runs,[]),[],False{}),observed)
+      +waits = index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),empty)
       Lifecycle{Execution.runs_with_possible_execution(runs,Execution.history(observations,cutoff,Execution.start()),cutoff),
         waits,has_gap}
 
@@ -97,3 +88,13 @@ def lookup(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, +lo: Nat, hi: N
 
 def elapsed(table: Map<&2,List<&2,Interval>>, thread: String, lo: Nat, hi: Nat) -> Nat:
   lookup(Map.get(List<&2,Interval>,[],table,thread),lo,hi)
+
+def overlaps(found: List<&2,Interval>, +lo: Nat, +hi: Nat) -> Bool:
+  match found:
+    case []: False{}
+    case Interval{a,b} <> rest:
+      Bool.or(Bool.and(Nat.is_lt(a,hi),Nat.is_lt(lo,b)),overlaps(rest,lo,hi))
+
+def unknown_gap(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, lo: Nat, hi: Nat) -> Bool:
+  match found:
+    case (_,rows): overlaps(rows,lo,hi)

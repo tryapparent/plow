@@ -99,28 +99,23 @@ def missing(pr: PullRequest, thread: Maybe<&2,String>, +status: String) -> C.Cyc
     case PullRequest{repo,number,opened,merged,head}:
       C.Cycle{repo,number,opened,merged,thread,None{},None{},None{},None{},status,C.Phases{None{},None{}},Spend.unmeasured(status),head}
 
-def phases(opened: Maybe<&2,Nat>, +thread: String, +start: Nat, merged: Nat, total_wait: Nat,
-    waits: Map<&2,List<&2,Wait.Interval>>) -> C.Phases:
-  match opened:
-    case None{}: C.Phases{None{},None{}}
-    case Some{+at}:
-      +before_wait = Wait.elapsed(waits,thread,start,at)
-      C.Phases{Some{Nat.sub(Nat.sub(at,start),before_wait)},
-        Some{Nat.sub(Nat.sub(merged,at),Nat.sub(total_wait,before_wait))}}
+def timing(pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wait.Interval>>, unknown_gap: Bool) -> C.Cycle:
+  match pr unknown_gap:
+    case PullRequest{repo,number,+opened,+merged,head} True{}:
+      C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{Nat.sub(merged,at)},None{},None{},
+        "partial-human-wait",C.Phases{None{},None{}},Spend.unmeasured("missing-usage"),head}
+    case PullRequest{repo,number,+opened,+merged,head} False{}:
+      +elapsed = Nat.sub(merged,at)
+      +waiting = Wait.elapsed(waits,thread,at,merged)
+      C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{elapsed},Some{waiting},
+        Some{Nat.sub(elapsed,waiting)},"measured",C.phases(opened,thread,at,merged,waiting,waits),Spend.unmeasured("missing-usage"),head}
 
-def timed(valid: Bool, +pr: PullRequest, +thread: String, +at: Nat, +waits: Wait.Waits) -> C.Cycle:
+def timed(valid: Bool, pr: PullRequest, +thread: String, +at: Nat, waits: Wait.Waits) -> C.Cycle:
   match valid pr waits:
     case False{} pr _: missing(pr,Some{thread},"missing-start")
     case True{} PullRequest{repo,number,opened,+merged,head} Wait.Waits{human,unknown}:
-      +elapsed = Nat.sub(merged,at)
-      +waiting = Wait.elapsed(human,thread,at,merged)
-      +complete = Nat.is_eq(Wait.elapsed(unknown,thread,at,merged),0n)
-      C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{elapsed},
-        Bool.pick(Maybe<&2,Nat>,complete,Some{waiting},None{}),
-        Bool.pick(Maybe<&2,Nat>,complete,Some{Nat.sub(elapsed,waiting)},None{}),
-        Bool.pick(String,complete,"measured","partial-human-wait"),
-        Bool.pick(C.Phases,complete,phases(opened,thread,at,merged,waiting,human),C.Phases{None{},None{}}),
-        Spend.unmeasured("missing-usage"),head}
+      +gap = Wait.unknown_gap(Map.get(List<&2,Wait.Interval>,[],unknown,thread),at,merged)
+      timing(PullRequest{repo,number,opened,merged,head},thread,at,human,gap)
 
 def clock_or(clock: Maybe<&2,Nat>, fallback: Nat) -> Nat:
   match clock:
