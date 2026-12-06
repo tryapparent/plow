@@ -28,7 +28,8 @@ RUN touch /tmp/native-source-ready
 
 FROM trace-inputs AS thread-trace
 COPY transform/critical-path/ transform/critical-path/
-COPY transform/overview/anomalies.bend transform/overview/
+COPY transform/overview/activity-input.bend transform/overview/anomalies.bend transform/overview/
+COPY transform/overview/delivery-cycle/native-runs.bend transform/overview/delivery-cycle/
 COPY transform/spend/attribution.bend transform/spend/codex.bend transform/spend/pricing.bend transform/spend/reconcile.bend transform/spend/report.bend transform/spend/votes.bend transform/spend/
 COPY transform/spend/report/*.bend transform/spend/report/
 # Order Bend2 compiles by mounting only the stable completion marker, so native C can change without invalidating the trace cache.
