@@ -1,3 +1,4 @@
+import {verifyObservedPrefix,verifyPrefixOperations} from "./fixtures/running-prefix-proof.mjs";
 import {verifyHostedCommands} from "./hosted-command-proof.mjs";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
@@ -43,8 +44,8 @@ function episode(index, start, duration, wait = duration) {
 
 const baseline = Array.from({length:5}, (_, i) => episode(i, cutoff-3*3600000+i*10000, 1000)).flat();
 const spike = episode(5,cutoff-10000,2000);
-const run = (evidence, partial = false, spending, mode = "--critical-path-summary-stream") => {
-  const input = [{windowStartMs:cutoff-day,cutoffMs:cutoff,observedMs:cutoff}, {evidence,partial},
+const run = (evidence, partial = false, spending, mode = "--critical-path-summary-stream", observedMs = cutoff) => {
+  const input = [{windowStartMs:cutoff-day,cutoffMs:cutoff,observedMs}, {evidence,partial},
     ...(spending ? [{spendEvidence:spending}] : []),
     {complete:true}].map(JSON.stringify).join("\n")+"\n";
   return JSON.parse(execFileSync(process.execPath, ["transform/cli/main.ts",mode], {
@@ -129,9 +130,33 @@ assert.equal(ciComparison.reference.lineSha256,ciRecent[3].reference.lineSha256)
 
 verifyHostedCommands({cutoff,ciEpisode,row,run});
 
+const attemptRows = ciRecent.filter(item => item !== ciRecent[2]);
+const attempt = {...ciRecent[2].record,updatedMs:cutoff-1000};
+const earlierInventory = row("github_history",{...attempt,eventId:"attempt-eight",jobCount:8,observedMs:cutoff-200});
+const laterInventory = row("github_history",{...attempt,eventId:"attempt-ten",jobCount:10,observedMs:cutoff-100});
+for (const pair of [[earlierInventory,laterInventory],[laterInventory,earlierInventory]]) {
+  const report = run([...ciPrior,...attemptRows,...pair]);
+  assert.equal(report.ciPartial,false);
+  assert.equal(report.partial,false);
+}
+const disputedAttempt = row("github_history",{...laterInventory.record,eventId:"attempt-disputed",
+  executionStartedMs:attempt.executionStartedMs+1});
+assert.equal(run([...ciPrior,...attemptRows,earlierInventory,disputedAttempt]).ciPartial,true);
+
+
 const completedOperation = row("t3_history", {...spike[1].record, revisionMs:spike[1].record.completedMs}, syntax);
 const startOnlyOperation = row("t3_history", {...completedOperation.record,
   timestampMs:completedOperation.record.startedMs, completedMs:null});
+const openJob = row("github_history", {...ciRecent[3].record, status:"in_progress",
+  completedMs:null, timestampMs:ciRecent[3].record.startedMs});
+const withGapOrigins = run([...ciRecent.slice(0,3),openJob,startOnlyOperation],false,undefined,"--thread-trace-stream");
+const sourceGaps = withGapOrigins.threads[0];
+assert.deepEqual(sourceGaps.timingGapWindows.map((bounds,index) => ({
+  ...bounds,...sourceGaps.timingGapOrigins[index],
+})).sort((a,b) => a.scope.localeCompare(b.scope)),[
+  {fromMs:openJob.record.startedMs,toMs:0,scope:"github_actions",repository:"fixture/repo",headSha:"5".repeat(40)},
+  {fromMs:startOnlyOperation.record.startedMs,toMs:0,scope:"local",repository:"",headSha:""},
+]);
 const completedEpisode = spike.map(item => item === spike[1] ? completedOperation : item);
 const completionReport = run([...baseline,...completedEpisode]);
 assert.equal(completionReport.partial,false);
@@ -173,10 +198,12 @@ assert.deepEqual(lane.blocks.map(b=>[b.startMs,b.endMs,b.classification,b.modelM
 assert.equal(lane.blocks[0].segments[0].spendActivity,"Implement");
 const running = (id, startedMs, observedMs, status = "running") => row("t3_history", {
   kind:"t3_activity_run", eventId:id, threadKey:`fixture:${id}`, timestampMs:startedMs || start,
-  observedMs, revisionMs:start, run:{id,status,startedMs,completedMs:null},
+  observedMs, revisionMs:start, run:{id,status,startedMs,completedMs:null,sessionId:id},
 });
 const firstSeen = running("active",start,start+1000);
 const lastSeen = running("active",start,start+2000);
+verifyObservedPrefix({run,row,receipts:[firstSeen,lastSeen],unobserved:running("no-prefix",start,0),start,cutoff});
+verifyPrefixOperations({run,row,receipts:[firstSeen,lastSeen],start});
 const recentEvidence = [firstSeen,lastSeen,running("queued",null,start+3000,"queued"),
   running("missing-start",null,start+3000),running("missing-observation",start,0),
   running("outside-window",cutoff-7205000,cutoff-7201000)];

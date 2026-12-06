@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { verifyLargeDeviations } from "./spend-deviation-proof.mjs";
 import { verifyRetryReceipts } from "./retry-receipts-proof.mjs";
+import { verifyModelResponses } from "./spend-response-proof.mjs";
+import { verifyQuietPrSpend } from "./fixtures/quiet-pr-spend-proof.mjs";
 const base = 1796000000000;
 const observation = (name, offset, total, model = "gpt-6.2-sol") => {
   const timestampMs = base + offset;
@@ -26,12 +28,14 @@ const transform = request => JSON.parse(execFileSync(process.argv[2], ["+RTS", "
   input:JSON.stringify(request),
   encoding:"utf8"
 }));
+verifyQuietPrSpend(transform);
 const run = (evidence, windowStartMs = base+1, cutoffMs = base+100, partial = false) => {
   const legacy = transform({mode:"transform-spend-v1",windowStartMs,cutoffMs,partial,evidence});
   const packed = evidence.map(({reference,record}) => [
     reference.version,reference.labels.plow_hour,reference.timestampNs,reference.lineSha256,
     ["kind","sessionId","eventId","timestampMs","callId","turnId","toolName","toolInput","provider","model",
-      "lastIncludesReasoning","forkedFromSessionId","last","cumulative"].map(key=>record[key]),
+      "lastIncludesReasoning","forkedFromSessionId","last","cumulative","githubRunLookup","spendCommands","nestedOperations",
+      "retractedSha256","correctedSessionId","toolInputRevision","compactionResetMs","chargeMs","chargeSha256","priorUsageMs","priorUsageSha256","priorCumulative"].map(key=>record[key]),
   ]);
   const compact = transform({mode:"transform-spend-v2",windowStartMs,cutoffMs,partial,evidence:packed});
   assert.deepEqual(compact,legacy);
@@ -114,6 +118,7 @@ const singleSource = run([prior,nextTurnInspect,currentTurnUsage]).samples[0].so
 assert.equal(singleSource.invocationId,"inspect-call");
 assert.equal(singleSource.reference.lineSha256,inspect.reference.lineSha256);
 assert.equal(run([prior,nextTurnInspect,live]).samples[0].sourceAction,undefined);
+verifyModelResponses({base, observation, prior, live, currentTurnUsage, nextTurnInspect, absentClock, run, transform});
 const noTurnRevision = {
   reference: { ...inspect.reference, lineSha256: "0".repeat(64) },
   record: { ...nextTurnInspect.record, turnId: undefined },

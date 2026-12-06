@@ -5,6 +5,7 @@ import ../../runtime/json.bend as W
 import ../../native/input.bend as I
 import ../../native/output.bend as O
 import ../anomalies.bend as Anomaly
+import ./model-response.bend as Model
 
 type Span is Data:
   Span{operation: String, start: Nat, amount: Nat, key: String}
@@ -40,6 +41,14 @@ def group(rows: V.Json, spans: Map<&2,Span>) -> Map<&2,Span>:
   match rows:
     case V.JCons{row,rest}: group(rest,add(I.wire(3n,row),spans))
     case _: spans
+
+def model_spans(rows: List<&2,Model.Allocation>, +from: Nat, +spans: Map<&2,Span>) -> Map<&2,Span>:
+  match rows:
+    case []: spans
+    case Model.Allocation{_,_,session,event,at,amount,Model.Response{response_at,_,kind}} <> rest:
+      +key = W.key("model-response",W.key(session,event))
+      model_spans(rest,from,Bool.pick(Map<&2,Span>,Nat.is_ge(at,from),
+        Map.set(&2,Span,spans,key,Span{Model.operation(kind),response_at,amount,key}),spans))
 
 def newer(a: Span, b: Span) -> Bool:
   match a b:
@@ -99,20 +108,33 @@ def status(complete: Bool, groups: Nat, eligible: Nat, outliers: Nat) -> String:
     case _ _ _ 0n: "no_outliers"
     case _ _ _ _: "outliers"
 
-def report(+doc: W.Value, complete: Bool, +groups: Nat, assessment: Assessment) -> V.Json:
+def model_field(rows: List<&2,Model.Allocation>) -> List<&1,String & V.Json>:
+  match rows:
+    case []: []
+    case rows: [("modelAllocations",O.array(~Model.Allocation,~Model.encode,rows))]
+
+def charge_field(rows: List<&2,Model.Allocation>) -> List<&1,String & V.Json>:
+  match rows:
+    case []: []
+    case rows: [("chargeClocks",O.array(~Model.Allocation,~Model.encode_clock,rows))]
+
+def report(+doc: W.Value, complete: Bool, +groups: Nat, assessment: Assessment,
+    models: List<&2,Model.Allocation>, charges: List<&2,Model.Allocation>) -> V.Json:
   match assessment:
     case Assessment{+eligible,+outliers}:
-      J.obj([("traceCutoffMs",O.number(clock(doc,"traceCutoffMs"))),("spendCutoffMs",O.number(clock(doc,"spendCutoffMs"))),
-        ("status",J.str(status(complete,groups,eligible,List.length(&2,Comparison,outliers)))),("groups",O.number(groups)),("eligible",O.number(eligible)),
-        ("outliers",O.array(~Comparison,~encode,List.sort(~Comparison,~higher,outliers)))])
+      J.obj(("traceCutoffMs",O.number(clock(doc,"traceCutoffMs"))) <> ("spendCutoffMs",O.number(clock(doc,"spendCutoffMs"))) <>
+        ("status",J.str(status(complete,groups,eligible,List.length(&2,Comparison,outliers)))) <> ("groups",O.number(groups)) <>
+        ("eligible",O.number(eligible)) <> ("outliers",O.array(~Comparison,~encode,List.sort(~Comparison,~higher,outliers))) <>
+        List.append(&1,String & V.Json,model_field(models),charge_field(charges)))
 
-def evaluate_coverage(partial: Bool, doc: W.Value, rows: V.Json) -> V.Json:
+def evaluate_coverage(partial: Bool, +doc: W.Value, rows: V.Json) -> V.Json:
   match partial:
-    case True{}: report(doc,False{},0n,Assessment{0n,[]})
+    case True{}: report(doc,False{},0n,Assessment{0n,[]},[],[])
     case False{}:
-      spans = Map.values(&2,Span,group(rows,Map.new(&2,Span)))
+      +models = Model.resolve(doc,False{})
+      spans = Map.values(&2,Span,model_spans(models,clock(doc,"comparisonWindowStartMs"),group(rows,Map.new(&2,Span))))
       +cohorts = Map.values(&2,Cohorts,sample(List.sort(~Span,~newer,spans),Map.new(&2,Cohorts)))
-      report(doc,True{},List.length(&2,Cohorts,cohorts),assess(cohorts,0n,[]))
+      report(doc,True{},List.length(&2,Cohorts,cohorts),assess(cohorts,0n,[]),models,Model.resolve(doc,True{}))
 
 def evaluate(+doc: W.Value, rows: V.Json) -> V.Json:
   evaluate_coverage(W.flag(doc,"partial"),doc,rows)

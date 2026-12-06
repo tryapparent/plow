@@ -134,6 +134,11 @@ The exact-run reader joins the prepared Spend and Thread traces publications in 
 PostgreSQL matches each scoped receipt to Codex spans by canonical invocation ID and start clock before joining run roots. A materialized call match keeps the planner from pairing every receipt with run roots before the exact join. Partial indexes serve the Codex lookup and the T3 root join without indexing other spans. Variant and owner counts still use the full publications before a selected-run filter can take effect. Bend2 supplies the prepared evidence, while this join and its indexes run in PostgreSQL so a reader can use the two current snapshots without republishing either one.
 
 The operation spend view joins the current priced receipts to exact run matches. PostgreSQL estimates very few rows for the JSON receipt expansion and can choose a nested loop across the actual receipt population. A full join on the receipt keys permits a hash or merge join. Keeping only rows with a positive price from the usage side preserves the priced population and retains unmatched receipts. The query boundary keeps the planner from pushing the drill-down’s matched-span filter into the receipt join, which would otherwise restore the nested-loop plan. The overview and drill-down use the same receipt rows. The operation regression worker also reads these matches.
+
+The operation-spend preparation read has a PostgreSQL statement deadline of at most 90 seconds, inside the worker’s 120-second process budget. A shorter configured database deadline still applies. This releases read locks even when the caller stops waiting.
+
+The retained operation-spend clock is computed from the current singleton spend publication. Materializing that small projection keeps the planner from decoding the same large historical receipt document again for each PR or matched call. Daily fallback and retention certification still use the same publication fields.
+
 After either source publication, it computes and stores a Bend2 comparison
 for the joint trace and spend cutoffs. The reader only shows results for
 the active cutoff pair, and an older or replayed comparison cannot replace
@@ -143,6 +148,13 @@ a newer one.
 
 `plow_read.thread_metadata` exposes the scoped thread key, the observation time, and the screened title when present. The migration seeds retained observations from Overview. The timeline and thread cards use the latest nonempty title for each displayed thread. The Thread Details picker uses observations within its selected range and keeps an exact-run selection available. The publisher deduplicates replay by scoped key and observation time.
 
+
+The operation spend comparison stores an optional native charge clock for each
+exact receipt and observed run. When its cutoff pair remains current, the PR
+operation coverage and the operation details read that clock. Price and
+receipt identity remain bound to the legacy usage record.
+
+The time coverage join applies later GitHub timing gaps only to a compatible landed repository and head. It compares each gap with the delivery window before using its GitHub origin, so missing in-window clocks remain visible. Legacy publications preserve the earlier conservative behavior when their gap origins are unavailable.
 
 The investigation ranking also reads post-merge CI intervals. Transform publishes
 the reconciled merge SHA with each PR sample. PostgreSQL uses that prepared

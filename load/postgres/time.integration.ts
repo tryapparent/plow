@@ -110,6 +110,13 @@ assert.equal(read(`
   SELECT sum(amount) FROM plow_read.pr_overview_operations('fixture/repo','50','time')
 `), "600");
 
+const late = {fromMs:nextMerge,toMs:0};
+const earlier = {fromMs:0,toMs:cutoff};
+const githubGap = {reason:"github_actions_job_missing_clock",count:1};
+const operationGap = {reason:"operation_missing_clock",count:1};
+const local = {scope:"local",repository:"",headSha:""};
+const github = (headSha: string, repo = repository) => ({scope:"github_actions",repository:repo,headSha});
+
 const gapCases = [
   {
     timingGaps:[{reason:"run_missing_clock",count:1}], timingGapWindows:[{fromMs:0,toMs:merge}],
@@ -127,12 +134,47 @@ const gapCases = [
     timingGaps:[{reason:"run_missing_clock",count:1}], timingGapWindows:[{fromMs:0,toMs:0}],
     expected:"11:false,12:false",
   },
+  {
+    timingGaps:[githubGap,operationGap], timingGapWindows:[late,late],
+    timingGapOrigins:[github(oldHead),local], expected:"11:false,12:true",
+  },
+  {
+    timingGaps:[githubGap,operationGap], timingGapWindows:[late,late],
+    timingGapOrigins:[github(newHead),local], expected:"11:true,12:false",
+  },
+  {
+    timingGaps:[githubGap,operationGap], timingGapWindows:[late,late],
+    timingGapOrigins:[github("c".repeat(40)),local], expected:"11:true,12:true",
+  },
+  {
+    timingGaps:[githubGap,operationGap], timingGapWindows:[late,late],
+    timingGapOrigins:[github(oldHead,"fixture/separate"),local], expected:"11:true,12:true",
+  },
+  {
+    timingGaps:[githubGap,operationGap], timingGapWindows:[earlier,late],
+    timingGapOrigins:[github(""),local], expected:"11:true,12:true",
+  },
+  {
+    timingGaps:[githubGap], timingGapWindows:[late],
+    timingGapOrigins:[github("")], expected:"11:false,12:false",
+  },
   {expected:"11:false,12:false"},
 ];
 for (const [i, {expected,...gaps}] of gapCases.entries()) {
   const cutoffMs = tracesAt + i + 1;
-  receipt({version:1,windowStartMs:cutoffMs-172800000,cutoffMs,partial:false,ciPartial:false,unlinkedCodex:0,
-    threads:[{threadKey,unknown:1,spans,...gaps}]}, "publish-thread-traces");
+  const traceBatch = {version:1,windowStartMs:cutoffMs-172800000,cutoffMs,partial:false,
+    ciPartial:false,unlinkedCodex:0,
+    threads:[{threadKey,unknown:gaps.timingGapWindows?.length ?? 1,spans,...gaps}]};
+  const traceReceipt = receipt(traceBatch, "publish-thread-traces");
+  assert.deepEqual(receipt(traceBatch, "publish-thread-traces"), traceReceipt);
+  if (gaps.timingGapOrigins) {
+    const badCutoff = cutoffMs + 1;
+    const mismatched = {...traceBatch,cutoffMs:badCutoff,
+      threads:traceBatch.threads.map(thread => ({...thread,timingGapOrigins:[]}))};
+    const rejected = publish(mismatched, undefined, "publish-thread-traces");
+    assert.match(rejected.stderr, /22023/);
+    assert.equal(read("SELECT cutoff_ms FROM plow_read.thread_trace_publication"), String(cutoffMs));
+  }
   assert.equal(read(`
     SELECT string_agg(pr_number || ':' || complete_time, ',' ORDER BY pr_number)
     FROM plow_read.pr_overview('fixture/repo','50')

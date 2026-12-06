@@ -2,6 +2,20 @@
 
 GitHub workflow attempts can have a terminal outcome without an exact completion clock. The last job's completion is a lower bound and GitHub's update clock is mutable. Neither supplies the attempt's execution end. Skipped jobs have no worker execution interval. GitHub can also carry a completed job forward into a retry. The exact-attempt reader marks jobs whose execution ended before that retry began, so their original outcome remains available without creating a retry timing gap. The collector revisits retry job receipts in the recent trace window through its existing bounded scan. Thread Details leaves these spans unmeasured, and their expected absence does not count as a timing gap for Plow or Plant.
 
+Gap origins use the same order as the published clock windows. A GitHub gap carries the source repository and head separately from local run and operation gaps. The reader can check a later GitHub gap against the PR’s landed commit. The overflow sentinel carries unknown origin and unbounded clocks.
+
+An explicitly observed running prefix appears in the detailed critical path up to the retained observation. Its gap starts there and keeps an open end. The global time summary still excludes provisional running intervals. Spend bindings expose that same distinction between the last confirmed execution clock and the possible remainder of an open run.
+
+The trace can read a newer running revision while starting a publication just
+after its scheduled cutoff. The detailed trace can show the run through the
+cutoff. Spend requires a running observation made by that cutoff, so the trace
+also resolves the earlier run revisions independently. A later compatible
+observation preserves the latest admissible prefix for the same run, session
+and start clocks. Missing or conflicting cutoff evidence leaves the spend
+prefix unknown.
+
+The execution filter and spend binding builder accumulate retained T3 runs in reverse and restore their original order once. This keeps their compiled JavaScript stack bounded when a retained window contains many runs, while preserving the order passed into trace assembly.
+
 Missing clocks on other job records, reversed measured clocks, and incomplete agent runs still contribute timing gaps. A PR watch uses its own observed clocks to measure agent blocking. The attempt and job spans give context for that wait when their clocks are available.
 
 The trace publishes a possible time window for each gap alongside the diagnostic

@@ -32,6 +32,9 @@ def fingerprint(enabled: Bool, item: V.Json) -> String:
 def selected_field(+doc: V.Json, +key: String) -> W.Field:
   W.Field{key,wire(1n,J.get(doc,key))}
 
+def nested_field(+doc: V.Json, +key: String) -> W.Field:
+  W.Field{key,wire(8n,J.get(doc,key))}
+
 def metadata(+doc: V.Json) -> W.Value:
   W.ObjectValue{[
     selected_field(doc,"mode"),selected_field(doc,"cutoffMs"),selected_field(doc,"windowStartMs"),
@@ -39,7 +42,9 @@ def metadata(+doc: V.Json) -> W.Value:
     selected_field(doc,"t3WindowStartMs"),selected_field(doc,"usageWindowStartMs"),selected_field(doc,"usagePartial"),
     selected_field(doc,"ciPartial"),selected_field(doc,"ciRetriesPartial"),
     selected_field(doc,"retryInvestigationEvidence"),selected_field(doc,"retryTargetPartial"),
-    selected_field(doc,"traceCutoffMs"),selected_field(doc,"spendCutoffMs")]}
+    selected_field(doc,"traceCutoffMs"),selected_field(doc,"spendCutoffMs"),selected_field(doc,"comparisonWindowStartMs"),
+    selected_field(doc,"modelWindowStartMs"),selected_field(doc,"modelCutoffMs"),
+    nested_field(doc,"runBindings"),nested_field(doc,"modelReceipts")]}
 
 def rows(+encoded: Bool, items: List<&2,V.Json>) -> List<&2,W.InputRow>:
   match items:

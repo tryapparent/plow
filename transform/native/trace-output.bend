@@ -4,6 +4,7 @@ import 0x597f8af3f77d8983aacfa076df42d235/src/value.bend as V
 import ./output.bend as O
 import ../thread-trace.bend as T
 import ../thread-trace/command-stages.bend as Stages
+import ../thread-trace/spend/run-bindings.bend as Bindings
 import ../thread-trace/timing-gaps.bend as Gaps
 import ../thread-command-links.bend as Link
 import ../critical-path/main.bend as Critical
@@ -63,9 +64,14 @@ def timing_gap(value: Gaps.TimingGap) -> V.Json:
     case Gaps.TimingGap{reason,count}:
       J.obj([("reason",J.str(reason)),("count",O.number(count))])
 
-def gap_window(value: Gaps.GapWindow) -> V.Json:
+def gap_window(value: Gaps.GapBounds) -> V.Json:
   match value:
-    case Gaps.GapWindow{from,to}: J.obj([("fromMs",O.number(from)),("toMs",O.number(to))])
+    case Gaps.GapBounds{from,to}: J.obj([("fromMs",O.number(from)),("toMs",O.number(to))])
+
+def gap_origin(value: Gaps.Scope) -> V.Json:
+  match value:
+    case Gaps.Scope{scope,repo,head}:
+      J.obj([("scope",J.str(scope)),("repository",J.str(repo)),("headSha",J.str(head))])
 
 def command_stages(value: Stages.Entry) -> V.Json:
   match value:
@@ -78,18 +84,26 @@ def command_stage_field(stages: List<&2,Stages.Entry>) -> List<&1,String & V.Jso
 
 def thread_trace(value: T.PublishedThread) -> V.Json:
   match value:
-    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps,windows,stages,spend}:
+    case T.PublishedThread{threadKey,spans,unknown,critical_path,gaps,windows,stages,spend,origins}:
       J.obj(("threadKey",J.str(threadKey)) <>
         ("spans",O.array(~Link.Span,~span,spans)) <>
         ("unknown",O.number(unknown)) <>
         ("criticalPath",O.array(~Critical.Interval,~interval,critical_path)) <>
         ("timingGaps",O.array(~Gaps.TimingGap,~timing_gap,gaps)) <>
-        ("timingGapWindows",O.array(~Gaps.GapWindow,~gap_window,windows)) <>
+        ("timingGapWindows",O.array(~Gaps.GapBounds,~gap_window,windows)) <>
+        ("timingGapOrigins",O.array(~Gaps.Scope,~gap_origin,origins)) <>
         ("spendParts",O.array(~Critical.Interval,~interval,spend)) <> command_stage_field(stages))
+
+def run_binding(value: Bindings.Binding) -> V.Json:
+  match value:
+    case Bindings.Binding{thread,run,session,start,end,through,complete}:
+      J.obj([("threadKey",J.str(thread)),("runKey",J.str(run)),("sessionId",J.str(session)),
+        ("startMs",O.number(start)),("endMs",O.number(end)),("observedThroughMs",O.number(through)),
+        ("complete",J.bool(complete))])
 
 def publication(value: T.Publication) -> V.Json:
   match value:
-    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,+threads}:
+    case T.Publication{version,windowStartMs,cutoffMs,partial,ciPartial,unlinkedCodex,+threads,bindings}:
       J.obj([
         ("version",O.number(version)),
         ("windowStartMs",O.number(windowStartMs)),
@@ -98,4 +112,5 @@ def publication(value: T.Publication) -> V.Json:
         ("fileReads",O.array(~Reads.ThreadReads,~thread_reads,Reads.threads(threads))),
         ("ciPartial",J.bool(ciPartial)),
         ("unlinkedCodex",O.number(unlinkedCodex)),
-        ("threads",O.array(~T.PublishedThread,~thread_trace,threads))])
+        ("threads",O.array(~T.PublishedThread,~thread_trace,threads)),
+        ("runBindings",O.array(~Bindings.Binding,~run_binding,bindings))])

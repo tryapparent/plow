@@ -1,3 +1,4 @@
+import preExecution from './thread-trace/fixtures/pre-execution.mjs';
 import { commandStagesFixture } from './thread-trace/fixtures/command-stages.mjs';
 import { fileReadsFixture, repositoryRevisitFixture } from './thread-trace/fixtures/file-reads.mjs';
 import { processWaitFixture } from './thread-trace/fixtures/process-wait.mjs';
@@ -105,6 +106,7 @@ const criticalThread = (id, status, requested, started, completed, owner = id) =
 const running = {...criticalThread('observed-running', 'running', 92_000, 95_000, null),
   revisionMs: start + 95_000, observedMs: start + 98_000};
 t3.push(running, {...running, observedMs: start + 103_000});
+t3.push(...preExecution(start, criticalThread));
 t3.push(criticalThread('critical-a', 'completed', 7_000, 8_000, 38_000),
   criticalThread('critical-b', 'running', 8_000, 9_000, null),
   { kind: 't3_human_input', eventId: 'critical-b-input', threadKey: 'fixture:critical-b',

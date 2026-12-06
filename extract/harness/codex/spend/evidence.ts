@@ -94,7 +94,7 @@ async function githubRunLookup(tool: unknown, preview: unknown) {
 
 const spendFields = ["kind", "sessionId", "eventId", "timestampMs", "callId", "turnId", "toolName", "toolInput",
   "nestedOperations", "provider", "model", "lastIncludesReasoning", "forkedFromSessionId", "last",
-  "retractedSha256", "correctedSessionId"];
+  "retractedSha256", "correctedSessionId", "toolInputRevision", "compactionResetMs", "chargeMs", "chargeSha256", "priorUsageMs", "priorUsageSha256", "priorCumulative"];
 
 export function codexSpendRecord(record: Record<string, unknown>) {
   const cumulative = record.cumulative;

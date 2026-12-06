@@ -28,8 +28,9 @@ def day(value: T.Daily) -> V.Json:
 def estimate(found: Map<&2,P.SpendEstimate> & P.SpendEstimate) -> List<&1,String & V.Json>:
   match found:
     case (_,P.NoEstimate{}): []
-    case (_,P.SpendEstimate{amount,coverage}):
-      [("sequentialSpendUsdNano",O.number(amount)),("sequentialSpendCoverage",J.str(coverage))]
+    case (_,P.SpendEstimate{amount,coverage,priced}):
+      [("sequentialSpendUsdNano",O.number(amount)),("sequentialSpendCoverage",J.str(coverage)),
+        ("sequentialPricedRequests",O.number(priced))]
 
 def sample(value: C.Cycle, estimates: Map<&2,P.SpendEstimate>) -> V.Json:
   match value:

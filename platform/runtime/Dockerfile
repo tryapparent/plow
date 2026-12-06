@@ -10,6 +10,8 @@ FROM build AS trace-inputs
 COPY transform/*.bend transform/
 COPY transform/runtime/ transform/runtime/
 COPY transform/thread-trace/*.bend transform/thread-trace/
+COPY transform/thread-trace/projection/*.bend transform/thread-trace/projection/
+COPY transform/thread-trace/spend/*.bend transform/thread-trace/spend/
 
 FROM trace-inputs AS native-source
 COPY transform/critical-path/ci-waits.bend transform/critical-path/main.bend transform/critical-path/wait-*.bend transform/critical-path/
@@ -18,7 +20,7 @@ COPY transform/overview/ transform/overview/
 COPY transform/spend/*.bend transform/spend/
 COPY transform/spend/report/ transform/spend/report/
 COPY transform/spend/retries/ transform/spend/retries/
-RUN mkdir policy && NODE_OPTIONS="--max-old-space-size=13312 --max-semi-space-size=64" \
+RUN mkdir policy && NODE_OPTIONS="--max-old-space-size=14336 --max-semi-space-size=64" \
     node transform/cli/main.ts --compile-native-source policy
 
 FROM native-source AS native-source-ready
@@ -28,7 +30,7 @@ FROM trace-inputs AS thread-trace
 COPY transform/critical-path/ transform/critical-path/
 COPY transform/overview/anomalies.bend transform/overview/
 COPY transform/spend/attribution.bend transform/spend/codex.bend transform/spend/pricing.bend transform/spend/reconcile.bend transform/spend/report.bend transform/spend/votes.bend transform/spend/
-COPY transform/spend/report/claims.bend transform/spend/report/fork-retractions.bend transform/spend/report/
+COPY transform/spend/report/*.bend transform/spend/report/
 # Order Bend2 compiles by mounting only the stable completion marker, so native C can change without invalidating the trace cache.
 RUN --mount=type=bind,from=native-source-ready,source=/tmp/native-source-ready,target=/tmp/native-source-ready \
     mkdir policy && NODE_OPTIONS=--max-old-space-size=10240 node transform/cli/main.ts --compile-thread-trace policy

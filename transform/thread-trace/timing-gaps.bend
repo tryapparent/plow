@@ -1,12 +1,29 @@
 import Base
 import ../activity-spans.bend as S
 import ../runtime/pair.bend as P
+import ../thread-lifecycle.bend as Life
 
 type TimingGap is Data:
   TimingGap{reason: String, count: Nat}
 
+type GapBounds is Data:
+  GapBounds{fromMs: Nat, toMs: Nat}
+
+type Scope is Data:
+  Scope{scope: String, repository: String, headSha: String}
+
 type GapWindow is Data:
-  GapWindow{fromMs: Nat, toMs: Nat}
+  GapWindow{fromMs: Nat, toMs: Nat, scope: Scope}
+
+def windows(rows: List<&2,GapWindow>) -> List<&2,GapBounds>:
+  match rows:
+    case []: []
+    case GapWindow{from,to,_} <> rest: GapBounds{from,to} <> windows(rest)
+
+def origins(rows: List<&2,GapWindow>) -> List<&2,Scope>:
+  match rows:
+    case []: []
+    case GapWindow{_,_,source} <> rest: source <> origins(rest)
 
 type TimingGaps is Data:
   TimingGaps{total: Nat, reasons: Map<&2,TimingGap>, windows: List<&2,GapWindow>}
@@ -20,7 +37,7 @@ def increment_gap(entry: Map<&2,TimingGap> & TimingGap, +reason: String) -> Map<
       Map.set(&2,TimingGap,table,reason,TimingGap{reason,Nat.add(count,1n)})
 
 def retain_window(total: Nat, window: GapWindow, windows: List<&2,GapWindow>) -> List<&2,GapWindow>:
-  Bool.pick(List<&2,GapWindow>,Nat.is_lt(total,64n),window <> windows,[GapWindow{0n,0n}])
+  Bool.pick(List<&2,GapWindow>,Nat.is_lt(total,64n),window <> windows,[GapWindow{0n,0n,Scope{"unknown","",""}}])
 
 def count(gaps: TimingGaps, +reason: String, window: GapWindow) -> TimingGaps:
   match gaps reason:
@@ -63,20 +80,31 @@ def codex(conflict: Bool, start: P.Claim, end: P.Claim) -> String:
 
 # A missing or disputed bound remains open. A record's observation time is
 # neither an execution clock nor evidence that an open interval has ended.
-def row_window(row: S.Evidence) -> GapWindow:
+def scope(kind: String, repository: String, head: String) -> Scope:
+  Bool.pick(Scope,String.starts_with(kind,"github_actions_"),Scope{"github_actions",repository,head},Scope{"local","",""})
+
+def bounds(start: Nat, end: Nat, source: Scope) -> GapWindow:
+  match start end:
+    case 0n end: GapWindow{0n,end,source}
+    case start 0n: GapWindow{start,0n,source}
+    case _ _: GapWindow{0n,0n,source}
+
+def row_window(row: S.Evidence, cutoff: Nat) -> GapWindow:
   match row:
-    case S.Evidence{_,_,_,_,_,_,_,_,_,_,_,_,0n,end,_,_,_,_,_,_}: GapWindow{0n,end}
-    case S.Evidence{_,_,_,_,_,_,_,_,_,_,_,_,start,0n,_,_,_,_,_,_}: GapWindow{start,0n}
-    case _: GapWindow{0n,0n}
+    case S.Evidence{"t3_history","run",_,_,_,_,_,"running",_,seen,_,_,+start,0n,_,_,_,_,_,_}:
+      +through = Life.observed_prefix(start,seen,cutoff)
+      GapWindow{Nat.max(start,through),0n,Scope{"local","",""}}
+    case S.Evidence{_,kind,_,_,_,_,_,_,_,_,_,_,start,end,repository,_,head,_,_,_}:
+      bounds(start,end,scope(kind,repository,head))
 
 def codex_window(conflict: Bool, start: P.Claim, end: P.Claim) -> GapWindow:
   match conflict start end:
-    case False{} P.Known{a} P.Missing{}: GapWindow{a,0n}
-    case False{} P.Missing{} P.Known{b}: GapWindow{0n,b}
-    case _ _ _: GapWindow{0n,0n}
+    case False{} P.Known{a} P.Missing{}: GapWindow{a,0n,Scope{"local","",""}}
+    case False{} P.Missing{} P.Known{b}: GapWindow{0n,b,Scope{"local","",""}}
+    case _ _ _: GapWindow{0n,0n,Scope{"local","",""}}
 
-def add_row(gaps: TimingGaps, +evidence: S.Evidence, lo: Nat) -> TimingGaps:
-  count(gaps,row(evidence,lo),row_window(evidence))
+def add_row(gaps: TimingGaps, +evidence: S.Evidence, lo: Nat, cutoff: Nat) -> TimingGaps:
+  count(gaps,row(evidence,lo),row_window(evidence,cutoff))
 
 def add_codex(gaps: TimingGaps, +conflict: Bool, +start: P.Claim, +end: P.Claim) -> TimingGaps:
   count(gaps,codex(conflict,start,end),codex_window(conflict,start,end))

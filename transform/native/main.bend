@@ -14,6 +14,8 @@ import ./trace-input.bend as TI
 import ./trace-output.bend as TO
 import ../overview/activity-input.bend as Clocks
 import ../spend/report.bend as Spend
+import ../spend/report/claims.bend as Claims
+import ../spend/report/provider-usage.bend as Provider
 import ../spend/wire.bend as SpendWire
 import ../spend/ci-retries.bend as Retries
 import ../spend/retries/retry-investigation.bend as Investigation
@@ -42,20 +44,23 @@ def retries(+from: Nat, +cutoff: Nat, partial: Bool, evidence: W.Value) -> Maybe
     case W.ArrayValue{items}: Some{Retries.evaluate(from,cutoff,partial,items)}
     case _: None{}
 
-def investigation(result: Investigation.Analysis, ci: Retries.Report, ci_partial: Bool, target_partial: Bool) -> IO(Unit):
+def investigation(result: Investigation.Analysis, ci: Retries.Report, ci_partial: Bool, target_partial: Bool,
+    clocks: Map<&2,Claims.Slot>) -> IO(Unit):
   match result:
     case Investigation.Analysis{receipt_report,+links,runs,+ambiguous}:
       +summary = RetrySummary.summarize(links,ambiguous)
-      report(S.report(receipt_report,Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,summary,links,
+      report(S.report(receipt_report,clocks,Some{ci},Some{S.InvestigationReport{ci_partial,target_partial,summary,links,
         Opportunities.evaluate(runs,summary,links,ambiguous)}}))
 
-def spend_evidence(lookup: Bool, +from: Nat, +cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
+def spend_evidence(lookup: Bool, +from: Nat, +cutoff: Nat, partial: Bool, +items: List<&2,W.InputRow>,
     +ci_partial: Bool, target_partial: Bool, evidence: W.Value) -> IO(Unit):
   match lookup evidence:
     case True{} W.ArrayValue{+rows}:
-      investigation(Investigation.analyze(from,cutoff,partial,items,rows),Retries.evaluate(from,cutoff,ci_partial,rows),ci_partial,target_partial)
+      +clocks = Provider.index(items,Map.new(&2,Claims.Slot))
+      investigation(Investigation.analyze(from,cutoff,partial,items,rows,clocks),Retries.evaluate(from,cutoff,ci_partial,rows),ci_partial,target_partial,clocks)
     case _ evidence:
-      report(S.report(Spend.report(from,cutoff,partial,items),retries(from,cutoff,ci_partial,evidence),None{}))
+      +clocks = Provider.index(items,Map.new(&2,Claims.Slot))
+      report(S.report(Spend.report_with_provider(from,cutoff,partial,items,clocks),clocks,retries(from,cutoff,ci_partial,evidence),None{}))
 
 def spend(valid: Bool, lookup: Bool, from: Nat, cutoff: Nat, partial: Bool, items: List<&2,W.InputRow>,
     ci_partial: Bool, target_partial: Bool, evidence: V.Json) -> IO(Unit):

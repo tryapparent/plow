@@ -1,7 +1,8 @@
 import Base
 import ../../runtime/json.bend as W
 import ../../runtime/event.bend as E
-import ./fork-retractions.bend as Forks
+import ./usage-retractions.bend as Retractions
+import ./action-revisions.bend as Revisions
 
 type Claim is Data:
   Claim{session: String, at: Nat, event: String, kind: String, digest: String, ref: E.Reference, record: W.Value}
@@ -127,6 +128,8 @@ def add(found: Map<&2,Slot> & Slot, key: String, +claim: Claim, unknown: Nat) ->
 def identity(kind: String, at: Nat, event: String) -> String:
   match kind:
     case "token_count": W.key("usage",Nat.show(at))
+    case "token_count_compaction": W.key("compaction",event)
+    case "assistant_response": W.key("response",event)
     case _: W.key("action",event)
 
 def ingest(decoded: Slot, indexed: Index) -> Index:
@@ -146,26 +149,31 @@ def usage(decoded: Slot, retracted: Map<&2,Bool>, indexed: Index) -> Index:
     case +claim:
       match claim:
         case Observed{Claim{session,at,_,_,digest,_,_}}:
-          retain(Map.get(Bool,False{},retracted,Forks.key(session,at,digest)),claim,indexed)
+          retain(Map.get(Bool,False{},retracted,Retractions.key(session,at,digest)),claim,indexed)
         case _: ingest(claim,indexed)
 
-def accepts(source: String, kind: String, +row: W.Value, +ref: W.Value, retracted: Map<&2,Bool>, indexed: Index) -> Index:
+def accepts(source: String, kind: String, +row: W.Value, +ref: W.Value, retracted: Map<&2,Bool>,
+    revisions: Map<&2,Nat>, +indexed: Index) -> Index:
   match source kind:
     case "codex_history" "token_count": usage(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),retracted,indexed)
-    case "codex_history" "function_call": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
+    case "codex_history" "token_count_compaction": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
+    case "codex_history" "function_call":
+      Bool.pick(Index,Revisions.superseded(revisions,row,ref),indexed,
+        ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed))
+    case "codex_history" "assistant_response": ingest(identify(row,ref,W.clock(row,"timestampMs"),W.clock(ref,"version")),indexed)
     case _ _: indexed
 
-def index_rows(rows: List<&2,W.InputRow>, +retracted: Map<&2,Bool>, indexed: Index) -> Index:
+def index_rows(rows: List<&2,W.InputRow>, +retracted: Map<&2,Bool>, +revisions: Map<&2,Nat>, indexed: Index) -> Index:
   match rows:
     case []: indexed
     case W.InputRow{_,+envelope} <> rest:
       +ref = W.at(envelope,"reference")
       +record = W.at(envelope,"record")
-      index_rows(rest,retracted,accepts(W.field(W.at(ref,"labels"),"plow_source"),
-        W.field(record,"kind"),record,ref,retracted,indexed))
+      index_rows(rest,retracted,revisions,accepts(W.field(W.at(ref,"labels"),"plow_source"),
+        W.field(record,"kind"),record,ref,retracted,revisions,indexed))
 
 def index(+rows: List<&2,W.InputRow>, indexed: Index) -> Index:
-  index_rows(rows,Forks.index(rows,Map.new(&2,Bool)),indexed)
+  index_rows(rows,Retractions.index(rows,Map.new(&2,Bool)),Revisions.index(rows,Map.new(&2,Nat)),indexed)
 
 def collect(slots: List<&2,Slot>, +claims: List<&2,Claim>, +unknown: Nat) -> List<&2,Claim> & Nat:
   match slots:

@@ -18,11 +18,17 @@ verify_timing_gaps() {
   timing_gaps_case zero fixture:critical-a "$start" "$cutoff"
   timing_gaps_case missing fixture:missing "$start" "$cutoff"
   timing_gaps_case running fixture:observed-running "$start" "$cutoff"
+  [[ $(db "SELECT unknown FROM plow_read.thread_trace_threads
+           WHERE thread_key = 'fixture:pre-execution'") == 2 ]]
+  db "SELECT timing_gap_windows FROM plow_read.thread_trace_threads WHERE thread_key = 'fixture:pre-execution'" |
+    jq -e --argjson no_queue "$((start+14000))" --argjson had_start "$((start+17000))" '
+      sort_by(.toMs) == [{fromMs:0,toMs:$no_queue},{fromMs:0,toMs:$had_start}]
+    ' > /dev/null
   local cutoff_seconds cutoff_utc
   # A running observation supplies a lower bound for the gap, never an end.
   db "SELECT timing_gap_windows FROM plow_read.thread_trace_threads
       WHERE thread_key = 'fixture:observed-running'" |
-    jq -e --argjson start "$((cutoff - 15000))" '. == [{fromMs: $start, toMs: 0}]' > /dev/null
+    jq -e --argjson start "$((cutoff - 7000))" '. == [{fromMs: $start, toMs: 0}]' > /dev/null
   cutoff_seconds=$(date -u -d "@$((coverage_cutoff / 1000))" '+%F %T')
   printf -v cutoff_utc '%s.%03d' "$cutoff_seconds" "$((coverage_cutoff % 1000))"
   if ! jq -es --arg cutoff "$cutoff_utc" '

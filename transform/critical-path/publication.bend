@@ -61,7 +61,7 @@ def time_usage(state: TimeState, rows: List<&2,W.InputRow>, partial: Bool) -> Ti
 def paths(threads: List<&2,Trace.PublishedThread>, out: List<&2,List<&2,Critical.Interval>>) -> List<&2,List<&2,Critical.Interval>>:
   match threads:
     case []: List.reverse(&2,List<&2,Critical.Interval>,out)
-    case Trace.PublishedThread{_,_,_,path,_,_,_,_} <> rest: paths(rest,path <> out)
+    case Trace.PublishedThread{_,_,_,path,_,_,_,_,_} <> rest: paths(rest,path <> out)
 
 def ranked(summary: Time.Summary, evaluation: Anomaly.Evaluation, timeline: List<&2,Timeline.Lane>, partial: Bool) -> RankedSummary:
   match summary evaluation:
@@ -73,7 +73,7 @@ type Credits is Data:
 
 def summarize(publication: Trace.Publication, origins: Map<&2,Observed.Origin>, spending: Credits, calls: List<&2,Pair.Call>) -> TimePublication:
   match publication spending:
-    case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads} Credits{credits,spend_partial}:
+    case Trace.Publication{version,+from,+to,+partial,+ci_partial,_,+threads,_} Credits{credits,spend_partial}:
       TimePublication{version,from,to,partial,ci_partial,
         ranked(Time.summary(S.concat(~Critical.Interval,paths(threads,[])),from,to),
           Anomaly.evaluate_time(Bool.or(partial,ci_partial),Observed.threads(threads,Observed.codex_commands(calls,(origins,[]))),from,to),
@@ -88,8 +88,8 @@ def matched_spending(report: Spend.Report, runs: List<&2,S.Evidence>) -> Credits
 def finish_time(+local: Trace.PreparedRows, +calls: List<&2,Pair.Call>, +from: Nat, +to: Nat,
     origins: Map<&2,Observed.Origin>, spending: List<&2,W.InputRow>, spend_partial: Bool) -> TimePublication:
   match local:
-    case Trace.PreparedRows{runs,_,_,_,_}:
-      summarize(Trace.publication(local,calls,from,to),origins,
+    case Trace.PreparedRows{runs,_,_,_,_,_}:
+      summarize(Trace.publication(local,calls,from,to,False{}),origins,
         matched_spending(Spend.report(Nat.sub(to,7200000n),to,spend_partial,spending),runs),calls)
 
 def trace_rows(prepared: Trace.PreparedRows & Nat) -> Trace.PreparedRows:
@@ -98,6 +98,6 @@ def trace_rows(prepared: Trace.PreparedRows & Nat) -> Trace.PreparedRows:
 
 def time_finish(state: TimeState) -> TimePublication:
   match state:
-    case TimeState{Evidence.TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial},origins,spending,spend_partial,seen}:
-      local calls = Evidence.prepare_local(receipts,partial,t3_partial,ci_partial) Trace.pair_codex(codex,from,to)
+    case TimeState{Evidence.TraceState{+from,+to,_,receipts,codex,partial,t3_partial,ci_partial,execution,observed_runs},origins,spending,spend_partial,seen}:
+      local calls = Evidence.prepare_local(receipts,partial,t3_partial,ci_partial,execution,observed_runs,to) Trace.pair_codex(codex,from,to)
       finish_time(trace_rows(local),calls,from,to,origins,spending,Bool.or(spend_partial,Bool.not(seen)))
