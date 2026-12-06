@@ -92,18 +92,23 @@ def append(gap: Gap, source: String, id: String, thread: String, run: String, +r
       Bool.pick(List<&2,S.Evidence>,Bool.and(valid,W.named(name)),
         S.Evidence{source,"t3_inter_run",id,thread,run,activity,name,"",req,0n,0n,0n,prior,req,"","","","","",S.no_tool_evidence()} <> out,out)
 
+def gap_label(source: String, found: Map<&2,P.TextClaim> & P.TextClaim, partial: Bool, +open: Bool) -> Gap:
+  match source open:
+    case "codex_history" False{}: Gap{"Between observed turns · trigger unknown",""}
+    case _ _: label(found,Bool.or(partial,open))
+
 def collect(rows: List<&2,S.Evidence>, +events: Map<&2,P.TextClaim>, +owner: String, +busy_until: Nat, +open: Bool,
     +partial: Bool, +out: List<&2,S.Evidence>) -> List<&2,S.Evidence>:
   match rows:
     case []: out
-    case S.Evidence{source,_,id,+thread,+run,_,_,status,_,_,_,+req,start,+end,_,_,_,_,_,_} <> rest:
+    case S.Evidence{+source,_,id,+thread,+run,_,_,status,_,_,_,+req,start,+end,_,_,_,_,_,_} <> rest:
       +same = String.eq(owner,thread)
       +prior = Bool.pick(Nat,same,busy_until,0n)
       +still_open = Bool.and(same,open)
       +clocked = Bool.and(Nat.is_gt(end,0n),terminal(status))
       +can_place = Bool.and(Nat.is_gt(prior,0n),Nat.is_lt(prior,req))
       +key = trigger_key(thread,run,req)
-      +name = label(Map.get(P.TextClaim,P.Absent{},events,key),Bool.or(partial,still_open))
+      +name = gap_label(source,Map.get(P.TextClaim,P.Absent{},events,key),partial,still_open)
       +next = append(name,source,id,thread,run,req,prior,can_place,out)
       +uncertain = Bool.and(Bool.not(clocked),Nat.is_gt(Nat.max(req,start),0n))
       +tail = Bool.pick(Nat,clocked,Nat.max(prior,end),prior)

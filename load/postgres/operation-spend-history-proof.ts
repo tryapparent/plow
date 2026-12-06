@@ -48,13 +48,13 @@ export function verifyHistoricalOperationSpend(batch: SpendFixture) {
     WHERE session_id <> 'unrelated-session' ORDER BY timestamp_ms`),
     "historical-usage\nusage-fixture");
   assert.equal(read("SELECT totals->>'estimatedUsdNano' FROM plow_read.spend_latest"), "310000");
-  const historicalThread = "fixture:historical-operation";
+  const historicalThread = "codex:fixture:historical-session";
   const runKey = "run:historical";
   const sharedCall = `codex:${historicalSession.length}:${historicalSession}historical-call`;
   const directCall = `codex:${historicalSession.length}:${historicalSession}direct-call`;
   receipt({version:1,windowStartMs:history.windowStartMs,cutoffMs:extendedCutoff,partial:false,ciPartial:false,
     unlinkedCodex:0,threads:[{threadKey:historicalThread,unknown:0,spans:[
-      {id:runKey,parent:"",name:"Agent run",source:"t3_history",evidenceId:"historical-run",
+      {id:runKey,parent:"",name:"Agent run",source:"codex_history",evidenceId:"historical-run",
         status:"completed",start:actionStart-1,end:usageAt+20,url:""},
       {id:sharedCall,parent:runKey,
         name:"Historical search",source:"codex_history",evidenceId:"historical-call",
@@ -70,7 +70,12 @@ export function verifyHistoricalOperationSpend(batch: SpendFixture) {
   assert.equal(read(`
     SELECT concat_ws('|', event_id, thread_key, run_key, operation, estimated_usd_nano)
     FROM plow_read.span_operation_spend_allocated WHERE event_id='historical-usage'
-  `), "historical-usage|fixture:historical-operation|run:historical|Historical search|310000");
+  `), "historical-usage|codex:fixture:historical-session|run:historical|Historical search|310000");
+  assert.equal(read(`
+    SELECT concat_ws('|', estimated_usd_nano, priced_requests, unpriced_requests, ambiguous_receipts)
+    FROM plow_read.thread_run_spend
+    WHERE thread_key='codex:fixture:historical-session' AND run_key='run:historical'
+  `), "310000|1|0|0");
   assert.equal(read(`
     SELECT concat_ws('|',ownership,array_to_string(pr_targets,','),has_unscoped_work,credited_ms,
       coalesce(estimated_usd_nano::text,'unknown'),jsonb_array_length(charge_receipts))

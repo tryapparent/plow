@@ -17,9 +17,13 @@ Alloy owns file positions, OTLP routing and durable Loki export. Harness-specifi
 | `t3_file_actions` | Provider command lifecycle frames with thread, turn and item IDs, structured actions and native item clocks. The provider log clock supplies indexed time when the item clock is unavailable. |
 | `github_history` | The [GitHub collector's](readers/github/README.md) scoped workflow, attempt and pull request evidence. Records with unknown source clocks retain null and use Alloy's observation clock for indexing. |
 
+Codex rollout capture preserves owned turn start, completion and interruption receipts with the installation scope, native session and turn IDs, and the original envelope clock. Where present, the payload's native start and completion clocks retain their reported precision in seconds. Keeping these clocks separate lets Transform distinguish the recorded event from its execution boundary. Copied fork prefixes and message content stay out of these receipts.
+
 The Codex backfill revisits retained fork rollouts in the PR-cycle lookback. An observed child-owned checkpoint establishes when local usage belongs to the fork. The reader can reproduce the old projection for those records and stage a correction with the exact digest and clock of the obsolete parent receipt. Existing source rows remain in Loki for replay.
 
 Collector health remains on its separate tenant, and Tempo retains live Codex spans. Source windows describe acknowledged Loki entries. They cannot establish which native events were never emitted, retained or collected. The original record, clock fields and available structured metadata determine what the caller can infer about provenance and coverage.
+
+## Pull request cycle evidence
 
 The scheduled PR-cycle read scans exact PR, thread, and session keys in UTC
 day slices, newest first. Larger pages amortize Loki requests on dense
@@ -30,6 +34,31 @@ receipts for the same repository, PR, thread, and creation clock carry the
 same association claim across observation revisions. Distinct claims reach
 Bend2 for ownership and clock reconciliation. Timed-out or saturated reads
 still report partial coverage.
+
+The PR lookup also accepts explicit `codex_pr_link` claims in `codex_history`.
+They carry the lowercased GitHub repository, PR number, scoped thread ID,
+link source, and observation clock. Both link sources resolve against the
+same GitHub merge receipt. The original Loki references remain valid, and
+the historical repository-name translation applies to retained T3 claims.
+The lifecycle lookup reads `codex_turn` records for the exact scoped thread
+keys selected by the link lookup. Completion recovery includes completed
+and interrupted Codex turns and keeps its existing bounds.
+
+To record a PR created from a Codex tool call, use
+`node extract/harness/codex/results/pr-create.ts owner/repo request.json`.
+The request file uses GitHub's create-PR API fields. The command uses the
+existing `gh` authentication, the native `CODEX_THREAD_ID` and
+`CODEX_TOOL_CALL_ID` supplied to Codex shell commands,
+and a writable `PLOW_CAPTURE_SPOOL` directory.
+`PLOW_CAPTURE_SCOPE` must match the Codex collector's installation alias.
+It stages a creation receipt only after an HTTP 201 response whose PR number
+and base repository agree with its canonical URL. It prints that URL and
+stores no request body or PR text. If writing the receipt fails after
+creation, the printed URL identifies the existing PR without a second create
+call. Plow still uses its GitHub collector for merge evidence.
+Codex can share a root session ID across threads. The collector scopes the
+receipt to the shell's thread ID so a child opening a PR remains the creator.
+[Codex command metadata](https://github.com/openai/codex/tree/main/codex-rs/exec-server#command-metadata)
 
 `discover` returns `{references, partial}`. A version-one reference contains `version`, `labels` (including `plow_source`), `timestampNs`, and `lineSha256` over the UTF-8 Loki line. `validReference(value)` validates the wire shape. Labels are sorted when computing the idempotency key. Exact redelivery within one tenant converges even when label order or Loki observation metadata differs. Native event IDs live in the source records, where Transform can reconcile copies with different indexed clocks, revisions or encodings. The Loki endpoint and tenant come from the single-tenant runtime configuration.
 

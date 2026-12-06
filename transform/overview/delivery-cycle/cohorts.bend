@@ -1,6 +1,7 @@
 import Base
 import ../../runtime/json.bend as W
 import ../delivery-spend.bend as Spend
+import ../delivery-waits.bend as Wait
 
 type Phases is Data:
   Phases{beforeOpenMs: Maybe<&2,Nat>, afterOpenMs: Maybe<&2,Nat>}
@@ -9,6 +10,15 @@ type Cycle is Data:
   Cycle{repository: String, prNumber: String, openedMs: Maybe<&2,Nat>, mergedMs: Nat,
     threadKey: Maybe<&2,String>, startedMs: Maybe<&2,Nat>, elapsedMs: Maybe<&2,Nat>,
     humanWaitMs: Maybe<&2,Nat>, adjustedElapsedMs: Maybe<&2,Nat>, status: String, phases: Phases, spend: Spend.Cost, mergeSha: String}
+
+def phases(opened: Maybe<&2,Nat>, +thread: String, +start: Nat, merged: Nat, total_wait: Nat,
+    waits: Map<&2,List<&2,Wait.Interval>>) -> Phases:
+  match opened:
+    case None{}: Phases{None{},None{}}
+    case Some{+at}:
+      +before_wait = Wait.elapsed(waits,thread,start,at)
+      Phases{Some{Nat.sub(Nat.sub(at,start),before_wait)},
+        Some{Nat.sub(Nat.sub(merged,at),Nat.sub(total_wait,before_wait))}}
 
 type Totals is Data:
   Totals{merged: Nat, timed: Nat, elapsed: Nat, unlinked: Nat, ambiguous: Nat, missing: Nat, priced: Nat, spend: Nat}
@@ -39,6 +49,8 @@ def add(totals: Totals, duration: Maybe<&2,Nat>, status: String, spend: Maybe<&2
       Totals{Nat.add(merged,1n),timed,elapsed,Nat.add(u,1n),a,m,priced,cost}
     case Totals{merged,timed,elapsed,u,a,m,priced,cost} _ "ambiguous":
       Totals{Nat.add(merged,1n),timed,elapsed,u,Nat.add(a,1n),m,priced,cost}
+    case Totals{merged,timed,elapsed,u,a,m,priced,cost} _ "partial-human-wait":
+      count_spend(Totals{Nat.add(merged,1n),timed,elapsed,u,a,m,priced,cost},spend)
     case Totals{merged,timed,elapsed,u,a,m,priced,cost} _ _:
       Totals{Nat.add(merged,1n),timed,elapsed,u,a,Nat.add(m,1n),priced,cost}
 

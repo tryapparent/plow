@@ -6,7 +6,7 @@ runs AS MATERIALIZED (
   SELECT span.thread_key, span.id, span.start_ms, span.end_ms, span.status
   FROM keys JOIN plow_read.thread_trace_spans span USING (thread_key)
   CROSS JOIN request
-  WHERE span.source = 't3_history' AND span.id LIKE 'run:%' AND span.parent = ''
+  WHERE span.source IN ('t3_history', 'codex_history') AND span.id LIKE 'run:%' AND span.parent = ''
     AND span.start_ms < request.end_ms AND span.end_ms > request.start_ms
   ORDER BY span.thread_key, span.start_ms, span.id
   LIMIT 257

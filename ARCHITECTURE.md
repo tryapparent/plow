@@ -30,6 +30,22 @@ Plow health           → Loki collector reports
 
 Restate publishes linked T3, Codex, and GitHub Actions intervals to PostgreSQL. A separate hourly invocation reads GitHub merge evidence and publishes daily PR cycle time percentiles and sample counts. Thread Details reads the prepared intervals for one scoped thread. The Grafana datasource encodes those intervals as OTLP for the native Tempo panel.
 
+## Removing the live T3 dependency
+
+The Codex path identifies a PR by its canonical GitHub repository and number. A successful creation call records the creating thread as `codex:<installation>:<native-thread-id>`. The GitHub collector supplies an independent merge receipt. A unique creator wins over a general association. Distinct creator claims stay ambiguous. An observed native root turn supplies the start, and paired turns bound attributable usage. Historical T3 keeps its scoped keys, retained receipts, and original links. [Codex creation and replay](extract/README.md#pull-request-cycle-evidence)
+
+| Surface | Evidence required for cutover |
+| --- | --- |
+| PR links, cycle and spend | Use the explicit Codex creation receipt from each supported creation path. At a shared cutoff, compare the same GitHub merges by repository and PR number. Verify exact owner, start, merge, spend and price coverage. Keep ambiguous and unlinked rows in the denominator. A Codex gap with unknown trigger keeps raw elapsed time and spend evidence. It leaves human wait and adjusted phase time unavailable. |
+| Thread Details and Time and Tokens | Follow the PR to its exact run in Grafana. Verify source receipt replay, terminal statuses, sampled active state, screened title, tool nesting and exact-run cost. Check an existing T3 link against retained data after live capture is disabled in the candidate. |
+| Human, CI and other waits | Compare known trigger reasons and clock boundaries. Capture human submission provenance separately from a gap between turns. Exact GitHub check linkage needs the repository, PR, head and wait bounds. Check pending and resolved approval, CI success and failure, scheduled requests and handoffs where those states occur. |
+| Viewer API and MCP | Replay the saved queries and session decision for covered, partial, missing and conflicting evidence. Compare both publication cutoffs and follow decisive source links. |
+| Merge-triggered Plow | Prove admission and completion at the replacement destination for the same replay-keyed batch. Preserve the existing repository activation clock, remainder and score gate. A lost response or replay must resolve to the original batch execution. [Current dispatch contract](platform/runtime/merge-trigger.md) |
+
+Codex App Server exposes thread status changes and name updates for loaded threads. A second client on the same local server can use `thread/loaded/list` and `thread/read` with `includeTurns: false` to sample names and status. An independent coverage observation distinguishes a quiet session from a disconnected source. For inter-turn wait attribution, a trusted client can record the submitting actor and new turn ID without storing input text. A prompt event alone establishes submission and turn identity, while actor provenance determines whether Plow can exclude the wait. [Codex App Server thread events](https://learn.chatgpt.com/docs/app-server#track-thread-status-changes) [Codex prompt hook inputs](https://learn.chatgpt.com/docs/hooks#userpromptsubmit)
+
+Run the candidate with Codex and GitHub sources only, including a separate replay of retained T3 historical links. For a live pilot, collect the native receipts for the same merge cohort as the current publication. Compare per-PR ownership and metric completeness before comparing aggregate values, and inspect every owner or coverage change. Use isolated publications during the comparison so the existing schedule and merge trigger have one active owner. Switch live capture and delivery independently after their respective proofs pass. Keep the existing checkpoints, Restate journal and source data available for rollback and historical readback.
+
 ## Target ETL data flow
 
 ```text

@@ -53,7 +53,7 @@ def append(+thread: String, +run: String, +session: String, bounds: Life.Executi
 def collect(rows: List<&2,S.Evidence>, +from: Nat, +cutoff: Nat, +bindings: List<&2,Binding>) -> List<&2,Binding>:
   match rows:
     case []: List.reverse(&2,Binding,bindings)
-    case S.Evidence{"t3_history","run",_,thread,run,+session,_,status,stamp,seen,_,req,started,end,_,_,_,_,_,_} <> rest:
+    case S.Evidence{_,"run",_,thread,run,+session,_,status,stamp,seen,_,req,started,end,_,_,_,_,_,_} <> rest:
       +next = append(thread,run,session,Life.execution_bounds(status,W.named(session),stamp,seen,req,started,end,cutoff),
         from,bindings)
       collect(rest,from,cutoff,next)

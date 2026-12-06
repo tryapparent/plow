@@ -15,7 +15,9 @@ INSERT INTO plow_load.thread_trace_threads (thread_key, unknown) VALUES
   ('fixture:wait-a',0),('fixture:wait-b',0),('fixture:quiet-a',0),('fixture:quiet-b',0),('fixture:gap',2);
 INSERT INTO plow_load.thread_trace_spans
   (thread_key,id,parent,name,source,evidence_id,status,start_ms,end_ms,url)
-SELECT thread_key,'run:test','','Agent run','t3_history','','completed',1796331600000,1796333200000,''
+SELECT thread_key,'run:test','','Agent run',
+       CASE WHEN thread_key = 'fixture:gap' THEN 't3_history' ELSE 'codex_history' END,
+       '','completed',1796331600000,1796333200000,''
 FROM plow_load.thread_trace_threads;
 UPDATE plow_load.thread_trace_threads
 SET unknown = 1, timing_gap_windows = '[{"fromMs":1796334000000,"toMs":0}]'
@@ -23,8 +25,8 @@ WHERE thread_key = 'fixture:quiet-a';
 INSERT INTO plow_load.thread_trace_spans
   (thread_key,id,parent,name,source,evidence_id,status,start_ms,end_ms,url)
 VALUES
-  ('fixture:wait-a','wait:a','run:test','Waiting for CI','t3_history','','completed',1796331700000,1796332060000,'https://github.com/example/app/pull/1'),
-  ('fixture:wait-b','wait:b','run:test','Waiting for CI','t3_history','','completed',1796331700000,1796332060000,'https://github.com/example/app/pull/2');
+  ('fixture:wait-a','wait:a','run:test','Waiting for CI','transform','','completed',1796331700000,1796332060000,'https://github.com/example/app/pull/1'),
+  ('fixture:wait-b','wait:b','run:test','Waiting for CI','transform','','completed',1796331700000,1796332060000,'https://github.com/example/app/pull/2');
 INSERT INTO plow_load.thread_critical_path (thread_key,classification,start_ms,end_ms)
 SELECT thread_key,'tool_call',1796331600000,1796331700000 FROM plow_load.thread_trace_threads;
 INSERT INTO plow_load.thread_critical_path (thread_key,classification,start_ms,end_ms,span_id)

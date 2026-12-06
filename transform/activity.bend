@@ -172,17 +172,15 @@ type Indexed is Data:
 def lifecycle_kind(+kind: String) -> Bool:
   Bool.or(String.eq(kind,"run"),Bool.or(Life.trigger_kind(kind),String.eq(kind,"t3_pr_watch_result")))
 
+def ownership_kind(+kind: String) -> Bool:
+  Bool.or(String.eq(kind,"t3_ci_link"),Bool.or(String.eq(kind,"t3_pr_link"),String.eq(kind,"codex_pr_link")))
+
 def ci_kind(kind: String) -> Bool:
   match kind:
-    case "t3_ci_link": True{}
-    case "t3_pr_link": True{}
     case "github_actions_attempt": True{}
     case "github_actions_job": True{}
     case "github_actions_step": True{}
-    case _: False{}
-
-def ownership_kind(+kind: String) -> Bool:
-  Bool.or(String.eq(kind,"t3_ci_link"),String.eq(kind,"t3_pr_link"))
+    case kind: ownership_kind(kind)
 
 def selected(items: List<&2, Receipt>, +rows: List<&2, S.Evidence>,
     +conflicts: Nat, +lifecycle_disputed: Bool, +ci_disputed: Bool, +ownership_disputed: Bool) -> Indexed:

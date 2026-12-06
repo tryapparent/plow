@@ -2,6 +2,7 @@ import Base
 import ./activity-input.bend as Input
 import ../thread-trace/execution.bend as Execution
 import ./delivery-cycle/run-wire.bend as RunWire
+import ./delivery-cycle/native-runs.bend as Native
 import ../activity.bend as A
 import ../activity-spans.bend as S
 import ../thread-lifecycle.bend as Life
@@ -37,25 +38,39 @@ def put(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, key: String, inter
   match found:
     case (table,prior): Map.set(&2,List<&2,Interval>,table,key,interval <> prior)
 
+def wait_kind(source: String, +activity: String) -> String:
+  +unknown = Bool.and(String.eq(source,"codex_history"),String.is_empty(activity))
+  Bool.pick(String,unknown,"unknown",Bool.pick(String,String.eq(activity,"human_wait"),"human",""))
+
+def add(+table: Map<&2,List<&2,Interval>>, +kind: String, thread: String, a: Nat, b: Nat) -> Map<&2,List<&2,Interval>>:
+  +key = W.key(kind,thread)
+  Bool.pick(Map<&2,List<&2,Interval>>,String.is_empty(kind),table,
+    put(Map.get(List<&2,Interval>,[],table,key),key,Interval{a,b}))
+
 def index(rows: List<&2,S.Evidence>, table: Map<&2,List<&2,Interval>>) -> Map<&2,List<&2,Interval>>:
   match rows:
     case []: table
-    case S.Evidence{_,_,_,+thread,_,"human_wait",_,_,_,_,_,_,a,b,_,_,_,_,_,_} <> rest:
-      index(rest,put(Map.get(List<&2,Interval>,[],table,thread),thread,Interval{a,b}))
-    case _ <> rest: index(rest,table)
+    case S.Evidence{source,_,_,thread,_,activity,_,_,_,_,_,_,a,b,_,_,_,_,_,_} <> rest:
+      index(rest,add(table,wait_kind(source,activity),thread,a,b))
 
 def selected(result: A.Indexed, observations: List<&2,S.Evidence>, +cutoff: Nat, +partial: Bool) -> Lifecycle:
   match result:
     case A.Indexed{+rows,_,disputed,_,_}:
       +runs = A.classifiers(rows,"run")
       +has_gap = Bool.or(partial,disputed)
+      +waits = index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),Map.new(&2,List<&2,Interval>))
       Lifecycle{Execution.runs_with_possible_execution(runs,Execution.history(observations,cutoff,Execution.start()),cutoff),
-        index(Life.intervals(runs,Life.trigger_rows(rows,[]),has_gap),Map.new(&2,List<&2,Interval>)),has_gap}
+        waits,has_gap}
 
-def read(rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
-  +observations = source_rows(rows,cutoff,[])
-  +receipts = A.index(observations,cutoff,cutoff,Map.new(&2,A.Receipt))
-  selected(A.selected(Map.values(&2,A.Receipt,receipts),[],0n,False{},False{},False{}),observations,cutoff,partial)
+def assemble(native: Native.Projection, rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
+  match native:
+    case Native.Projection{runs,gap}:
+      +observations = source_rows(rows,cutoff,runs)
+      +receipts = A.index(observations,cutoff,cutoff,Map.new(&2,A.Receipt))
+      selected(A.selected(Map.values(&2,A.Receipt,receipts),[],0n,False{},False{},False{}),observations,cutoff,Bool.or(partial,gap))
+
+def read(+rows: List<&2,W.InputRow>, +cutoff: Nat, partial: Bool) -> Lifecycle:
+  assemble(Native.read(rows,cutoff),rows,cutoff,partial)
 
 def earlier(a: Interval, b: Interval) -> Bool:
   match a b:
@@ -74,4 +89,17 @@ def lookup(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, +lo: Nat, hi: N
     case (_,rows): union(List.sort(~Interval,~earlier,rows),lo,hi,lo,0n)
 
 def elapsed(table: Map<&2,List<&2,Interval>>, thread: String, lo: Nat, hi: Nat) -> Nat:
-  lookup(Map.get(List<&2,Interval>,[],table,thread),lo,hi)
+  lookup(Map.get(List<&2,Interval>,[],table,W.key("human",thread)),lo,hi)
+
+def overlaps(found: List<&2,Interval>, +lo: Nat, +hi: Nat) -> Bool:
+  match found:
+    case []: False{}
+    case Interval{a,b} <> rest:
+      Bool.or(Bool.and(Nat.is_lt(a,hi),Nat.is_lt(lo,b)),overlaps(rest,lo,hi))
+
+def found_gap(found: Map<&2,List<&2,Interval>> & List<&2,Interval>, lo: Nat, hi: Nat) -> Bool:
+  match found:
+    case (_,rows): overlaps(rows,lo,hi)
+
+def unknown_gap(table: Map<&2,List<&2,Interval>>, thread: String, lo: Nat, hi: Nat) -> Bool:
+  found_gap(Map.get(List<&2,Interval>,[],table,W.key("unknown",thread)),lo,hi)

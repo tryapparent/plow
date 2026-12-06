@@ -33,7 +33,9 @@ WITH RECURSIVE candidates AS NOT MATERIALIZED (
     SELECT * FROM plow_read.thread_trace_spans
     WHERE thread_key = $1
 ), owned(id) AS (
-    SELECT id FROM candidates WHERE $4 <> '' AND id = $4 AND source = 't3_history' AND parent = ''
+    SELECT id FROM candidates
+    WHERE $4 <> '' AND id = $4 AND id LIKE 'run:%'
+      AND source IN ('t3_history', 'codex_history') AND parent = ''
     UNION
     SELECT child.id FROM candidates child JOIN owned parent ON child.parent = parent.id
 ), waterfall AS NOT MATERIALIZED (

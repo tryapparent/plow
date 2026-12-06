@@ -63,16 +63,16 @@ async function readBatch(read: CycleReader, input: Window, endpoint: LokiEndpoin
   return { evidence, partial };
 }
 
-// Repeated T3 observations can describe the same wire claim thousands of
-// times. T3 link revisions share the same ownership claim. Keep the clock
-// of each distinct run observation because Bend2 clips it to the cutoff.
-function compactT3(rows: CycleEvidence[]) {
+// Link revisions share the same ownership claim. Keep the clock of each
+// distinct run observation because Bend2 clips it to the cutoff.
+function compactClaims(rows: CycleEvidence[]) {
   const claims = new Map<string, { row: CycleEvidence; seen: number }>();
   for (const row of rows) {
     const { observedMs, ...body } = row.record;
     const seen = typeof observedMs === "number" && Number.isSafeInteger(observedMs) && observedMs > 0 ? observedMs : 0;
-    const key = body.kind === "t3_pr_link"
-      ? JSON.stringify([body.kind, body.repository, body.prNumber, body.threadId, body.threadCreatedMs, body.linkSource])
+    const key = body.kind === "t3_pr_link" || body.kind === "codex_pr_link"
+      ? JSON.stringify([row.reference.labels.plow_source, body.kind, body.repository, body.prNumber,
+        body.threadId, body.threadCreatedMs, body.linkSource])
       : JSON.stringify(body.kind === "t3_activity_run" ? row.record : body);
     const prior = claims.get(key);
     if (!prior || seen < prior.seen) claims.set(key, { row: { reference: row.reference, record: row.record }, seen });
@@ -109,14 +109,16 @@ export async function readPullRequestLinks(read: CycleReader, input: Window, end
   groups.sort((a, b) => b.keys.length - a.keys.length);
   for (const { repository, source, keys } of groups) {
     const repo = JSON.stringify(source);
+    const sources = repository === source ? 'plow_source=~"t3_history|codex_history"' : 'plow_source="t3_history"';
+    const kinds = repository === source ? '"t3_pr_link|codex_pr_link"' : '"t3_pr_link"';
     for (let offset = 0; offset < keys.length; offset += 512) {
-      if (deadline.aborted) return { evidence: compactT3(evidence), partial: true };
+      if (deadline.aborted) return { evidence: compactClaims(evidence), partial: true };
       const selected = new Set(keys.slice(offset, offset + 512));
       const pr = JSON.stringify([...selected].join("|"));
-      const selector = `{plow_source="t3_history"} |= "t3_pr_link" |= ${repo}`
+      const selector = `{${sources}} |~ ${kinds} |= ${repo}`
         + ' | json cycle_kind="kind", cycle_repository="repository", cycle_pr="prNumber"'
-        + ` | (cycle_kind="t3_pr_link" and cycle_repository=${repo} and cycle_pr=~${pr}) or __error__!=""`;
-      const page = await readBatch(read, input, endpoint, [selector], deadline, compactT3);
+        + ` | (cycle_kind=~${kinds} and cycle_repository=${repo} and cycle_pr=~${pr}) or __error__!=""`;
+      const page = await readBatch(read, input, endpoint, [selector], deadline, compactClaims);
       for (const row of page.evidence) {
         if (source === repository) evidence.push(row);
         else if (row.record.kind === "t3_pr_link" && row.record.repository === source &&
@@ -131,7 +133,7 @@ export async function readPullRequestLinks(read: CycleReader, input: Window, end
       partial ||= page.partial;
     }
   }
-  return { evidence: compactT3(evidence), partial };
+  return { evidence: compactClaims(evidence), partial };
 }
 
 async function readByKey(read: CycleReader, input: Window, endpoint: LokiEndpoint, keys: string[],
@@ -153,16 +155,17 @@ export async function readPullRequestThreadEvidence(read: CycleReader, input: Wi
     threads: string[], recovery: boolean | "completions" = false) {
   const lifecycle = '| json cycle_kind="kind", cycle_key="threadKey", cycle_pr_thread="threadId"'
     + ' | label_format cycle_key="{{if .cycle_key}}{{.cycle_key}}{{else}}{{.cycle_pr_thread}}{{end}}"'
-    + ' | cycle_kind=~"t3_pr_link|t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff"';
-  const completions = '| json cycle_kind="kind", cycle_key="threadKey", cycle_completed="run.completedMs"'
-    + ' | cycle_kind="t3_activity_run" and cycle_completed=~"[1-9][0-9]*"';
-  const stream = '{plow_source="t3_history"}';
+    + ' | cycle_kind=~"codex_turn|codex_pr_link|t3_pr_link|t3_activity_run|t3_human_input|t3_notification|t3_scheduled_trigger|t3_agent_handoff"';
+  const completions = '| json cycle_kind="kind", cycle_key="threadKey", cycle_completed="run.completedMs", cycle_phase="phase"'
+    + ' | ((cycle_kind="t3_activity_run" and cycle_completed=~"[1-9][0-9]*")'
+    + ' or (cycle_kind="codex_turn" and cycle_phase=~"completed|interrupted"))';
+  const stream = '{plow_source=~"t3_history|codex_history"}';
   const result = await readByKey(read, input, endpoint, threads,
-    recovery === "completions" ? stream + ' |= "t3_activity_run"' : stream,
-    recovery === "completions" ? completions : lifecycle, compactT3,
+    recovery === "completions" ? stream + ' |~ "t3_activity_run|codex_turn"' : stream,
+    recovery === "completions" ? completions : lifecycle, compactClaims,
     { batchSize: recovery === true ? 8 : 256, timeoutMs: recovery ? t3NarrowScanTimeoutMs : t3LifecycleTimeoutMs,
       sliceNs: dayNs / 4n });
-  return { evidence: compactT3(result.evidence), partial: result.partial };
+  return { evidence: compactClaims(result.evidence), partial: result.partial };
 }
 
 export function readPullRequestUsage(read: CycleReader, input: Window, endpoint: LokiEndpoint, sessions: string[]) {

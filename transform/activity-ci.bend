@@ -40,7 +40,7 @@ def exact(links: List<&2,S.Evidence>, +repo: String, +run: String, +attempt: Str
       match row:
         case S.Evidence{_,kind,_,+thread,_,_,number,_,_,_,_,_,_,_,owner_repo,_,_,_,_,_}:
           +direct = same(repo,run,attempt,sha,row)
-          +through_pr = Bool.and(String.eq(kind,"t3_pr_link"),
+          +through_pr = Bool.and(Bool.or(String.eq(kind,"t3_pr_link"),String.eq(kind,"codex_pr_link")),
             Bool.and(nonempty(pr),Bool.and(String.eq(pr,number),String.eq(repo,owner_repo))))
           +valid = Bool.and(nonempty(thread),Bool.or(direct,through_pr))
           exact(rest,repo,run,attempt,sha,pr,Bool.pick(Link,valid,bind(link,thread),link))

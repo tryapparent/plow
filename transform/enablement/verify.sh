@@ -10,4 +10,5 @@ if [[ -n ${PLOW_TRANSFORM_BINARY:-} ]]; then
 fi
 if [[ -n ${PLOW_THREAD_TRACE_MODULE:-} ]]; then
   node transform/enablement/time-anomaly-proof.mjs "$PLOW_THREAD_TRACE_MODULE"
+  node transform/enablement/fixtures/codex-turn-trace-proof.mjs "$PLOW_THREAD_TRACE_MODULE"
 fi

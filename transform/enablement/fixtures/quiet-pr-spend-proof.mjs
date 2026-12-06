@@ -46,4 +46,57 @@ export function verifyQuietPrSpend(transform) {
   assert.deepEqual(wrongCounter,missing);
   assert.deepEqual(uncovered,missing);
   assert.deepEqual(runUnknown,missing);
+
+  const nativeOwner = ref("codex_history", {
+    ...links[0].record, kind:"codex_pr_link", eventId:"native-link", linkSource:"created",
+    threadId:"codex:fixture:linked",
+  },8);
+  const legacyAgent = ref("t3_history", { ...links[0].record, linkSource:"agent" },9);
+  const legacyCreator = ref("t3_history", { ...links[0].record, linkSource:"created" },10);
+  const ownership = evidence => {
+    const reply = transform({ mode:"transform-pr-cycle-time-v1", windowStartMs:floor, cutoffMs:cutoff,
+      t3WindowStartMs:floor, usageWindowStartMs:floor, evidence:[...merges,...evidence] });
+    const sample = reply.deliveryCycle.samples.find(row => row.repository === repo);
+    return [sample.status, sample.threadKey];
+  };
+  assert.deepEqual(ownership([nativeOwner]),["missing-start","codex:fixture:linked"]);
+  assert.deepEqual(ownership([legacyAgent,nativeOwner]),ownership([nativeOwner]));
+  assert.deepEqual(ownership([legacyCreator,nativeOwner]),["ambiguous",null]);
+  assert.deepEqual(ownership([{...nativeOwner,record:{...nativeOwner.record,observedMs:cutoff+1}}]),["unlinked",null]);
+
+  const firstMs=start-877, lastMs=mergeAt+1456;
+  const turn = (phase,timestampMs,index,seconds=Math.floor(firstMs/1000),id="owned-turn") => ref("codex_history", {
+    kind:"codex_turn", eventId:"turn-"+index, threadKey:nativeOwner.record.threadId,
+    scope:"fixture", sessionId:"linked", turnId:id, rootTurnId:id,
+    phase,timestampMs,startedSeconds:seconds,completedSeconds:phase === "started" ? null : Math.floor(timestampMs/1000),
+  },index);
+  const begun=turn("started",firstMs,11);
+  const ended=turn("completed",lastMs,12);
+  const charges=[usage("native-baseline",firstMs-100,150,13),usage("native-before",start+1000,300,14),
+    usage("native-after",start+30000,450,15)].map(receipt=>({...receipt,record:{...receipt.record,sessionId:"linked"}}));
+  const nativeCycle = receipts => {
+    const reply = transform({ mode:"transform-pr-cycle-time-v1", windowStartMs:floor, cutoffMs:cutoff,
+      t3WindowStartMs:floor, usageWindowStartMs:floor, evidence:[...merges,nativeOwner,...receipts],usageEvidence:charges });
+    const sample = reply.deliveryCycle.samples[0];
+    return [sample.startedMs,sample.elapsedMs,sample.spendStatus,sample.estimatedUsdNano,
+      sample.pricedRequests,reply.deliveryCycle.threadPartial,sample.status,sample.humanWaitMs,sample.adjustedElapsedMs,
+      sample.beforeOpenAdjustedMs,sample.afterOpenAdjustedMs];
+  };
+  const measured = [firstMs,mergeAt-firstMs,"measured",620000,2,false,
+    "measured",0,mergeAt-firstMs,start+20000-firstMs,mergeAt-(start+20000)];
+  assert.deepEqual(nativeCycle([begun,ended]),measured);
+  assert.deepEqual(nativeCycle([ended,begun,ended]),measured);
+  const conflictedEnd = nativeCycle([begun,ended,turn("interrupted",lastMs+1,16)]);
+  assert.equal(conflictedEnd[0],firstMs);
+  assert.equal(conflictedEnd[3],null);
+  assert.equal(conflictedEnd[5],true);
+  const absentStart = nativeCycle([ended]);
+  assert.equal(absentStart[0],null);
+  assert.equal(absentStart[5],true);
+  const resumedAt = start+25000;
+  const resumedSecond = Math.floor(resumedAt/1000);
+  assert.deepEqual(nativeCycle([begun,turn("completed",start+15000,17),
+    turn("started",resumedAt,18,resumedSecond,"resumed-turn"),
+    turn("completed",lastMs,19,resumedSecond,"resumed-turn")]),
+  [firstMs,mergeAt-firstMs,"measured",620000,2,false,"partial-human-wait",null,null,null,null]);
 }

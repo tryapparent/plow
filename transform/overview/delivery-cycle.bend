@@ -53,9 +53,17 @@ def run_start(parsed: Maybe<&2,Nat>, +id: String, +thread: String, +cutoff: Nat,
 def ingest(kind: String, +row: W.Value, cutoff: Nat, inputs: Inputs) -> Inputs:
   match kind inputs:
     case "t3_pr_link" Inputs{links,starts}: Inputs{Ownership.link(row,links),starts}
+    case "codex_pr_link" Inputs{links,starts}: Inputs{Ownership.link(row,links),starts}
     case "t3_activity_run" Inputs{links,starts}:
       Inputs{links,run_start(W.clock(W.at(row,"run"),"startedMs"),W.field(row,"eventId"),W.field(row,"threadKey"),cutoff,starts)}
     case _ inputs: inputs
+
+def accepts(source: String, kind: String) -> Bool:
+  match source kind:
+    case "codex_history" "codex_pr_link": True{}
+    case "t3_history" "t3_pr_link": True{}
+    case "t3_history" "t3_activity_run": True{}
+    case _ _: False{}
 
 def read_rows(rows: List<&2,W.InputRow>, +cutoff: Nat, +inputs: Inputs) -> Inputs:
   match rows:
@@ -63,9 +71,10 @@ def read_rows(rows: List<&2,W.InputRow>, +cutoff: Nat, +inputs: Inputs) -> Input
     case W.InputRow{_,+envelope} <> rest:
       +row = W.at(envelope,"record")
       +source = W.field(W.at(W.at(envelope,"reference"),"labels"),"plow_source")
-      +admitted = Bool.and(String.eq(source,"t3_history"),
+      +kind = W.field(row,"kind")
+      +admitted = Bool.and(accepts(source,kind),
         RunWire.observed_by(row,W.rows(W.at(envelope,"runObservations")),cutoff))
-      read_rows(rest,cutoff,Bool.pick(Inputs,admitted,ingest(W.field(row,"kind"),row,cutoff,inputs),inputs))
+      read_rows(rest,cutoff,Bool.pick(Inputs,admitted,ingest(kind,row,cutoff,inputs),inputs))
 
 def earliest(prior: Start, +thread: String, at: Nat) -> Start:
   match prior:
@@ -90,23 +99,22 @@ def missing(pr: PullRequest, thread: Maybe<&2,String>, +status: String) -> C.Cyc
     case PullRequest{repo,number,opened,merged,head}:
       C.Cycle{repo,number,opened,merged,thread,None{},None{},None{},None{},status,C.Phases{None{},None{}},Spend.unmeasured(status),head}
 
-def phases(opened: Maybe<&2,Nat>, +thread: String, +start: Nat, merged: Nat, total_wait: Nat,
-    waits: Map<&2,List<&2,Wait.Interval>>) -> C.Phases:
-  match opened:
-    case None{}: C.Phases{None{},None{}}
-    case Some{+at}:
-      +before_wait = Wait.elapsed(waits,thread,start,at)
-      C.Phases{Some{Nat.sub(Nat.sub(at,start),before_wait)},
-        Some{Nat.sub(Nat.sub(merged,at),Nat.sub(total_wait,before_wait))}}
-
-def timed(valid: Bool, +pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
-  match valid pr:
-    case False{} pr: missing(pr,Some{thread},"missing-start")
-    case True{} PullRequest{repo,number,opened,+merged,head}:
+def timing(pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wait.Interval>>, unknown_gap: Bool) -> C.Cycle:
+  match pr unknown_gap:
+    case PullRequest{repo,number,+opened,+merged,head} True{}:
+      C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{Nat.sub(merged,at)},None{},None{},
+        "partial-human-wait",C.Phases{None{},None{}},Spend.unmeasured("missing-usage"),head}
+    case PullRequest{repo,number,+opened,+merged,head} False{}:
       +elapsed = Nat.sub(merged,at)
       +waiting = Wait.elapsed(waits,thread,at,merged)
       C.Cycle{repo,number,opened,merged,Some{thread},Some{at},Some{elapsed},Some{waiting},
-        Some{Nat.sub(elapsed,waiting)},"measured",phases(opened,thread,at,merged,waiting,waits),Spend.unmeasured("missing-usage"),head}
+        Some{Nat.sub(elapsed,waiting)},"measured",C.phases(opened,thread,at,merged,waiting,waits),Spend.unmeasured("missing-usage"),head}
+
+def timed(valid: Bool, pr: PullRequest, +thread: String, +at: Nat, +waits: Map<&2,List<&2,Wait.Interval>>) -> C.Cycle:
+  match valid pr:
+    case False{} pr: missing(pr,Some{thread},"missing-start")
+    case True{} PullRequest{repo,number,opened,+merged,head}:
+      timing(PullRequest{repo,number,opened,merged,head},thread,at,waits,Wait.unknown_gap(waits,thread,at,merged))
 
 def clock_or(clock: Maybe<&2,Nat>, fallback: Nat) -> Nat:
   match clock:
@@ -154,7 +162,7 @@ def shared(found: Map<&2,Link.Link> & Link.Link) -> Bool:
 def targets(rows: List<&2,C.Cycle>, +threads: Map<&2,Link.Link>, +from: Nat, +end: Nat) -> List<&2,Spend.Target>:
   match rows:
     case []: []
-    case C.Cycle{repo,number,opened,+merged,Some{+thread},Some{at},_,_,_,"measured",_,_,_} <> rest:
+    case C.Cycle{repo,number,opened,+merged,Some{+thread},Some{at},_,_,_,_,_,_,_} <> rest:
       +tail = targets(rest,threads,from,end)
       Bool.pick(List<&2,Spend.Target>,C.inside(merged,from,end),
         Spend.Target{W.key(repo,number),thread,at,merged,opened,shared(Map.get(Link.Link,Link.Unlinked{},threads,thread))} <> tail,tail)
@@ -226,11 +234,19 @@ def report_for(+rows: List<&2,C.Cycle>, +cutoff: Nat, +end: Nat, +floor: Nat, +t
   report_compared(rows,end,floor,t3_partial,partial,start,split,usage_sessions(selected,execution),
     Spend.missing_run_threads(selected,execution,t3_partial),Spend.analyze(usage,cutoff,selected,execution))
 
-def linked_report(inputs: Inputs, lifecycle: Wait.Lifecycle, cutoff: Nat, end: Nat, +floor: Nat, partial: Bool,
+def native_starts(rows: List<&2,S.Evidence>, +cutoff: Nat, +starts: Map<&2,Start>) -> Map<&2,Start>:
+  match rows:
+    case []: starts
+    case S.Evidence{"codex_history","run",id,thread,_,_,_,_,_,_,_,_,at,_,_,_,_,_,_,_} <> rest:
+      native_starts(rest,cutoff,run_start(Some{at},id,thread,cutoff,starts))
+    case _ <> rest: native_starts(rest,cutoff,starts)
+
+def linked_report(inputs: Inputs, lifecycle: Wait.Lifecycle, +cutoff: Nat, end: Nat, +floor: Nat, partial: Bool,
     requests: List<&2,PullRequest>, usage: Spend.Input) -> Report:
   match inputs lifecycle:
-    case Inputs{Ownership.Associations{links,creators,threads,created},starts} Wait.Lifecycle{runs,waits,thread_partial}:
-      report_for(samples(requests,links,creators,thread_starts(Map.values(&2,Start,starts),Map.new(&2,Start)),floor,created,waits),
+    case Inputs{Ownership.Associations{links,creators,threads,created},starts} Wait.Lifecycle{+runs,waits,thread_partial}:
+      +indexed = native_starts(runs,cutoff,starts)
+      report_for(samples(requests,links,creators,thread_starts(Map.values(&2,Start,indexed),Map.new(&2,Start)),floor,created,waits),
         cutoff,end,floor,thread_partial,partial,runs,threads,usage)
 
 def report(+cutoff: Nat, end: Nat, floor: Nat, t3_partial: Bool, partial: Bool,
