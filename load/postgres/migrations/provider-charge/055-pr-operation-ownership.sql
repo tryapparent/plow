@@ -3,20 +3,23 @@
 CREATE FUNCTION plow_read.pr_operation_ownership(
     repository text, from_ms bigint, to_ms bigint
 ) RETURNS TABLE (
-    thread_key text, span_id text, operation text, ownership text, pr_targets text[],
+    thread_key text, span_id text, operation text, ownership text, pr_targets text[], has_unscoped_work boolean,
     started_ms bigint, ended_ms bigint, credited_ms bigint, estimated_usd_nano bigint,
     charge_receipts jsonb, trace_cutoff_ms bigint, spend_cutoff_ms bigint
 )
 LANGUAGE sql STABLE SECURITY INVOKER SET jit = off AS $$
 WITH targets AS MATERIALIZED (
     SELECT t.thread_key, t.id, t.name, t.start_ms, t.end_ms,
-           CASE WHEN starts_with(t.tool_input, 'PR target: ') THEN 'direct' ELSE 'shared' END AS ownership,
-           string_to_array(split_part(t.tool_input, ': ', 2), ',') AS prs
+           CASE WHEN starts_with(t.tool_input, 'PR target: ') THEN 'direct'
+                WHEN starts_with(t.tool_input, 'PR target and other work: ') THEN 'mixed'
+                ELSE 'shared' END AS ownership,
+           string_to_array(split_part(split_part(t.tool_input, E'\n', 1), ': ', 2), ',') AS prs,
+           split_part(t.tool_input, ': ', 1) IN ('PR target and other work', 'Shared PR targets and other work') AS unscoped
     FROM plow_read.thread_trace_spans t
     WHERE t.source = 'codex_history' AND t.tool_name IN ('exec', 'functions.exec')
       AND t.start_ms < to_ms AND t.end_ms > from_ms
       AND to_ms > from_ms AND from_ms >= 0 AND to_ms::numeric - from_ms <= 172800000
-      AND (starts_with(t.tool_input, 'PR target: ') OR starts_with(t.tool_input, 'Shared PR targets: '))
+      AND split_part(t.tool_input, ': ', 1) IN ('PR target', 'Shared PR targets', 'PR target and other work', 'Shared PR targets and other work')
 ), selected AS MATERIALIZED (
     SELECT t.* FROM targets t
     WHERE EXISTS (SELECT FROM unnest(t.prs) AS pr WHERE starts_with(pr, lower(repository) || '#'))
@@ -33,7 +36,7 @@ WITH targets AS MATERIALIZED (
              ORDER BY c.attribution_ms,c.session_id,c.event_id,c.timestamp_ms) AS evidence
     FROM charges c GROUP BY c.thread_key, c.span_id
 )
-SELECT t.thread_key, t.id, t.name, t.ownership, t.prs, t.start_ms, t.end_ms,
+SELECT t.thread_key, t.id, t.name, t.ownership, t.prs, t.unscoped, t.start_ms, t.end_ms,
        credited.amount, r.nanos, coalesce(r.evidence, '[]'::jsonb),
        (SELECT cutoff_ms FROM plow_read.thread_trace_publication),
        (SELECT cutoff_ms FROM plow_read.operation_spend_publication)
